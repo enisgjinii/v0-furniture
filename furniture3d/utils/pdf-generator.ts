@@ -173,4 +173,4 @@ export function captureFurniturePreview(canvasElement: HTMLCanvasElement): Promi
       reject(error);
     }
   });
-} 
+}

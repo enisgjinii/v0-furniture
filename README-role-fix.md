@@ -25,24 +25,24 @@ We've provided multiple ways to fix this:
 ### Option 2: Using the Custom Script
 
 1. Make sure your `.env.local` file has the Supabase URL and service role key:
-   ```
+   \`\`\`
    NEXT_PUBLIC_SUPABASE_URL=https://your-project-url.supabase.co
    SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-   ```
+   \`\`\`
 
 2. Run the fix script:
-   ```bash
+   \`\`\`bash
    npm run fix-roles
-   ```
+   \`\`\`
 
 ### Option 3: Using Supabase Migrations
 
 If you have the Supabase CLI installed:
 
 1. Run:
-   ```bash
+   \`\`\`bash
    npm run fix-roles-direct
-   ```
+   \`\`\`
 
 ## What This Fixes
 
@@ -53,4 +53,4 @@ The SQL fix:
 3. Updates the `user_has_role` function to avoid circular references
 4. Maintains backward compatibility with legacy admin flags
 
-After applying the fix, the role management system will work properly, and you should no longer see the error messages. 
+After applying the fix, the role management system will work properly, and you should no longer see the error messages.

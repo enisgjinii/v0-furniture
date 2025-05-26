@@ -1212,4 +1212,4 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
       />
     </div>
   )
-} 
+}

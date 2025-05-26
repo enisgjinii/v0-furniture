@@ -97,10 +97,7 @@ export default function Home() {
       {/* Admin Link */}
       <div className="mt-8 mb-4 text-center">
         <div className="text-sm text-gray-500 mb-2">Admin Access</div>
-        <a 
-          href="/admin" 
-          className="text-sm text-blue-600 hover:text-blue-800 hover:underline"
-        >
+        <a href="/admin" className="text-sm text-blue-600 hover:text-blue-800 hover:underline">
           Access Admin Dashboard
         </a>
       </div>

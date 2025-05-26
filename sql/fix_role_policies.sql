@@ -74,4 +74,4 @@ BEGIN
     AND ur.name = role_name
   );
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER; 
+$$ LANGUAGE plpgsql SECURITY DEFINER;

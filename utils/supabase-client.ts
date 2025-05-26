@@ -1,5 +1,4 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
-import type { Database } from "@/types/supabase"
 
 // Define a type for our client that includes both the real client and mock client
 type SupabaseClientType = SupabaseClient<any, any, any>
@@ -14,17 +13,24 @@ export function getSupabaseClient(): SupabaseClientType {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
+  // Add more detailed logging
+  console.log("Supabase URL:", supabaseUrl ? "✓ Present" : "✗ Missing")
+  console.log("Supabase Anon Key:", supabaseAnonKey ? "✓ Present" : "✗ Missing")
+
   // Check if environment variables are available
   if (!supabaseUrl || !supabaseAnonKey) {
     console.warn("Supabase environment variables are missing. Using mock client.")
-    console.log("URL:", supabaseUrl, "ANON_KEY:", supabaseAnonKey ? "exists" : "missing")
+    console.log(
+      "Available env vars:",
+      Object.keys(process.env).filter((key) => key.includes("SUPABASE")),
+    )
     // Return a mock client for development/preview
     supabaseInstance = createMockClient() as unknown as SupabaseClientType
     return supabaseInstance
   }
 
   try {
-    console.log("Creating real Supabase client with URL:", supabaseUrl)
+    console.log("✓ Creating real Supabase client")
     // Create and cache the client
     supabaseInstance = createClient(supabaseUrl, supabaseAnonKey)
     return supabaseInstance
@@ -46,8 +52,8 @@ function createMockClient() {
   const mockStorage: Record<string, any> = {
     users: [],
     profiles: [],
-    furniture_configurations: []
-  };
+    furniture_configurations: [],
+  }
 
   return {
     auth: {
@@ -56,118 +62,118 @@ function createMockClient() {
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
       signOut: async () => ({ error: null }),
       signInWithOAuth: async (params: any) => {
-        console.log("Mock OAuth sign in:", params);
-        return { data: {}, error: null };
+        console.log("Mock OAuth sign in:", params)
+        return { data: {}, error: null }
       },
       updateUser: async (params: any) => {
-        console.log("Mock update user:", params);
-        return { data: {}, error: null };
+        console.log("Mock update user:", params)
+        return { data: {}, error: null }
       },
       resetPasswordForEmail: async (email: string) => {
-        console.log("Mock reset password for:", email);
-        return { data: {}, error: null };
+        console.log("Mock reset password for:", email)
+        return { data: {}, error: null }
       },
       signUp: async (params: any) => {
-        console.log("Mock sign up:", params);
+        console.log("Mock sign up:", params)
         const user = {
           id: `mock-${Date.now()}`,
           email: params.email,
-          user_metadata: params.options?.data || {}
-        };
-        mockStorage.users.push(user);
-        return { 
-          data: { 
-            user,
-            session: { 
-              access_token: "mock-token",
-              refresh_token: "mock-refresh-token",
-              user
-            }
-          }, 
-          error: null 
-        };
-      },
-      signInWithPassword: async (params: any) => {
-        console.log("Mock sign in:", params);
-        const user = mockStorage.users.find((u: any) => u.email === params.email);
-        if (!user) {
-          return { data: { session: null, user: null }, error: { message: "Invalid login credentials" } };
+          user_metadata: params.options?.data || {},
         }
-        return { 
-          data: { 
+        mockStorage.users.push(user)
+        return {
+          data: {
+            user,
             session: {
               access_token: "mock-token",
               refresh_token: "mock-refresh-token",
-              user
-            }, 
-            user 
-          }, 
-          error: null 
-        };
+              user,
+            },
+          },
+          error: null,
+        }
+      },
+      signInWithPassword: async (params: any) => {
+        console.log("Mock sign in:", params)
+        const user = mockStorage.users.find((u: any) => u.email === params.email)
+        if (!user) {
+          return { data: { session: null, user: null }, error: { message: "Invalid login credentials" } }
+        }
+        return {
+          data: {
+            session: {
+              access_token: "mock-token",
+              refresh_token: "mock-refresh-token",
+              user,
+            },
+            user,
+          },
+          error: null,
+        }
       },
     },
     from: (table: string) => ({
-      select: (fields: string = "*") => ({
+      select: (fields = "*") => ({
         eq: (field: string, value: any) => ({
           single: async () => {
-            const item = mockStorage[table]?.find((item: any) => item[field] === value);
-            return { data: item || null, error: null };
+            const item = mockStorage[table]?.find((item: any) => item[field] === value)
+            return { data: item || null, error: null }
           },
-          order: (orderField: string, params: any) => ({ 
+          order: (orderField: string, params: any) => ({
             data: mockStorage[table]?.filter((item: any) => item[field] === value) || [],
-            error: null 
+            error: null,
           }),
         }),
-        order: (orderField: string, params: any) => ({ 
-          data: mockStorage[table] || [], 
-          error: null 
+        order: (orderField: string, params: any) => ({
+          data: mockStorage[table] || [],
+          error: null,
         }),
       }),
       insert: (data: any) => ({
-        select: (fields: string = "*") => ({
+        select: (fields = "*") => ({
           single: async () => {
-            const newItem = { id: `mock-${Date.now()}`, ...data };
-            mockStorage[table] = [...(mockStorage[table] || []), newItem];
-            return { data: newItem, error: null };
+            const newItem = { id: `mock-${Date.now()}`, ...data }
+            mockStorage[table] = [...(mockStorage[table] || []), newItem]
+            return { data: newItem, error: null }
           },
         }),
       }),
       upsert: (data: any) => ({
-        select: (fields: string = "*") => ({
+        select: (fields = "*") => ({
           single: async () => {
-            let records = mockStorage[table] || [];
-            const existingIndex = records.findIndex((item: any) => item.id === data.id);
-            
+            const records = mockStorage[table] || []
+            const existingIndex = records.findIndex((item: any) => item.id === data.id)
+
             if (existingIndex >= 0) {
-              records[existingIndex] = { ...records[existingIndex], ...data };
+              records[existingIndex] = { ...records[existingIndex], ...data }
             } else {
-              records.push({ id: `mock-${Date.now()}`, ...data });
+              records.push({ id: `mock-${Date.now()}`, ...data })
             }
-            
-            mockStorage[table] = records;
-            return { data: data, error: null };
+
+            mockStorage[table] = records
+            return { data: data, error: null }
           },
         }),
       }),
       delete: () => ({
         eq: async (field: string, value: any) => {
-          mockStorage[table] = (mockStorage[table] || []).filter((item: any) => item[field] !== value);
-          return { error: null };
+          mockStorage[table] = (mockStorage[table] || []).filter((item: any) => item[field] !== value)
+          return { error: null }
         },
       }),
     }),
     storage: {
       from: (bucket: string) => ({
         upload: async (path: string, file: File) => {
-          console.log(`Mock upload to ${bucket}/${path}`);
-          return { data: { path }, error: null };
+          console.log(`Mock upload to ${bucket}/${path}`)
+          return { data: { path }, error: null }
         },
-        getPublicUrl: (path: string) => ({ 
-          data: { publicUrl: `https://mock-storage.com/${bucket}/${path}` } 
+        getPublicUrl: (path: string) => ({
+          data: { publicUrl: `https://mock-storage.com/${bucket}/${path}` },
         }),
         remove: async (paths: string[]) => {
-          console.log(`Mock remove from ${bucket}:`, paths);
-          return { data: {}, error: null };
+          console.log(`Mock remove from ${bucket}:`, paths)
+          return { data: {}, error: null }
         },
       }),
     },
@@ -248,43 +254,43 @@ export async function saveConfiguration(config: SavedConfiguration): Promise<Sav
     const userId = await getCurrentUserId()
 
     // Extract furniture type from model_config or name if not specified
-    let furnitureType = config.furniture_type;
-    
+    let furnitureType = config.furniture_type
+
     if (!furnitureType) {
       // Try to extract from model_config
       if (config.model_config?.type) {
-        furnitureType = config.model_config.type;
-      } 
+        furnitureType = config.model_config.type
+      }
       // Or from name
       else if (config.name) {
-        const name = config.name.toLowerCase();
-        if (name.includes('table')) furnitureType = 'table';
-        else if (name.includes('chair')) furnitureType = 'chair';
-        else if (name.includes('shelf') || name.includes('bookcase')) furnitureType = 'shelf';
-        else if (name.includes('cabinet')) furnitureType = 'cabinet';
-        else if (name.includes('desk')) furnitureType = 'desk';
-        else furnitureType = 'furniture';
+        const name = config.name.toLowerCase()
+        if (name.includes("table")) furnitureType = "table"
+        else if (name.includes("chair")) furnitureType = "chair"
+        else if (name.includes("shelf") || name.includes("bookcase")) furnitureType = "shelf"
+        else if (name.includes("cabinet")) furnitureType = "cabinet"
+        else if (name.includes("desk")) furnitureType = "desk"
+        else furnitureType = "furniture"
       } else {
-        furnitureType = 'furniture';
+        furnitureType = "furniture"
       }
     }
 
-    console.log("Saving configuration:", { 
-      id: config.id, 
-      isUpdate: !!config.id, 
-      name: config.name, 
-      type: furnitureType 
-    });
+    console.log("Saving configuration:", {
+      id: config.id,
+      isUpdate: !!config.id,
+      name: config.name,
+      type: furnitureType,
+    })
 
     // Extract configuration from the object and prepare the database record
-    const { configuration, ...restOfConfig } = config;
+    const { configuration, ...restOfConfig } = config
     const configToSave = {
       ...restOfConfig,
       user_id: userId,
       furniture_type: furnitureType,
       // Ensure configuration is properly formatted as JSONB
       configuration: configuration || {},
-    };
+    }
 
     // Check if this is an update (has ID) or a new record
     if (config.id) {
@@ -300,11 +306,11 @@ export async function saveConfiguration(config: SavedConfiguration): Promise<Sav
         .single()
 
       if (error) {
-        console.error("Error updating configuration:", error);
-        throw error;
+        console.error("Error updating configuration:", error)
+        throw error
       }
 
-      return data as SavedConfiguration;
+      return data as SavedConfiguration
     } else {
       // Insert new record
       const { data, error } = await client
@@ -318,11 +324,11 @@ export async function saveConfiguration(config: SavedConfiguration): Promise<Sav
         .single()
 
       if (error) {
-        console.error("Error inserting configuration:", error);
-        throw error;
+        console.error("Error inserting configuration:", error)
+        throw error
       }
 
-      return data as SavedConfiguration;
+      return data as SavedConfiguration
     }
   } catch (error) {
     console.error("Error saving configuration:", error)

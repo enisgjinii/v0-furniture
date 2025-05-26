@@ -66,4 +66,4 @@ CREATE TRIGGER on_auth_user_created
 -- Note: This must be run separately in the Supabase dashboard or via the API
 -- EXEC SQL:
 -- INSERT INTO storage.buckets (id, name, public)
--- VALUES ('furniture-files', 'furniture-files', false); 
+-- VALUES ('furniture-files', 'furniture-files', false);

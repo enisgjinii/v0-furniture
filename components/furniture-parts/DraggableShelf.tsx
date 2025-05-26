@@ -379,4 +379,4 @@ export function DraggableShelf({
       )}
     </group>
   )
-} 
+}

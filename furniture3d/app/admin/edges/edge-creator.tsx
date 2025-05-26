@@ -317,4 +317,4 @@ export default function EdgeCreator({ onEdgeCreated }: EdgeCreatorProps) {
       </Dialog>
     </>
   )
-} 
+}

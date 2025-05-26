@@ -303,4 +303,4 @@ export async function uploadWoodMaterialImage(
     console.error("Error uploading wood material image:", error)
     return null
   }
-} 
+}

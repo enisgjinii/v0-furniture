@@ -405,4 +405,4 @@ export async function getAvailableOperators(): Promise<{id: string, full_name: s
     console.error("Error fetching available operators:", error)
     return []
   }
-} 
+}

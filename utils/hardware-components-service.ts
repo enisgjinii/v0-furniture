@@ -395,4 +395,4 @@ export async function uploadHardwareComponentModel(
     console.error("Error uploading hardware component model:", error)
     return null
   }
-} 
+}

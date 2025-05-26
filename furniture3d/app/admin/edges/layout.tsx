@@ -4,4 +4,4 @@ export default function EdgesLayout({
   children: React.ReactNode;
 }) {
   return <>{children}</>;
-} 
+}

@@ -177,4 +177,4 @@ export default function ProfileForm({ user }: ProfileFormProps) {
       </CardContent>
     </Card>
   )
-} 
+}

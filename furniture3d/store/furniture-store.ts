@@ -362,4 +362,4 @@ export const useFurnitureStore = create<FurnitureState>()(
     setMagnetization: (enabled) =>
       set({ isMagnetizationEnabled: enabled })
   }))
-); 
+);

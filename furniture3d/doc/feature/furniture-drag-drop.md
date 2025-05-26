@@ -26,7 +26,7 @@ We'll extend these components to support advanced drag-and-drop and customizatio
 
 #### 1.1 Setup Grid Layout System
 
-```tsx
+\`\`\`tsx
 // In enhanced-furniture-builder.tsx
 // Add grid-based layout system
 const GRID_SIZE = 10; // 10cm grid size
@@ -46,11 +46,11 @@ const FloorGrid = () => {
 
 // Add state for furniture items in room layout
 const [roomFurniture, setRoomFurniture] = useState<RoomFurnitureItem[]>([]);
-```
+\`\`\`
 
 #### 1.2 Implement Draggable Furniture Components
 
-```tsx
+\`\`\`tsx
 // In enhanced-furniture-builder.tsx
 
 interface RoomFurnitureItem {
@@ -132,11 +132,11 @@ const DraggableFurniture = ({
     </group>
   );
 };
-```
+\`\`\`
 
 #### 1.3 Add Magnetic Snapping Functionality
 
-```tsx
+\`\`\`tsx
 // In enhanced-furniture-builder.tsx
 
 // Snap position to grid
@@ -192,11 +192,11 @@ const snapToNearbyFurniture = (
   
   return [x, y, z];
 };
-```
+\`\`\`
 
 #### 1.4 Implement Furniture Repositioning
 
-```tsx
+\`\`\`tsx
 // In enhanced-furniture-builder.tsx
 
 // Handle furniture drag end
@@ -236,13 +236,13 @@ const addFurnitureToRoom = (type: string, configuration: FurnitureConfiguration)
   setRoomFurniture(prev => [...prev, newItem]);
   setSelectedFurnitureId(newItem.id);
 };
-```
+\`\`\`
 
 ### 2. Compartment Customization
 
 #### 2.1 Add Compartment Selection Handler
 
-```tsx
+\`\`\`tsx
 // In furniture-model.tsx
 
 // Add compartment selection handling
@@ -312,11 +312,11 @@ export function FurnitureModel({
     );
   };
 }
-```
+\`\`\`
 
 #### 2.2 Create Compartment Configuration UI
 
-```tsx
+\`\`\`tsx
 // Create a new component: components/furniture-tabs/compartment-tab.tsx
 
 "use client"
@@ -463,11 +463,11 @@ export const CompartmentTab = ({
     </Drawer>
   );
 };
-```
+\`\`\`
 
 #### 2.3 Implement Compartment Rendering
 
-```tsx
+\`\`\`tsx
 // In furniture-model.tsx - add compartment content rendering
 
 // Add to renderBookshelf to render compartment contents
@@ -548,11 +548,11 @@ const renderCompartmentContents = (compartmentIndex: number) => {
     {renderCompartmentContents(index)}
   </group>
 ))}
-```
+\`\`\`
 
 #### 2.4 Update FurnitureBuilder for Compartment Integration
 
-```tsx
+\`\`\`tsx
 // In furniture-builder.tsx - integrate compartment customization
 
 // Add state for compartment options
@@ -602,13 +602,13 @@ const handleUpdateCompartment = (compartmentIndex: number, options: CompartmentO
     onUpdateCompartment={handleUpdateCompartment}
   />
 </TabsContent>
-```
+\`\`\`
 
 ### 3. Room Configuration Options
 
 #### 3.1 Add Room Layout Interface
 
-```tsx
+\`\`\`tsx
 // Create a new component: components/room-layout.tsx
 
 "use client"
@@ -694,11 +694,11 @@ export function RoomLayout({
     </div>
   );
 }
-```
+\`\`\`
 
 #### 3.2 Integrate Room Layout with Furniture Builder
 
-```tsx
+\`\`\`tsx
 // In furniture-builder.tsx - add room layout integration
 
 // Add room layout state
@@ -761,13 +761,13 @@ const toggleRoomLayoutMode = () => {
     </div>
   </div>
 )}
-```
+\`\`\`
 
 ## UI Implementation
 
 ### 1. UI for Furniture Library
 
-```tsx
+\`\`\`tsx
 // Create a new component: components/furniture-library.tsx
 
 "use client"
@@ -827,11 +827,11 @@ export function FurnitureLibrary({ onSelectFurniture }: FurnitureLibraryProps) {
     </>
   );
 }
-```
+\`\`\`
 
 ### 2. Visual Indicators for Drag and Drop
 
-```tsx
+\`\`\`tsx
 // In components/furniture-model.tsx
 
 // Add visual indicators for dragging
@@ -866,7 +866,7 @@ const bind = useDrag(
     />
   </>
 )}
-```
+\`\`\`
 
 ## Testing Plan
 
@@ -924,4 +924,4 @@ const bind = useDrag(
 
 ## Conclusion
 
-This implementation plan outlines how to add advanced furniture manipulation and compartment customization to our existing furniture builder. By integrating these features, we'll provide users with a more intuitive and powerful interface for designing furniture layouts, inspired by flatma.com. The implementation focuses on maintaining compatibility with our existing codebase while adding significant new functionality. 
+This implementation plan outlines how to add advanced furniture manipulation and compartment customization to our existing furniture builder. By integrating these features, we'll provide users with a more intuitive and powerful interface for designing furniture layouts, inspired by flatma.com. The implementation focuses on maintaining compatibility with our existing codebase while adding significant new functionality.

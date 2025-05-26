@@ -248,4 +248,4 @@ export function calculateMagnetizedPosition(
     staticPointPos[1] - ry,
     staticPointPos[2] - rotatedZ
   ];
-} 
+}

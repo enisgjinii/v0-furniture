@@ -78,4 +78,4 @@
 
 4. **Verify Trigger Functions**
    - Check that the SECURITY DEFINER functions are working correctly
-   - Verify that product_change_logs entries are being created 
+   - Verify that product_change_logs entries are being created

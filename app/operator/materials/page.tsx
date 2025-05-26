@@ -287,4 +287,4 @@ export default function MaterialsManagement() {
       </div>
     </div>
   )
-} 
+}

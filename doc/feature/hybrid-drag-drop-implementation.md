@@ -34,7 +34,7 @@ We'll implement the features in phases, starting with our original approach and 
 
 We'll implement this as planned in our original approach:
 
-```tsx
+\`\`\`tsx
 // Maintain our original implementation using @react-three/drei's useDrag
 import { useDrag } from '@react-three/drei';
 
@@ -90,13 +90,13 @@ function DraggableShelf({
     </group>
   );
 }
-```
+\`\`\`
 
 #### 1.2 Enhanced State Management with Zustand
 
 For furniture configuration state that needs to be accessed across multiple components, we'll introduce Zustand:
 
-```tsx
+\`\`\`tsx
 // store/furniture-store.ts
 import create from 'zustand';
 
@@ -177,11 +177,11 @@ export const useFurnitureStore = create<FurnitureState>((set) => ({
       return { columnPositions: positions };
     }),
 }));
-```
+\`\`\`
 
 #### 1.3 Integrating Zustand with Furniture Components
 
-```tsx
+\`\`\`tsx
 // Update DraggableShelf to use Zustand for state management
 function DraggableShelf({ 
   index,
@@ -206,7 +206,7 @@ function DraggableShelf({
   
   // ...rest of component
 }
-```
+\`\`\`
 
 ### Phase 2: Furniture Library and Room Layout
 
@@ -214,7 +214,7 @@ function DraggableShelf({
 
 For the 2D furniture library interface, we'll use react-dnd to enable drag-and-drop from the library into the 3D scene:
 
-```tsx
+\`\`\`tsx
 // components/furniture-library.tsx
 import { useDrag } from 'react-dnd';
 import { DndProvider } from 'react-dnd';
@@ -271,11 +271,11 @@ export function FurnitureLibrary({ onSelectFurniture }) {
     </DndProvider>
   );
 }
-```
+\`\`\`
 
 #### 2.2 3D Canvas Drop Target
 
-```tsx
+\`\`\`tsx
 // components/furniture-builder-canvas.tsx
 import { useDrop } from 'react-dnd';
 
@@ -316,13 +316,13 @@ export function FurnitureBuilderCanvas({ onAddFurniture }) {
     </div>
   );
 }
-```
+\`\`\`
 
 ### Phase 3: Compartment Customization
 
 #### 3.1 Use Zustand for Compartment State
 
-```tsx
+\`\`\`tsx
 // Extend furniture store with compartment options
 interface CompartmentOption {
   id: string;
@@ -368,13 +368,13 @@ export const useFurnitureStore = create<FurnitureState>((set) => ({
       return { compartmentOptions: updated };
     }),
 }));
-```
+\`\`\`
 
 #### 3.2 Maintain Direct Three.js Interaction for 3D Compartments
 
 We'll continue to use our original approach for 3D compartment selection and visualization, but connect it to the Zustand store:
 
-```tsx
+\`\`\`tsx
 // In furniture-model.tsx - compartment selection in 3D
 const renderCompartments = () => {
   const selectCompartment = useFurnitureStore(state => state.selectCompartment);
@@ -405,13 +405,13 @@ const renderCompartments = () => {
     </group>
   ));
 };
-```
+\`\`\`
 
 ### Phase 4: Magnetic Snapping and Room Configuration
 
 For these more complex features, we'll fully implement our original approach, which provides precise control over 3D positioning and constraints:
 
-```tsx
+\`\`\`tsx
 // Maintain our original implementation for magnetic snapping
 const snapToNearbyFurniture = (
   position: [number, number, number], 
@@ -446,7 +446,7 @@ const snapToNearbyFurniture = (
   
   return [x, y, z];
 };
-```
+\`\`\`
 
 ## Integration Points Between Approaches
 
@@ -518,4 +518,4 @@ This hybrid approach leverages the strengths of both implementations:
 3. **Specialized Libraries**: react-dnd enhances 2D UI interactions where appropriate
 4. **Optimized Performance**: We use the most efficient approach for each type of interaction
 
-By selectively adopting technologies and patterns from the alternative approach, we create a more robust, maintainable, and performant implementation without disrupting our existing codebase or introducing unnecessary complexity. 
+By selectively adopting technologies and patterns from the alternative approach, we create a more robust, maintainable, and performant implementation without disrupting our existing codebase or introducing unnecessary complexity.

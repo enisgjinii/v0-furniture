@@ -43,4 +43,4 @@ export function FurnitureTypeDropdown({ value, onValueChange }: FurnitureTypeDro
       </Select>
     </div>
   )
-} 
+}

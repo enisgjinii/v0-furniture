@@ -37,4 +37,4 @@ export interface Order {
   updated_at: string;
   items?: OrderItem[];
   timeline?: TimelineEvent[];
-} 
+}

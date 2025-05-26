@@ -40,7 +40,7 @@ Create a dedicated profile management page that allows users to:
 - Change password
 - Delete account
 
-```typescript
+\`\`\`typescript
 // app/profile/page.tsx
 "use client"
 
@@ -115,13 +115,13 @@ function ProfileSkeleton() {
     </div>
   )
 }
-```
+\`\`\`
 
 ### 2. Develop Profile Components
 
 #### Profile Form
 
-```typescript
+\`\`\`typescript
 // components/profile/profile-form.tsx
 "use client"
 
@@ -244,11 +244,11 @@ export default function ProfileForm({ user }: ProfileFormProps) {
     </Card>
   )
 }
-```
+\`\`\`
 
 #### Avatar Upload Component
 
-```typescript
+\`\`\`typescript
 // components/profile/avatar-upload.tsx
 "use client"
 
@@ -438,11 +438,11 @@ export default function AvatarUpload({ userId, avatarUrl }: AvatarUploadProps) {
     </div>
   )
 }
-```
+\`\`\`
 
 #### Password Change Component
 
-```typescript
+\`\`\`typescript
 // components/profile/password-change.tsx
 "use client"
 
@@ -557,11 +557,11 @@ export default function PasswordChange() {
     </Card>
   )
 }
-```
+\`\`\`
 
 #### Account Deletion Component
 
-```typescript
+\`\`\`typescript
 // components/profile/account-deletion.tsx
 "use client"
 
@@ -693,11 +693,11 @@ export default function AccountDeletion() {
     </Card>
   )
 }
-```
+\`\`\`
 
 ### 3. Add Password Reset Flow
 
-```typescript
+\`\`\`typescript
 // components/password-reset-request.tsx
 "use client"
 
@@ -792,11 +792,11 @@ export function PasswordResetRequest() {
     </div>
   )
 }
-```
+\`\`\`
 
 ### 4. Add Reset Password Page
 
-```typescript
+\`\`\`typescript
 // app/reset-password/page.tsx
 "use client"
 
@@ -908,11 +908,11 @@ export default function ResetPasswordPage() {
     </div>
   )
 }
-```
+\`\`\`
 
 ### 5. Create Email Verification Page
 
-```typescript
+\`\`\`typescript
 // app/verify/page.tsx
 "use client"
 
@@ -1019,13 +1019,13 @@ export default function VerifyPage() {
     </div>
   )
 }
-```
+\`\`\`
 
 ### 6. Update the AuthModal Component
 
 Update the existing `AuthModal` component to include the password reset option:
 
-```typescript
+\`\`\`typescript
 // In components/auth-modal.tsx
 
 // Add the import
@@ -1099,13 +1099,13 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
     </div>
   )
 }
-```
+\`\`\`
 
 ### 7. Update Supabase Client Utility
 
 Add the necessary functions to `supabase-client.ts`:
 
-```typescript
+\`\`\`typescript
 // Add these functions to utils/supabase-client.ts
 
 // Get user profile data
@@ -1164,7 +1164,7 @@ export async function updateUserMetadata(metadata: Record<string, any>) {
     throw error
   }
 }
-```
+\`\`\`
 
 ## Implementation Timeline
 
@@ -1203,4 +1203,4 @@ export async function updateUserMetadata(metadata: Record<string, any>) {
 2. Social login providers (Facebook, Apple, Twitter)
 3. User activity logging and analytics
 4. Advanced user role management
-5. Account recovery options 
+5. Account recovery options

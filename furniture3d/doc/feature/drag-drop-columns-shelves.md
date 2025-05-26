@@ -25,7 +25,7 @@ We'll leverage these existing components and add drag-and-drop functionality wit
 
 #### 1.1 Create References for Shelf and Column Components
 
-```tsx
+\`\`\`tsx
 // In furniture-model.tsx
 const shelfRefs = useRef<(THREE.Group | null)[]>([]);
 const columnRefs = useRef<(THREE.Group | null)[]>([]);
@@ -42,13 +42,13 @@ useEffect(() => {
     columnRefs.current.push(null);
   }
 }, [shelfCount, columnCount]);
-```
+\`\`\`
 
 #### 1.2 Implement Draggable Components in Three.js
 
 We'll use React Three Fiber's `useDrag` hook to add drag functionality:
 
-```tsx
+\`\`\`tsx
 import { useDrag } from '@react-three/drei';
 
 // For shelves - apply vertical-only dragging
@@ -86,13 +86,13 @@ import { useDrag } from '@react-three/drei';
     />
   </group>
 ))}
-```
+\`\`\`
 
 ### 2. Draggable Component Implementation
 
 #### 2.1 DraggableShelf Component
 
-```tsx
+\`\`\`tsx
 function DraggableShelf({ 
   position, 
   dimensions, 
@@ -146,11 +146,11 @@ function DraggableShelf({
     </group>
   );
 }
-```
+\`\`\`
 
 #### 2.2 DraggableColumn Component
 
-```tsx
+\`\`\`tsx
 function DraggableColumn({
   position,
   dimensions,
@@ -204,13 +204,13 @@ function DraggableColumn({
     </group>
   );
 }
-```
+\`\`\`
 
 ### 3. State Management & Handlers
 
 #### 3.1 Update FurnitureBuilder Component
 
-```tsx
+\`\`\`tsx
 // In furniture-builder.tsx
 // Add state for shelf and column positions
 const [shelfPositions, setShelfPositions] = useState<number[]>([]);
@@ -269,11 +269,11 @@ const handleColumnDrag = (index: number, newPosition: number) => {
   onShelfDrag={handleShelfDrag}
   onColumnDrag={handleColumnDrag}
 />
-```
+\`\`\`
 
 #### 3.2 Update FurnitureModel Props and Implementation
 
-```tsx
+\`\`\`tsx
 // In types/furniture-types.ts
 export interface FurnitureModelProps {
   // existing props
@@ -293,13 +293,13 @@ const renderBookshelf = () => {
   // Rest of the existing code
   // ...
 }
-```
+\`\`\`
 
 ### 4. Component Removal Functionality
 
 #### 4.1 Add Removal UI Elements
 
-```tsx
+\`\`\`tsx
 // In furniture-model.tsx - add remove buttons to draggable components
 
 // For shelves
@@ -326,11 +326,11 @@ const handleRemoveColumn = (index: number) => {
   setColumnPositions(prev => prev.filter((_, i) => i !== index));
   setColumnCount(prev => prev - 1);
 };
-```
+\`\`\`
 
 #### 4.2 Add Removal via Panel Controls
 
-```tsx
+\`\`\`tsx
 // In structure-tab.tsx - add remove buttons for each shelf/column
 <div className="flex justify-between items-center mb-2">
   <Label htmlFor="shelf-count">Shelves</Label>
@@ -356,11 +356,11 @@ const handleRemoveColumn = (index: number) => {
     </Button>
   </div>
 </div>
-```
+\`\`\`
 
 ### 5. Snap-to-Grid Functionality
 
-```tsx
+\`\`\`tsx
 // In furniture-model.tsx
 // Add snapping to logical grid positions
 
@@ -408,21 +408,21 @@ const bind = useDrag(
   },
   { filterTaps: true }
 );
-```
+\`\`\`
 
 ### 6. Visual Indicators and Feedback
 
 #### 6.1 Hover States
 
-```tsx
+\`\`\`tsx
 // Already implemented in the DraggableShelf and DraggableColumn components
 // - Color change on hover
 // - Visual drag handles
-```
+\`\`\`
 
 #### 6.2 Add Placement Guides
 
-```tsx
+\`\`\`tsx
 // In furniture-model.tsx - add visual guides during dragging
 
 // For shelves - show horizontal guide line
@@ -444,11 +444,11 @@ const bind = useDrag(
     lineWidth={1}
   />
 )}
-```
+\`\`\`
 
 #### 6.3 Add Collision Prevention
 
-```tsx
+\`\`\`tsx
 // In furniture-builder.tsx
 
 // Function to check if new position would cause overlapping
@@ -476,13 +476,13 @@ const handleShelfDrag = (index: number, newPosition: number) => {
 };
 
 // Similar implementation for columns
-```
+\`\`\`
 
 ## UI Implementation
 
 ### 1. Enhanced UI Controls
 
-```tsx
+\`\`\`tsx
 // In structure-tab.tsx
 
 // Add tooltip information about drag functionality
@@ -505,11 +505,11 @@ const handleShelfDrag = (index: number, newPosition: number) => {
     );
   })}
 </div>
-```
+\`\`\`
 
 ### 2. Context Menu for Component Options
 
-```tsx
+\`\`\`tsx
 // In furniture-model.tsx
 
 // Add context menu for right-click on shelves/columns
@@ -553,7 +553,7 @@ const [selectedComponent, setSelectedComponent] = useState<{type: 'shelf' | 'col
     {/* Additional options as needed */}
   </div>
 )}
-```
+\`\`\`
 
 ## Testing Plan
 
@@ -606,4 +606,4 @@ const [selectedComponent, setSelectedComponent] = useState<{type: 'shelf' | 'col
 
 ## Conclusion
 
-The drag-and-drop functionality for columns and shelves will significantly enhance the user experience by providing intuitive direct manipulation of furniture components. By integrating tightly with our existing codebase, we'll maintain a consistent user experience while adding powerful new capabilities. This implementation focuses on the highest priority features without introducing scope creep. 
+The drag-and-drop functionality for columns and shelves will significantly enhance the user experience by providing intuitive direct manipulation of furniture components. By integrating tightly with our existing codebase, we'll maintain a consistent user experience while adding powerful new capabilities. This implementation focuses on the highest priority features without introducing scope creep.

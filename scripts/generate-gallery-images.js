@@ -139,4 +139,4 @@ const sampleGalleryItems = [
 ];
 
 console.log('This is a placeholder script with instructions for generating gallery images.');
-console.log('For now, please place your gallery images manually in the /public/gallery/ directory.'); 
+console.log('For now, please place your gallery images manually in the /public/gallery/ directory.');

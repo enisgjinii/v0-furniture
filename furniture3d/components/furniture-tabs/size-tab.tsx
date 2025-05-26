@@ -189,4 +189,4 @@ export const SizeTab = ({
       </div>
     </div>
   )
-} 
+}

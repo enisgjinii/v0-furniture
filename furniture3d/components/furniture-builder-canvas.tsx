@@ -519,4 +519,4 @@ export function FurnitureBuilderCanvas({
       </div>
     </div>
   )
-} 
+}

@@ -317,4 +317,4 @@ export const config = {
     '/admin/:path*',
     '/operator/:path*'
   ],
-} 
+}

@@ -72,4 +72,4 @@ function ProfileSkeleton() {
       <Skeleton className="h-24 w-full max-w-md" />
     </div>
   )
-} 
+}

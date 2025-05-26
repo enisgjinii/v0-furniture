@@ -125,4 +125,4 @@ EXECUTE FUNCTION public.log_edge_option_changes();
 CREATE TRIGGER log_edge_option_delete
 AFTER DELETE ON public.edge_options
 FOR EACH ROW
-EXECUTE FUNCTION public.log_edge_option_changes(); 
+EXECUTE FUNCTION public.log_edge_option_changes();

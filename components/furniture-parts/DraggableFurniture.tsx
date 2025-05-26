@@ -876,4 +876,4 @@ export default function DraggableFurniture({
       <RotationControls />
     </>
   )
-} 
+}

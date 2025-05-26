@@ -147,4 +147,4 @@ export default function AccountDeletion() {
       </CardFooter>
     </Card>
   )
-} 
+}

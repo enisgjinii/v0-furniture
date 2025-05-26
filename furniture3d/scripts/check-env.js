@@ -80,4 +80,4 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
   console.log('pnpm dev');
 }
 
-console.log('\nNote: For production, make sure to add these variables to your deployment platform as well.'); 
+console.log('\nNote: For production, make sure to add these variables to your deployment platform as well.');

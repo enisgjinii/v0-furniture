@@ -282,4 +282,4 @@ export default function AvatarUpload({ userId, avatarUrl }: AvatarUploadProps) {
       </div>
     </div>
   )
-} 
+}

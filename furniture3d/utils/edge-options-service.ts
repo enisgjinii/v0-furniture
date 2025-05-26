@@ -295,4 +295,4 @@ export async function uploadEdgeOptionImage(
     console.error("Error uploading edge option image:", error)
     return null
   }
-} 
+}

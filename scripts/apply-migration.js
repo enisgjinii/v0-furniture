@@ -64,4 +64,4 @@ if (!fs.existsSync(fullPath)) {
 }
 
 console.log(`Applying migration from: ${fullPath}`);
-applyMigration(fullPath); 
+applyMigration(fullPath);

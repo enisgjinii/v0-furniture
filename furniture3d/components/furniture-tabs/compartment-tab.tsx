@@ -317,4 +317,4 @@ export const CompartmentTab = ({ furnitureType }: CompartmentTabProps) => {
       )}
     </div>
   )
-} 
+}

@@ -410,4 +410,4 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
       </Dialog>
     </>
   )
-} 
+}

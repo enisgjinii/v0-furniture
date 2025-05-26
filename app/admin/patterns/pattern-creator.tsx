@@ -274,4 +274,4 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
       </Dialog>
     </>
   )
-} 
+}

@@ -80,4 +80,4 @@ export function initializeCompartments(
     id: `compartment-${i}`,
     type: initialType
   }))
-} 
+}
