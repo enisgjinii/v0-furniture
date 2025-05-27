@@ -17,20 +17,15 @@ CREATE TABLE IF NOT EXISTS public.edge_options (
 -- Add RLS policies
 ALTER TABLE public.edge_options ENABLE ROW LEVEL SECURITY;
 
--- Anyone can read active edge options
-CREATE POLICY "Anyone can read active edge options" 
-ON public.edge_options 
-FOR SELECT 
-USING (active = true);
+-- Drop existing read policies
+DROP POLICY IF EXISTS "Anyone can read active edge options" ON public.edge_options;
+DROP POLICY IF EXISTS "Admins can read all edge options" ON public.edge_options;
 
--- Admins can read all edge options (including inactive)
-CREATE POLICY "Admins can read all edge options" 
+-- Create comprehensive read policy for edge options
+CREATE POLICY "Read edge options based on role and status" 
 ON public.edge_options 
 FOR SELECT 
-USING (
-    auth.jwt() ? 'app_metadata' AND 
-    auth.jwt()->>'app_metadata'::text ? 'is_admin'
-);
+USING ((active = true) OR user_has_role('admin'::text) OR user_has_role('operator'::text));
 
 -- Only admins can insert edge options
 CREATE POLICY "Only admins can insert edge options" 
