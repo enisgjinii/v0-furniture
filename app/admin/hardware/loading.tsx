@@ -1,60 +1,69 @@
-export default function Loading() {
+import { Skeleton } from "@/components/ui/skeleton"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Loader2 } from "lucide-react"
+
+export default function HardwareLoading() {
   return (
-    <div className="container mx-auto px-4">
-      <div className="flex justify-between items-center mb-6">
-        <div className="h-8 bg-gray-200 rounded w-64 animate-pulse"></div>
-        <div className="h-10 bg-gray-200 rounded w-32 animate-pulse"></div>
+    <div className="container mx-auto p-6 space-y-6">
+      {/* Header */}
+      <div className="flex justify-between items-center">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-48" />
+          <Skeleton className="h-4 w-72" />
+        </div>
+        <Skeleton className="h-10 w-32" />
       </div>
 
-      {/* Stats Overview Skeleton */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        {[...Array(4)].map((_, i) => (
-          <div key={i} className="bg-white shadow rounded-lg p-6">
-            <div className="h-4 bg-gray-200 rounded w-24 mb-4 animate-pulse"></div>
-            <div className="h-8 bg-gray-200 rounded w-16 mb-2 animate-pulse"></div>
-            <div className="h-3 bg-gray-200 rounded w-32 animate-pulse"></div>
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Card key={i}>
+            <CardHeader className="pb-2">
+              <Skeleton className="h-5 w-24" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-8 w-16 mb-2" />
+              <Skeleton className="h-4 w-32" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Hardware Categories */}
+      <div className="space-y-6">
+        {Array.from({ length: 3 }).map((_, categoryIndex) => (
+          <div key={categoryIndex} className="space-y-4">
+            <Skeleton className="h-6 w-32" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Card key={i}>
+                  <CardContent className="p-4 space-y-3">
+                    <div className="aspect-square">
+                      <Skeleton className="w-full h-full rounded" />
+                    </div>
+                    <Skeleton className="h-5 w-3/4" />
+                    <Skeleton className="h-4 w-1/2" />
+                    <div className="flex justify-between items-center">
+                      <Skeleton className="h-4 w-16" />
+                      <Skeleton className="h-6 w-12" />
+                    </div>
+                    <div className="flex gap-2">
+                      <Skeleton className="h-8 flex-1" />
+                      <Skeleton className="h-8 w-8" />
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
           </div>
         ))}
       </div>
 
-      {/* Table Skeleton */}
-      <div className="bg-white shadow rounded-lg">
-        <div className="p-6 border-b border-gray-200">
-          <div className="flex justify-between items-center">
-            <div>
-              <div className="h-6 bg-gray-200 rounded w-48 mb-2 animate-pulse"></div>
-              <div className="h-4 bg-gray-200 rounded w-64 animate-pulse"></div>
-            </div>
-            <div className="h-10 bg-gray-200 rounded w-64 animate-pulse"></div>
-          </div>
-        </div>
-
-        {/* Table Header Skeleton */}
-        <div className="border-b px-6 py-3">
-          <div className="flex space-x-4">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="h-4 bg-gray-200 rounded w-20 animate-pulse"></div>
-            ))}
-          </div>
-        </div>
-
-        {/* Table Rows Skeleton */}
-        <div className="divide-y divide-gray-200">
-          {[...Array(5)].map((_, i) => (
-            <div key={i} className="px-6 py-4">
-              <div className="flex items-center space-x-4">
-                <div className="h-10 w-10 bg-gray-200 rounded animate-pulse"></div>
-                <div className="flex-1 space-y-2">
-                  <div className="h-4 bg-gray-200 rounded w-32 animate-pulse"></div>
-                  <div className="h-3 bg-gray-200 rounded w-24 animate-pulse"></div>
-                </div>
-                <div className="h-4 bg-gray-200 rounded w-16 animate-pulse"></div>
-                <div className="h-4 bg-gray-200 rounded w-20 animate-pulse"></div>
-                <div className="h-6 bg-gray-200 rounded w-12 animate-pulse"></div>
-                <div className="h-8 w-8 bg-gray-200 rounded animate-pulse"></div>
-              </div>
-            </div>
-          ))}
+      {/* Loading indicator */}
+      <div className="flex items-center justify-center py-8">
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-gray-500" />
+          <p className="text-gray-600">Loading hardware components...</p>
         </div>
       </div>
     </div>
