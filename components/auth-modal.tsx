@@ -30,10 +30,12 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const handleGoogleSignIn = async () => {
     try {
       setLoading(true)
-      const supabase = getSupabaseClient();
-      console.log("Starting Google OAuth login...")
-      
-      const { data, error } = await supabase.auth.signInWithOAuth({
+      const supabase = getSupabaseClient()
+
+      // Add timeout for OAuth
+      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("OAuth timeout")), 10000))
+
+      const oauthPromise = supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
           redirectTo: `${window.location.origin}/builder`,
@@ -44,11 +46,9 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
         },
       })
 
-      console.log("Google OAuth response:", data)
-      
-      if (error) throw error
-      
-      // Google OAuth will redirect to the provided redirectTo URL
+      await Promise.race([oauthPromise, timeoutPromise])
+
+      // OAuth will redirect, so we don't need to handle success here
     } catch (error: any) {
       console.error("Google sign in error:", error)
       toast({
@@ -56,6 +56,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
         description: error.message || "There was a problem signing in with Google",
         variant: "destructive",
       })
+    } finally {
       setLoading(false)
     }
   }
@@ -70,9 +71,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 w-full max-w-md">
         <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold">
-            {view === "login" ? "Sign In" : "Reset Password"}
-          </h2>
+          <h2 className="text-xl font-bold">{view === "login" ? "Sign In" : "Reset Password"}</h2>
           <Button variant="ghost" size="icon" onClick={onClose}>
             <X className="h-4 w-4" />
           </Button>
@@ -94,13 +93,9 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
             </div>
 
             <EmailAuth onSuccess={handleSignInSuccess} />
-            
+
             <div className="text-center">
-              <button 
-                type="button" 
-                className="text-sm text-blue-600 hover:underline" 
-                onClick={() => setView("reset")}
-              >
+              <button type="button" className="text-sm text-blue-600 hover:underline" onClick={() => setView("reset")}>
                 Forgot your password?
               </button>
             </div>
@@ -108,13 +103,9 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
         ) : (
           <div className="space-y-6">
             <PasswordResetRequest onSuccess={() => setView("login")} />
-            
+
             <div className="text-center">
-              <button 
-                type="button" 
-                className="text-sm text-blue-600 hover:underline" 
-                onClick={() => setView("login")}
-              >
+              <button type="button" className="text-sm text-blue-600 hover:underline" onClick={() => setView("login")}>
                 Back to login
               </button>
             </div>

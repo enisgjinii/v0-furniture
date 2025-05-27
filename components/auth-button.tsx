@@ -12,32 +12,42 @@ export function AuthButton() {
   const { toast } = useToast()
 
   useEffect(() => {
-    // Check if user is already logged in
+    let mounted = true
+
     const checkUser = async () => {
       try {
-        const supabase = getSupabaseClient();
-        const { data } = await supabase.auth.getSession()
-        console.log("Current session:", data.session)
+        setLoading(true)
+        const supabase = getSupabaseClient()
+
+        // Add timeout
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("Auth check timeout")), 5000),
+        )
+
+        const authPromise = supabase.auth.getSession()
+
+        const { data } = (await Promise.race([authPromise, timeoutPromise])) as any
 
         if (data.session) {
           setUser(data.session.user)
-          toast({
-            title: "Authenticated",
-            description: `Signed in as ${data.session.user.email}`,
-          })
         }
-        setLoading(false)
       } catch (error) {
-        console.error("Error checking auth state:", error)
-        setLoading(false)
+        console.error("Auth check failed:", error)
+        // Don't show error to user, just set loading to false
+      } finally {
+        if (mounted) {
+          setLoading(false)
+        }
       }
     }
 
     checkUser()
 
     // Set up auth state listener
-    const supabase = getSupabaseClient();
+    const supabase = getSupabaseClient()
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return
+
       console.log("Auth state changed:", event, session?.user?.email)
       setUser(session?.user || null)
 
@@ -55,6 +65,7 @@ export function AuthButton() {
     })
 
     return () => {
+      mounted = false
       authListener.subscription.unsubscribe()
     }
   }, [toast])
@@ -63,7 +74,7 @@ export function AuthButton() {
   const handleSignIn = async () => {
     try {
       setLoading(true)
-      const supabase = getSupabaseClient();
+      const supabase = getSupabaseClient()
       // Use the signInWithOAuth method with minimal options
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
@@ -87,7 +98,7 @@ export function AuthButton() {
   const handleSignOut = async () => {
     try {
       setLoading(true)
-      const supabase = getSupabaseClient();
+      const supabase = getSupabaseClient()
       const { error } = await supabase.auth.signOut()
 
       if (error) {
