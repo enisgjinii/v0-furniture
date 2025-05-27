@@ -1,73 +1,89 @@
-import { Skeleton } from "@/components/ui/skeleton"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
-import { Loader2 } from "lucide-react"
-
-export default function EdgesLoading() {
+export default function Loading() {
   return (
-    <div className="container mx-auto p-6 space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div className="space-y-2">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-4 w-72" />
-        </div>
-        <Skeleton className="h-10 w-32" />
+    <div className="container mx-auto px-4">
+      <div className="flex justify-between items-center mb-6">
+        <div className="h-8 w-64 bg-gray-200 rounded animate-pulse"></div>
+        <div className="h-10 w-32 bg-gray-200 rounded animate-pulse"></div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <Card key={i}>
-            <CardHeader className="pb-2">
-              <Skeleton className="h-5 w-24" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-8 w-16 mb-2" />
-              <Skeleton className="h-4 w-32" />
-            </CardContent>
-          </Card>
+      {/* Stats Overview Skeleton */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="bg-white shadow rounded-lg p-6">
+            <div className="h-6 w-32 bg-gray-200 rounded animate-pulse mb-4"></div>
+            <div className="h-10 w-16 bg-gray-200 rounded animate-pulse mb-2"></div>
+            <div className="h-4 w-24 bg-gray-200 rounded animate-pulse"></div>
+          </div>
         ))}
       </div>
 
-      {/* Edge Options Table */}
-      <Card>
-        <CardHeader>
-          <Skeleton className="h-6 w-32" />
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
+      {/* Table Skeleton */}
+      <div className="bg-white shadow rounded-lg">
+        <div className="p-6 border-b border-gray-200">
+          <div className="flex justify-between items-center">
+            <div>
+              <div className="h-6 w-32 bg-gray-200 rounded animate-pulse mb-2"></div>
+              <div className="h-4 w-48 bg-gray-200 rounded animate-pulse"></div>
+            </div>
+            <div className="h-10 w-64 bg-gray-200 rounded animate-pulse"></div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <div className="min-w-full">
             {/* Table Header */}
-            <div className="grid grid-cols-5 gap-4 pb-2 border-b">
-              {["Name", "Type", "Thickness", "Color", "Actions"].map((header) => (
-                <Skeleton key={header} className="h-4 w-full" />
-              ))}
+            <div className="border-b border-gray-200 bg-gray-50">
+              <div className="flex">
+                <div className="w-20 p-4">
+                  <div className="h-4 w-12 bg-gray-200 rounded animate-pulse"></div>
+                </div>
+                <div className="w-64 p-4">
+                  <div className="h-4 w-32 bg-gray-200 rounded animate-pulse"></div>
+                </div>
+                <div className="flex-1 p-4">
+                  <div className="h-4 w-24 bg-gray-200 rounded animate-pulse"></div>
+                </div>
+                <div className="flex-1 p-4">
+                  <div className="h-4 w-32 bg-gray-200 rounded animate-pulse"></div>
+                </div>
+                <div className="w-24 p-4">
+                  <div className="h-4 w-16 bg-gray-200 rounded animate-pulse"></div>
+                </div>
+                <div className="w-24 p-4">
+                  <div className="h-4 w-8 bg-gray-200 rounded animate-pulse"></div>
+                </div>
+              </div>
             </div>
 
             {/* Table Rows */}
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="grid grid-cols-5 gap-4 py-3 border-b border-gray-100">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-6 w-16 rounded-full" />
-                <Skeleton className="h-4 w-12" />
-                <div className="flex items-center gap-2">
-                  <Skeleton className="h-6 w-6 rounded-full" />
-                  <Skeleton className="h-4 w-16" />
-                </div>
-                <div className="flex gap-2">
-                  <Skeleton className="h-8 w-8" />
-                  <Skeleton className="h-8 w-8" />
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="border-b border-gray-200">
+                <div className="flex">
+                  <div className="w-20 p-4">
+                    <div className="h-10 w-10 bg-gray-200 rounded animate-pulse"></div>
+                  </div>
+                  <div className="w-64 p-4">
+                    <div className="h-4 w-32 bg-gray-200 rounded animate-pulse"></div>
+                  </div>
+                  <div className="flex-1 p-4">
+                    <div className="h-4 w-16 bg-gray-200 rounded animate-pulse"></div>
+                  </div>
+                  <div className="flex-1 p-4">
+                    <div className="flex gap-1">
+                      <div className="h-6 w-16 bg-gray-200 rounded animate-pulse"></div>
+                      <div className="h-6 w-12 bg-gray-200 rounded animate-pulse"></div>
+                    </div>
+                  </div>
+                  <div className="w-24 p-4">
+                    <div className="h-6 w-16 bg-gray-200 rounded animate-pulse"></div>
+                  </div>
+                  <div className="w-24 p-4">
+                    <div className="h-8 w-8 bg-gray-200 rounded animate-pulse"></div>
+                  </div>
                 </div>
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Loading indicator */}
-      <div className="flex items-center justify-center py-8">
-        <div className="text-center">
-          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-gray-500" />
-          <p className="text-gray-600">Loading edge options...</p>
         </div>
       </div>
     </div>

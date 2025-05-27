@@ -12,7 +12,7 @@ const inter = Inter({ subsets: ["latin"] })
 export const metadata: Metadata = {
   title: "Furniture Builder - Design Your Custom Furniture",
   description: "Create and visualize your custom furniture with our 3D builder tool",
-  generator: "v0.dev",
+    generator: 'v0.dev'
 }
 
 export default function RootLayout({
@@ -26,7 +26,7 @@ export default function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="light">
           <div className="flex flex-col min-h-screen">
             <Navbar />
-            <main className="flex-1 w-full">{children}</main>
+            <main className="flex-1">{children}</main>
             <Footer />
           </div>
         </ThemeProvider>
@@ -34,3 +34,6 @@ export default function RootLayout({
     </html>
   )
 }
+
+
+import './globals.css'
