@@ -1,5 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
 
 export default function OperatorComponentsLoading() {
   return (
@@ -21,42 +21,22 @@ export default function OperatorComponentsLoading() {
         <Skeleton className="h-10 w-32" />
       </div>
 
-      {/* Component categories */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <Card key={i}>
-            <CardHeader>
-              <CardTitle>
-                <div className="flex items-center gap-2">
-                  <Skeleton className="h-6 w-6" />
-                  <Skeleton className="h-6 w-24" />
-                </div>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-4 w-full mb-2" />
-              <Skeleton className="h-8 w-20" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
       {/* Components grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {Array.from({ length: 12 }).map((_, i) => (
           <Card key={i} className="overflow-hidden">
             <CardHeader className="p-0">
-              <Skeleton className="h-40 w-full" />
+              <Skeleton className="h-48 w-full" />
             </CardHeader>
             <CardContent className="p-4">
-              <Skeleton className="h-5 w-3/4 mb-2" />
+              <Skeleton className="h-6 w-3/4 mb-2" />
               <Skeleton className="h-4 w-full mb-1" />
               <Skeleton className="h-4 w-2/3 mb-3" />
 
               <div className="flex justify-between items-center mb-3">
                 <div>
-                  <Skeleton className="h-4 w-12 mb-1" />
-                  <Skeleton className="h-5 w-16" />
+                  <Skeleton className="h-4 w-16 mb-1" />
+                  <Skeleton className="h-6 w-20" />
                 </div>
                 <Skeleton className="h-6 w-16" />
               </div>

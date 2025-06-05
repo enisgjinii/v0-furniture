@@ -1,67 +1,53 @@
-const { createClient } = require('@supabase/supabase-js');
-const fs = require('fs');
-const path = require('path');
+// scripts/apply-migration.js
 
-// Read environment variables from .env.local file
-require('dotenv').config({ path: '.env.local' });
+const { createClient } = require("@supabase/supabase-js")
+const fs = require("fs").promises
+const path = require("path")
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+async function applyMigration() {
+  // Use environment variables directly (available in deployment)
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
-if (!supabaseUrl || !supabaseServiceKey) {
-  console.error('Missing Supabase credentials. Please check your .env.local file.');
-  process.exit(1);
-}
+  if (!supabaseUrl || !supabaseServiceKey) {
+    console.error("Missing Supabase credentials.")
+    console.log("NEXT_PUBLIC_SUPABASE_URL:", supabaseUrl ? "Present" : "Missing")
+    console.log("SUPABASE_SERVICE_ROLE_KEY:", supabaseServiceKey ? "Present" : "Missing")
+    process.exit(1)
+  }
 
-const supabase = createClient(supabaseUrl, supabaseServiceKey);
+  const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
-async function applyMigration(filePath) {
+  const migrationsDir = path.join(__dirname, "../supabase/migrations")
+  const files = await fs.readdir(migrationsDir)
+  const sqlFiles = files.filter((file) => file.endsWith(".sql"))
+
+  if (sqlFiles.length === 0) {
+    console.log("No migration files found.")
+    return
+  }
+
   try {
-    const sqlContent = fs.readFileSync(filePath, 'utf8');
-    
-    // Split the SQL content into individual statements by semicolons
-    // This is a simple approach and might not work for all SQL scripts
-    const statements = sqlContent
-      .split(';')
-      .map(stmt => stmt.trim())
-      .filter(stmt => stmt.length > 0);
-    
-    console.log(`Applying migration with ${statements.length} statements...`);
-    
-    for (let i = 0; i < statements.length; i++) {
-      const sql = statements[i] + ';';
-      console.log(`Executing statement ${i + 1}/${statements.length}...`);
-      
-      const { error } = await supabase.rpc('exec_sql', { sql_query: sql });
-      
+    for (const file of sqlFiles) {
+      const filePath = path.join(migrationsDir, file)
+      const sql = await fs.readFile(filePath, "utf8")
+
+      console.log(`Applying migration: ${file}`)
+      const { error } = await supabase.rpc("run_sql", { sql })
+
       if (error) {
-        console.error(`Error executing statement ${i + 1}:`, error);
+        console.error(`Error applying migration ${file}:`, error)
+        process.exit(1)
       } else {
-        console.log(`Statement ${i + 1} executed successfully.`);
+        console.log(`Migration ${file} applied successfully.`)
       }
     }
-    
-    console.log('Migration completed!');
+
+    console.log("All migrations applied successfully.")
   } catch (error) {
-    console.error('Failed to apply migration:', error);
+    console.error("Error reading or applying migrations:", error)
+    process.exit(1)
   }
 }
 
-// Get the SQL file path from command line arguments
-const sqlFile = process.argv[2];
-
-if (!sqlFile) {
-  console.error('Please provide the path to the SQL migration file.');
-  console.error('Usage: node apply-migration.js path/to/migration.sql');
-  process.exit(1);
-}
-
-const fullPath = path.resolve(sqlFile);
-
-if (!fs.existsSync(fullPath)) {
-  console.error(`Migration file not found: ${fullPath}`);
-  process.exit(1);
-}
-
-console.log(`Applying migration from: ${fullPath}`);
-applyMigration(fullPath);
+applyMigration()
