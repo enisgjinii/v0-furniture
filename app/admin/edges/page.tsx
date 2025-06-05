@@ -4,7 +4,7 @@ import { Suspense, useState } from "react"
 import Loading from "./loading"
 import { Button } from "@/components/ui/button"
 import { PlusCircle } from "lucide-react"
-import EdgeCreator from "./EdgeCreator"
+import EdgeCreator from "./edge-creator"
 import { useSearchParams } from "next/navigation"
 
 const EdgesContent = () => {
