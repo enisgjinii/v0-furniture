@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect } from "react"
 import { Menu, ShoppingCart, X, User, ChevronDown, Settings, LogOut, FileText, ShieldCheck, Wrench } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -28,6 +28,7 @@ export function Navbar() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
   const [isOperator, setIsOperator] = useState(false)
+  const [roleCheckLoading, setRoleCheckLoading] = useState(false)
   const router = useRouter()
 
   // Check for user authentication status on component mount
@@ -37,39 +38,39 @@ export function Navbar() {
         const supabase = getSupabaseClient()
         const { data, error } = await supabase.auth.getSession()
         if (error) throw error
-        
+
         setUser(data.session?.user || null)
-        
-        // Check if user is an admin (legacy method)
-        if (data.session?.user?.app_metadata?.is_admin === true) {
-          setIsAdmin(true)
-        } else {
-          // Check roles using the role-utils
-          if (data.session?.user) {
-            const adminRoleCheck = await hasRole('admin')
-            const operatorRoleCheck = await hasRole('operator')
-            
-            setIsAdmin(adminRoleCheck)
-            setIsOperator(operatorRoleCheck)
-          } else {
-            setIsAdmin(false)
-            setIsOperator(false)
-          }
-        }
-        
-        // If user is logged in, fetch profile info
+
+        // If user is logged in, check roles and fetch profile info
         if (data.session?.user) {
+          setRoleCheckLoading(true)
+
+          // Check roles using the role-utils
+          console.log("[Navbar] Checking user roles...")
+          const [adminRoleCheck, operatorRoleCheck] = await Promise.all([hasRole("admin"), hasRole("operator")])
+
+          console.log("[Navbar] Role check results - Admin:", adminRoleCheck, "Operator:", operatorRoleCheck)
+
+          setIsAdmin(adminRoleCheck)
+          setIsOperator(operatorRoleCheck)
+          setRoleCheckLoading(false)
+
+          // Fetch profile info
           const { data: profileData } = await supabase
-            .from('profiles')
-            .select('avatar_url')
-            .eq('id', data.session.user.id)
+            .from("profiles")
+            .select("avatar_url")
+            .eq("id", data.session.user.id)
             .single()
-            
+
           if (profileData?.avatar_url) {
             setAvatarUrl(profileData.avatar_url)
           }
+        } else {
+          setIsAdmin(false)
+          setIsOperator(false)
+          setRoleCheckLoading(false)
         }
-        
+
         setLoading(false)
       } catch (error) {
         console.error("Error checking auth state:", error)
@@ -77,6 +78,7 @@ export function Navbar() {
         setUser(null)
         setIsAdmin(false)
         setIsOperator(false)
+        setRoleCheckLoading(false)
       }
     }
 
@@ -85,37 +87,42 @@ export function Navbar() {
     // Set up auth state listener with proper cleanup
     const supabase = getSupabaseClient()
     const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
+      console.log("[Navbar] Auth state changed:", event)
       setUser(session?.user || null)
-      
-      // Check admin status on auth state change (legacy method)
-      const isLegacyAdmin = session?.user?.app_metadata?.is_admin === true
-      setIsAdmin(isLegacyAdmin)
-      
-      // Also check roles using the new role-utils
+
+      // Check roles on auth state change
       if (session?.user) {
-        const adminRoleCheck = await hasRole('admin')
-        const operatorRoleCheck = await hasRole('operator')
-        
-        setIsAdmin(isLegacyAdmin || adminRoleCheck)
+        setRoleCheckLoading(true)
+        console.log("[Navbar] Auth state change - checking roles...")
+
+        const [adminRoleCheck, operatorRoleCheck] = await Promise.all([hasRole("admin"), hasRole("operator")])
+
+        console.log(
+          "[Navbar] Auth state change - Role results - Admin:",
+          adminRoleCheck,
+          "Operator:",
+          operatorRoleCheck,
+        )
+
+        setIsAdmin(adminRoleCheck)
         setIsOperator(operatorRoleCheck)
-      } else {
-        setIsAdmin(false)
-        setIsOperator(false)
-      }
-      
-      // If user logs in or updates profile, fetch avatar
-      if (session?.user) {
+        setRoleCheckLoading(false)
+
+        // Fetch avatar
         const { data: profileData } = await supabase
-          .from('profiles')
-          .select('avatar_url')
-          .eq('id', session.user.id)
+          .from("profiles")
+          .select("avatar_url")
+          .eq("id", session.user.id)
           .single()
-          
+
         if (profileData?.avatar_url) {
           setAvatarUrl(profileData.avatar_url)
         }
       } else {
+        setIsAdmin(false)
+        setIsOperator(false)
         setAvatarUrl(null)
+        setRoleCheckLoading(false)
       }
     })
 
@@ -131,7 +138,7 @@ export function Navbar() {
     try {
       const supabase = getSupabaseClient()
       await supabase.auth.signOut()
-      router.push('/')
+      router.push("/")
     } catch (error) {
       console.error("Error signing out:", error)
     }
@@ -140,13 +147,13 @@ export function Navbar() {
   // Get user display name
   const getUserDisplayName = () => {
     if (!user) return "User"
-    
+
     // If we have full_name in user metadata, use only the first name
     if (user.user_metadata?.full_name) {
       // Split the full name and return only the first part
-      return user.user_metadata.full_name.split(' ')[0]
+      return user.user_metadata.full_name.split(" ")[0]
     }
-    
+
     // Fallback to email or "User"
     return user.email?.split("@")[0] || "User"
   }
@@ -154,12 +161,13 @@ export function Navbar() {
   // Get initials for avatar fallback
   const getInitials = () => {
     const name = getUserDisplayName()
-    return name === "User" 
-      ? "U" 
-      : name.split(' ')
+    return name === "User"
+      ? "U"
+      : name
+          .split(" ")
           .map((part: string) => part[0])
           .slice(0, 2)
-          .join('')
+          .join("")
           .toUpperCase()
   }
 
@@ -229,37 +237,47 @@ export function Navbar() {
                   My Projects
                 </Button>
               </Link>
-              
-              {/* Operator Quick Access Button for Desktop */}
-              {isOperator && (
-                <Link href="/operator">
-                  <Button 
-                    variant="default" 
-                    size="sm" 
-                    className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
-                  >
-                    <Wrench className="h-4 w-4" />
-                    <span>Operator</span>
-                  </Button>
-                </Link>
-              )}
-              
-              {/* Admin Quick Access Button for Desktop */}
-              {isAdmin && (
-                <Button 
-                  variant="default" 
-                  size="sm" 
-                  className="flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
-                  onClick={() => {
-                    console.log("Admin button clicked - attempting navigation to /admin")
-                    router.push('/admin')
-                  }}
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  <span>Admin</span>
+
+              {/* Show role loading state */}
+              {roleCheckLoading ? (
+                <Button variant="outline" size="sm" disabled>
+                  <span className="h-3 w-3 mr-2 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
+                  Checking roles...
                 </Button>
+              ) : (
+                <>
+                  {/* Operator Quick Access Button for Desktop */}
+                  {isOperator && (
+                    <Link href="/operator">
+                      <Button
+                        variant="default"
+                        size="sm"
+                        className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
+                      >
+                        <Wrench className="h-4 w-4" />
+                        <span>Operator</span>
+                      </Button>
+                    </Link>
+                  )}
+
+                  {/* Admin Quick Access Button for Desktop */}
+                  {isAdmin && (
+                    <Button
+                      variant="default"
+                      size="sm"
+                      className="flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
+                      onClick={() => {
+                        console.log("Admin button clicked - attempting navigation to /admin")
+                        router.push("/admin")
+                      }}
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      <span>Admin</span>
+                    </Button>
+                  )}
+                </>
               )}
-              
+
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="sm" className="flex items-center gap-2 font-normal">
@@ -276,6 +294,13 @@ export function Navbar() {
                     <div className="flex flex-col space-y-1">
                       <p className="text-sm font-medium leading-none">{getUserDisplayName()}</p>
                       <p className="text-xs leading-none text-muted-foreground">{user.email}</p>
+                      {/* Show roles in dropdown */}
+                      <div className="flex gap-1 mt-1">
+                        {isAdmin && <span className="text-xs bg-amber-100 text-amber-800 px-1 rounded">Admin</span>}
+                        {isOperator && (
+                          <span className="text-xs bg-indigo-100 text-indigo-800 px-1 rounded">Operator</span>
+                        )}
+                      </div>
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
@@ -291,7 +316,7 @@ export function Navbar() {
                       <span>My Projects</span>
                     </DropdownMenuItem>
                   </Link>
-                  
+
                   {/* Operator Option in Dropdown */}
                   {isOperator && (
                     <Link href="/operator">
@@ -301,14 +326,14 @@ export function Navbar() {
                       </DropdownMenuItem>
                     </Link>
                   )}
-                  
+
                   {/* Admin Option in Dropdown */}
                   {isAdmin && (
-                    <DropdownMenuItem 
+                    <DropdownMenuItem
                       className="text-amber-600 font-medium"
                       onClick={() => {
                         console.log("Admin dropdown item clicked - attempting navigation to /admin")
-                        router.push('/admin')
+                        router.push("/admin")
                       }}
                     >
                       <ShieldCheck className="mr-2 h-4 w-4" />
@@ -360,7 +385,7 @@ export function Navbar() {
               <span className="sr-only">Close menu</span>
             </Button>
           </div>
-          
+
           {/* User info at top of mobile menu if logged in */}
           {user && (
             <div className="p-4 border-b flex items-center gap-3">
@@ -371,28 +396,32 @@ export function Navbar() {
               <div>
                 <p className="font-medium">{getUserDisplayName()}</p>
                 <p className="text-xs text-muted-foreground">{user.email}</p>
+                <div className="flex gap-1 mt-1">
+                  {isAdmin && <span className="text-xs bg-amber-100 text-amber-800 px-1 rounded">Admin</span>}
+                  {isOperator && <span className="text-xs bg-indigo-100 text-indigo-800 px-1 rounded">Operator</span>}
+                </div>
               </div>
             </div>
           )}
-          
+
           <nav className="grid gap-1 p-4 text-lg">
-            <Link 
-              href="/gallery" 
-              className="flex items-center p-3 rounded-md hover:bg-muted transition-colors" 
+            <Link
+              href="/gallery"
+              className="flex items-center p-3 rounded-md hover:bg-muted transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Shop for furniture
             </Link>
-            <Link 
-              href="/builder" 
-              className="flex items-center p-3 rounded-md hover:bg-muted transition-colors" 
+            <Link
+              href="/builder"
+              className="flex items-center p-3 rounded-md hover:bg-muted transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Design your own
             </Link>
-            <Link 
-              href="/help" 
-              className="flex items-center p-3 rounded-md hover:bg-muted transition-colors" 
+            <Link
+              href="/help"
+              className="flex items-center p-3 rounded-md hover:bg-muted transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Services & Help
@@ -418,7 +447,7 @@ export function Navbar() {
                   <FileText className="mr-3 h-5 w-5" />
                   My Projects
                 </Link>
-                
+
                 {/* Operator Option in Mobile Menu */}
                 {isOperator && (
                   <Link
@@ -430,7 +459,7 @@ export function Navbar() {
                     <span className="font-medium">Operator Dashboard</span>
                   </Link>
                 )}
-                
+
                 {/* Admin Option in Mobile Menu */}
                 {isAdmin && (
                   <Button
@@ -439,7 +468,7 @@ export function Navbar() {
                     onClick={() => {
                       console.log("Mobile admin button clicked - attempting navigation to /admin")
                       setIsMenuOpen(false)
-                      router.push('/admin')
+                      router.push("/admin")
                     }}
                   >
                     <ShieldCheck className="mr-3 h-5 w-5" />
