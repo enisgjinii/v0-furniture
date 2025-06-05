@@ -1,27 +1,20 @@
-'use client'
+"use client"
 
-import { useState } from 'react'
-import { 
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Plus, Upload } from 'lucide-react'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
-import { Separator } from '@/components/ui/separator'
-import { toast } from '@/components/ui/use-toast'
-import { addPattern } from '@/utils/pattern-service'
-import { hasRole } from '@/utils/role-utils'
+import { useState } from "react"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Plus, Upload } from "lucide-react"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
+import { Separator } from "@/components/ui/separator"
+import { toast } from "@/components/ui/use-toast"
+import { addPattern } from "@/utils/pattern-service"
+import { hasRole } from "@/utils/role-utils"
 
 interface PatternCreatorProps {
-  onPatternCreated: () => void;
+  onPatternCreated: () => void
 }
 
 export default function PatternCreator({ onPatternCreated }: PatternCreatorProps) {
@@ -48,88 +41,76 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
   }
 
   const handleAddPattern = async () => {
+    console.log("PatternCreator: Create button clicked, formState:", formState)
+
+    // Prevent double submission
+    if (isSubmitting) {
+      console.log("PatternCreator: Already submitting, ignoring click")
+      return
+    }
+
+    setIsSubmitting(true)
+
     try {
-      console.log("PatternCreator: Creating pattern with form state:", JSON.stringify(formState, null, 2))
-      setIsSubmitting(true)
-      
       // Validate form data
       if (!formState.name.trim()) {
         throw new Error("Pattern name is required")
       }
-      
+
       if (!formState.color_hex) {
         throw new Error("Color is required")
       }
-      
+
       // Check if user is admin before attempting to create pattern
-      const isAdmin = await hasRole('admin')
+      console.log("PatternCreator: Checking admin role...")
+      const isAdmin = await hasRole("admin")
       console.log("PatternCreator: Current user is admin:", isAdmin)
-      
+
       if (!isAdmin) {
-        throw new Error("User does not have admin privileges. Creation cannot proceed.")
+        throw new Error("You need admin privileges to create patterns")
       }
-      
-      console.log("PatternCreator: About to call addPattern with:", JSON.stringify(formState, null, 2))
-      
-      try {
-        const result = await addPattern({
-          ...formState,
-          color: formState.color_hex, // Map color_hex to color for API compatibility
-        })
-        console.log("PatternCreator: Pattern creation result:", result)
-        
-        if (!result) {
-          throw new Error("Pattern creation returned null - check server logs")
-        }
-        
-        toast({
-          title: "Pattern created",
-          description: "The new pattern was created successfully.",
-          variant: "default"
-        })
-        
-        resetForm()
-        setIsOpen(false)
-        onPatternCreated() // Notify parent to reload patterns
-      } catch (innerError: any) {
-        console.error('PatternCreator: Inner error creating pattern:', innerError)
-        
-        // Try to extract more detailed error information
-        const errorDetail = typeof innerError === 'object' ? 
-          JSON.stringify(innerError, Object.getOwnPropertyNames(innerError)) : String(innerError)
-        console.error('PatternCreator: Detailed error:', errorDetail)
-        
-        // Try to extract Supabase error details if available
-        const supabaseError = innerError.error || 
-                             (innerError.message && innerError.message.includes('supabase') ? innerError.message : null)
-        
-        if (supabaseError) {
-          console.error('PatternCreator: Supabase error:', supabaseError)
-          throw new Error(`Database error: ${supabaseError}`)
-        }
-        
-        throw innerError
+
+      console.log("PatternCreator: About to call addPattern with:", formState)
+
+      const result = await addPattern({
+        ...formState,
+        color: formState.color_hex,
+      })
+      console.log("PatternCreator: Pattern creation result:", result)
+
+      if (!result) {
+        throw new Error("Pattern creation failed - no result returned")
       }
-    } catch (error: any) {
-      console.error('PatternCreator: Error creating pattern:', error)
+
       toast({
-        title: "Creation failed",
-        description: `Failed to create pattern: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        variant: "destructive"
+        title: "Success!",
+        description: "Pattern created successfully.",
+        variant: "default",
+      })
+
+      resetForm()
+      setIsOpen(false)
+      onPatternCreated()
+    } catch (error: any) {
+      console.error("PatternCreator: Error creating pattern:", error)
+      toast({
+        title: "Creation Failed",
+        description: error.message || "Failed to create pattern. Please try again.",
+        variant: "destructive",
       })
     } finally {
       setIsSubmitting(false)
     }
   }
-  
+
   // Form validation
   const isFormValid = () => {
-    return formState.name.trim() !== ''
+    return formState.name.trim() !== ""
   }
 
   return (
     <>
-      <Button 
+      <Button
         className="bg-green-600 hover:bg-green-700"
         onClick={() => {
           console.log("PatternCreator: Add Pattern button clicked")
@@ -141,33 +122,36 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
         Add Pattern
       </Button>
 
-      <Dialog open={isOpen} onOpenChange={(open) => {
-        if (!isSubmitting) {
-          setIsOpen(open)
-        }
-      }}>
+      <Dialog
+        open={isOpen}
+        onOpenChange={(open) => {
+          if (!isSubmitting) {
+            setIsOpen(open)
+            if (!open) resetForm()
+          }
+        }}
+      >
         <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add New Pattern</DialogTitle>
-            <DialogDescription>
-              Create a new pattern for furniture finishes.
-            </DialogDescription>
+            <DialogDescription>Create a new pattern for furniture finishes.</DialogDescription>
           </DialogHeader>
-          
+
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="pattern-name">Pattern Name <span className="text-red-500">*</span></Label>
+                <Label htmlFor="pattern-name">
+                  Pattern Name <span className="text-red-500">*</span>
+                </Label>
                 <Input
                   id="pattern-name"
                   value={formState.name}
                   onChange={(e) => setFormState({ ...formState, name: e.target.value })}
                   placeholder="e.g., Oak Wood"
                   required
+                  disabled={isSubmitting}
                 />
-                {formState.name.trim() === '' && (
-                  <p className="text-sm text-red-500">Name is required</p>
-                )}
+                {formState.name.trim() === "" && <p className="text-sm text-red-500">Name is required</p>}
               </div>
 
               <div className="space-y-2">
@@ -175,6 +159,7 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
                 <Select
                   value={formState.category}
                   onValueChange={(value) => setFormState({ ...formState, category: value })}
+                  disabled={isSubmitting}
                 >
                   <SelectTrigger id="pattern-category">
                     <SelectValue placeholder="Select category" />
@@ -192,7 +177,9 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="color-hex">Color (HEX) <span className="text-red-500">*</span></Label>
+                <Label htmlFor="color-hex">
+                  Color (HEX) <span className="text-red-500">*</span>
+                </Label>
                 <div className="flex gap-2">
                   <Input
                     id="color-hex"
@@ -200,12 +187,14 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
                     onChange={(e) => setFormState({ ...formState, color_hex: e.target.value })}
                     placeholder="#FFFFFF"
                     required
+                    disabled={isSubmitting}
                   />
                   <input
                     type="color"
                     value={formState.color_hex}
                     onChange={(e) => setFormState({ ...formState, color_hex: e.target.value })}
                     className="w-10 h-10 p-1 rounded border"
+                    disabled={isSubmitting}
                   />
                 </div>
               </div>
@@ -219,9 +208,8 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
                   max="3.0"
                   step="0.1"
                   value={formState.price_factor}
-                  onChange={(e) =>
-                    setFormState({ ...formState, price_factor: Number.parseFloat(e.target.value) })
-                  }
+                  onChange={(e) => setFormState({ ...formState, price_factor: Number.parseFloat(e.target.value) })}
+                  disabled={isSubmitting}
                 />
               </div>
             </div>
@@ -231,6 +219,7 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
                 id="is-premium"
                 checked={formState.is_premium}
                 onCheckedChange={(checked) => setFormState({ ...formState, is_premium: checked })}
+                disabled={isSubmitting}
               />
               <Label htmlFor="is-premium">Premium Pattern</Label>
             </div>
@@ -262,10 +251,7 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
               >
                 Cancel
               </Button>
-              <Button 
-                onClick={handleAddPattern}
-                disabled={!isFormValid() || isSubmitting}
-              >
+              <Button onClick={handleAddPattern} disabled={!isFormValid() || isSubmitting}>
                 {isSubmitting ? "Creating..." : "Create Pattern"}
               </Button>
             </div>
