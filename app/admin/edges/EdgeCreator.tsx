@@ -15,38 +15,22 @@ const EdgeCreator = () => {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
-  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-
-    if (isSubmitting) {
-      console.log("EdgeCreator: Already submitting, ignoring")
-      return
-    }
-
-    setIsSubmitting(true)
+    setLoading(true)
     setError("")
     setSuccess("")
 
     try {
-      // Validation
-      if (!name.trim()) throw new Error("Edge name is required")
-      if (!price || isNaN(Number(price)) || Number(price) <= 0)
-        throw new Error("Valid price greater than 0 is required")
-
-      // Check admin role
-      // const isAdmin = await hasRole('admin')
-      const isAdmin = true // Temporarily set to true for testing
-      if (!isAdmin) {
-        throw new Error("You need admin privileges to create edge options")
-      }
-
-      console.log("EdgeCreator: Creating edge:", { name, price: Number(price), active })
-
-      // Simulate API call for now - replace with actual edge creation service
+      // Simulate API call
       await new Promise((resolve) => setTimeout(resolve, 1000))
 
+      // Validation
+      if (!name) throw new Error("Name is required")
+      if (!price || isNaN(Number(price))) throw new Error("Valid price is required")
+
+      console.log("Creating edge:", { name, price: Number(price), active })
       setSuccess("Edge option created successfully!")
 
       // Reset form
@@ -54,10 +38,9 @@ const EdgeCreator = () => {
       setPrice("")
       setActive(true)
     } catch (err: any) {
-      console.error("EdgeCreator: Error:", err)
       setError(err.message || "Failed to create edge option")
     } finally {
-      setIsSubmitting(false)
+      setLoading(false)
     }
   }
 
@@ -75,7 +58,7 @@ const EdgeCreator = () => {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Rounded Edge"
-            disabled={isSubmitting}
+            disabled={loading}
           />
         </div>
 
@@ -89,19 +72,19 @@ const EdgeCreator = () => {
             value={price}
             onChange={(e) => setPrice(e.target.value)}
             placeholder="0.00"
-            disabled={isSubmitting}
+            disabled={loading}
           />
         </div>
       </div>
 
       <div className="flex items-center space-x-2">
-        <Switch id="active" checked={active} onCheckedChange={setActive} disabled={isSubmitting} />
+        <Switch id="active" checked={active} onCheckedChange={setActive} disabled={loading} />
         <Label htmlFor="active">Active</Label>
       </div>
 
       <div className="flex justify-end">
-        <Button type="submit" disabled={isSubmitting || !name.trim() || !price || Number(price) <= 0}>
-          {isSubmitting ? "Creating..." : "Create Edge Option"}
+        <Button type="submit" disabled={loading}>
+          {loading ? "Creating..." : "Create Edge Option"}
         </Button>
       </div>
     </form>
