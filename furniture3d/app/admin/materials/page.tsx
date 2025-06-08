@@ -43,6 +43,7 @@ import {
 import { toast } from "@/components/ui/use-toast"
 import { AlertCircle, MoreVertical, Search, Plus, Edit, Trash2, Upload, CheckCircle, XCircle } from "lucide-react"
 import MaterialCreator from "./material-creator"
+import SupabaseDiagnostic from "@/components/supabase-diagnostic"
 
 // Add this right after the imports, before the component
 console.log("Materials page loaded")
@@ -421,6 +422,14 @@ export default function MaterialsManagement() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Diagnostic Section - only show if no materials found */}
+      {materials.length === 0 && !loading && (
+        <div className="mb-8">
+          <h2 className="text-lg font-medium text-gray-900 mb-4">Connection Diagnostics</h2>
+          <SupabaseDiagnostic />
+        </div>
+      )}
 
       {/* Materials Table */}
       <div className="bg-white shadow rounded-lg">

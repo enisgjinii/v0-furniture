@@ -1,8 +1,10 @@
-'use client'
+"use client"
 
-import { useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { 
+import type React from "react"
+
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -10,207 +12,126 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Plus, Trash2 } from 'lucide-react'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Switch } from '@/components/ui/switch'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { toast } from '@/components/ui/use-toast'
-import { 
-  createWoodMaterial, 
-  WoodMaterialInput, 
-  Dimension 
-} from '@/utils/wood-materials-service'
-import { hasRole } from '@/utils/role-utils'
+import { Plus } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { toast } from "@/components/ui/use-toast"
+import { createWoodMaterial, type WoodMaterialInput } from "@/utils/wood-materials-service"
+import { hasRole } from "@/utils/role-utils"
 
-// Material Types Options
-const MATERIAL_TYPES = [
-  'plywood',
-  'mdf',
-  'particleboard',
-  'solid_wood',
-  'melamine',
-  'veneer',
-  'laminate'
-]
+// Material Categories (matching your patterns table)
+const MATERIAL_CATEGORIES = ["solid-wood", "plywood", "mdf", "particleboard", "melamine", "veneer", "laminate"]
+
+// Finish Types
+const FINISH_TYPES = ["solid", "textured", "glossy", "matte", "satin"]
 
 interface MaterialCreatorProps {
-  onMaterialCreated: () => void;
+  onMaterialCreated: () => void
 }
 
 export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorProps) {
   const [isOpen, setIsOpen] = useState(false)
+  const [isCreating, setIsCreating] = useState(false)
   const [formState, setFormState] = useState<WoodMaterialInput>({
-    name: '',
-    description: '',
-    material_type: 'plywood',
-    available_dimensions: [{ width: 0, height: 0, thickness: 0 }],
-    base_price: 0,
-    price_per_sqm: 0,
-    images: [],
-    wait_time_days: 5,
-    active: true
+    name: "",
+    description: "",
+    category: "solid-wood",
+    finish_type: "solid",
+    price_factor: 1.0,
   })
 
   // Handle input changes for form
-  const handleInputChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
-  ) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target
-    
+
     // Handle numeric values
-    if (name === 'base_price' || name === 'price_per_sqm' || name === 'wait_time_days') {
-      const numValue = parseFloat(value) || 0
-      setFormState(prev => ({
+    if (name === "price_factor") {
+      const numValue = Number.parseFloat(value) || 0
+      setFormState((prev) => ({
         ...prev,
-        [name]: numValue
+        [name]: numValue,
       }))
     } else {
-      setFormState(prev => ({
+      setFormState((prev) => ({
         ...prev,
-        [name]: value
+        [name]: value,
       }))
     }
-  }
-  
-  // Handle switch toggle for active status
-  const handleActiveToggle = (checked: boolean) => {
-    setFormState(prev => ({
-      ...prev,
-      active: checked
-    }))
-  }
-  
-  // Handle dimension changes in form
-  const handleDimensionChange = (
-    index: number,
-    field: keyof Dimension,
-    value: string
-  ) => {
-    const numValue = parseFloat(value) || 0
-    
-    setFormState(prev => {
-      const newDimensions = [...prev.available_dimensions || []]
-      
-      if (!newDimensions[index]) {
-        newDimensions[index] = { width: 0, height: 0, thickness: 0 }
-      }
-      
-      newDimensions[index] = { 
-        ...newDimensions[index],
-        [field]: numValue
-      }
-      
-      return {
-        ...prev,
-        available_dimensions: newDimensions
-      }
-    })
-  }
-  
-  // Add a new dimension row
-  const addDimension = () => {
-    setFormState(prev => ({
-      ...prev,
-      available_dimensions: [
-        ...(prev.available_dimensions || []),
-        { width: 0, height: 0, thickness: 0 }
-      ]
-    }))
-  }
-  
-  // Remove a dimension row
-  const removeDimension = (index: number) => {
-    setFormState(prev => {
-      const newDimensions = [...(prev.available_dimensions || [])]
-      newDimensions.splice(index, 1)
-      
-      return {
-        ...prev,
-        available_dimensions: newDimensions.length > 0 
-          ? newDimensions 
-          : [{ width: 0, height: 0, thickness: 0 }] // Keep at least one
-      }
-    })
   }
 
   // Reset form to default values
   const resetForm = () => {
     setFormState({
-      name: '',
-      description: '',
-      material_type: 'plywood',
-      available_dimensions: [{ width: 0, height: 0, thickness: 0 }],
-      base_price: 0,
-      price_per_sqm: 0,
-      images: [],
-      wait_time_days: 5,
-      active: true
+      name: "",
+      description: "",
+      category: "solid-wood",
+      finish_type: "solid",
+      price_factor: 1.0,
     })
   }
 
   // Create new material
   const createNewMaterial = async () => {
-    console.log("createNewMaterial called with formState:", formState)
+    console.log("Creating new material with data:", formState)
+
+    if (!formState.name.trim()) {
+      toast({
+        title: "Validation Error",
+        description: "Material name is required.",
+        variant: "destructive",
+      })
+      return
+    }
+
     try {
+      setIsCreating(true)
+
       // Check if user is admin before attempting to create material
-      const isAdmin = await hasRole('admin');
-      console.log("Current user is admin:", isAdmin);
-      
+      const isAdmin = await hasRole("admin")
+      console.log("Current user is admin:", isAdmin)
+
       if (!isAdmin) {
-        throw new Error("User does not have admin privileges. Creation cannot proceed.");
+        throw new Error("User does not have admin privileges. Creation cannot proceed.")
       }
-      
-      console.log("About to call createWoodMaterial with:", formState);
-      try {
-        const result = await createWoodMaterial(formState)
-        console.log("Material creation result:", result)
-        
-        if (!result) {
-          throw new Error("Material creation returned null - check server logs");
-        }
-        
-        toast({
-          title: "Material created",
-          description: "The new material was created successfully.",
-          variant: "default"
-        })
-        
-        resetForm()
-        setIsOpen(false)
-        onMaterialCreated() // Notify parent to reload materials
-      } catch (innerError) {
-        console.error('Inner error creating material:', innerError);
-        // Stringify the error to get more details
-        const errorDetail = typeof innerError === 'object' ? 
-          JSON.stringify(innerError, Object.getOwnPropertyNames(innerError)) : String(innerError);
-        console.error('Detailed error:', errorDetail);
-        throw innerError;
+
+      console.log("About to call createWoodMaterial with:", formState)
+      const result = await createWoodMaterial(formState)
+      console.log("Material creation result:", result)
+
+      if (!result) {
+        throw new Error("Material creation returned null - check server logs")
       }
+
+      toast({
+        title: "Material created",
+        description: `${formState.name} was created successfully.`,
+        variant: "default",
+      })
+
+      resetForm()
+      setIsOpen(false)
+      onMaterialCreated() // Notify parent to reload materials
     } catch (error) {
-      console.error('Error creating material:', error)
+      console.error("Error creating material:", error)
       toast({
         title: "Creation failed",
-        description: `Failed to create the material: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        variant: "destructive"
+        description: `Failed to create the material: ${error instanceof Error ? error.message : "Unknown error"}`,
+        variant: "destructive",
       })
+    } finally {
+      setIsCreating(false)
     }
   }
 
   return (
     <>
-      <Button 
+      <Button
         className="bg-green-600 hover:bg-green-700"
         onClick={() => {
           console.log("Add Material button clicked")
-          resetForm() // Reset form before opening
+          resetForm()
           setIsOpen(true)
         }}
       >
@@ -219,48 +140,67 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
       </Button>
 
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Add New Wood Material</DialogTitle>
-            <DialogDescription>
-              Create a new wood material option for customers.
-            </DialogDescription>
+            <DialogDescription>Create a new wood material option for customers.</DialogDescription>
           </DialogHeader>
-          
+
           <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="name">Material Name *</Label>
+              <Input
+                id="name"
+                name="name"
+                value={formState.name}
+                onChange={handleInputChange}
+                placeholder="e.g., Premium Oak Wood"
+                required
+              />
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="name">Material Name</Label>
-                <Input 
-                  id="name"
-                  name="name"
-                  value={formState.name}
-                  onChange={handleInputChange}
-                  placeholder="e.g., Premium Oak Plywood"
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="material_type">Material Type</Label>
-                <Select 
-                  name="material_type"
-                  value={formState.material_type} 
-                  onValueChange={(value) => setFormState(prev => ({ ...prev, material_type: value }))}
+                <Label htmlFor="category">Category</Label>
+                <Select
+                  name="category"
+                  value={formState.category}
+                  onValueChange={(value) => setFormState((prev) => ({ ...prev, category: value }))}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select material type" />
+                    <SelectValue placeholder="Select category" />
                   </SelectTrigger>
                   <SelectContent>
-                    {MATERIAL_TYPES.map(type => (
-                      <SelectItem key={type} value={type} className="capitalize">
-                        {type.replace('_', ' ')}
+                    {MATERIAL_CATEGORIES.map((category) => (
+                      <SelectItem key={category} value={category} className="capitalize">
+                        {category.replace("-", " ")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="finish_type">Finish Type</Label>
+                <Select
+                  name="finish_type"
+                  value={formState.finish_type}
+                  onValueChange={(value) => setFormState((prev) => ({ ...prev, finish_type: value }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select finish" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FINISH_TYPES.map((finish) => (
+                      <SelectItem key={finish} value={finish} className="capitalize">
+                        {finish}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
             </div>
-            
+
             <div className="space-y-2">
               <Label htmlFor="description">Description</Label>
               <Textarea
@@ -269,123 +209,27 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
                 value={formState.description}
                 onChange={handleInputChange}
                 placeholder="Describe the material..."
-                className="min-h-[100px]"
+                className="min-h-[80px]"
               />
             </div>
-            
-            <div className="grid grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="base_price">Base Price ($)</Label>
-                <Input
-                  id="base_price"
-                  name="base_price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={formState.base_price}
-                  onChange={handleInputChange}
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="price_per_sqm">Price per m² ($)</Label>
-                <Input
-                  id="price_per_sqm"
-                  name="price_per_sqm"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={formState.price_per_sqm}
-                  onChange={handleInputChange}
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="wait_time_days">Wait Time (days)</Label>
-                <Input
-                  id="wait_time_days"
-                  name="wait_time_days"
-                  type="number"
-                  min="0"
-                  value={formState.wait_time_days}
-                  onChange={handleInputChange}
-                />
-              </div>
-            </div>
-            
-            <div className="space-y-4">
-              <div className="flex justify-between items-center">
-                <Label>Available Dimensions</Label>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={addDimension}
-                >
-                  <Plus className="h-3 w-3 mr-2" />
-                  Add Size
-                </Button>
-              </div>
-              
-              {formState.available_dimensions.map((dimension, index) => (
-                <div key={index} className="grid grid-cols-4 gap-2 items-end p-2 border rounded-md bg-gray-50">
-                  <div className="space-y-1">
-                    <Label htmlFor={`width-${index}`} className="text-xs">Width (mm)</Label>
-                    <Input
-                      id={`width-${index}`}
-                      type="number"
-                      min="0"
-                      value={dimension.width}
-                      onChange={(e) => handleDimensionChange(index, 'width', e.target.value)}
-                    />
-                  </div>
-                  
-                  <div className="space-y-1">
-                    <Label htmlFor={`height-${index}`} className="text-xs">Height (mm)</Label>
-                    <Input
-                      id={`height-${index}`}
-                      type="number"
-                      min="0"
-                      value={dimension.height}
-                      onChange={(e) => handleDimensionChange(index, 'height', e.target.value)}
-                    />
-                  </div>
-                  
-                  <div className="space-y-1">
-                    <Label htmlFor={`thickness-${index}`} className="text-xs">Thickness (mm)</Label>
-                    <Input
-                      id={`thickness-${index}`}
-                      type="number"
-                      min="0"
-                      value={dimension.thickness}
-                      onChange={(e) => handleDimensionChange(index, 'thickness', e.target.value)}
-                    />
-                  </div>
-                  
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="text-red-500 hover:text-red-700"
-                    onClick={() => removeDimension(index)}
-                    disabled={formState.available_dimensions.length <= 1}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-            
-            <div className="flex items-center space-x-2">
-              <Switch
-                id="active"
-                checked={formState.active}
-                onCheckedChange={handleActiveToggle}
+
+            <div className="space-y-2">
+              <Label htmlFor="price_factor">Price Factor</Label>
+              <Input
+                id="price_factor"
+                name="price_factor"
+                type="number"
+                min="0.1"
+                max="10"
+                step="0.1"
+                value={formState.price_factor}
+                onChange={handleInputChange}
+                placeholder="1.0"
               />
-              <Label htmlFor="active">Available for customers</Label>
+              <p className="text-xs text-gray-500">Multiplier for base pricing (1.0 = standard)</p>
             </div>
           </div>
-          
+
           <DialogFooter>
             <Button
               type="button"
@@ -394,16 +238,19 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
                 resetForm()
                 setIsOpen(false)
               }}
+              disabled={isCreating}
             >
               Cancel
             </Button>
-            <Button 
-              onClick={() => {
-                console.log("Create Material button in dialog clicked")
-                createNewMaterial()
-              }}
-            >
-              Create Material
+            <Button onClick={createNewMaterial} disabled={isCreating || !formState.name.trim()}>
+              {isCreating ? (
+                <>
+                  <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
+                  Creating...
+                </>
+              ) : (
+                "Create Material"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
