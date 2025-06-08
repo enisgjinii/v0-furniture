@@ -1,5 +1,5 @@
-import { getSupabaseClient } from "@/lib/supabase"
-import { hasRole } from "@/utils/role-utils"
+import { getSupabaseClient } from "./supabase-client"
+import { hasRole } from "./role-checker"
 
 // Export the types directly in this file
 export interface Dimension {
