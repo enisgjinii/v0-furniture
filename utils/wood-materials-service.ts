@@ -14,17 +14,32 @@ export interface EdgeOption {
   price_per_meter: number
 }
 
-// Updated interface to match your actual patterns table structure
+// Interface that matches your patterns table exactly
+export interface Pattern {
+  id: string
+  name: string
+  category: string
+  finish_type: string
+  price_factor: number
+  description?: string
+  thumbnail_url?: string
+  created_at: string
+  updated_at?: string
+  created_by?: string
+}
+
+// Interface for the UI (wood material)
 export interface WoodMaterial {
   id: string
   name: string
   description?: string
-  category: string // This maps to material_type
+  category: string
   thumbnail_url?: string
   finish_type?: string
   price_factor: number
   created_at: string
   updated_at?: string
+  created_by?: string
   // Computed fields for compatibility
   material_type: string
   available_dimensions: Dimension[]
@@ -35,13 +50,12 @@ export interface WoodMaterial {
   wait_time_days: number
   active: boolean
   metadata?: Record<string, any>
-  created_by?: string
 }
 
 export interface WoodMaterialInput {
   name: string
   description?: string
-  category?: string // This will be the material type
+  category?: string
   thumbnail_url?: string
   finish_type?: string
   price_factor?: number
@@ -60,31 +74,33 @@ export interface WoodMaterialInput {
 /**
  * Transform pattern data to wood material format
  */
-function transformPatternToWoodMaterial(pattern: any): WoodMaterial {
+function transformPatternToWoodMaterial(pattern: Pattern): WoodMaterial {
+  const basePriceFactor = pattern.price_factor || 1.0
+
   return {
     id: pattern.id,
-    name: pattern.name || "Unnamed Material",
+    name: pattern.name,
     description: pattern.description || "",
-    category: pattern.category || "unknown",
+    category: pattern.category,
     thumbnail_url: pattern.thumbnail_url,
-    finish_type: pattern.finish_type || "solid",
-    price_factor: pattern.price_factor || 1.0,
+    finish_type: pattern.finish_type,
+    price_factor: pattern.price_factor,
     created_at: pattern.created_at,
     updated_at: pattern.updated_at || pattern.created_at,
+    created_by: pattern.created_by,
     // Computed/default fields for compatibility
-    material_type: pattern.category || "unknown",
+    material_type: pattern.category,
     available_dimensions: [
       { width: 2440, height: 1220, thickness: 18 },
       { width: 2800, height: 2070, thickness: 18 },
     ],
     edge_options: [],
-    base_price: 50 * (pattern.price_factor || 1.0),
-    price_per_sqm: 25 * (pattern.price_factor || 1.0),
+    base_price: 50 * basePriceFactor,
+    price_per_sqm: 25 * basePriceFactor,
     images: pattern.thumbnail_url ? [{ url: pattern.thumbnail_url, alt: pattern.name }] : [],
     wait_time_days: 5,
     active: true,
     metadata: {},
-    created_by: pattern.created_by,
   }
 }
 
@@ -93,22 +109,39 @@ function transformPatternToWoodMaterial(pattern: any): WoodMaterial {
  */
 export async function getAllWoodMaterials(includeInactive = false): Promise<WoodMaterial[]> {
   try {
-    console.log("getAllWoodMaterials: Starting to fetch materials...")
+    console.log("=== getAllWoodMaterials: Starting ===")
+
     const supabase = getSupabaseClient()
     console.log("getAllWoodMaterials: Got Supabase client")
 
-    // First, let's check if we can connect to Supabase at all
+    // Test connection first
+    console.log("getAllWoodMaterials: Testing connection...")
     const { data: testData, error: testError } = await supabase.from("patterns").select("count(*)").limit(1)
 
     if (testError) {
-      console.error("getAllWoodMaterials: Test query failed:", testError)
+      console.error("getAllWoodMaterials: Connection test failed:", testError)
       throw new Error(`Database connection failed: ${testError.message}`)
     }
 
-    console.log("getAllWoodMaterials: Test query successful, count:", testData)
+    console.log("getAllWoodMaterials: Connection test successful")
 
-    // Now try to get the actual data
-    const { data, error } = await supabase.from("patterns").select("*").order("name")
+    // Get all patterns
+    console.log("getAllWoodMaterials: Fetching patterns...")
+    const { data, error } = await supabase
+      .from("patterns")
+      .select(`
+        id,
+        name,
+        category,
+        finish_type,
+        price_factor,
+        description,
+        thumbnail_url,
+        created_at,
+        updated_at,
+        created_by
+      `)
+      .order("name")
 
     if (error) {
       console.error("getAllWoodMaterials: Database error:", error)
@@ -116,21 +149,22 @@ export async function getAllWoodMaterials(includeInactive = false): Promise<Wood
     }
 
     if (!data) {
-      console.log("getAllWoodMaterials: No data returned from database")
+      console.log("getAllWoodMaterials: No data returned")
       return []
     }
 
-    console.log("getAllWoodMaterials: Found patterns:", data.length)
-    console.log("getAllWoodMaterials: Sample pattern:", data[0])
+    console.log("getAllWoodMaterials: Raw data from database:", data)
+    console.log("getAllWoodMaterials: Found", data.length, "patterns")
 
+    // Transform the data
     const transformedData = data.map(transformPatternToWoodMaterial)
-    console.log("getAllWoodMaterials: Transformed data:", transformedData.length)
-    console.log("getAllWoodMaterials: Sample transformed:", transformedData[0])
+    console.log("getAllWoodMaterials: Transformed data:", transformedData)
+    console.log("getAllWoodMaterials: Sample transformed item:", transformedData[0])
 
     return transformedData
   } catch (error) {
-    console.error("getAllWoodMaterials: Error fetching wood materials:", error)
-    // Return empty array instead of throwing to prevent UI crashes
+    console.error("getAllWoodMaterials: Error:", error)
+    // Don't throw, return empty array to prevent UI crashes
     return []
   }
 }
@@ -143,7 +177,22 @@ export async function getWoodMaterialById(id: string): Promise<WoodMaterial | nu
     console.log("getWoodMaterialById: Fetching material with ID:", id)
     const supabase = getSupabaseClient()
 
-    const { data, error } = await supabase.from("patterns").select("*").eq("id", id).single()
+    const { data, error } = await supabase
+      .from("patterns")
+      .select(`
+        id,
+        name,
+        category,
+        finish_type,
+        price_factor,
+        description,
+        thumbnail_url,
+        created_at,
+        updated_at,
+        created_by
+      `)
+      .eq("id", id)
+      .single()
 
     if (error) {
       console.error("getWoodMaterialById: Database error:", error)
@@ -153,7 +202,7 @@ export async function getWoodMaterialById(id: string): Promise<WoodMaterial | nu
     console.log("getWoodMaterialById: Found material:", data)
     return transformPatternToWoodMaterial(data)
   } catch (error) {
-    console.error(`getWoodMaterialById: Error fetching wood material with ID ${id}:`, error)
+    console.error(`getWoodMaterialById: Error fetching material ${id}:`, error)
     return null
   }
 }
@@ -163,11 +212,12 @@ export async function getWoodMaterialById(id: string): Promise<WoodMaterial | nu
  */
 export async function createWoodMaterial(material: WoodMaterialInput): Promise<WoodMaterial | null> {
   try {
-    console.log("createWoodMaterial: Called with:", material)
+    console.log("=== createWoodMaterial: Starting ===")
+    console.log("createWoodMaterial: Input data:", material)
 
     // Verify the user has admin rights
     const isAdmin = await hasRole("admin")
-    console.log("createWoodMaterial: User is admin check result:", isAdmin)
+    console.log("createWoodMaterial: User is admin:", isAdmin)
 
     if (!isAdmin) {
       throw new Error("Only administrators can create wood materials")
@@ -176,29 +226,60 @@ export async function createWoodMaterial(material: WoodMaterialInput): Promise<W
     const supabase = getSupabaseClient()
     console.log("createWoodMaterial: Got Supabase client")
 
-    // Transform to pattern format - only include fields that exist in your table
-    const patternToInsert = {
+    // Get current user
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession()
+
+    if (sessionError) {
+      console.error("createWoodMaterial: Session error:", sessionError)
+      throw new Error(`Session error: ${sessionError.message}`)
+    }
+
+    if (!session) {
+      throw new Error("User not authenticated")
+    }
+
+    // Prepare data for patterns table
+    const patternData = {
       name: material.name,
       category: material.category || material.material_type || "solid-wood",
       finish_type: material.finish_type || "solid",
       price_factor: material.price_factor || (material.base_price ? material.base_price / 50 : 1.0),
-      description: material.description,
-      thumbnail_url: material.thumbnail_url,
+      description: material.description || null,
+      thumbnail_url: material.thumbnail_url || null,
+      created_by: session.user.id,
     }
 
-    console.log("createWoodMaterial: Final pattern data to insert:", patternToInsert)
+    console.log("createWoodMaterial: Data to insert:", patternData)
 
-    const { data, error } = await supabase.from("patterns").insert([patternToInsert]).select().single()
+    const { data, error } = await supabase
+      .from("patterns")
+      .insert([patternData])
+      .select(`
+        id,
+        name,
+        category,
+        finish_type,
+        price_factor,
+        description,
+        thumbnail_url,
+        created_at,
+        updated_at,
+        created_by
+      `)
+      .single()
 
     if (error) {
-      console.error("createWoodMaterial: Database error creating pattern:", error)
-      throw error
+      console.error("createWoodMaterial: Database error:", error)
+      throw new Error(`Database error: ${error.message}`)
     }
 
     console.log("createWoodMaterial: Pattern created successfully:", data)
     return transformPatternToWoodMaterial(data)
   } catch (error) {
-    console.error("createWoodMaterial: Error creating wood material:", error)
+    console.error("createWoodMaterial: Error:", error)
     throw error
   }
 }
@@ -221,22 +302,38 @@ export async function updateWoodMaterial(
 
     const supabase = getSupabaseClient()
 
-    // Transform updates to pattern format - only include fields that exist in your table
+    // Transform updates to pattern format
     const patternUpdates: any = {}
 
     if (updates.name) patternUpdates.name = updates.name
     if (updates.category || updates.material_type) {
       patternUpdates.category = updates.category || updates.material_type
     }
-    if (updates.thumbnail_url) patternUpdates.thumbnail_url = updates.thumbnail_url
+    if (updates.thumbnail_url !== undefined) patternUpdates.thumbnail_url = updates.thumbnail_url
     if (updates.finish_type) patternUpdates.finish_type = updates.finish_type
-    if (updates.price_factor) patternUpdates.price_factor = updates.price_factor
-    if (updates.base_price) patternUpdates.price_factor = updates.base_price / 50
-    if (updates.description) patternUpdates.description = updates.description
+    if (updates.price_factor !== undefined) patternUpdates.price_factor = updates.price_factor
+    if (updates.base_price !== undefined) patternUpdates.price_factor = updates.base_price / 50
+    if (updates.description !== undefined) patternUpdates.description = updates.description
 
     console.log("updateWoodMaterial: Pattern updates:", patternUpdates)
 
-    const { data, error } = await supabase.from("patterns").update(patternUpdates).eq("id", id).select().single()
+    const { data, error } = await supabase
+      .from("patterns")
+      .update(patternUpdates)
+      .eq("id", id)
+      .select(`
+        id,
+        name,
+        category,
+        finish_type,
+        price_factor,
+        description,
+        thumbnail_url,
+        created_at,
+        updated_at,
+        created_by
+      `)
+      .single()
 
     if (error) {
       console.error("updateWoodMaterial: Database error:", error)
@@ -246,7 +343,7 @@ export async function updateWoodMaterial(
     console.log("updateWoodMaterial: Updated successfully:", data)
     return transformPatternToWoodMaterial(data)
   } catch (error) {
-    console.error(`updateWoodMaterial: Error updating wood material with ID ${id}:`, error)
+    console.error(`updateWoodMaterial: Error updating material ${id}:`, error)
     return null
   }
 }
@@ -259,11 +356,10 @@ export async function toggleWoodMaterialStatus(id: string, active: boolean): Pro
   try {
     console.log(`toggleWoodMaterialStatus: Toggle status for pattern ${id} to ${active}`)
     // Since patterns table doesn't have active field, we'll just return success
-    // In a real implementation, you might want to add an active field to patterns table
     console.log("toggleWoodMaterialStatus: Not implemented in patterns table - returning success")
     return true
   } catch (error) {
-    console.error(`toggleWoodMaterialStatus: Error toggling wood material status for ID ${id}:`, error)
+    console.error(`toggleWoodMaterialStatus: Error:`, error)
     return false
   }
 }
@@ -293,7 +389,7 @@ export async function deleteWoodMaterial(id: string): Promise<boolean> {
     console.log("deleteWoodMaterial: Deleted successfully")
     return true
   } catch (error) {
-    console.error(`deleteWoodMaterial: Error deleting wood material with ID ${id}:`, error)
+    console.error(`deleteWoodMaterial: Error deleting material ${id}:`, error)
     return false
   }
 }
@@ -337,7 +433,7 @@ export async function uploadWoodMaterialImage(file: File, materialId: string): P
     console.log("uploadWoodMaterialImage: Upload successful, public URL:", publicUrl)
     return publicUrl
   } catch (error) {
-    console.error("uploadWoodMaterialImage: Error uploading wood material image:", error)
+    console.error("uploadWoodMaterialImage: Error uploading image:", error)
     return null
   }
 }

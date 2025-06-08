@@ -41,9 +41,20 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
 import { toast } from "@/components/ui/use-toast"
-import { AlertCircle, MoreVertical, Search, Plus, Edit, Trash2, Upload, CheckCircle, XCircle } from "lucide-react"
+import {
+  AlertCircle,
+  MoreVertical,
+  Search,
+  Plus,
+  Edit,
+  Trash2,
+  Upload,
+  CheckCircle,
+  XCircle,
+  RefreshCw,
+} from "lucide-react"
 import MaterialCreator from "./material-creator"
-import SupabaseDiagnostic from "@/components/supabase-diagnostic"
+import MaterialsConnectionTest from "@/components/materials-connection-test"
 
 // Add this right after the imports, before the component
 console.log("Materials page loaded")
@@ -60,6 +71,7 @@ export default function MaterialsManagement() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
   const [activeType, setActiveType] = useState<string | null>(null)
   const [selectedMaterial, setSelectedMaterial] = useState<WoodMaterial | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [formState, setFormState] = useState<WoodMaterialInput>({
     name: "",
     description: "",
@@ -76,7 +88,7 @@ export default function MaterialsManagement() {
 
   // Add this right at the beginning of the component function, after the state declarations:
   useEffect(() => {
-    console.log("Materials component mounted")
+    console.log("=== Materials Management Component Mounted ===")
     console.log("Environment check:")
     console.log("- SUPABASE_URL:", process.env.NEXT_PUBLIC_SUPABASE_URL ? "Set" : "Not set")
     console.log("- SUPABASE_ANON_KEY:", process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ? "Set" : "Not set")
@@ -84,14 +96,21 @@ export default function MaterialsManagement() {
 
   useEffect(() => {
     async function checkAccess() {
-      const isAdmin = await hasRole("admin")
-      setIsAuthorized(isAdmin)
+      try {
+        console.log("=== Checking Access ===")
+        const isAdmin = await hasRole("admin")
+        console.log("User is admin:", isAdmin)
+        setIsAuthorized(isAdmin)
 
-      if (isAdmin) {
-        await loadMaterials()
+        if (isAdmin) {
+          await loadMaterials()
+        }
+      } catch (error) {
+        console.error("Error checking access:", error)
+        setLoadError(`Access check failed: ${error instanceof Error ? error.message : "Unknown error"}`)
+      } finally {
+        setLoading(false)
       }
-
-      setLoading(false)
     }
 
     checkAccess()
@@ -100,17 +119,25 @@ export default function MaterialsManagement() {
   // Update the loadMaterials function to add more debugging:
   async function loadMaterials() {
     try {
-      console.log("Loading materials...")
-      // Load all materials, including inactive ones
+      console.log("=== Loading Materials ===")
+      setLoadError(null)
+
       const woodMaterials = await getAllWoodMaterials(true)
       console.log("Loaded materials:", woodMaterials)
       console.log("Number of materials:", woodMaterials.length)
+
       setMaterials(woodMaterials)
+
+      if (woodMaterials.length === 0) {
+        setLoadError("No materials found in the patterns table. Try adding some materials first.")
+      }
     } catch (error) {
       console.error("Error loading materials:", error)
+      const errorMessage = error instanceof Error ? error.message : "Unknown error"
+      setLoadError(`Failed to load materials: ${errorMessage}`)
       toast({
         title: "Error loading materials",
-        description: `Failed to load wood materials: ${error.message}. Please check the console for details.`,
+        description: errorMessage,
         variant: "destructive",
       })
     }
@@ -387,8 +414,36 @@ export default function MaterialsManagement() {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-semibold">Wood Materials Management</h1>
 
-        <MaterialCreator onMaterialCreated={loadMaterials} />
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={loadMaterials} disabled={loading}>
+            <RefreshCw className="h-4 w-4 mr-2" />
+            Refresh
+          </Button>
+          <MaterialCreator onMaterialCreated={loadMaterials} />
+        </div>
       </div>
+
+      {/* Error Display */}
+      {loadError && (
+        <div className="bg-red-50 border-l-4 border-red-500 p-4 mb-6">
+          <div className="flex">
+            <div className="flex-shrink-0">
+              <AlertCircle className="h-5 w-5 text-red-500" />
+            </div>
+            <div className="ml-3">
+              <p className="text-sm text-red-700">{loadError}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Connection Test - only show if no materials and there's an error */}
+      {materials.length === 0 && loadError && (
+        <div className="mb-8">
+          <h2 className="text-lg font-medium text-gray-900 mb-4">Connection Diagnostics</h2>
+          <MaterialsConnectionTest />
+        </div>
+      )}
 
       {/* Stats Overview */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -424,12 +479,12 @@ export default function MaterialsManagement() {
       </div>
 
       {/* Diagnostic Section - only show if no materials found */}
-      {materials.length === 0 && !loading && (
+      {/* {materials.length === 0 && !loading && (
         <div className="mb-8">
           <h2 className="text-lg font-medium text-gray-900 mb-4">Connection Diagnostics</h2>
           <SupabaseDiagnostic />
         </div>
-      )}
+      )} */}
 
       {/* Materials Table */}
       <div className="bg-white shadow rounded-lg">
@@ -462,7 +517,7 @@ export default function MaterialsManagement() {
                 <SelectItem value="all">All types</SelectItem>
                 {materialTypes.map((type) => (
                   <SelectItem key={type} value={type} className="capitalize">
-                    {type.replace("_", " ")}
+                    {type.replace("_", " ").replace("-", " ")}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -476,11 +531,13 @@ export default function MaterialsManagement() {
               <TableRow>
                 <TableHead className="w-[80px]"></TableHead>
                 <TableHead className="w-[250px]">Material Name</TableHead>
-                <TableHead>Type</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Finish Type</TableHead>
+                <TableHead>Price Factor</TableHead>
                 <TableHead>Base Price</TableHead>
                 <TableHead>Price/m²</TableHead>
-                <TableHead className="text-center">Wait Time</TableHead>
-                <TableHead className="text-center">Dimensions</TableHead>
+                {/* <TableHead className="text-center">Wait Time</TableHead>
+                <TableHead className="text-center">Dimensions</TableHead> */}
                 <TableHead className="text-center">Status</TableHead>
                 <TableHead className="w-[100px]"></TableHead>
               </TableRow>
@@ -500,17 +557,19 @@ export default function MaterialsManagement() {
                         />
                       </div>
                     ) : (
-                      <div className="h-10 w-10 bg-gray-200 rounded flex items-center justify-center text-gray-500">
+                      <div className="h-10 w-10 bg-gray-200 rounded flex items-center justify-center text-gray-500 text-xs">
                         No img
                       </div>
                     )}
                   </TableCell>
                   <TableCell className="font-medium">{material.name}</TableCell>
-                  <TableCell className="capitalize">{material.material_type.replace("_", " ")}</TableCell>
+                  <TableCell className="capitalize">{material.category.replace("-", " ")}</TableCell>
+                  <TableCell className="capitalize">{material.finish_type}</TableCell>
+                  <TableCell>{material.price_factor}x</TableCell>
                   <TableCell>${material.base_price.toFixed(2)}</TableCell>
                   <TableCell>${material.price_per_sqm.toFixed(2)}/m²</TableCell>
-                  <TableCell className="text-center">{material.wait_time_days} days</TableCell>
-                  <TableCell className="text-center">{material.available_dimensions.length}</TableCell>
+                  {/* <TableCell className="text-center">{material.wait_time_days} days</TableCell>
+                  <TableCell className="text-center">{material.available_dimensions.length}</TableCell> */}
                   <TableCell className="text-center">
                     <Badge
                       className={
@@ -585,15 +644,14 @@ export default function MaterialsManagement() {
                 </TableRow>
               ))}
 
-              {filteredMaterials.length === 0 && materials.length === 0 && (
+              {filteredMaterials.length === 0 && materials.length === 0 && !loadError && (
                 <TableRow>
                   <TableCell colSpan={9} className="text-center py-8">
                     <div className="space-y-2">
                       <p className="text-gray-500">No materials found in the database.</p>
-                      <p className="text-sm text-gray-400">Check the browser console for debugging information.</p>
-                      <Button variant="outline" onClick={loadMaterials} className="mt-2">
-                        Retry Loading
-                      </Button>
+                      <p className="text-sm text-gray-400">
+                        Try adding a new material using the "Add Material" button.
+                      </p>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -790,7 +848,7 @@ export default function MaterialsManagement() {
           </DialogHeader>
           <div className="py-4">
             <p className="font-medium">{selectedMaterial?.name}</p>
-            <p className="text-sm text-gray-500 mt-1 capitalize">{selectedMaterial?.material_type.replace("_", " ")}</p>
+            <p className="text-sm text-gray-500 mt-1 capitalize">{selectedMaterial?.category?.replace("-", " ")}</p>
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>

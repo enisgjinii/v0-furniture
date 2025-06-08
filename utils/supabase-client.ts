@@ -3,48 +3,10 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 // Define a type for our client that includes both the real client and mock client
 type SupabaseClientType = SupabaseClient<any, any, any>
 
-// Create a function to get the Supabase client
-// This ensures we always return a valid client (real or mock)
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
 let supabaseInstance: SupabaseClientType | null = null
-
-export function getSupabaseClient(): SupabaseClientType {
-  if (supabaseInstance) return supabaseInstance
-
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
-  // Add more detailed logging
-  console.log("Supabase URL:", supabaseUrl ? "✓ Present" : "✗ Missing")
-  console.log("Supabase Anon Key:", supabaseAnonKey ? "✓ Present" : "✗ Missing")
-
-  // Check if environment variables are available
-  if (!supabaseUrl || !supabaseAnonKey) {
-    console.warn("Supabase environment variables are missing. Using mock client.")
-    console.log(
-      "Available env vars:",
-      Object.keys(process.env).filter((key) => key.includes("SUPABASE")),
-    )
-    // Return a mock client for development/preview
-    supabaseInstance = createMockClient() as unknown as SupabaseClientType
-    return supabaseInstance
-  }
-
-  try {
-    console.log("✓ Creating real Supabase client")
-    // Create and cache the client
-    supabaseInstance = createClient(supabaseUrl, supabaseAnonKey)
-    return supabaseInstance
-  } catch (error) {
-    console.error("Error creating Supabase client:", error)
-    // Fall back to mock client if real client fails
-    console.warn("Falling back to mock client")
-    supabaseInstance = createMockClient() as unknown as SupabaseClientType
-    return supabaseInstance
-  }
-}
-
-// Export the supabase client for backward compatibility
-export const supabase = typeof window !== "undefined" ? getSupabaseClient() : null
 
 // Create a mock client for development/preview
 function createMockClient() {
@@ -53,6 +15,7 @@ function createMockClient() {
     users: [],
     profiles: [],
     furniture_configurations: [],
+    patterns: [],
   }
 
   return {
@@ -128,6 +91,10 @@ function createMockClient() {
           data: mockStorage[table] || [],
           error: null,
         }),
+        limit: (count: number) => ({
+          data: (mockStorage[table] || []).slice(0, count),
+          error: null,
+        }),
       }),
       insert: (data: any) => ({
         select: (fields = "*") => ({
@@ -179,6 +146,44 @@ function createMockClient() {
     },
   }
 }
+
+export function getSupabaseClient(): SupabaseClientType {
+  if (supabaseInstance) return supabaseInstance
+
+  if (!supabaseUrl) {
+    console.warn("Missing NEXT_PUBLIC_SUPABASE_URL environment variable. Using mock client.")
+    supabaseInstance = createMockClient() as unknown as SupabaseClientType
+    return supabaseInstance
+  }
+
+  if (!supabaseAnonKey) {
+    console.warn("Missing NEXT_PUBLIC_SUPABASE_ANON_KEY environment variable. Using mock client.")
+    supabaseInstance = createMockClient() as unknown as SupabaseClientType
+    return supabaseInstance
+  }
+
+  console.log("getSupabaseClient: Creating client with URL:", supabaseUrl?.substring(0, 30) + "...")
+  try {
+    // Create and cache the client
+    supabaseInstance = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+      },
+    })
+    console.log("✅ Real Supabase client created successfully")
+    return supabaseInstance
+  } catch (error) {
+    console.error("Error creating Supabase client:", error)
+    // Fall back to mock client if real client fails
+    console.warn("Falling back to mock client")
+    supabaseInstance = createMockClient() as unknown as SupabaseClientType
+    return supabaseInstance
+  }
+}
+
+// Export the supabase client for backward compatibility
+export const supabase = typeof window !== "undefined" ? getSupabaseClient() : null
 
 // Interface for saved configuration
 export interface SavedConfiguration {
