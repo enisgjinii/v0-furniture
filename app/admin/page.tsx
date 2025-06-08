@@ -88,17 +88,41 @@ export default function AdminDashboard() {
     try {
       console.log("Loading dashboard statistics")
 
-      // Load orders data
-      const orders = await getAllOrders()
+      // Load orders data with error handling
+      let orders = []
+      try {
+        orders = await getAllOrders()
+        console.log("Orders loaded:", orders.length)
+      } catch (error) {
+        console.error("Error loading orders:", error)
+      }
 
-      // Load patterns
-      const patterns = await getAllPatterns()
+      // Load patterns with error handling
+      let patterns = []
+      try {
+        patterns = await getAllPatterns()
+        console.log("Patterns loaded:", patterns.length)
+      } catch (error) {
+        console.error("Error loading patterns:", error)
+      }
 
-      // Load materials
-      const materials = await getAllWoodMaterials()
+      // Load materials with error handling
+      let materials = []
+      try {
+        materials = await getAllWoodMaterials()
+        console.log("Materials loaded:", materials.length)
+      } catch (error) {
+        console.error("Error loading materials:", error)
+      }
 
-      // Load edge options
-      const edges = await getAllEdgeOptions()
+      // Load edge options with error handling
+      let edges = []
+      try {
+        edges = await getAllEdgeOptions()
+        console.log("Edge options loaded:", edges.length)
+      } catch (error) {
+        console.error("Error loading edge options:", error)
+      }
 
       setStats({
         orders: {
