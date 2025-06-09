@@ -88,54 +88,61 @@ export default function AdminDashboard() {
     try {
       console.log("Loading dashboard statistics")
 
+      // Initialize with default values
+      const newStats = {
+        orders: {
+          total: 0,
+          pending: 0,
+          processing: 0,
+          completed: 0,
+        },
+        patterns: 0,
+        materials: 0,
+        edges: 0,
+      }
+
       // Load orders data with error handling
-      let orders = []
       try {
-        orders = await getAllOrders()
+        const orders = await getAllOrders()
         console.log("Orders loaded:", orders.length)
+        newStats.orders = {
+          total: orders.length,
+          pending: orders.filter((o) => o.status === "pending").length,
+          processing: orders.filter((o) => ["processing", "in_progress"].includes(o.status)).length,
+          completed: orders.filter((o) => ["delivered", "shipped"].includes(o.status)).length,
+        }
       } catch (error) {
         console.error("Error loading orders:", error)
       }
 
       // Load patterns with error handling
-      let patterns = []
       try {
-        patterns = await getAllPatterns()
+        const patterns = await getAllPatterns()
         console.log("Patterns loaded:", patterns.length)
+        newStats.patterns = patterns.length
       } catch (error) {
         console.error("Error loading patterns:", error)
       }
 
       // Load materials with error handling
-      let materials = []
       try {
-        materials = await getAllWoodMaterials()
+        const materials = await getAllWoodMaterials()
         console.log("Materials loaded:", materials.length)
+        newStats.materials = materials.length
       } catch (error) {
         console.error("Error loading materials:", error)
       }
 
       // Load edge options with error handling
-      let edges = []
       try {
-        edges = await getAllEdgeOptions()
+        const edges = await getAllEdgeOptions()
         console.log("Edge options loaded:", edges.length)
+        newStats.edges = edges.length
       } catch (error) {
         console.error("Error loading edge options:", error)
       }
 
-      setStats({
-        orders: {
-          total: orders.length,
-          pending: orders.filter((o) => o.status === "pending").length,
-          processing: orders.filter((o) => ["processing", "in_progress"].includes(o.status)).length,
-          completed: orders.filter((o) => ["delivered", "shipped"].includes(o.status)).length,
-        },
-        patterns: patterns.length,
-        materials: materials.length,
-        edges: edges.length,
-      })
-
+      setStats(newStats)
       console.log("Dashboard statistics loaded successfully")
     } catch (error) {
       console.error("Error loading dashboard statistics:", error)

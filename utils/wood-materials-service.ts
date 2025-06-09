@@ -1,6 +1,6 @@
 import { getSupabaseClient } from "./supabase-client"
 
-// Types based on your patterns table structure
+// Types based on your wood_materials table structure
 export interface Dimension {
   width: number
   height: number
@@ -16,9 +16,7 @@ export interface WoodMaterial {
   id: string
   name: string
   description?: string
-  category: string // This maps to material_type in your patterns table
-  finish_type: string
-  price_factor: number
+  material_type: string
   base_price: number
   price_per_sqm: number
   thumbnail_url?: string
@@ -28,17 +26,14 @@ export interface WoodMaterial {
   active: boolean
   created_at?: string
   updated_at?: string
-  // Additional fields from patterns table
-  material_type: string // Keep for backward compatibility
+  stock_quantity?: number
+  min_stock_level?: number
 }
 
 export interface WoodMaterialInput {
   name: string
   description?: string
   material_type: string
-  category?: string
-  finish_type?: string
-  price_factor?: number
   base_price: number
   price_per_sqm: number
   thumbnail_url?: string
@@ -46,16 +41,18 @@ export interface WoodMaterialInput {
   available_dimensions: Dimension[]
   wait_time_days: number
   active: boolean
+  stock_quantity?: number
+  min_stock_level?: number
 }
 
-// Get all wood materials from patterns table
+// Get all wood materials from wood_materials table
 export async function getAllWoodMaterials(includeInactive = false): Promise<WoodMaterial[]> {
   try {
-    console.log("🔍 Fetching wood materials from patterns table...")
+    console.log("🔍 Fetching wood materials from wood_materials table...")
 
     const supabase = getSupabaseClient()
 
-    let query = supabase.from("patterns").select("*").order("name", { ascending: true })
+    let query = supabase.from("wood_materials").select("*").order("name", { ascending: true })
 
     if (!includeInactive) {
       query = query.eq("active", true)
@@ -64,42 +61,42 @@ export async function getAllWoodMaterials(includeInactive = false): Promise<Wood
     const { data, error } = await query
 
     if (error) {
-      console.error("❌ Error fetching patterns:", error)
+      console.error("❌ Error fetching wood materials:", error)
       throw new Error(`Failed to fetch materials: ${error.message}`)
     }
 
     if (!data) {
-      console.log("⚠️ No data returned from patterns table")
+      console.log("⚠️ No data returned from wood_materials table")
       return []
     }
 
-    console.log(`✅ Found ${data.length} patterns in database`)
+    console.log(`✅ Found ${data.length} wood materials in database`)
 
-    // Transform patterns data to WoodMaterial format
-    const materials: WoodMaterial[] = data.map((pattern: any) => ({
-      id: pattern.id,
-      name: pattern.name,
-      description: pattern.description || "",
-      category: pattern.category || "wood",
-      finish_type: pattern.finish_type || "natural",
-      price_factor: pattern.price_factor || 1.0,
-      base_price: pattern.base_price || 0,
-      price_per_sqm: pattern.price_per_sqm || 0,
-      thumbnail_url: pattern.thumbnail_url,
-      images: pattern.images || [],
-      available_dimensions: pattern.available_dimensions || [{ width: 2440, height: 1220, thickness: 18 }],
-      wait_time_days: pattern.wait_time_days || 5,
-      active: pattern.active !== false, // Default to true if not specified
-      created_at: pattern.created_at,
-      updated_at: pattern.updated_at,
-      material_type: pattern.category || "wood", // Map category to material_type for compatibility
+    // Transform data to WoodMaterial format with safe defaults
+    const materials: WoodMaterial[] = data.map((material: any) => ({
+      id: material.id,
+      name: material.name || "Unnamed Material",
+      description: material.description || "",
+      material_type: material.material_type || "hardwood",
+      base_price: material.base_price || 0,
+      price_per_sqm: material.price_per_sqm || 0,
+      thumbnail_url: material.thumbnail_url || null,
+      images: material.images || [],
+      available_dimensions: material.available_dimensions || [{ width: 2440, height: 1220, thickness: 18 }],
+      wait_time_days: material.wait_time_days || 5,
+      active: material.active !== undefined ? material.active : true,
+      created_at: material.created_at,
+      updated_at: material.updated_at,
+      stock_quantity: material.stock_quantity || 0,
+      min_stock_level: material.min_stock_level || 10,
     }))
 
     console.log(`✅ Transformed ${materials.length} materials`)
     return materials
   } catch (error) {
     console.error("❌ Error in getAllWoodMaterials:", error)
-    throw error
+    // Return empty array instead of throwing to prevent dashboard crash
+    return []
   }
 }
 
@@ -110,7 +107,7 @@ export async function getWoodMaterialById(id: string): Promise<WoodMaterial | nu
 
     const supabase = getSupabaseClient()
 
-    const { data, error } = await supabase.from("patterns").select("*").eq("id", id).single()
+    const { data, error } = await supabase.from("wood_materials").select("*").eq("id", id).single()
 
     if (error) {
       console.error("❌ Error fetching material:", error)
@@ -124,31 +121,30 @@ export async function getWoodMaterialById(id: string): Promise<WoodMaterial | nu
       return null
     }
 
-    // Transform to WoodMaterial format
+    // Transform to WoodMaterial format with safe defaults
     const material: WoodMaterial = {
       id: data.id,
-      name: data.name,
+      name: data.name || "Unnamed Material",
       description: data.description || "",
-      category: data.category || "wood",
-      finish_type: data.finish_type || "natural",
-      price_factor: data.price_factor || 1.0,
+      material_type: data.material_type || "hardwood",
       base_price: data.base_price || 0,
       price_per_sqm: data.price_per_sqm || 0,
-      thumbnail_url: data.thumbnail_url,
+      thumbnail_url: data.thumbnail_url || null,
       images: data.images || [],
       available_dimensions: data.available_dimensions || [{ width: 2440, height: 1220, thickness: 18 }],
       wait_time_days: data.wait_time_days || 5,
-      active: data.active !== false,
+      active: data.active !== undefined ? data.active : true,
       created_at: data.created_at,
       updated_at: data.updated_at,
-      material_type: data.category || "wood",
+      stock_quantity: data.stock_quantity || 0,
+      min_stock_level: data.min_stock_level || 10,
     }
 
     console.log(`✅ Found material: ${material.name}`)
     return material
   } catch (error) {
     console.error("❌ Error in getWoodMaterialById:", error)
-    throw error
+    return null
   }
 }
 
@@ -159,25 +155,25 @@ export async function createWoodMaterial(materialData: WoodMaterialInput): Promi
 
     const supabase = getSupabaseClient()
 
-    // Prepare data for patterns table
-    const patternData = {
+    // Prepare data for wood_materials table
+    const woodMaterialData = {
       name: materialData.name,
       description: materialData.description || "",
-      category: materialData.category || materialData.material_type || "wood",
-      finish_type: materialData.finish_type || "natural",
-      price_factor: materialData.price_factor || 1.0,
-      base_price: materialData.base_price,
-      price_per_sqm: materialData.price_per_sqm,
-      thumbnail_url: materialData.thumbnail_url,
+      material_type: materialData.material_type || "hardwood",
+      base_price: materialData.base_price || 0,
+      price_per_sqm: materialData.price_per_sqm || 0,
+      thumbnail_url: materialData.thumbnail_url || null,
       images: materialData.images || [],
       available_dimensions: materialData.available_dimensions || [{ width: 2440, height: 1220, thickness: 18 }],
-      wait_time_days: materialData.wait_time_days,
-      active: materialData.active,
+      wait_time_days: materialData.wait_time_days || 5,
+      active: materialData.active !== undefined ? materialData.active : true,
+      stock_quantity: materialData.stock_quantity || 0,
+      min_stock_level: materialData.min_stock_level || 10,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }
 
-    const { data, error } = await supabase.from("patterns").insert(patternData).select().single()
+    const { data, error } = await supabase.from("wood_materials").insert(woodMaterialData).select().single()
 
     if (error) {
       console.error("❌ Error creating material:", error)
@@ -191,9 +187,7 @@ export async function createWoodMaterial(materialData: WoodMaterialInput): Promi
       id: data.id,
       name: data.name,
       description: data.description || "",
-      category: data.category || "wood",
-      finish_type: data.finish_type || "natural",
-      price_factor: data.price_factor || 1.0,
+      material_type: data.material_type,
       base_price: data.base_price,
       price_per_sqm: data.price_per_sqm,
       thumbnail_url: data.thumbnail_url,
@@ -203,7 +197,8 @@ export async function createWoodMaterial(materialData: WoodMaterialInput): Promi
       active: data.active,
       created_at: data.created_at,
       updated_at: data.updated_at,
-      material_type: data.category || "wood",
+      stock_quantity: data.stock_quantity,
+      min_stock_level: data.min_stock_level,
     }
 
     return material
@@ -220,26 +215,25 @@ export async function updateWoodMaterial(id: string, updates: Partial<WoodMateri
 
     const supabase = getSupabaseClient()
 
-    // Prepare updates for patterns table
-    const patternUpdates: any = {
+    // Prepare updates for wood_materials table
+    const materialUpdates: any = {
       updated_at: new Date().toISOString(),
     }
 
-    if (updates.name !== undefined) patternUpdates.name = updates.name
-    if (updates.description !== undefined) patternUpdates.description = updates.description
-    if (updates.category !== undefined) patternUpdates.category = updates.category
-    if (updates.material_type !== undefined) patternUpdates.category = updates.material_type
-    if (updates.finish_type !== undefined) patternUpdates.finish_type = updates.finish_type
-    if (updates.price_factor !== undefined) patternUpdates.price_factor = updates.price_factor
-    if (updates.base_price !== undefined) patternUpdates.base_price = updates.base_price
-    if (updates.price_per_sqm !== undefined) patternUpdates.price_per_sqm = updates.price_per_sqm
-    if (updates.thumbnail_url !== undefined) patternUpdates.thumbnail_url = updates.thumbnail_url
-    if (updates.images !== undefined) patternUpdates.images = updates.images
-    if (updates.available_dimensions !== undefined) patternUpdates.available_dimensions = updates.available_dimensions
-    if (updates.wait_time_days !== undefined) patternUpdates.wait_time_days = updates.wait_time_days
-    if (updates.active !== undefined) patternUpdates.active = updates.active
+    if (updates.name !== undefined) materialUpdates.name = updates.name
+    if (updates.description !== undefined) materialUpdates.description = updates.description
+    if (updates.material_type !== undefined) materialUpdates.material_type = updates.material_type
+    if (updates.base_price !== undefined) materialUpdates.base_price = updates.base_price
+    if (updates.price_per_sqm !== undefined) materialUpdates.price_per_sqm = updates.price_per_sqm
+    if (updates.thumbnail_url !== undefined) materialUpdates.thumbnail_url = updates.thumbnail_url
+    if (updates.images !== undefined) materialUpdates.images = updates.images
+    if (updates.available_dimensions !== undefined) materialUpdates.available_dimensions = updates.available_dimensions
+    if (updates.wait_time_days !== undefined) materialUpdates.wait_time_days = updates.wait_time_days
+    if (updates.active !== undefined) materialUpdates.active = updates.active
+    if (updates.stock_quantity !== undefined) materialUpdates.stock_quantity = updates.stock_quantity
+    if (updates.min_stock_level !== undefined) materialUpdates.min_stock_level = updates.min_stock_level
 
-    const { data, error } = await supabase.from("patterns").update(patternUpdates).eq("id", id).select().single()
+    const { data, error } = await supabase.from("wood_materials").update(materialUpdates).eq("id", id).select().single()
 
     if (error) {
       console.error("❌ Error updating material:", error)
@@ -253,9 +247,7 @@ export async function updateWoodMaterial(id: string, updates: Partial<WoodMateri
       id: data.id,
       name: data.name,
       description: data.description || "",
-      category: data.category || "wood",
-      finish_type: data.finish_type || "natural",
-      price_factor: data.price_factor || 1.0,
+      material_type: data.material_type,
       base_price: data.base_price,
       price_per_sqm: data.price_per_sqm,
       thumbnail_url: data.thumbnail_url,
@@ -265,7 +257,8 @@ export async function updateWoodMaterial(id: string, updates: Partial<WoodMateri
       active: data.active,
       created_at: data.created_at,
       updated_at: data.updated_at,
-      material_type: data.category || "wood",
+      stock_quantity: data.stock_quantity,
+      min_stock_level: data.min_stock_level,
     }
 
     return material
@@ -283,7 +276,7 @@ export async function toggleWoodMaterialStatus(id: string, active: boolean): Pro
     const supabase = getSupabaseClient()
 
     const { error } = await supabase
-      .from("patterns")
+      .from("wood_materials")
       .update({
         active,
         updated_at: new Date().toISOString(),
@@ -309,7 +302,7 @@ export async function deleteWoodMaterial(id: string): Promise<void> {
 
     const supabase = getSupabaseClient()
 
-    const { error } = await supabase.from("patterns").delete().eq("id", id)
+    const { error } = await supabase.from("wood_materials").delete().eq("id", id)
 
     if (error) {
       console.error("❌ Error deleting material:", error)
@@ -323,7 +316,7 @@ export async function deleteWoodMaterial(id: string): Promise<void> {
   }
 }
 
-// Upload image for wood material (placeholder - implement based on your storage solution)
+// Upload image for wood material
 export async function uploadWoodMaterialImage(file: File, materialId: string): Promise<string> {
   try {
     console.log(`📸 Uploading image for material ${materialId}`)

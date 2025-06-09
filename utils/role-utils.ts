@@ -25,109 +25,60 @@ export async function hasRole(roleName: string): Promise<boolean> {
 
     console.log(`[hasRole] Starting role check for: ${roleName}`)
 
-    // Add timeout with longer duration
-    const controller = new AbortController()
-    const timeoutId = setTimeout(() => {
-      console.log(`[hasRole] Timeout reached for role: ${roleName}`)
-      controller.abort()
-    }, 10000) // Increased to 10 seconds
+    // Get the user's session
+    const {
+      data: { session },
+      error,
+    } = await supabase.auth.getSession()
 
-    try {
-      // First check the user's session
-      console.log(`[hasRole] Getting session...`)
-      const {
-        data: { session },
-        error,
-      } = await supabase.auth.getSession()
-
-      if (error) {
-        console.error(`[hasRole] Session error:`, error)
-        clearTimeout(timeoutId)
-        return false
-      }
-
-      if (!session) {
-        console.log(`[hasRole] No session found`)
-        clearTimeout(timeoutId)
-        return false
-      }
-
-      const userId = session.user.id
-      console.log(`[hasRole] Checking role '${roleName}' for user:`, userId)
-
-      // Special case for admin role - check app_metadata for backward compatibility
-      if (roleName === "admin" && session.user.app_metadata?.is_admin === true) {
-        console.log(`[hasRole] Admin access granted via app_metadata`)
-        clearTimeout(timeoutId)
-        return true
-      }
-
-      // TEMPORARY: For development, allow admin access if user email contains 'setles.si'
-      if (roleName === "admin" && session.user.email?.includes("setles.si")) {
-        console.log(`[hasRole] Admin access granted for setles.si email`)
-        clearTimeout(timeoutId)
-        return true
-      }
-
-      // TEMPORARY: For development, allow operator access if user email contains 'setles.si'
-      if (roleName === "operator" && session.user.email?.includes("setles.si")) {
-        console.log(`[hasRole] Operator access granted for setles.si email`)
-        clearTimeout(timeoutId)
-        return true
-      }
-
-      // Try to check role assignments in the database
-      console.log(`[hasRole] Checking role assignments for user: ${userId}`)
-
-      try {
-        // First, get all role assignments for this user
-        const { data: assignments, error: assignmentError } = await supabase
-          .from("role_assignments")
-          .select("role_id")
-          .eq("user_id", userId)
-
-        if (assignmentError) {
-          console.error(`[hasRole] Error fetching role assignments:`, assignmentError)
-          // Don't fail completely, continue with fallback
-        } else if (assignments && assignments.length > 0) {
-          console.log(`[hasRole] Role assignments found:`, assignments)
-
-          // Get the role IDs
-          const roleIds = assignments.map((a) => a.role_id)
-
-          // Now check if any of these roles match the requested role name
-          const { data: roles, error: rolesError } = await supabase.from("user_roles").select("name").in("id", roleIds)
-
-          if (rolesError) {
-            console.error(`[hasRole] Error fetching roles:`, rolesError)
-            // Don't fail completely, continue with fallback
-          } else if (roles && roles.length > 0) {
-            console.log(`[hasRole] Roles found:`, roles)
-
-            // Check if the requested role is in the list
-            const hasRequestedRole = roles.some((role) => role.name === roleName)
-            console.log(`[hasRole] User has '${roleName}' role:`, hasRequestedRole)
-
-            clearTimeout(timeoutId)
-            return hasRequestedRole
-          }
-        } else {
-          console.log(`[hasRole] No role assignments found for user`)
-        }
-      } catch (dbError) {
-        console.error(`[hasRole] Database error:`, dbError)
-        // Continue with fallback logic
-      }
-
-      clearTimeout(timeoutId)
+    if (error) {
+      console.error(`[hasRole] Session error:`, error)
       return false
-    } catch (timeoutError) {
-      clearTimeout(timeoutId)
-      if (timeoutError.name === "AbortError") {
-        console.log(`[hasRole] Role check timed out for: ${roleName}`)
+    }
+
+    if (!session) {
+      console.log(`[hasRole] No session found`)
+      return false
+    }
+
+    const userId = session.user.id
+    console.log(`[hasRole] Checking role '${roleName}' for user:`, userId)
+
+    // Special case for admin role - check app_metadata for backward compatibility
+    if (roleName === "admin" && session.user.app_metadata?.is_admin === true) {
+      console.log(`[hasRole] Admin access granted via app_metadata`)
+      return true
+    }
+
+    // TEMPORARY: For development, allow admin access if user email contains 'setles.si'
+    if (roleName === "admin" && session.user.email?.includes("setles.si")) {
+      console.log(`[hasRole] Admin access granted for setles.si email`)
+      return true
+    }
+
+    // TEMPORARY: For development, allow operator access if user email contains 'setles.si'
+    if (roleName === "operator" && session.user.email?.includes("setles.si")) {
+      console.log(`[hasRole] Operator access granted for setles.si email`)
+      return true
+    }
+
+    // Use the RPC function to check roles (this bypasses RLS policies)
+    try {
+      const { data: hasRoleResult, error: rpcError } = await supabase.rpc("user_has_role_simple", {
+        check_user_id: userId,
+        role_name: roleName,
+      })
+
+      if (rpcError) {
+        console.error(`[hasRole] RPC error:`, rpcError)
         return false
       }
-      throw timeoutError
+
+      console.log(`[hasRole] RPC result for '${roleName}':`, hasRoleResult)
+      return hasRoleResult === true
+    } catch (rpcError) {
+      console.error(`[hasRole] RPC call failed:`, rpcError)
+      return false
     }
   } catch (error) {
     console.error(`[hasRole] Error checking user role:`, error)

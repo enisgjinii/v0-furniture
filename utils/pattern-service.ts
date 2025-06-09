@@ -20,6 +20,7 @@ export interface PatternInput {
   description?: string
   category: string
   color?: string
+  color_hex?: string
   thumbnail_url?: string
   finish_type?: string
   price_factor?: number
@@ -138,6 +139,7 @@ export async function createPattern(pattern: PatternInput): Promise<Pattern | nu
 
     const patternToInsert = {
       ...pattern,
+      color_hex: pattern.color || pattern.color_hex || '#FFFFFF',
       price_factor: pattern.price_factor || 1.0,
       created_by: session.user.id,
       created_at: new Date().toISOString(),
