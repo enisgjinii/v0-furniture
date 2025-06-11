@@ -29,21 +29,7 @@ export function getSupabaseClient(): SupabaseClientType {
   try {
     console.log("🔌 Creating Supabase client with URL:", supabaseUrl)
     // Create and cache the client
-    supabaseInstance = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-      },
-      db: {
-        schema: "public",
-      },
-      global: {
-        headers: {
-          "x-my-custom-header": "furniture-app",
-        },
-      },
-    })
+    supabaseInstance = createClient(supabaseUrl, supabaseAnonKey)
     console.log("✅ Supabase client created successfully")
     return supabaseInstance
   } catch (error) {
@@ -201,39 +187,26 @@ function createMockClient() {
       },
     },
     from: (table: string) => ({
-      select: (fields = "*") => {
-        const mockQuery = {
-          eq: (field: string, value: any) => ({
-            single: async () => {
-              const item = mockStorage[table]?.find((item: any) => item[field] === value)
-              return { data: item || null, error: null }
-            },
-            order: (orderField: string, params: any) => ({
-              data: mockStorage[table]?.filter((item: any) => item[field] === value) || [],
-              error: null,
-            }),
-          }),
-          order: (orderField: string, params: any) => ({
-            data: mockStorage[table] || [],
-            error: null,
-          }),
-          limit: (count: number) => ({
-            data: (mockStorage[table] || []).slice(0, count),
-            error: null,
-          }),
-          // Add the missing methods for the test
-          then: async (callback: any) => {
-            const data = mockStorage[table] || []
-            return callback({ data, error: null, count: data.length })
+      select: (fields = "*") => ({
+        eq: (field: string, value: any) => ({
+          single: async () => {
+            const item = mockStorage[table]?.find((item: any) => item[field] === value)
+            return { data: item || null, error: null }
           },
-        }
-
-        // Return a promise-like object for direct awaiting
-        return Object.assign(
-          Promise.resolve({ data: mockStorage[table] || [], error: null, count: (mockStorage[table] || []).length }),
-          mockQuery,
-        )
-      },
+          order: (orderField: string, params: any) => ({
+            data: mockStorage[table]?.filter((item: any) => item[field] === value) || [],
+            error: null,
+          }),
+        }),
+        order: (orderField: string, params: any) => ({
+          data: mockStorage[table] || [],
+          error: null,
+        }),
+        limit: (count: number) => ({
+          data: (mockStorage[table] || []).slice(0, count),
+          error: null,
+        }),
+      }),
       insert: (data: any) => ({
         select: (fields = "*") => ({
           single: async () => {
@@ -493,90 +466,36 @@ export async function deleteConfiguration(id: string): Promise<void> {
   }
 }
 
-// COMPLETELY REWRITTEN TEST CONNECTION FUNCTION
+// Test connection function (already exists, just ensuring it's properly exported)
 export async function testSupabaseConnection(): Promise<{ success: boolean; message: string; details?: any }> {
   try {
     console.log("🧪 Testing Supabase connection...")
 
-    // Check if we have environment variables first
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    const client = getSupabaseClient()
 
-    if (!supabaseUrl || !supabaseAnonKey) {
+    // Test 1: Basic connection
+    const { data, error } = await client.from("patterns").select("count", { count: "exact", head: true })
+
+    if (error) {
+      console.error("❌ Connection test failed:", error)
       return {
         success: false,
-        message: "Environment variables missing - using mock client",
-        details: {
-          hasUrl: !!supabaseUrl,
-          hasKey: !!supabaseAnonKey,
-          type: "mock",
-        },
+        message: `Connection failed: ${error.message}`,
+        details: error,
       }
     }
 
-    // Get the client
-    const client = getSupabaseClient()
-
-    // Try a simple query that should work on any Supabase instance
-    try {
-      // First, try to query the auth users (this should always be available)
-      const { data: authData, error: authError } = await client.auth.getSession()
-
-      if (authError && authError.message.includes("Invalid API key")) {
-        return {
-          success: false,
-          message: "Invalid API key - check your Supabase credentials",
-          details: { error: authError.message },
-        }
-      }
-
-      // Try to query a simple table - if patterns doesn't exist, that's ok
-      const { data, error } = await client.from("patterns").select("id").limit(1)
-
-      if (error) {
-        // If it's a table doesn't exist error, that's actually a successful connection
-        if (error.code === "42P01" || error.message.includes("does not exist")) {
-          return {
-            success: true,
-            message: "Connected successfully - patterns table needs to be created",
-            details: {
-              connection: "success",
-              tableExists: false,
-              errorCode: error.code,
-            },
-          }
-        }
-
-        // Other errors might indicate connection issues
-        return {
-          success: false,
-          message: `Database error: ${error.message}`,
-          details: error,
-        }
-      }
-
-      // If we get here, everything is working
-      return {
-        success: true,
-        message: `Connected successfully - found patterns table with ${data?.length || 0} records`,
-        details: {
-          connection: "success",
-          tableExists: true,
-          recordCount: data?.length || 0,
-        },
-      }
-    } catch (queryError) {
-      return {
-        success: false,
-        message: `Connection failed: ${queryError instanceof Error ? queryError.message : "Unknown error"}`,
-        details: queryError,
-      }
+    console.log("✅ Connection test successful")
+    return {
+      success: true,
+      message: `Connected successfully. Found ${data || 0} patterns in database.`,
+      details: { count: data },
     }
   } catch (error) {
     console.error("❌ Connection test error:", error)
     return {
       success: false,
-      message: `Test failed: ${error instanceof Error ? error.message : "Unknown error"}`,
+      message: `Connection error: ${error instanceof Error ? error.message : "Unknown error"}`,
       details: error,
     }
   }

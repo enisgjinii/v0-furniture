@@ -19,6 +19,37 @@ export interface EdgeOptionInput {
   active?: boolean
 }
 
+// Mock data to use when database access fails
+const MOCK_EDGE_OPTIONS: EdgeOption[] = [
+  {
+    id: "mock-1",
+    name: "PVC Edge Banding",
+    description: "Standard PVC edge banding",
+    price_per_meter: 2.5,
+    active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: "mock-2",
+    name: "Wood Veneer Edge",
+    description: "Real wood veneer edge banding",
+    price_per_meter: 5.0,
+    active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: "mock-3",
+    name: "ABS Edge Banding",
+    description: "High-quality ABS edge banding",
+    price_per_meter: 3.75,
+    active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+]
+
 /**
  * Get all edge options
  */
@@ -28,59 +59,50 @@ export async function getAllEdgeOptions(): Promise<EdgeOption[]> {
     const supabase = getSupabaseClient()
 
     // First check if edge_options table exists
-    const { data: tableCheck, error: tableError } = await supabase.from("edge_options").select("count").limit(1)
+    try {
+      const { data: tableCheck, error: tableError } = await supabase.from("edge_options").select("count").limit(1)
 
-    if (tableError) {
-      console.error("❌ Edge options table not accessible:", tableError)
-      // Return mock data for now
-      return [
-        {
-          id: "mock-1",
-          name: "PVC Edge Banding",
-          description: "Standard PVC edge banding",
-          price_per_meter: 2.5,
-          active: true,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        {
-          id: "mock-2",
-          name: "Wood Veneer Edge",
-          description: "Real wood veneer edge banding",
-          price_per_meter: 5.0,
-          active: true,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        {
-          id: "mock-3",
-          name: "ABS Edge Banding",
-          description: "High-quality ABS edge banding",
-          price_per_meter: 3.75,
-          active: true,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-      ]
+      if (tableError) {
+        // Check if this is the infinite recursion error
+        if (tableError.message && tableError.message.includes("infinite recursion")) {
+          console.error("❌ Edge options table not accessible due to RLS policy infinite recursion")
+          console.warn("⚠️ Using mock edge options data. To fix this issue, run the fix-rls-policies.sql script")
+          return MOCK_EDGE_OPTIONS
+        }
+
+        console.error("❌ Edge options table not accessible:", tableError)
+        // Return mock data for now
+        return MOCK_EDGE_OPTIONS
+      }
+    } catch (checkError: any) {
+      // Handle any other errors during the check
+      console.error("❌ Error checking edge_options table:", checkError)
+      return MOCK_EDGE_OPTIONS
     }
 
-    const { data, error } = await supabase
-      .from("edge_options")
-      .select("*")
-      .eq("active", true)
-      .order("name", { ascending: true })
+    // If we get here, the table exists and is accessible
+    try {
+      const { data, error } = await supabase
+        .from("edge_options")
+        .select("*")
+        .eq("active", true)
+        .order("name", { ascending: true })
 
-    if (error) {
-      console.error("❌ Error fetching edge options:", error)
-      throw error
+      if (error) {
+        console.error("❌ Error fetching edge options:", error)
+        return MOCK_EDGE_OPTIONS
+      }
+
+      console.log(`✅ Found ${data?.length || 0} edge options`)
+      return data || []
+    } catch (fetchError: any) {
+      console.error("❌ Error in edge options fetch:", fetchError)
+      return MOCK_EDGE_OPTIONS
     }
-
-    console.log(`✅ Found ${data?.length || 0} edge options`)
-    return data || []
-  } catch (error) {
+  } catch (error: any) {
     console.error("❌ Error in getAllEdgeOptions:", error)
-    // Return empty array instead of throwing to prevent dashboard crash
-    return []
+    // Return mock data instead of throwing to prevent dashboard crash
+    return MOCK_EDGE_OPTIONS
   }
 }
 

@@ -6,7 +6,7 @@ export interface Pattern {
   name: string
   description?: string
   category: string
-  color?: string
+  color_hex?: string
   thumbnail_url?: string
   finish_type?: string
   price_factor: number
@@ -19,11 +19,22 @@ export interface PatternInput {
   name: string
   description?: string
   category: string
-  color?: string
-  color_hex?: string
+  color_hex?: string // Changed from 'color' to 'color_hex'
   thumbnail_url?: string
+  texture_url?: string
   finish_type?: string
   price_factor?: number
+  length?: number
+  width?: number
+  thickness?: number
+  texture_repeat_x?: number
+  texture_repeat_y?: number
+  is_premium?: boolean
+  base_price?: number
+  price_per_sqm?: number
+  images?: any
+  available_dimensions?: any
+  wait_time_days?: number
 }
 
 /**
@@ -46,7 +57,7 @@ export async function getAllPatterns(): Promise<Pattern[]> {
           name: "Oak Natural",
           description: "Natural oak wood finish",
           category: "solid-wood",
-          color: "#D2B48C",
+          color_hex: "#D2B48C",
           finish_type: "natural",
           price_factor: 1.2,
           created_at: new Date().toISOString(),
@@ -57,7 +68,7 @@ export async function getAllPatterns(): Promise<Pattern[]> {
           name: "Pine Stained",
           description: "Stained pine wood",
           category: "solid-wood",
-          color: "#8B4513",
+          color_hex: "#8B4513",
           finish_type: "stained",
           price_factor: 1.0,
           created_at: new Date().toISOString(),
@@ -68,7 +79,7 @@ export async function getAllPatterns(): Promise<Pattern[]> {
           name: "White Laminate",
           description: "Clean white laminate finish",
           category: "laminate",
-          color: "#FFFFFF",
+          color_hex: "#FFFFFF",
           finish_type: "laminate",
           price_factor: 0.8,
           created_at: new Date().toISOString(),
@@ -139,11 +150,11 @@ export async function createPattern(pattern: PatternInput): Promise<Pattern | nu
 
     const patternToInsert = {
       ...pattern,
-      color_hex: pattern.color || pattern.color_hex || '#FFFFFF',
       price_factor: pattern.price_factor || 1.0,
       created_by: session.user.id,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      active: true, // Set new patterns as active by default
     }
 
     const { data, error } = await supabase.from("patterns").insert([patternToInsert]).select().single()

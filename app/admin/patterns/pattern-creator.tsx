@@ -74,7 +74,6 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
 
       const result = await addPattern({
         ...formState,
-        color_hex: formState.color_hex,
       })
       console.log("PatternCreator: Pattern creation result:", result)
 

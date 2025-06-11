@@ -19,12 +19,28 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { createClient } from "@supabase/supabase-js"
-import { Shield, Activity, DollarSign, FileText, Users, Eye, Edit, Plus } from "lucide-react"
+import {
+  Shield,
+  Activity,
+  DollarSign,
+  FileText,
+  Users,
+  Eye,
+  Edit,
+  Plus,
+  RefreshCw,
+  AlertTriangle,
+  Database,
+} from "lucide-react"
 import { useToast } from "@/components/ui/use-toast"
 import { hasRole } from "@/utils/role-utils"
 
-const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
+// Create Supabase client
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://example.supabase.supabase.co"
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "example-key"
+const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
 interface AdminActivityLog {
   id: string
@@ -79,11 +95,20 @@ interface RoleAssignment {
   user_roles: UserRole
 }
 
+interface TableStatus {
+  name: string
+  exists: boolean
+  error?: string
+}
+
 export default function SystemManagementPage() {
   const [activeTab, setActiveTab] = useState("activity")
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState<Record<string, boolean>>({})
   const [isAdmin, setIsAdmin] = useState(false)
   const [adminCheckError, setAdminCheckError] = useState<string | null>(null)
+  const [currentUser, setCurrentUser] = useState<{ id: string; email?: string } | null>(null)
+  const [tableStatuses, setTableStatuses] = useState<Record<string, TableStatus>>({})
   const { toast } = useToast()
 
   // Data states
@@ -93,15 +118,29 @@ export default function SystemManagementPage() {
   const [userRoles, setUserRoles] = useState<UserRole[]>([])
   const [roleAssignments, setRoleAssignments] = useState<RoleAssignment[]>([])
 
+  const requiredTables = [
+    { name: "admin_activity_logs", description: "Admin activity tracking" },
+    { name: "pricing_rules", description: "Pricing and discount rules" },
+    { name: "product_change_logs", description: "Product change audit trail" },
+    { name: "user_roles", description: "User role definitions" },
+    { name: "role_assignments", description: "User role assignments" },
+  ]
+
   useEffect(() => {
     checkAdminAccess()
   }, [])
 
   useEffect(() => {
     if (isAdmin) {
+      checkTableStatuses()
+    }
+  }, [isAdmin])
+
+  useEffect(() => {
+    if (isAdmin && Object.keys(tableStatuses).length > 0) {
       loadData()
     }
-  }, [isAdmin, activeTab])
+  }, [isAdmin, activeTab, tableStatuses])
 
   const checkAdminAccess = async () => {
     try {
@@ -109,6 +148,29 @@ export default function SystemManagementPage() {
       setAdminCheckError(null)
 
       console.log("[SystemPage] Checking admin access...")
+
+      // Get current user
+      const { data: userData, error: userError } = await supabase.auth.getUser()
+      if (userError) {
+        console.error("Error getting user:", userError)
+        setAdminCheckError("Error getting user information. Please try signing in again.")
+        setIsAdmin(false)
+        setLoading(false)
+        return
+      }
+
+      if (!userData.user) {
+        console.log("No user found")
+        setAdminCheckError("No user found. Please sign in.")
+        setIsAdmin(false)
+        setLoading(false)
+        return
+      }
+
+      setCurrentUser({
+        id: userData.user.id,
+        email: userData.user.email,
+      })
 
       // Use the proper role checking function
       const adminRole = await hasRole("admin")
@@ -126,6 +188,41 @@ export default function SystemManagementPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const checkTableStatuses = async () => {
+    const statuses: Record<string, TableStatus> = {}
+
+    for (const table of requiredTables) {
+      try {
+        console.log(`Checking table: ${table.name}`)
+        const { error } = await supabase.from(table.name).select("id").limit(1)
+
+        if (error) {
+          console.error(`Table ${table.name} check failed:`, error)
+          statuses[table.name] = {
+            name: table.name,
+            exists: false,
+            error: error.message,
+          }
+        } else {
+          console.log(`Table ${table.name} exists`)
+          statuses[table.name] = {
+            name: table.name,
+            exists: true,
+          }
+        }
+      } catch (error) {
+        console.error(`Error checking table ${table.name}:`, error)
+        statuses[table.name] = {
+          name: table.name,
+          exists: false,
+          error: error instanceof Error ? error.message : "Unknown error",
+        }
+      }
+    }
+
+    setTableStatuses(statuses)
   }
 
   const loadData = async () => {
@@ -160,58 +257,160 @@ export default function SystemManagementPage() {
 
   const loadActivityLogs = async () => {
     try {
+      setRefreshing({ ...refreshing, activity: true })
+      console.log("Loading activity logs...")
+
+      if (!tableStatuses.admin_activity_logs?.exists) {
+        console.log("admin_activity_logs table doesn't exist")
+        setActivityLogs([])
+        return
+      }
+
       const { data, error } = await supabase
         .from("admin_activity_logs")
         .select("*")
         .order("created_at", { ascending: false })
         .limit(100)
 
-      if (error) throw error
+      if (error) {
+        console.error("Error loading activity logs:", error)
+        toast({
+          title: "Database Error",
+          description: `Failed to load activity logs: ${error.message}`,
+          variant: "destructive",
+        })
+        setActivityLogs([])
+        return
+      }
+
+      console.log("Activity logs loaded:", data?.length || 0, "records")
       setActivityLogs(data || [])
     } catch (error) {
-      console.error("Error loading activity logs:", error)
-      // Set empty array if table doesn't exist yet
+      console.error("Error in loadActivityLogs:", error)
+      toast({
+        title: "Error",
+        description: "An unexpected error occurred while loading activity logs",
+        variant: "destructive",
+      })
       setActivityLogs([])
+    } finally {
+      setRefreshing({ ...refreshing, activity: false })
     }
   }
 
   const loadPricingRules = async () => {
     try {
+      setRefreshing({ ...refreshing, pricing: true })
+
+      if (!tableStatuses.pricing_rules?.exists) {
+        console.log("pricing_rules table doesn't exist")
+        setPricingRules([])
+        return
+      }
+
       const { data, error } = await supabase.from("pricing_rules").select("*").order("created_at", { ascending: false })
 
-      if (error) throw error
+      if (error) {
+        console.error("Error loading pricing rules:", error)
+        toast({
+          title: "Database Error",
+          description: `Failed to load pricing rules: ${error.message}`,
+          variant: "destructive",
+        })
+        setPricingRules([])
+        return
+      }
+
       setPricingRules(data || [])
     } catch (error) {
-      console.error("Error loading pricing rules:", error)
-      // Set empty array if table doesn't exist yet
+      console.error("Error in loadPricingRules:", error)
+      toast({
+        title: "Error",
+        description: "An unexpected error occurred while loading pricing rules",
+        variant: "destructive",
+      })
       setPricingRules([])
+    } finally {
+      setRefreshing({ ...refreshing, pricing: false })
     }
   }
 
   const loadChangeLogs = async () => {
     try {
+      setRefreshing({ ...refreshing, changes: true })
+      console.log("Loading change logs...")
+
+      if (!tableStatuses.product_change_logs?.exists) {
+        console.log("product_change_logs table doesn't exist")
+        setChangeLogs([])
+        return
+      }
+
       const { data, error } = await supabase
         .from("product_change_logs")
         .select("*")
         .order("created_at", { ascending: false })
         .limit(100)
 
-      if (error) throw error
+      if (error) {
+        console.error("Error loading change logs:", error)
+        toast({
+          title: "Database Error",
+          description: `Failed to load change logs: ${error.message}`,
+          variant: "destructive",
+        })
+        setChangeLogs([])
+        return
+      }
+
+      console.log("Change logs loaded:", data?.length || 0, "records")
       setChangeLogs(data || [])
     } catch (error) {
-      console.error("Error loading change logs:", error)
-      // Set empty array if table doesn't exist yet
+      console.error("Error in loadChangeLogs:", error)
+      toast({
+        title: "Error",
+        description: "An unexpected error occurred while loading change logs",
+        variant: "destructive",
+      })
       setChangeLogs([])
+    } finally {
+      setRefreshing({ ...refreshing, changes: false })
     }
   }
 
   const loadRolesAndAssignments = async () => {
     try {
+      setRefreshing({ ...refreshing, roles: true })
+
+      if (!tableStatuses.user_roles?.exists) {
+        console.log("user_roles table doesn't exist")
+        setUserRoles([])
+        setRoleAssignments([])
+        return
+      }
+
       // Load user roles
       const { data: rolesData, error: rolesError } = await supabase.from("user_roles").select("*").order("name")
 
-      if (rolesError) throw rolesError
+      if (rolesError) {
+        console.error("Error loading user roles:", rolesError)
+        toast({
+          title: "Database Error",
+          description: `Failed to load user roles: ${rolesError.message}`,
+          variant: "destructive",
+        })
+        setUserRoles([])
+        setRoleAssignments([])
+        return
+      }
+
       setUserRoles(rolesData || [])
+
+      if (!tableStatuses.role_assignments?.exists) {
+        console.log("role_assignments table doesn't exist")
+        setRoleAssignments([])
+        return
+      }
 
       // Load role assignments with role details
       const { data: assignmentsData, error: assignmentsError } = await supabase
@@ -222,21 +421,104 @@ export default function SystemManagementPage() {
         `)
         .order("assigned_at", { ascending: false })
 
-      if (assignmentsError) throw assignmentsError
+      if (assignmentsError) {
+        console.error("Error loading role assignments:", assignmentsError)
+        toast({
+          title: "Database Error",
+          description: `Failed to load role assignments: ${assignmentsError.message}`,
+          variant: "destructive",
+        })
+        setRoleAssignments([])
+        return
+      }
+
       setRoleAssignments(assignmentsData || [])
     } catch (error) {
-      console.error("Error loading roles and assignments:", error)
-      // Set empty arrays if tables don't exist yet
+      console.error("Error in loadRolesAndAssignments:", error)
+      toast({
+        title: "Error",
+        description: "An unexpected error occurred while loading roles and assignments",
+        variant: "destructive",
+      })
       setUserRoles([])
       setRoleAssignments([])
+    } finally {
+      setRefreshing({ ...refreshing, roles: false })
     }
   }
 
   const createPricingRule = async (ruleData: Partial<PricingRule>) => {
     try {
-      const { error } = await supabase.from("pricing_rules").insert([ruleData])
+      console.log("Creating pricing rule with data:", ruleData)
 
-      if (error) throw error
+      if (!tableStatuses.pricing_rules?.exists) {
+        toast({
+          title: "Table Missing",
+          description: "The pricing_rules table doesn't exist. Please create it first.",
+          variant: "destructive",
+        })
+        return
+      }
+
+      // Validate required fields
+      if (!ruleData.name || !ruleData.rule_type) {
+        toast({
+          title: "Validation Error",
+          description: "Name and rule type are required",
+          variant: "destructive",
+        })
+        return
+      }
+
+      // Prepare the data with proper structure
+      const insertData = {
+        name: ruleData.name,
+        description: ruleData.description || "",
+        rule_type: ruleData.rule_type,
+        conditions: ruleData.conditions || {},
+        discount_percentage: ruleData.rule_type === "percentage" ? ruleData.discount_percentage : null,
+        discount_amount: ruleData.rule_type === "fixed" ? ruleData.discount_amount : null,
+        active: ruleData.active ?? true,
+        valid_from: ruleData.valid_from,
+        valid_until: ruleData.valid_until || null,
+      }
+
+      console.log("Inserting pricing rule:", insertData)
+
+      const { data, error } = await supabase.from("pricing_rules").insert([insertData]).select()
+
+      if (error) {
+        console.error("Supabase error:", error)
+        toast({
+          title: "Database Error",
+          description: `Failed to create pricing rule: ${error.message}`,
+          variant: "destructive",
+        })
+        return
+      }
+
+      console.log("Pricing rule created successfully:", data)
+
+      // Log the admin activity if the table exists
+      if (data && data[0] && currentUser && tableStatuses.admin_activity_logs?.exists) {
+        await supabase.from("admin_activity_logs").insert([
+          {
+            user_id: currentUser.id,
+            action_type: "CREATE",
+            entity_type: "pricing_rule",
+            entity_id: data[0].id,
+            details: {
+              name: insertData.name,
+              rule_type: insertData.rule_type,
+              discount: insertData.discount_percentage
+                ? `${insertData.discount_percentage}%`
+                : insertData.discount_amount
+                  ? `$${insertData.discount_amount}`
+                  : "N/A",
+            },
+          },
+        ])
+      }
 
       toast({
         title: "Success",
@@ -248,7 +530,7 @@ export default function SystemManagementPage() {
       console.error("Error creating pricing rule:", error)
       toast({
         title: "Error",
-        description: "Failed to create pricing rule",
+        description: `Failed to create pricing rule: ${error.message || "Unknown error"}`,
         variant: "destructive",
       })
     }
@@ -256,9 +538,41 @@ export default function SystemManagementPage() {
 
   const togglePricingRule = async (ruleId: string, active: boolean) => {
     try {
+      if (!tableStatuses.pricing_rules?.exists) {
+        toast({
+          title: "Table Missing",
+          description: "The pricing_rules table doesn't exist.",
+          variant: "destructive",
+        })
+        return
+      }
+
       const { error } = await supabase.from("pricing_rules").update({ active }).eq("id", ruleId)
 
-      if (error) throw error
+      if (error) {
+        console.error("Error toggling pricing rule:", error)
+        toast({
+          title: "Database Error",
+          description: `Failed to update pricing rule: ${error.message}`,
+          variant: "destructive",
+        })
+        return
+      }
+
+      // Log the admin activity if the table exists
+      if (currentUser && tableStatuses.admin_activity_logs?.exists) {
+        await supabase.from("admin_activity_logs").insert([
+          {
+            user_id: currentUser.id,
+            action_type: "UPDATE",
+            entity_type: "pricing_rule",
+            entity_id: ruleId,
+            details: {
+              action: active ? "activated" : "deactivated",
+            },
+          },
+        ])
+      }
 
       toast({
         title: "Success",
@@ -278,9 +592,75 @@ export default function SystemManagementPage() {
 
   const createUserRole = async (roleData: Partial<UserRole>) => {
     try {
-      const { error } = await supabase.from("user_roles").insert([roleData])
+      console.log("Creating user role with data:", roleData)
 
-      if (error) throw error
+      if (!tableStatuses.user_roles?.exists) {
+        toast({
+          title: "Table Missing",
+          description: "The user_roles table doesn't exist. Please create it first.",
+          variant: "destructive",
+        })
+        return
+      }
+
+      // Validate required fields
+      if (!roleData.name) {
+        toast({
+          title: "Validation Error",
+          description: "Role name is required",
+          variant: "destructive",
+        })
+        return
+      }
+
+      // Prepare the data with proper structure
+      const insertData = {
+        name: roleData.name.toLowerCase().trim(),
+        description: roleData.description || "",
+        permissions: roleData.permissions || {},
+      }
+
+      console.log("Inserting user role:", insertData)
+
+      const { data, error } = await supabase.from("user_roles").insert([insertData]).select()
+
+      if (error) {
+        console.error("Supabase error:", error)
+
+        if (error.code === "23505") {
+          toast({
+            title: "Duplicate Error",
+            description: "A role with this name already exists",
+            variant: "destructive",
+          })
+          return
+        }
+
+        toast({
+          title: "Database Error",
+          description: `Failed to create user role: ${error.message}`,
+          variant: "destructive",
+        })
+        return
+      }
+
+      console.log("User role created successfully:", data)
+
+      // Log the admin activity if the table exists
+      if (data && data[0] && currentUser && tableStatuses.admin_activity_logs?.exists) {
+        await supabase.from("admin_activity_logs").insert([
+          {
+            user_id: currentUser.id,
+            action_type: "CREATE",
+            entity_type: "user_role",
+            entity_id: data[0].id,
+            details: {
+              name: insertData.name,
+              description: insertData.description,
+            },
+          },
+        ])
+      }
 
       toast({
         title: "Success",
@@ -292,7 +672,7 @@ export default function SystemManagementPage() {
       console.error("Error creating user role:", error)
       toast({
         title: "Error",
-        description: "Failed to create user role",
+        description: `Failed to create user role: ${error.message || "Unknown error"}`,
         variant: "destructive",
       })
     }
@@ -300,6 +680,107 @@ export default function SystemManagementPage() {
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleString()
+  }
+
+  const getMissingTables = () => {
+    return requiredTables.filter((table) => !tableStatuses[table.name]?.exists)
+  }
+
+  const TableMissingAlert = ({ tableName, description }: { tableName: string; description: string }) => (
+    <Alert className="mb-4" variant="destructive">
+      <Database className="h-4 w-4" />
+      <AlertTitle>Table Missing: {tableName}</AlertTitle>
+      <AlertDescription>
+        <p className="mb-2">{description} table is required but doesn't exist.</p>
+        <details className="mt-2">
+          <summary className="cursor-pointer text-sm font-medium">Show SQL to create table</summary>
+          <pre className="mt-2 p-2 bg-gray-100 rounded text-xs overflow-x-auto">{getCreateTableSQL(tableName)}</pre>
+        </details>
+      </AlertDescription>
+    </Alert>
+  )
+
+  const getCreateTableSQL = (tableName: string) => {
+    const sqlTemplates: Record<string, string> = {
+      admin_activity_logs: `CREATE TABLE admin_activity_logs (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL,
+  action_type VARCHAR(100) NOT NULL,
+  entity_type VARCHAR(100) NOT NULL,
+  entity_id VARCHAR(255) NOT NULL,
+  details JSONB DEFAULT '{}',
+  ip_address INET,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+ALTER TABLE admin_activity_logs ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow all access to admin_activity_logs" ON admin_activity_logs FOR ALL TO authenticated USING (true) WITH CHECK (true);`,
+
+      pricing_rules: `CREATE TABLE pricing_rules (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  description TEXT,
+  rule_type VARCHAR(50) NOT NULL,
+  conditions JSONB DEFAULT '{}',
+  discount_percentage DECIMAL(5,2),
+  discount_amount DECIMAL(10,2),
+  active BOOLEAN DEFAULT true,
+  valid_from DATE NOT NULL,
+  valid_until DATE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+ALTER TABLE pricing_rules ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow all access to pricing_rules" ON pricing_rules FOR ALL TO authenticated USING (true) WITH CHECK (true);`,
+
+      product_change_logs: `CREATE TABLE product_change_logs (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  table_name VARCHAR(100) NOT NULL,
+  record_id VARCHAR(255) NOT NULL,
+  action VARCHAR(20) NOT NULL,
+  old_values JSONB,
+  new_values JSONB,
+  changed_by UUID,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+ALTER TABLE product_change_logs ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow all access to product_change_logs" ON product_change_logs FOR ALL TO authenticated USING (true) WITH CHECK (true);`,
+
+      user_roles: `CREATE TABLE user_roles (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  name VARCHAR(50) UNIQUE NOT NULL,
+  description TEXT,
+  permissions JSONB DEFAULT '{}',
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+ALTER TABLE user_roles ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow all access to user_roles" ON user_roles FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+-- Insert default roles
+INSERT INTO user_roles (name, description, permissions)
+VALUES 
+  ('admin', 'Administrator with full access', '{"all": true}'),
+  ('operator', 'System operator with limited access', '{"read": true, "write": true}'),
+  ('user', 'Regular user with basic access', '{"read": true}')
+ON CONFLICT (name) DO NOTHING;`,
+
+      role_assignments: `CREATE TABLE role_assignments (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL,
+  role_id UUID NOT NULL REFERENCES user_roles(id),
+  assigned_by UUID,
+  assigned_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  notes TEXT,
+  UNIQUE(user_id, role_id)
+);
+
+ALTER TABLE role_assignments ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow all access to role_assignments" ON role_assignments FOR ALL TO authenticated USING (true) WITH CHECK (true);`,
+    }
+
+    return sqlTemplates[tableName] || `-- SQL template not available for ${tableName}`
   }
 
   if (loading) {
@@ -341,6 +822,8 @@ export default function SystemManagementPage() {
     )
   }
 
+  const missingTables = getMissingTables()
+
   return (
     <div className="container mx-auto p-6">
       <div className="mb-8">
@@ -348,23 +831,53 @@ export default function SystemManagementPage() {
         <p className="text-gray-600 mt-2">Manage system settings, audit logs, and security</p>
       </div>
 
+      {missingTables.length > 0 && (
+        <div className="mb-6 space-y-4">
+          <Alert variant="destructive">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Database Setup Required</AlertTitle>
+            <AlertDescription>
+              {missingTables.length} required table{missingTables.length > 1 ? "s are" : " is"} missing. Please create{" "}
+              {missingTables.length > 1 ? "them" : "it"} to use all system management features.
+            </AlertDescription>
+          </Alert>
+
+          {missingTables.map((table) => (
+            <TableMissingAlert key={table.name} tableName={table.name} description={table.description} />
+          ))}
+
+          <div className="flex gap-2">
+            <Button onClick={checkTableStatuses} variant="outline">
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Recheck Tables
+            </Button>
+          </div>
+        </div>
+      )}
+
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="activity" className="flex items-center gap-2">
             <Activity className="h-4 w-4" />
             Activity Logs
+            {!tableStatuses.admin_activity_logs?.exists && <AlertTriangle className="h-3 w-3 text-red-500" />}
           </TabsTrigger>
           <TabsTrigger value="pricing" className="flex items-center gap-2">
             <DollarSign className="h-4 w-4" />
             Pricing Rules
+            {!tableStatuses.pricing_rules?.exists && <AlertTriangle className="h-3 w-3 text-red-500" />}
           </TabsTrigger>
           <TabsTrigger value="changes" className="flex items-center gap-2">
             <FileText className="h-4 w-4" />
             Change Logs
+            {!tableStatuses.product_change_logs?.exists && <AlertTriangle className="h-3 w-3 text-red-500" />}
           </TabsTrigger>
           <TabsTrigger value="roles" className="flex items-center gap-2">
             <Users className="h-4 w-4" />
             User Roles
+            {(!tableStatuses.user_roles?.exists || !tableStatuses.role_assignments?.exists) && (
+              <AlertTriangle className="h-3 w-3 text-red-500" />
+            )}
           </TabsTrigger>
         </TabsList>
 
@@ -372,15 +885,59 @@ export default function SystemManagementPage() {
         <TabsContent value="activity">
           <Card>
             <CardHeader>
-              <CardTitle>Admin Activity Logs</CardTitle>
-              <CardDescription>Recent administrative actions and system events</CardDescription>
+              <div className="flex justify-between items-center">
+                <div>
+                  <CardTitle>Admin Activity Logs</CardTitle>
+                  <CardDescription>Recent administrative actions and system events</CardDescription>
+                </div>
+                <Button
+                  onClick={loadActivityLogs}
+                  variant="outline"
+                  size="sm"
+                  disabled={refreshing.activity || !tableStatuses.admin_activity_logs?.exists}
+                >
+                  {refreshing.activity ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      Refreshing...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Refresh
+                    </>
+                  )}
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
-              {activityLogs.length === 0 ? (
+              {!tableStatuses.admin_activity_logs?.exists ? (
+                <div className="text-center py-8">
+                  <Database className="h-12 w-12 mx-auto mb-4 text-red-500" />
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">Table Missing</h3>
+                  <p className="text-gray-600 mb-4">The admin_activity_logs table doesn't exist.</p>
+                  <p className="text-sm text-gray-500">
+                    Create the table using the SQL provided above to enable activity logging.
+                  </p>
+                </div>
+              ) : activityLogs.length === 0 ? (
                 <div className="text-center py-8 text-gray-500">
                   <Activity className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p>No activity logs found</p>
                   <p className="text-sm">Activity logs will appear here as admin actions are performed</p>
+                  <Button onClick={loadActivityLogs} variant="outline" className="mt-4" disabled={refreshing.activity}>
+                    {refreshing.activity ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                        Refreshing...
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2" />
+                        Retry Loading
+                      </>
+                    )}
+                  </Button>
                 </div>
               ) : (
                 <Table>
@@ -403,7 +960,9 @@ export default function SystemManagementPage() {
                           <Badge variant="outline">{log.action_type}</Badge>
                         </TableCell>
                         <TableCell>{log.entity_type}</TableCell>
-                        <TableCell className="max-w-xs truncate">{JSON.stringify(log.details)}</TableCell>
+                        <TableCell className="max-w-xs truncate">
+                          {typeof log.details === "object" ? JSON.stringify(log.details) : log.details}
+                        </TableCell>
                         <TableCell>{log.ip_address || "N/A"}</TableCell>
                       </TableRow>
                     ))}
@@ -419,26 +978,55 @@ export default function SystemManagementPage() {
           <div className="space-y-6">
             <div className="flex justify-between items-center">
               <h2 className="text-xl font-semibold">Pricing Rules</h2>
-              <Dialog>
-                <DialogTrigger asChild>
-                  <Button>
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Rule
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Create Pricing Rule</DialogTitle>
-                    <DialogDescription>Add a new pricing rule or discount</DialogDescription>
-                  </DialogHeader>
-                  <PricingRuleForm onSubmit={createPricingRule} />
-                </DialogContent>
-              </Dialog>
+              <div className="space-x-2">
+                <Button
+                  onClick={loadPricingRules}
+                  variant="outline"
+                  size="sm"
+                  disabled={refreshing.pricing || !tableStatuses.pricing_rules?.exists}
+                >
+                  {refreshing.pricing ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      Refreshing...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Refresh
+                    </>
+                  )}
+                </Button>
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <Button disabled={!tableStatuses.pricing_rules?.exists}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Rule
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Create Pricing Rule</DialogTitle>
+                      <DialogDescription>Add a new pricing rule or discount</DialogDescription>
+                    </DialogHeader>
+                    <PricingRuleForm onSubmit={createPricingRule} />
+                  </DialogContent>
+                </Dialog>
+              </div>
             </div>
 
             <Card>
               <CardContent className="pt-6">
-                {pricingRules.length === 0 ? (
+                {!tableStatuses.pricing_rules?.exists ? (
+                  <div className="text-center py-8">
+                    <Database className="h-12 w-12 mx-auto mb-4 text-red-500" />
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">Table Missing</h3>
+                    <p className="text-gray-600 mb-4">The pricing_rules table doesn't exist.</p>
+                    <p className="text-sm text-gray-500">
+                      Create the table using the SQL provided above to manage pricing rules.
+                    </p>
+                  </div>
+                ) : pricingRules.length === 0 ? (
                   <div className="text-center py-8 text-gray-500">
                     <DollarSign className="h-12 w-12 mx-auto mb-4 opacity-50" />
                     <p>No pricing rules found</p>
@@ -516,15 +1104,59 @@ export default function SystemManagementPage() {
         <TabsContent value="changes">
           <Card>
             <CardHeader>
-              <CardTitle>Product Change Logs</CardTitle>
-              <CardDescription>Audit trail of all product and system changes</CardDescription>
+              <div className="flex justify-between items-center">
+                <div>
+                  <CardTitle>Product Change Logs</CardTitle>
+                  <CardDescription>Audit trail of all product and system changes</CardDescription>
+                </div>
+                <Button
+                  onClick={loadChangeLogs}
+                  variant="outline"
+                  size="sm"
+                  disabled={refreshing.changes || !tableStatuses.product_change_logs?.exists}
+                >
+                  {refreshing.changes ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      Refreshing...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Refresh
+                    </>
+                  )}
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
-              {changeLogs.length === 0 ? (
+              {!tableStatuses.product_change_logs?.exists ? (
+                <div className="text-center py-8">
+                  <Database className="h-12 w-12 mx-auto mb-4 text-red-500" />
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">Table Missing</h3>
+                  <p className="text-gray-600 mb-4">The product_change_logs table doesn't exist.</p>
+                  <p className="text-sm text-gray-500">
+                    Create the table using the SQL provided above to enable change logging.
+                  </p>
+                </div>
+              ) : changeLogs.length === 0 ? (
                 <div className="text-center py-8 text-gray-500">
                   <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p>No change logs found</p>
                   <p className="text-sm">Change logs will appear here as system modifications are made</p>
+                  <Button onClick={loadChangeLogs} variant="outline" className="mt-4" disabled={refreshing.changes}>
+                    {refreshing.changes ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                        Refreshing...
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2" />
+                        Retry Loading
+                      </>
+                    )}
+                  </Button>
                 </div>
               ) : (
                 <Table>
@@ -559,7 +1191,7 @@ export default function SystemManagementPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="font-mono text-sm">{log.record_id.slice(0, 8)}...</TableCell>
-                        <TableCell>{log.changed_by || "System"}</TableCell>
+                        <TableCell>{log.changed_by ? `${log.changed_by.slice(0, 8)}...` : "System"}</TableCell>
                         <TableCell>
                           <Dialog>
                             <DialogTrigger asChild>
@@ -609,21 +1241,41 @@ export default function SystemManagementPage() {
           <div className="space-y-6">
             <div className="flex justify-between items-center">
               <h2 className="text-xl font-semibold">User Roles & Assignments</h2>
-              <Dialog>
-                <DialogTrigger asChild>
-                  <Button>
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Role
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Create User Role</DialogTitle>
-                    <DialogDescription>Define a new user role with permissions</DialogDescription>
-                  </DialogHeader>
-                  <UserRoleForm onSubmit={createUserRole} />
-                </DialogContent>
-              </Dialog>
+              <div className="space-x-2">
+                <Button
+                  onClick={loadRolesAndAssignments}
+                  variant="outline"
+                  size="sm"
+                  disabled={refreshing.roles || !tableStatuses.user_roles?.exists}
+                >
+                  {refreshing.roles ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      Refreshing...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Refresh
+                    </>
+                  )}
+                </Button>
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <Button disabled={!tableStatuses.user_roles?.exists}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Role
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Create User Role</DialogTitle>
+                      <DialogDescription>Define a new user role with permissions</DialogDescription>
+                    </DialogHeader>
+                    <UserRoleForm onSubmit={createUserRole} />
+                  </DialogContent>
+                </Dialog>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -634,7 +1286,16 @@ export default function SystemManagementPage() {
                   <CardDescription>Available user roles in the system</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  {userRoles.length === 0 ? (
+                  {!tableStatuses.user_roles?.exists ? (
+                    <div className="text-center py-8">
+                      <Database className="h-12 w-12 mx-auto mb-4 text-red-500" />
+                      <h3 className="text-lg font-semibold text-gray-900 mb-2">Table Missing</h3>
+                      <p className="text-gray-600 mb-4">The user_roles table doesn't exist.</p>
+                      <p className="text-sm text-gray-500">
+                        Create the table using the SQL provided above to manage user roles.
+                      </p>
+                    </div>
+                  ) : userRoles.length === 0 ? (
                     <div className="text-center py-8 text-gray-500">
                       <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
                       <p>No user roles found</p>
@@ -667,7 +1328,14 @@ export default function SystemManagementPage() {
                   <CardDescription>Latest role assignments to users</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  {roleAssignments.length === 0 ? (
+                  {!tableStatuses.role_assignments?.exists ? (
+                    <div className="text-center py-8">
+                      <Database className="h-12 w-12 mx-auto mb-4 text-red-500" />
+                      <h3 className="text-lg font-semibold text-gray-900 mb-2">Table Missing</h3>
+                      <p className="text-gray-600 mb-4">The role_assignments table doesn't exist.</p>
+                      <p className="text-sm text-gray-500">Create the table to track role assignments.</p>
+                    </div>
+                  ) : roleAssignments.length === 0 ? (
                     <div className="text-center py-8 text-gray-500">
                       <Shield className="h-12 w-12 mx-auto mb-4 opacity-50" />
                       <p>No role assignments found</p>
@@ -709,26 +1377,57 @@ function PricingRuleForm({ onSubmit }: { onSubmit: (data: Partial<PricingRule>) 
     active: true,
   })
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    onSubmit(formData)
+
+    if (isSubmitting) return
+
+    setIsSubmitting(true)
+
+    try {
+      await onSubmit(formData)
+
+      // Reset form on success
+      setFormData({
+        name: "",
+        description: "",
+        rule_type: "percentage",
+        discount_percentage: 0,
+        discount_amount: 0,
+        valid_from: new Date().toISOString().split("T")[0],
+        valid_until: "",
+        active: true,
+      })
+    } catch (error) {
+      console.error("Form submission error:", error)
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="block text-sm font-medium mb-1">Name</label>
-        <Input value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} required />
+        <label className="block text-sm font-medium mb-1">Name *</label>
+        <Input
+          value={formData.name}
+          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+          required
+          placeholder="Enter rule name"
+        />
       </div>
       <div>
         <label className="block text-sm font-medium mb-1">Description</label>
         <Textarea
           value={formData.description}
           onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+          placeholder="Describe this pricing rule"
         />
       </div>
       <div>
-        <label className="block text-sm font-medium mb-1">Rule Type</label>
+        <label className="block text-sm font-medium mb-1">Rule Type *</label>
         <Select value={formData.rule_type} onValueChange={(value) => setFormData({ ...formData, rule_type: value })}>
           <SelectTrigger>
             <SelectValue />
@@ -742,13 +1441,15 @@ function PricingRuleForm({ onSubmit }: { onSubmit: (data: Partial<PricingRule>) 
       </div>
       {formData.rule_type === "percentage" && (
         <div>
-          <label className="block text-sm font-medium mb-1">Discount Percentage</label>
+          <label className="block text-sm font-medium mb-1">Discount Percentage (%)</label>
           <Input
             type="number"
             min="0"
             max="100"
+            step="0.01"
             value={formData.discount_percentage}
             onChange={(e) => setFormData({ ...formData, discount_percentage: Number(e.target.value) })}
+            placeholder="e.g., 10.5"
           />
         </div>
       )}
@@ -758,14 +1459,16 @@ function PricingRuleForm({ onSubmit }: { onSubmit: (data: Partial<PricingRule>) 
           <Input
             type="number"
             min="0"
+            step="0.01"
             value={formData.discount_amount}
             onChange={(e) => setFormData({ ...formData, discount_amount: Number(e.target.value) })}
+            placeholder="e.g., 25.00"
           />
         </div>
       )}
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium mb-1">Valid From</label>
+          <label className="block text-sm font-medium mb-1">Valid From *</label>
           <Input
             type="date"
             value={formData.valid_from}
@@ -782,8 +1485,8 @@ function PricingRuleForm({ onSubmit }: { onSubmit: (data: Partial<PricingRule>) 
           />
         </div>
       </div>
-      <Button type="submit" className="w-full">
-        Create Pricing Rule
+      <Button type="submit" className="w-full" disabled={isSubmitting}>
+        {isSubmitting ? "Creating..." : "Create Pricing Rule"}
       </Button>
     </form>
   )
@@ -797,15 +1500,35 @@ function UserRoleForm({ onSubmit }: { onSubmit: (data: Partial<UserRole>) => voi
     permissions: {},
   })
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    onSubmit(formData)
+
+    if (isSubmitting) return
+
+    setIsSubmitting(true)
+
+    try {
+      await onSubmit(formData)
+
+      // Reset form on success
+      setFormData({
+        name: "",
+        description: "",
+        permissions: {},
+      })
+    } catch (error) {
+      console.error("Form submission error:", error)
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="block text-sm font-medium mb-1">Role Name</label>
+        <label className="block text-sm font-medium mb-1">Role Name *</label>
         <Input
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -821,8 +1544,8 @@ function UserRoleForm({ onSubmit }: { onSubmit: (data: Partial<UserRole>) => voi
           placeholder="Describe the role and its responsibilities"
         />
       </div>
-      <Button type="submit" className="w-full">
-        Create Role
+      <Button type="submit" className="w-full" disabled={isSubmitting}>
+        {isSubmitting ? "Creating..." : "Create Role"}
       </Button>
     </form>
   )
