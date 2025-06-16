@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { AuthModal } from "@/components/auth-modal"
 import { getSupabaseClient } from "@/utils/supabase-client"
 import { hasRole } from "@/utils/role-utils"
+import { isSupabaseConfigured } from "@/lib/env-check"
 import type { User as SupabaseUser } from "@supabase/supabase-js"
 import {
   DropdownMenu,
@@ -29,14 +30,32 @@ export function Navbar() {
   const [isAdmin, setIsAdmin] = useState(false)
   const [isOperator, setIsOperator] = useState(false)
   const [roleCheckLoading, setRoleCheckLoading] = useState(false)
+  const [supabaseAvailable, setSupabaseAvailable] = useState(false)
   const router = useRouter()
 
   // Check for user authentication status on component mount
   useEffect(() => {
     const checkUser = async () => {
       try {
+        // First check if Supabase is configured
+        if (!isSupabaseConfigured()) {
+          console.log("[Navbar] Supabase not configured")
+          setSupabaseAvailable(false)
+          setLoading(false)
+          return
+        }
+
+        setSupabaseAvailable(true)
         const supabase = getSupabaseClient()
-        const { data, error } = await supabase.auth.getSession()
+
+        // Add timeout to prevent infinite loading
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("Auth check timeout")), 5000),
+        )
+
+        const authPromise = supabase.auth.getSession()
+        const { data, error } = (await Promise.race([authPromise, timeoutPromise])) as any
+
         if (error) throw error
 
         setUser(data.session?.user || null)
@@ -45,25 +64,49 @@ export function Navbar() {
         if (data.session?.user) {
           setRoleCheckLoading(true)
 
-          // Check roles using the role-utils
+          // Check roles using the role-utils with timeout
           console.log("[Navbar] Checking user roles...")
-          const [adminRoleCheck, operatorRoleCheck] = await Promise.all([hasRole("admin"), hasRole("operator")])
+          try {
+            const rolePromises = Promise.all([hasRole("admin"), hasRole("operator")])
+            const roleTimeout = new Promise((_, reject) =>
+              setTimeout(() => reject(new Error("Role check timeout")), 3000),
+            )
 
-          console.log("[Navbar] Role check results - Admin:", adminRoleCheck, "Operator:", operatorRoleCheck)
+            const [adminRoleCheck, operatorRoleCheck] = (await Promise.race([rolePromises, roleTimeout])) as [
+              boolean,
+              boolean,
+            ]
 
-          setIsAdmin(adminRoleCheck)
-          setIsOperator(operatorRoleCheck)
+            console.log("[Navbar] Role check results - Admin:", adminRoleCheck, "Operator:", operatorRoleCheck)
+
+            setIsAdmin(adminRoleCheck)
+            setIsOperator(operatorRoleCheck)
+          } catch (roleError) {
+            console.error("[Navbar] Role check failed:", roleError)
+            setIsAdmin(false)
+            setIsOperator(false)
+          }
+
           setRoleCheckLoading(false)
 
-          // Fetch profile info
-          const { data: profileData } = await supabase
-            .from("profiles")
-            .select("avatar_url")
-            .eq("id", data.session.user.id)
-            .single()
+          // Fetch profile info with timeout
+          try {
+            const profilePromise = supabase
+              .from("profiles")
+              .select("avatar_url")
+              .eq("id", data.session.user.id)
+              .single()
+            const profileTimeout = new Promise((_, reject) =>
+              setTimeout(() => reject(new Error("Profile fetch timeout")), 3000),
+            )
 
-          if (profileData?.avatar_url) {
-            setAvatarUrl(profileData.avatar_url)
+            const { data: profileData } = (await Promise.race([profilePromise, profileTimeout])) as any
+
+            if (profileData?.avatar_url) {
+              setAvatarUrl(profileData.avatar_url)
+            }
+          } catch (profileError) {
+            console.error("[Navbar] Profile fetch failed:", profileError)
           }
         } else {
           setIsAdmin(false)
@@ -84,47 +127,66 @@ export function Navbar() {
 
     checkUser()
 
-    // Set up auth state listener with proper cleanup
-    const supabase = getSupabaseClient()
-    const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log("[Navbar] Auth state changed:", event)
-      setUser(session?.user || null)
+    // Set up auth state listener with proper cleanup only if Supabase is available
+    let authListener: any = null
+    if (isSupabaseConfigured()) {
+      try {
+        const supabase = getSupabaseClient()
+        const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
+          console.log("[Navbar] Auth state changed:", event)
+          setUser(session?.user || null)
 
-      // Check roles on auth state change
-      if (session?.user) {
-        setRoleCheckLoading(true)
-        console.log("[Navbar] Auth state change - checking roles...")
+          // Check roles on auth state change
+          if (session?.user) {
+            setRoleCheckLoading(true)
+            console.log("[Navbar] Auth state change - checking roles...")
 
-        const [adminRoleCheck, operatorRoleCheck] = await Promise.all([hasRole("admin"), hasRole("operator")])
+            try {
+              const [adminRoleCheck, operatorRoleCheck] = await Promise.all([hasRole("admin"), hasRole("operator")])
 
-        console.log(
-          "[Navbar] Auth state change - Role results - Admin:",
-          adminRoleCheck,
-          "Operator:",
-          operatorRoleCheck,
-        )
+              console.log(
+                "[Navbar] Auth state change - Role results - Admin:",
+                adminRoleCheck,
+                "Operator:",
+                operatorRoleCheck,
+              )
 
-        setIsAdmin(adminRoleCheck)
-        setIsOperator(operatorRoleCheck)
-        setRoleCheckLoading(false)
+              setIsAdmin(adminRoleCheck)
+              setIsOperator(operatorRoleCheck)
+            } catch (error) {
+              console.error("[Navbar] Role check failed on auth change:", error)
+              setIsAdmin(false)
+              setIsOperator(false)
+            }
 
-        // Fetch avatar
-        const { data: profileData } = await supabase
-          .from("profiles")
-          .select("avatar_url")
-          .eq("id", session.user.id)
-          .single()
+            setRoleCheckLoading(false)
 
-        if (profileData?.avatar_url) {
-          setAvatarUrl(profileData.avatar_url)
-        }
-      } else {
-        setIsAdmin(false)
-        setIsOperator(false)
-        setAvatarUrl(null)
-        setRoleCheckLoading(false)
+            // Fetch avatar
+            try {
+              const { data: profileData } = await supabase
+                .from("profiles")
+                .select("avatar_url")
+                .eq("id", session.user.id)
+                .single()
+
+              if (profileData?.avatar_url) {
+                setAvatarUrl(profileData.avatar_url)
+              }
+            } catch (error) {
+              console.error("[Navbar] Avatar fetch failed:", error)
+            }
+          } else {
+            setIsAdmin(false)
+            setIsOperator(false)
+            setAvatarUrl(null)
+            setRoleCheckLoading(false)
+          }
+        })
+        authListener = data
+      } catch (error) {
+        console.error("Failed to set up auth listener:", error)
       }
-    })
+    }
 
     return () => {
       if (authListener?.subscription) {
@@ -135,6 +197,8 @@ export function Navbar() {
 
   // Function to handle sign out
   const handleSignOut = async () => {
+    if (!supabaseAvailable) return
+
     try {
       const supabase = getSupabaseClient()
       await supabase.auth.signOut()
@@ -225,7 +289,11 @@ export function Navbar() {
           </Button>
 
           {/* Conditional rendering based on authentication state */}
-          {loading ? (
+          {!supabaseAvailable ? (
+            <Button variant="outline" size="sm" className="hidden md:inline-flex mr-2" disabled>
+              Auth Unavailable
+            </Button>
+          ) : loading ? (
             <Button variant="outline" size="sm" className="hidden md:inline-flex mr-2" disabled>
               <span className="h-4 w-4 mr-2 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
               Loading...
@@ -387,7 +455,7 @@ export function Navbar() {
           </div>
 
           {/* User info at top of mobile menu if logged in */}
-          {user && (
+          {user && supabaseAvailable && (
             <div className="p-4 border-b flex items-center gap-3">
               <Avatar className="h-10 w-10">
                 <AvatarImage src={avatarUrl || undefined} alt={getUserDisplayName()} />
@@ -428,7 +496,7 @@ export function Navbar() {
             </Link>
 
             {/* Mobile auth options */}
-            {user ? (
+            {supabaseAvailable && user ? (
               <>
                 <div className="h-px bg-border my-2"></div>
                 <Link
@@ -496,7 +564,7 @@ export function Navbar() {
                   Sign Out
                 </Button>
               </>
-            ) : (
+            ) : supabaseAvailable ? (
               <>
                 <div className="h-px bg-border my-2"></div>
                 <Button
@@ -511,13 +579,24 @@ export function Navbar() {
                   Sign In
                 </Button>
               </>
+            ) : (
+              <>
+                <div className="h-px bg-border my-2"></div>
+                <div className="p-3 text-sm text-muted-foreground text-center">
+                  Authentication unavailable
+                  <br />
+                  <span className="text-xs">Database not configured</span>
+                </div>
+              </>
             )}
           </nav>
         </div>
       )}
 
-      {/* Auth Modal */}
-      {isAuthModalOpen && <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />}
+      {/* Auth Modal - only show if Supabase is available */}
+      {supabaseAvailable && isAuthModalOpen && (
+        <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />
+      )}
     </header>
   )
 }

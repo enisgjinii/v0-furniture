@@ -4,11 +4,13 @@ import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { getSupabaseClient } from "@/utils/supabase-client"
 import { useToast } from "@/hooks/use-toast"
+import { isSupabaseConfigured } from "@/lib/env-check"
 import type { User } from "@supabase/supabase-js"
 
 export function AuthButton() {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
+  const [supabaseAvailable, setSupabaseAvailable] = useState(false)
   const { toast } = useToast()
 
   useEffect(() => {
@@ -17,23 +19,33 @@ export function AuthButton() {
     const checkUser = async () => {
       try {
         setLoading(true)
+
+        // First check if Supabase is configured
+        if (!isSupabaseConfigured()) {
+          console.log("[AuthButton] Supabase not configured")
+          setSupabaseAvailable(false)
+          setLoading(false)
+          return
+        }
+
+        setSupabaseAvailable(true)
         const supabase = getSupabaseClient()
 
-        // Add timeout
+        // Add timeout for auth check
         const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("Auth check timeout")), 5000),
+          setTimeout(() => reject(new Error("Auth check timeout")), 3000),
         )
 
         const authPromise = supabase.auth.getSession()
 
         const { data } = (await Promise.race([authPromise, timeoutPromise])) as any
 
-        if (data.session) {
+        if (mounted && data.session) {
           setUser(data.session.user)
         }
       } catch (error) {
         console.error("Auth check failed:", error)
-        // Don't show error to user, just set loading to false
+        // Don't show error to user for auth failures
       } finally {
         if (mounted) {
           setLoading(false)
@@ -43,39 +55,56 @@ export function AuthButton() {
 
     checkUser()
 
-    // Set up auth state listener
-    const supabase = getSupabaseClient()
-    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!mounted) return
+    // Set up auth state listener only if Supabase is available
+    let authListener: any = null
+    if (isSupabaseConfigured()) {
+      try {
+        const supabase = getSupabaseClient()
+        const { data } = supabase.auth.onAuthStateChange((event, session) => {
+          if (!mounted) return
 
-      console.log("Auth state changed:", event, session?.user?.email)
-      setUser(session?.user || null)
+          console.log("Auth state changed:", event, session?.user?.email)
+          setUser(session?.user || null)
 
-      if (event === "SIGNED_IN" && session) {
-        toast({
-          title: "Signed in successfully",
-          description: `Welcome, ${session.user.email}`,
+          if (event === "SIGNED_IN" && session) {
+            toast({
+              title: "Signed in successfully",
+              description: `Welcome, ${session.user.email}`,
+            })
+          } else if (event === "SIGNED_OUT") {
+            toast({
+              title: "Signed out",
+              description: "You have been signed out successfully",
+            })
+          }
         })
-      } else if (event === "SIGNED_OUT") {
-        toast({
-          title: "Signed out",
-          description: "You have been signed out successfully",
-        })
+        authListener = data
+      } catch (error) {
+        console.error("Failed to set up auth listener:", error)
       }
-    })
+    }
 
     return () => {
       mounted = false
-      authListener.subscription.unsubscribe()
+      if (authListener?.subscription) {
+        authListener.subscription.unsubscribe()
+      }
     }
   }, [toast])
 
-  // Update the handleSignIn function to use a more reliable approach
   const handleSignIn = async () => {
+    if (!supabaseAvailable) {
+      toast({
+        title: "Authentication unavailable",
+        description: "Database connection is not configured.",
+        variant: "destructive",
+      })
+      return
+    }
+
     try {
       setLoading(true)
       const supabase = getSupabaseClient()
-      // Use the signInWithOAuth method with minimal options
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
       })
@@ -96,6 +125,8 @@ export function AuthButton() {
   }
 
   const handleSignOut = async () => {
+    if (!supabaseAvailable) return
+
     try {
       setLoading(true)
       const supabase = getSupabaseClient()
@@ -120,6 +151,15 @@ export function AuthButton() {
     } finally {
       setLoading(false)
     }
+  }
+
+  // Show different states based on Supabase availability
+  if (!supabaseAvailable) {
+    return (
+      <Button variant="outline" disabled>
+        Auth Unavailable
+      </Button>
+    )
   }
 
   if (loading) {
