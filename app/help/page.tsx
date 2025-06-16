@@ -53,7 +53,7 @@ export default function HelpPage() {
                 <Phone className="h-5 w-5 text-gray-600 mt-0.5" />
                 <div>
                   <p className="font-medium">Phone Support</p>
-                  <p className="text-gray-600">0330 808 4870</p>
+                  <p className="text-gray-600">031 000 000</p>
                   <p className="text-sm text-gray-500">Mon-Fri: 9am-6pm</p>
                 </div>
               </div>

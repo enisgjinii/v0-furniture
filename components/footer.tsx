@@ -16,7 +16,7 @@ export function Footer() {
             <h3 className="font-semibold text-lg mb-4">Contact</h3>
             <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
               <Phone className="h-4 w-4" />
-              <span>0330 808 4870</span>
+              <span>031 000 000</span>
             </div>
             <p className="text-sm text-gray-600">Free one-to-one consultation</p>
           </div>

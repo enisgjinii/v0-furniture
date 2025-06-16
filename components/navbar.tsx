@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useState, useEffect } from "react"
 import { Menu, ShoppingCart, X, User, ChevronDown, Settings, LogOut, FileText, ShieldCheck, Wrench } from "lucide-react"
-import { useRouter } from "next/navigation"
+import { useRouter, usePathname } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
 import { AuthModal } from "@/components/auth-modal"
@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
 
 export function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -31,7 +32,9 @@ export function Navbar() {
   const [isOperator, setIsOperator] = useState(false)
   const [roleCheckLoading, setRoleCheckLoading] = useState(false)
   const [supabaseAvailable, setSupabaseAvailable] = useState(false)
+  const [cartItemCount, setCartItemCount] = useState(0)
   const router = useRouter()
+  const pathname = usePathname()
 
   // Check for user authentication status on component mount
   useEffect(() => {
@@ -42,6 +45,8 @@ export function Navbar() {
           console.log("[Navbar] Supabase not configured")
           setSupabaseAvailable(false)
           setLoading(false)
+          // Load cart count from localStorage for demo mode
+          loadCartCountFromLocalStorage()
           return
         }
 
@@ -108,10 +113,15 @@ export function Navbar() {
           } catch (profileError) {
             console.error("[Navbar] Profile fetch failed:", profileError)
           }
+
+          // Load cart count from database
+          loadCartCountFromDatabase(data.session.user.id)
         } else {
           setIsAdmin(false)
           setIsOperator(false)
           setRoleCheckLoading(false)
+          // Load cart count from localStorage for anonymous users
+          loadCartCountFromLocalStorage()
         }
 
         setLoading(false)
@@ -122,6 +132,7 @@ export function Navbar() {
         setIsAdmin(false)
         setIsOperator(false)
         setRoleCheckLoading(false)
+        loadCartCountFromLocalStorage()
       }
     }
 
@@ -175,11 +186,15 @@ export function Navbar() {
             } catch (error) {
               console.error("[Navbar] Avatar fetch failed:", error)
             }
+
+            // Load cart count
+            loadCartCountFromDatabase(session.user.id)
           } else {
             setIsAdmin(false)
             setIsOperator(false)
             setAvatarUrl(null)
             setRoleCheckLoading(false)
+            loadCartCountFromLocalStorage()
           }
         })
         authListener = data
@@ -194,6 +209,37 @@ export function Navbar() {
       }
     }
   }, [])
+
+  // Load cart count from database
+  const loadCartCountFromDatabase = async (userId: string) => {
+    try {
+      const supabase = getSupabaseClient()
+      const { data, error } = await supabase.from("plate_orders").select("quantity").eq("user_id", userId)
+
+      if (error) throw error
+
+      const totalItems = data?.reduce((sum, order) => sum + order.quantity, 0) || 0
+      setCartItemCount(totalItems)
+    } catch (error) {
+      console.error("Error loading cart count:", error)
+      loadCartCountFromLocalStorage()
+    }
+  }
+
+  // Load cart count from localStorage
+  const loadCartCountFromLocalStorage = () => {
+    try {
+      const savedOrders = localStorage.getItem("plate_orders")
+      if (savedOrders) {
+        const orders = JSON.parse(savedOrders)
+        const totalItems = orders.reduce((sum: number, order: any) => sum + order.quantity, 0)
+        setCartItemCount(totalItems)
+      }
+    } catch (error) {
+      console.error("Error loading cart count from localStorage:", error)
+      setCartItemCount(0)
+    }
+  }
 
   // Function to handle sign out
   const handleSignOut = async () => {
@@ -235,6 +281,11 @@ export function Navbar() {
           .toUpperCase()
   }
 
+  // Check if a link is active
+  const isActiveLink = (href: string) => {
+    return pathname === href
+  }
+
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background shadow-sm">
       {/* Top banner */}
@@ -269,23 +320,72 @@ export function Navbar() {
           </Link>
         </div>
         <div className="hidden md:flex items-center space-x-6 text-sm font-medium">
-          <Link href="/gallery" className="transition-colors hover:text-foreground/80 relative group">
+          <Link
+            href="/gallery"
+            className={`transition-colors hover:text-foreground/80 relative group ${
+              isActiveLink("/gallery") ? "text-foreground" : "text-foreground/60"
+            }`}
+          >
             Shop for furniture
-            <span className="absolute inset-x-0 -bottom-1 h-0.5 bg-foreground scale-x-0 group-hover:scale-x-100 transition-transform origin-left"></span>
+            <span
+              className={`absolute inset-x-0 -bottom-1 h-0.5 bg-foreground transition-transform origin-left ${
+                isActiveLink("/gallery") ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
+              }`}
+            ></span>
           </Link>
-          <Link href="/builder" className="transition-colors hover:text-foreground/80 relative group">
+          <Link
+            href="/builder"
+            className={`transition-colors hover:text-foreground/80 relative group ${
+              isActiveLink("/builder") ? "text-foreground" : "text-foreground/60"
+            }`}
+          >
             Design your own
-            <span className="absolute inset-x-0 -bottom-1 h-0.5 bg-foreground scale-x-0 group-hover:scale-x-100 transition-transform origin-left"></span>
+            <span
+              className={`absolute inset-x-0 -bottom-1 h-0.5 bg-foreground transition-transform origin-left ${
+                isActiveLink("/builder") ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
+              }`}
+            ></span>
           </Link>
-          <Link href="/help" className="transition-colors hover:text-foreground/80 relative group">
+          <Link
+            href="/order-plates"
+            className={`transition-colors hover:text-foreground/80 relative group ${
+              isActiveLink("/order-plates") ? "text-foreground" : "text-foreground/60"
+            }`}
+          >
+            Order Plates
+            <span
+              className={`absolute inset-x-0 -bottom-1 h-0.5 bg-foreground transition-transform origin-left ${
+                isActiveLink("/order-plates") ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
+              }`}
+            ></span>
+          </Link>
+          <Link
+            href="/help"
+            className={`transition-colors hover:text-foreground/80 relative group ${
+              isActiveLink("/help") ? "text-foreground" : "text-foreground/60"
+            }`}
+          >
             Services & Help
-            <span className="absolute inset-x-0 -bottom-1 h-0.5 bg-foreground scale-x-0 group-hover:scale-x-100 transition-transform origin-left"></span>
+            <span
+              className={`absolute inset-x-0 -bottom-1 h-0.5 bg-foreground transition-transform origin-left ${
+                isActiveLink("/help") ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
+              }`}
+            ></span>
           </Link>
         </div>
         <div className="flex items-center ml-auto">
-          <Button variant="ghost" size="icon" className="mr-2">
+          {/* Cart Icon with Badge */}
+          <Button variant="ghost" size="icon" className="mr-2 relative" onClick={() => router.push("/order-plates")}>
             <ShoppingCart className="h-5 w-5" />
-            <span className="sr-only">Shopping cart</span>
+            {cartItemCount > 0 && (
+              <Badge
+                variant="destructive"
+                className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs"
+              >
+                {cartItemCount > 99 ? "99+" : cartItemCount}
+              </Badge>
+            )}
+            <span className="sr-only">Shopping cart ({cartItemCount} items)</span>
           </Button>
 
           {/* Conditional rendering based on authentication state */}
@@ -384,6 +484,17 @@ export function Navbar() {
                       <span>My Projects</span>
                     </DropdownMenuItem>
                   </Link>
+                  <Link href="/order-plates">
+                    <DropdownMenuItem>
+                      <ShoppingCart className="mr-2 h-4 w-4" />
+                      <span>Order Plates</span>
+                      {cartItemCount > 0 && (
+                        <Badge variant="secondary" className="ml-auto">
+                          {cartItemCount}
+                        </Badge>
+                      )}
+                    </DropdownMenuItem>
+                  </Link>
 
                   {/* Operator Option in Dropdown */}
                   {isOperator && (
@@ -475,21 +586,37 @@ export function Navbar() {
           <nav className="grid gap-1 p-4 text-lg">
             <Link
               href="/gallery"
-              className="flex items-center p-3 rounded-md hover:bg-muted transition-colors"
+              className={`flex items-center p-3 rounded-md hover:bg-muted transition-colors ${
+                isActiveLink("/gallery") ? "bg-muted font-medium" : ""
+              }`}
               onClick={() => setIsMenuOpen(false)}
             >
               Shop for furniture
             </Link>
             <Link
               href="/builder"
-              className="flex items-center p-3 rounded-md hover:bg-muted transition-colors"
+              className={`flex items-center p-3 rounded-md hover:bg-muted transition-colors ${
+                isActiveLink("/builder") ? "bg-muted font-medium" : ""
+              }`}
               onClick={() => setIsMenuOpen(false)}
             >
               Design your own
             </Link>
             <Link
+              href="/order-plates"
+              className={`flex items-center justify-between p-3 rounded-md hover:bg-muted transition-colors ${
+                isActiveLink("/order-plates") ? "bg-muted font-medium" : ""
+              }`}
+              onClick={() => setIsMenuOpen(false)}
+            >
+              <span>Order Plates</span>
+              {cartItemCount > 0 && <Badge variant="secondary">{cartItemCount}</Badge>}
+            </Link>
+            <Link
               href="/help"
-              className="flex items-center p-3 rounded-md hover:bg-muted transition-colors"
+              className={`flex items-center p-3 rounded-md hover:bg-muted transition-colors ${
+                isActiveLink("/help") ? "bg-muted font-medium" : ""
+              }`}
               onClick={() => setIsMenuOpen(false)}
             >
               Services & Help
