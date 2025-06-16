@@ -548,6 +548,12 @@ export function FurnitureBuilderCanvas({
         <p>Hold Alt while dragging to adjust camera view</p>
         <p>Hold Ctrl/Cmd to select multiple compartments</p>
       </div>
+
+      {/* Add a help message to the canvas */}
+      <div className="absolute top-4 left-4 bg-white bg-opacity-80 p-2 rounded-md shadow-sm text-xs max-w-xs">
+        <p className="font-medium">Drag furniture to position it</p>
+        <p className="text-gray-600">Use the sidebar to edit shelves, columns, and other details</p>
+      </div>
     </div>
   )
 }

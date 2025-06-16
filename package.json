@@ -1,5 +1,5 @@
 {
-  "name": "my-v0-project",
+  "name": "furniture-builder",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -41,7 +41,6 @@
     "@react-three/fiber": "latest",
     "@supabase/supabase-js": "latest",
     "@use-gesture/react": "latest",
-    "autoprefixer": "^10.4.20",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "1.0.4",
@@ -53,7 +52,7 @@
     "expo-gl": "latest",
     "fs": "latest",
     "html2canvas": "latest",
-    "immer": "latest",
+    "immer": "^10.0.3",
     "input-otp": "1.4.1",
     "jspdf": "latest",
     "lucide-react": "^0.454.0",
@@ -81,6 +80,8 @@
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "^0.158.3",
+    "@types/uuid": "^9.0.7",
     "postcss": "^8.5",
     "tailwindcss": "^3.4.17",
     "typescript": "^5"

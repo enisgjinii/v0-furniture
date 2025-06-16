@@ -1,262 +1,44 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
+import { ENV_CONFIG, isSupabaseConfigured } from "@/lib/env-check"
 
-// Define a type for our client that includes both the real client and mock client
+// Define a type for our client
 type SupabaseClientType = SupabaseClient<any, any, any>
 
 // Create a function to get the Supabase client
-// This ensures we always return a valid client (real or mock)
 let supabaseInstance: SupabaseClientType | null = null
 
 export function getSupabaseClient(): SupabaseClientType {
   if (supabaseInstance) return supabaseInstance
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
-  // Check if environment variables are available
-  if (!supabaseUrl || !supabaseAnonKey) {
-    console.warn("⚠️ Supabase environment variables are missing. Using mock client.")
-    console.log("Missing variables:")
-    console.log("- NEXT_PUBLIC_SUPABASE_URL:", supabaseUrl ? "✅" : "❌")
-    console.log("- NEXT_PUBLIC_SUPABASE_ANON_KEY:", supabaseAnonKey ? "✅" : "❌")
-    console.log("📚 See ENVIRONMENT_SETUP.md for setup instructions")
-
-    // Return a mock client for development/preview
-    supabaseInstance = createMockClient() as unknown as SupabaseClientType
-    return supabaseInstance
+  // Require environment variables - no fallback to mock
+  if (!isSupabaseConfigured()) {
+    throw new Error(
+      "Supabase configuration is missing. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY environment variables.",
+    )
   }
 
   try {
-    console.log("🔌 Creating Supabase client with URL:", supabaseUrl)
     // Create and cache the client
-    supabaseInstance = createClient(supabaseUrl, supabaseAnonKey)
-    console.log("✅ Supabase client created successfully")
+    supabaseInstance = createClient(ENV_CONFIG.SUPABASE_URL, ENV_CONFIG.SUPABASE_ANON_KEY)
     return supabaseInstance
   } catch (error) {
     console.error("❌ Error creating Supabase client:", error)
-    // Fall back to mock client if real client fails
-    console.warn("🔄 Falling back to mock client")
-    supabaseInstance = createMockClient() as unknown as SupabaseClientType
-    return supabaseInstance
+    throw new Error(`Failed to create Supabase client: ${error instanceof Error ? error.message : "Unknown error"}`)
   }
 }
 
-// Export the supabase client for backward compatibility
-export const supabase = typeof window !== "undefined" ? getSupabaseClient() : null
-
-// Create a mock client for development/preview
-function createMockClient() {
-  console.log("🎭 Using mock Supabase client")
-
-  // This is a simplified mock that mimics the Supabase client interface
-  const mockStorage: Record<string, any> = {
-    users: [],
-    profiles: [],
-    furniture_configurations: [],
-    patterns: [
-      {
-        id: "mock-pattern-1",
-        name: "Oak Natural",
-        description: "Natural oak wood finish",
-        category: "solid-wood",
-        color_hex: "#D2B48C",
-        finish_type: "natural",
-        price_factor: 1.2,
-        active: true,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      {
-        id: "mock-pattern-2",
-        name: "Pine Stained",
-        description: "Stained pine wood",
-        category: "solid-wood",
-        color_hex: "#8B4513",
-        finish_type: "stained",
-        price_factor: 1.0,
-        active: true,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      {
-        id: "mock-pattern-3",
-        name: "White Laminate",
-        description: "Clean white laminate finish",
-        category: "laminate",
-        color_hex: "#FFFFFF",
-        finish_type: "laminate",
-        price_factor: 0.8,
-        active: true,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-    ],
-    edge_options: [
-      {
-        id: "mock-edge-1",
-        name: "PVC Edge Banding",
-        description: "Standard PVC edge banding",
-        price_per_meter: 2.5,
-        active: true,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      {
-        id: "mock-edge-2",
-        name: "Wood Veneer Edge",
-        description: "Real wood veneer edge banding",
-        price_per_meter: 5.0,
-        active: true,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-    ],
-    orders: [
-      {
-        id: "mock-order-1",
-        status: "pending",
-        total_amount: 299.99,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      {
-        id: "mock-order-2",
-        status: "processing",
-        total_amount: 459.99,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-    ],
-  }
-
-  return {
-    auth: {
-      getSession: async () => ({ data: { session: null }, error: null }),
-      getUser: async () => ({ data: { user: null }, error: null }),
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
-      signOut: async () => ({ error: null }),
-      signInWithOAuth: async (params: any) => {
-        console.log("🎭 Mock OAuth sign in:", params)
-        return { data: {}, error: null }
-      },
-      updateUser: async (params: any) => {
-        console.log("🎭 Mock update user:", params)
-        return { data: {}, error: null }
-      },
-      resetPasswordForEmail: async (email: string) => {
-        console.log("🎭 Mock reset password for:", email)
-        return { data: {}, error: null }
-      },
-      signUp: async (params: any) => {
-        console.log("🎭 Mock sign up:", params)
-        const user = {
-          id: `mock-${Date.now()}`,
-          email: params.email,
-          user_metadata: params.options?.data || {},
+// Export the supabase client - only create on client side
+export const supabase =
+  typeof window !== "undefined"
+    ? (() => {
+        try {
+          return getSupabaseClient()
+        } catch (error) {
+          console.error("Supabase client initialization failed:", error)
+          return null
         }
-        mockStorage.users.push(user)
-        return {
-          data: {
-            user,
-            session: {
-              access_token: "mock-token",
-              refresh_token: "mock-refresh-token",
-              user,
-            },
-          },
-          error: null,
-        }
-      },
-      signInWithPassword: async (params: any) => {
-        console.log("🎭 Mock sign in:", params)
-        const user = mockStorage.users.find((u: any) => u.email === params.email)
-        if (!user) {
-          return { data: { session: null, user: null }, error: { message: "Invalid login credentials" } }
-        }
-        return {
-          data: {
-            session: {
-              access_token: "mock-token",
-              refresh_token: "mock-refresh-token",
-              user,
-            },
-            user,
-          },
-          error: null,
-        }
-      },
-    },
-    from: (table: string) => ({
-      select: (fields = "*") => ({
-        eq: (field: string, value: any) => ({
-          single: async () => {
-            const item = mockStorage[table]?.find((item: any) => item[field] === value)
-            return { data: item || null, error: null }
-          },
-          order: (orderField: string, params: any) => ({
-            data: mockStorage[table]?.filter((item: any) => item[field] === value) || [],
-            error: null,
-          }),
-        }),
-        order: (orderField: string, params: any) => ({
-          data: mockStorage[table] || [],
-          error: null,
-        }),
-        limit: (count: number) => ({
-          data: (mockStorage[table] || []).slice(0, count),
-          error: null,
-        }),
-      }),
-      insert: (data: any) => ({
-        select: (fields = "*") => ({
-          single: async () => {
-            const newItem = { id: `mock-${Date.now()}`, ...data }
-            mockStorage[table] = [...(mockStorage[table] || []), newItem]
-            return { data: newItem, error: null }
-          },
-        }),
-      }),
-      upsert: (data: any) => ({
-        select: (fields = "*") => ({
-          single: async () => {
-            const records = mockStorage[table] || []
-            const existingIndex = records.findIndex((item: any) => item.id === data.id)
-
-            if (existingIndex >= 0) {
-              records[existingIndex] = { ...records[existingIndex], ...data }
-            } else {
-              records.push({ id: `mock-${Date.now()}`, ...data })
-            }
-
-            mockStorage[table] = records
-            return { data: data, error: null }
-          },
-        }),
-      }),
-      delete: () => ({
-        eq: async (field: string, value: any) => {
-          mockStorage[table] = (mockStorage[table] || []).filter((item: any) => item[field] !== value)
-          return { error: null }
-        },
-      }),
-    }),
-    storage: {
-      from: (bucket: string) => ({
-        upload: async (path: string, file: File) => {
-          console.log(`🎭 Mock upload to ${bucket}/${path}`)
-          return { data: { path }, error: null }
-        },
-        getPublicUrl: (path: string) => ({
-          data: { publicUrl: `https://mock-storage.com/${bucket}/${path}` },
-        }),
-        remove: async (paths: string[]) => {
-          console.log(`🎭 Mock remove from ${bucket}:`, paths)
-          return { data: {}, error: null }
-        },
-      }),
-    },
-  }
-}
+      })()
+    : null
 
 // Interface for saved configuration
 export interface SavedConfiguration {
@@ -271,19 +53,22 @@ export interface SavedConfiguration {
   preview_url?: string
   created_at?: string
   updated_at?: string
-  // Additional properties that might be included in configurations
   compartment_doors?: any[]
   back_panel_config?: {
     inset?: boolean
     thickness?: number
     noOffset?: boolean
   }
-  configuration?: any // Added to store additional configuration data
+  configuration?: any
 }
 
 // Check if user is authenticated
 export async function isAuthenticated(): Promise<boolean> {
   try {
+    if (!isSupabaseConfigured()) {
+      return false
+    }
+
     const client = getSupabaseClient()
     const { data, error } = await client.auth.getSession()
     if (error) throw error
@@ -294,53 +79,45 @@ export async function isAuthenticated(): Promise<boolean> {
   }
 }
 
-// Get current user ID (with fallback for anonymous users)
-export async function getCurrentUserId(): Promise<string> {
+// Get current user ID
+export async function getCurrentUserId(): Promise<string | null> {
   try {
+    if (!isSupabaseConfigured()) {
+      return null
+    }
+
     const client = getSupabaseClient()
     const { data, error } = await client.auth.getSession()
     if (error) throw error
 
-    // Return the user ID if authenticated
-    if (data.session?.user) {
-      return data.session.user.id
-    }
-
-    // For anonymous users, use a temporary ID stored in localStorage
-    if (typeof window !== "undefined") {
-      let anonymousId = localStorage.getItem("anonymous_user_id")
-      if (!anonymousId) {
-        anonymousId = `anon_${Math.random().toString(36).substring(2, 15)}`
-        localStorage.setItem("anonymous_user_id", anonymousId)
-      }
-      return anonymousId
-    }
-
-    // Fallback for SSR
-    return `anon_${Math.random().toString(36).substring(2, 15)}`
+    return data.session?.user?.id || null
   } catch (error) {
     console.error("Error getting current user ID:", error)
-    // Fallback to a temporary anonymous ID
-    return `anon_${Math.random().toString(36).substring(2, 15)}`
+    return null
   }
 }
 
 // Save a furniture configuration
 export async function saveConfiguration(config: SavedConfiguration): Promise<SavedConfiguration> {
+  if (!isSupabaseConfigured()) {
+    throw new Error("Database not configured. Cannot save configuration.")
+  }
+
   try {
     const client = getSupabaseClient()
     const userId = await getCurrentUserId()
+
+    if (!userId) {
+      throw new Error("User must be authenticated to save configurations")
+    }
 
     // Extract furniture type from model_config or name if not specified
     let furnitureType = config.furniture_type
 
     if (!furnitureType) {
-      // Try to extract from model_config
       if (config.model_config?.type) {
         furnitureType = config.model_config.type
-      }
-      // Or from name
-      else if (config.name) {
+      } else if (config.name) {
         const name = config.name.toLowerCase()
         if (name.includes("table")) furnitureType = "table"
         else if (name.includes("chair")) furnitureType = "chair"
@@ -353,24 +130,14 @@ export async function saveConfiguration(config: SavedConfiguration): Promise<Sav
       }
     }
 
-    console.log("Saving configuration:", {
-      id: config.id,
-      isUpdate: !!config.id,
-      name: config.name,
-      type: furnitureType,
-    })
-
-    // Extract configuration from the object and prepare the database record
     const { configuration, ...restOfConfig } = config
     const configToSave = {
       ...restOfConfig,
       user_id: userId,
       furniture_type: furnitureType,
-      // Ensure configuration is properly formatted as JSONB
       configuration: configuration || {},
     }
 
-    // Check if this is an update (has ID) or a new record
     if (config.id) {
       // Update existing record
       const { data, error } = await client
@@ -416,9 +183,17 @@ export async function saveConfiguration(config: SavedConfiguration): Promise<Sav
 
 // Get all configurations for the current user
 export async function getUserConfigurations(): Promise<SavedConfiguration[]> {
+  if (!isSupabaseConfigured()) {
+    return []
+  }
+
   try {
     const client = getSupabaseClient()
     const userId = await getCurrentUserId()
+
+    if (!userId) {
+      return []
+    }
 
     const { data, error } = await client
       .from("furniture_configurations")
@@ -437,6 +212,10 @@ export async function getUserConfigurations(): Promise<SavedConfiguration[]> {
 
 // Get a specific configuration by ID
 export async function getConfigurationById(id: string): Promise<SavedConfiguration | null> {
+  if (!isSupabaseConfigured()) {
+    return null
+  }
+
   try {
     const client = getSupabaseClient()
     const { data, error } = await client.from("furniture_configurations").select("*").eq("id", id).single()
@@ -455,6 +234,10 @@ export async function getConfigurationById(id: string): Promise<SavedConfigurati
 
 // Delete a configuration
 export async function deleteConfiguration(id: string): Promise<void> {
+  if (!isSupabaseConfigured()) {
+    throw new Error("Database not configured. Cannot delete configuration.")
+  }
+
   try {
     const client = getSupabaseClient()
     const { error } = await client.from("furniture_configurations").delete().eq("id", id)
@@ -466,18 +249,26 @@ export async function deleteConfiguration(id: string): Promise<void> {
   }
 }
 
-// Test connection function (already exists, just ensuring it's properly exported)
+// Test connection function
 export async function testSupabaseConnection(): Promise<{ success: boolean; message: string; details?: any }> {
-  try {
-    console.log("🧪 Testing Supabase connection...")
+  if (!isSupabaseConfigured()) {
+    return {
+      success: false,
+      message: "Supabase environment variables are not configured",
+      details: {
+        NEXT_PUBLIC_SUPABASE_URL: !!ENV_CONFIG.SUPABASE_URL,
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: !!ENV_CONFIG.SUPABASE_ANON_KEY,
+      },
+    }
+  }
 
+  try {
     const client = getSupabaseClient()
 
-    // Test 1: Basic connection
+    // Test basic connection
     const { data, error } = await client.from("patterns").select("count", { count: "exact", head: true })
 
     if (error) {
-      console.error("❌ Connection test failed:", error)
       return {
         success: false,
         message: `Connection failed: ${error.message}`,
@@ -485,18 +276,60 @@ export async function testSupabaseConnection(): Promise<{ success: boolean; mess
       }
     }
 
-    console.log("✅ Connection test successful")
     return {
       success: true,
       message: `Connected successfully. Found ${data || 0} patterns in database.`,
       details: { count: data },
     }
   } catch (error) {
-    console.error("❌ Connection test error:", error)
     return {
       success: false,
       message: `Connection error: ${error instanceof Error ? error.message : "Unknown error"}`,
       details: error,
     }
+  }
+}
+
+// Get patterns from database
+export async function getPatterns() {
+  if (!isSupabaseConfigured()) {
+    return []
+  }
+
+  try {
+    const client = getSupabaseClient()
+    const { data, error } = await client.from("patterns").select("*").eq("active", true).order("name")
+
+    if (error) {
+      console.error("Error fetching patterns:", error)
+      return []
+    }
+
+    return data || []
+  } catch (error) {
+    console.error("Error in getPatterns:", error)
+    return []
+  }
+}
+
+// Get edge options from database
+export async function getEdgeOptions() {
+  if (!isSupabaseConfigured()) {
+    return []
+  }
+
+  try {
+    const client = getSupabaseClient()
+    const { data, error } = await client.from("edge_options").select("*").eq("active", true).order("name")
+
+    if (error) {
+      console.error("Error fetching edge options:", error)
+      return []
+    }
+
+    return data || []
+  } catch (error) {
+    console.error("Error in getEdgeOptions:", error)
+    return []
   }
 }

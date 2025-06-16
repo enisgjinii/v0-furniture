@@ -10,7 +10,6 @@ import { FurnitureBuilderCanvas } from "@/components/furniture-builder-canvas"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { FURNITURE_TYPES, MATERIAL_CATEGORIES, FINISHES } from "@/constants/furniture-constants"
 import { StructureTab } from "@/components/furniture-tabs/structure-tab"
-import { CompartmentTab } from "@/components/furniture-tabs/compartment-tab"
 import { SizeTab } from "@/components/furniture-tabs/size-tab"
 import { MaterialTab } from "@/components/furniture-tabs/material-tab"
 import { BackTab } from "@/components/furniture-tabs/back-tab"
@@ -22,6 +21,7 @@ import { toast } from "@/components/ui/use-toast"
 import { SaveConfigurationModal } from "@/components/save-configuration-modal"
 import { CutListModal } from "@/components/cut-list-modal"
 import { OrderModal } from "@/components/order-modal"
+import { FurnitureCompartmentCustomizer } from "@/components/furniture-compartment-customizer"
 import type { SavedConfiguration } from "@/utils/supabase-client"
 
 // Define the BackPanelConfig interface to match what BackTab expects
@@ -1046,11 +1046,17 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
                     hasMountingStrip={hasMountingStrip}
                     setHasMountingStrip={handleMountingStripChange}
                     dimensions={dimensions}
+                    baseType={baseConfig.type}
+                    setBaseType={(type) => handleBaseConfigChange({ ...baseConfig, type })}
                   />
                 </TabsContent>
 
                 <TabsContent value="compartments">
-                  <CompartmentTab furnitureType={furnitureType} />
+                  <FurnitureCompartmentCustomizer
+                    furnitureType={furnitureType}
+                    dimensions={dimensions}
+                    columnCount={columnCount}
+                  />
                 </TabsContent>
 
                 <TabsContent value="materials">
