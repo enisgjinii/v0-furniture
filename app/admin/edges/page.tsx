@@ -1,11 +1,12 @@
 "use client"
 
-import { Suspense, useState } from "react"
+import { Suspense, useState, useEffect } from "react"
 import Loading from "./loading"
 import { Button } from "@/components/ui/button"
-import { PlusCircle } from "lucide-react"
+import { PlusCircle, AlertCircle } from "lucide-react"
 import EdgeCreator from "./edge-creator"
 import { useSearchParams } from "next/navigation"
+import { isAdmin } from "@/utils/admin-utils"
 
 const EdgesContent = () => {
   const searchParams = useSearchParams()
@@ -15,6 +16,42 @@ const EdgesContent = () => {
     { id: 2, name: "Rounded Edge", price: 7.99, active: true },
     { id: 3, name: "Beveled Edge", price: 9.99, active: false },
   ])
+
+  const [loading, setLoading] = useState(true)
+  const [isAuthorized, setIsAuthorized] = useState(false)
+
+  useEffect(() => {
+    async function checkAccess() {
+      const adminCheck = await isAdmin()
+      setIsAuthorized(adminCheck)
+      setLoading(false)
+    }
+
+    checkAccess()
+  }, [])
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="text-xl text-gray-600">Loading...</div>
+      </div>
+    )
+  }
+
+  if (!isAuthorized) {
+    return (
+      <div className="bg-red-50 border-l-4 border-red-500 p-4 my-4">
+        <div className="flex">
+          <div className="flex-shrink-0">
+            <AlertCircle className="h-5 w-5 text-red-500" />
+          </div>
+          <div className="ml-3">
+            <p className="text-sm text-red-700">You do not have permission to access this page.</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   // Filter logic using searchParams
   const filter = searchParams.get("filter") || "all"

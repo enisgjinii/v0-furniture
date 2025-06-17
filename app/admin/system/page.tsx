@@ -6,9 +6,6 @@ import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
@@ -35,7 +32,11 @@ import {
   Database,
 } from "lucide-react"
 import { useToast } from "@/components/ui/use-toast"
-import { hasRole } from "@/utils/role-utils"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+// Import the isAdmin function from admin-utils
+import { isAdmin } from "@/utils/admin-utils"
 
 // Create Supabase client
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://example.supabase.supabase.co"
@@ -101,11 +102,337 @@ interface TableStatus {
   error?: string
 }
 
+interface PricingRuleFormProps {
+  onSubmit: (data: Partial<PricingRule>) => Promise<void>
+  initialData?: PricingRule
+}
+
+interface UserRoleFormProps {
+  onSubmit: (data: Partial<UserRole>) => Promise<void>
+  initialData?: UserRole
+}
+
+const PricingRuleForm: React.FC<PricingRuleFormProps> = ({ onSubmit, initialData }) => {
+  const [name, setName] = useState(initialData?.name || "")
+  const [description, setDescription] = useState(initialData?.description || "")
+  const [ruleType, setRuleType] = useState<"percentage" | "fixed">(
+    (initialData?.rule_type as "percentage" | "fixed") || "percentage",
+  )
+  const [discountPercentage, setDiscountPercentage] = useState<number>(initialData?.discount_percentage || 0)
+  const [discountAmount, setDiscountAmount] = useState<number>(initialData?.discount_amount || 0)
+  const [active, setActive] = useState(initialData?.active ?? true)
+  const [validFrom, setValidFrom] = useState<string>(initialData?.valid_from || new Date().toISOString().split("T")[0])
+  const [validUntil, setValidUntil] = useState<string>(initialData?.valid_until || "")
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setIsSubmitting(true)
+
+    try {
+      const ruleData: Partial<PricingRule> = {
+        name: name.trim(),
+        description: description.trim(),
+        rule_type: ruleType,
+        discount_percentage: ruleType === "percentage" ? discountPercentage : null,
+        discount_amount: ruleType === "fixed" ? discountAmount : null,
+        active,
+        valid_from: validFrom,
+        valid_until: validUntil || null,
+      }
+
+      await onSubmit(ruleData)
+
+      // Reset form only if this is a create operation (no initialData) and no error occurred
+      if (!initialData) {
+        setName("")
+        setDescription("")
+        setRuleType("percentage")
+        setDiscountPercentage(0)
+        setDiscountAmount(0)
+        setActive(true)
+        setValidFrom(new Date().toISOString().split("T")[0])
+        setValidUntil("")
+      }
+    } catch (error) {
+      console.error("Error submitting form:", error)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
+          Rule Name *
+        </label>
+        <Input
+          type="text"
+          id="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+          placeholder="e.g., Early Bird Discount"
+          className="w-full"
+        />
+      </div>
+
+      <div>
+        <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">
+          Description
+        </label>
+        <Textarea
+          id="description"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          rows={3}
+          placeholder="Describe when and how this rule applies"
+          className="w-full"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Rule Type *</label>
+        <Select value={ruleType} onValueChange={(value) => setRuleType(value as "percentage" | "fixed")}>
+          <SelectTrigger className="w-full">
+            <SelectValue placeholder="Select rule type" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="percentage">Percentage Discount</SelectItem>
+            <SelectItem value="fixed">Fixed Amount Discount</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {ruleType === "percentage" && (
+        <div>
+          <label htmlFor="discountPercentage" className="block text-sm font-medium text-gray-700 mb-1">
+            Discount Percentage *
+          </label>
+          <div className="relative">
+            <Input
+              type="number"
+              id="discountPercentage"
+              value={discountPercentage}
+              onChange={(e) => setDiscountPercentage(Number(e.target.value))}
+              min="0"
+              max="100"
+              step="0.01"
+              required
+              className="w-full pr-8"
+            />
+            <span className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500">%</span>
+          </div>
+        </div>
+      )}
+
+      {ruleType === "fixed" && (
+        <div>
+          <label htmlFor="discountAmount" className="block text-sm font-medium text-gray-700 mb-1">
+            Discount Amount *
+          </label>
+          <div className="relative">
+            <Input
+              type="number"
+              id="discountAmount"
+              value={discountAmount}
+              onChange={(e) => setDiscountAmount(Number(e.target.value))}
+              min="0"
+              step="0.01"
+              required
+              className="w-full pl-8"
+            />
+            <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">$</span>
+          </div>
+        </div>
+      )}
+
+      <div className="flex items-center space-x-2">
+        <input
+          type="checkbox"
+          id="active"
+          checked={active}
+          onChange={(e) => setActive(e.target.checked)}
+          className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+        />
+        <label htmlFor="active" className="text-sm font-medium text-gray-700">
+          Active (rule is currently enabled)
+        </label>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label htmlFor="validFrom" className="block text-sm font-medium text-gray-700 mb-1">
+            Valid From *
+          </label>
+          <Input
+            type="date"
+            id="validFrom"
+            value={validFrom}
+            onChange={(e) => setValidFrom(e.target.value)}
+            required
+            className="w-full"
+          />
+        </div>
+        <div>
+          <label htmlFor="validUntil" className="block text-sm font-medium text-gray-700 mb-1">
+            Valid Until (optional)
+          </label>
+          <Input
+            type="date"
+            id="validUntil"
+            value={validUntil}
+            onChange={(e) => setValidUntil(e.target.value)}
+            className="w-full"
+          />
+        </div>
+      </div>
+
+      <div className="flex justify-end space-x-2 pt-4">
+        <Button type="submit" disabled={isSubmitting} className="min-w-[100px]">
+          {isSubmitting ? (
+            <>
+              <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+              {initialData ? "Updating..." : "Creating..."}
+            </>
+          ) : initialData ? (
+            "Update Rule"
+          ) : (
+            "Create Rule"
+          )}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+const UserRoleForm: React.FC<UserRoleFormProps> = ({ onSubmit, initialData }) => {
+  const [name, setName] = useState(initialData?.name || "")
+  const [description, setDescription] = useState(initialData?.description || "")
+  const [permissions, setPermissions] = useState<Record<string, boolean>>(
+    initialData?.permissions || { read: true, write: false, delete: false, admin: false },
+  )
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setIsSubmitting(true)
+
+    try {
+      const roleData: Partial<UserRole> = {
+        name: name.toLowerCase().trim(),
+        description: description.trim(),
+        permissions,
+      }
+
+      await onSubmit(roleData)
+
+      // Reset form only if this is a create operation (no initialData) and no error occurred
+      if (!initialData) {
+        setName("")
+        setDescription("")
+        setPermissions({ read: true, write: false, delete: false, admin: false })
+      }
+    } catch (error) {
+      console.error("Error submitting form:", error)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handlePermissionChange = (permission: string, checked: boolean) => {
+    setPermissions((prev) => ({
+      ...prev,
+      [permission]: checked,
+    }))
+  }
+
+  const permissionOptions = [
+    { key: "read", label: "Read Access", description: "Can view data and configurations" },
+    { key: "write", label: "Write Access", description: "Can create and modify data" },
+    { key: "delete", label: "Delete Access", description: "Can delete data and configurations" },
+    { key: "admin", label: "Admin Access", description: "Full administrative privileges" },
+  ]
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <div>
+        <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
+          Role Name *
+        </label>
+        <Input
+          type="text"
+          id="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+          placeholder="e.g., manager, editor, viewer"
+          className="w-full"
+        />
+        <p className="text-xs text-gray-500 mt-1">Role name will be converted to lowercase</p>
+      </div>
+
+      <div>
+        <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">
+          Description
+        </label>
+        <Textarea
+          id="description"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          rows={3}
+          placeholder="Describe the purpose and scope of this role"
+          className="w-full"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-3">Permissions</label>
+        <div className="space-y-3">
+          {permissionOptions.map((option) => (
+            <div key={option.key} className="flex items-start space-x-3">
+              <input
+                type="checkbox"
+                id={`permission-${option.key}`}
+                checked={permissions[option.key] || false}
+                onChange={(e) => handlePermissionChange(option.key, e.target.checked)}
+                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded mt-1"
+              />
+              <div className="flex-1">
+                <label htmlFor={`permission-${option.key}`} className="text-sm font-medium text-gray-700">
+                  {option.label}
+                </label>
+                <p className="text-xs text-gray-500">{option.description}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex justify-end space-x-2 pt-4">
+        <Button type="submit" disabled={isSubmitting} className="min-w-[100px]">
+          {isSubmitting ? (
+            <>
+              <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+              {initialData ? "Updating..." : "Creating..."}
+            </>
+          ) : initialData ? (
+            "Update Role"
+          ) : (
+            "Create Role"
+          )}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
 export default function SystemManagementPage() {
   const [activeTab, setActiveTab] = useState("activity")
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState<Record<string, boolean>>({})
-  const [isAdmin, setIsAdmin] = useState(false)
+  const [isAdminUser, setIsAdminUser] = useState(false)
   const [adminCheckError, setAdminCheckError] = useState<string | null>(null)
   const [currentUser, setCurrentUser] = useState<{ id: string; email?: string } | null>(null)
   const [tableStatuses, setTableStatuses] = useState<Record<string, TableStatus>>({})
@@ -126,21 +453,26 @@ export default function SystemManagementPage() {
     { name: "role_assignments", description: "User role assignments" },
   ]
 
+  const [editingPricingRule, setEditingPricingRule] = useState<PricingRule | null>(null)
+  const [editingUserRole, setEditingUserRole] = useState<UserRole | null>(null)
+  const [showCreatePricingDialog, setShowCreatePricingDialog] = useState(false)
+  const [showCreateRoleDialog, setShowCreateRoleDialog] = useState(false)
+
   useEffect(() => {
     checkAdminAccess()
   }, [])
 
   useEffect(() => {
-    if (isAdmin) {
+    if (isAdminUser) {
       checkTableStatuses()
     }
-  }, [isAdmin])
+  }, [isAdminUser])
 
   useEffect(() => {
-    if (isAdmin && Object.keys(tableStatuses).length > 0) {
+    if (isAdminUser && Object.keys(tableStatuses).length > 0) {
       loadData()
     }
-  }, [isAdmin, activeTab, tableStatuses])
+  }, [isAdminUser, activeTab, tableStatuses])
 
   const checkAdminAccess = async () => {
     try {
@@ -154,7 +486,7 @@ export default function SystemManagementPage() {
       if (userError) {
         console.error("Error getting user:", userError)
         setAdminCheckError("Error getting user information. Please try signing in again.")
-        setIsAdmin(false)
+        setIsAdminUser(false)
         setLoading(false)
         return
       }
@@ -162,7 +494,7 @@ export default function SystemManagementPage() {
       if (!userData.user) {
         console.log("No user found")
         setAdminCheckError("No user found. Please sign in.")
-        setIsAdmin(false)
+        setIsAdminUser(false)
         setLoading(false)
         return
       }
@@ -173,18 +505,39 @@ export default function SystemManagementPage() {
       })
 
       // Use the proper role checking function
-      const adminRole = await hasRole("admin")
-      console.log("[SystemPage] Admin role check result:", adminRole)
+      const adminCheck = await isAdmin()
+      console.log("[SystemPage] Admin role check result:", adminCheck)
 
-      setIsAdmin(adminRole)
+      // Log the admin access attempt
+      if (userData.user.id) {
+        try {
+          await supabase.from("admin_activity_logs").insert([
+            {
+              user_id: userData.user.id,
+              action_type: adminCheck ? "ADMIN_ACCESS_GRANTED" : "ADMIN_ACCESS_DENIED",
+              entity_type: "system_management",
+              entity_id: "admin-system-page",
+              details: {
+                page: "/admin/system",
+                email: userData.user.email,
+                access_granted: adminCheck,
+              },
+            },
+          ])
+        } catch (logError) {
+          console.error("Failed to log admin access attempt:", logError)
+        }
+      }
 
-      if (!adminRole) {
+      setIsAdminUser(adminCheck)
+
+      if (!adminCheck) {
         setAdminCheckError("Admin role not detected. Please ensure you have admin privileges assigned.")
       }
     } catch (error) {
       console.error("Error checking admin access:", error)
       setAdminCheckError("Error checking admin privileges. Please try refreshing the page.")
-      setIsAdmin(false)
+      setIsAdminUser(false)
     } finally {
       setLoading(false)
     }
@@ -494,7 +847,7 @@ export default function SystemManagementPage() {
           description: `Failed to create pricing rule: ${error.message}`,
           variant: "destructive",
         })
-        return
+        throw error // Throw error to prevent dialog from closing
       }
 
       console.log("Pricing rule created successfully:", data)
@@ -525,14 +878,17 @@ export default function SystemManagementPage() {
         description: "Pricing rule created successfully",
       })
 
-      loadPricingRules()
+      // Reload data and close dialog
+      await loadPricingRules()
+      setShowCreatePricingDialog(false)
     } catch (error) {
       console.error("Error creating pricing rule:", error)
       toast({
         title: "Error",
-        description: `Failed to create pricing rule: ${error.message || "Unknown error"}`,
+        description: `Failed to create pricing rule: ${error instanceof Error ? error.message : "Unknown error"}`,
         variant: "destructive",
       })
+      // Don't close dialog on error
     }
   }
 
@@ -633,7 +989,7 @@ export default function SystemManagementPage() {
             description: "A role with this name already exists",
             variant: "destructive",
           })
-          return
+          throw error // Throw error to prevent dialog from closing
         }
 
         toast({
@@ -641,7 +997,7 @@ export default function SystemManagementPage() {
           description: `Failed to create user role: ${error.message}`,
           variant: "destructive",
         })
-        return
+        throw error // Throw error to prevent dialog from closing
       }
 
       console.log("User role created successfully:", data)
@@ -667,12 +1023,145 @@ export default function SystemManagementPage() {
         description: "User role created successfully",
       })
 
-      loadRolesAndAssignments()
+      // Reload data and close dialog
+      await loadRolesAndAssignments()
+      setShowCreateRoleDialog(false)
     } catch (error) {
       console.error("Error creating user role:", error)
       toast({
         title: "Error",
-        description: `Failed to create user role: ${error.message || "Unknown error"}`,
+        description: `Failed to create user role: ${error instanceof Error ? error.message : "Unknown error"}`,
+        variant: "destructive",
+      })
+      // Don't close dialog on error
+    }
+  }
+
+  const updateUserRole = async (roleData: Partial<UserRole>) => {
+    if (!editingUserRole) return
+
+    try {
+      console.log("Updating user role:", editingUserRole.id, roleData)
+
+      if (!tableStatuses.user_roles?.exists) {
+        toast({
+          title: "Table Missing",
+          description: "The user_roles table doesn't exist.",
+          variant: "destructive",
+        })
+        return
+      }
+
+      const { error } = await supabase.from("user_roles").update(roleData).eq("id", editingUserRole.id)
+
+      if (error) {
+        console.error("Error updating user role:", error)
+
+        if (error.code === "23505") {
+          toast({
+            title: "Duplicate Error",
+            description: "A role with this name already exists",
+            variant: "destructive",
+          })
+          return
+        }
+
+        toast({
+          title: "Database Error",
+          description: `Failed to update user role: ${error.message}`,
+          variant: "destructive",
+        })
+        return
+      }
+
+      // Log the admin activity
+      if (currentUser && tableStatuses.admin_activity_logs?.exists) {
+        await supabase.from("admin_activity_logs").insert([
+          {
+            user_id: currentUser.id,
+            action_type: "UPDATE",
+            entity_type: "user_role",
+            entity_id: editingUserRole.id,
+            details: {
+              name: roleData.name,
+              changes: Object.keys(roleData),
+            },
+          },
+        ])
+      }
+
+      toast({
+        title: "Success",
+        description: "User role updated successfully",
+      })
+
+      setEditingUserRole(null)
+      loadRolesAndAssignments()
+    } catch (error) {
+      console.error("Error updating user role:", error)
+      toast({
+        title: "Error",
+        description: "Failed to update user role",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const updatePricingRule = async (ruleData: Partial<PricingRule>) => {
+    if (!editingPricingRule) return
+
+    try {
+      console.log("Updating pricing rule:", editingPricingRule.id, ruleData)
+
+      if (!tableStatuses.pricing_rules?.exists) {
+        toast({
+          title: "Table Missing",
+          description: "The pricing_rules table doesn't exist.",
+          variant: "destructive",
+        })
+        return
+      }
+
+      const { error } = await supabase.from("pricing_rules").update(ruleData).eq("id", editingPricingRule.id)
+
+      if (error) {
+        console.error("Error updating pricing rule:", error)
+        toast({
+          title: "Database Error",
+          description: `Failed to update pricing rule: ${error.message}`,
+          variant: "destructive",
+        })
+        return
+      }
+
+      // Log the admin activity
+      if (currentUser && tableStatuses.admin_activity_logs?.exists) {
+        await supabase.from("admin_activity_logs").insert([
+          {
+            user_id: currentUser.id,
+            action_type: "UPDATE",
+            entity_type: "pricing_rule",
+            entity_id: editingPricingRule.id,
+            details: {
+              name: ruleData.name,
+              changes: Object.keys(ruleData),
+            },
+          },
+        ])
+      }
+
+      toast({
+        title: "Success",
+        description: "Pricing rule updated successfully",
+      })
+
+      setEditingPricingRule(null)
+      loadPricingRules()
+    } catch (error) {
+      console.error("Error updating pricing rule:", error)
+      toast({
+        title: "Error",
+        description: "Failed to update pricing rule",
         variant: "destructive",
       })
     }
@@ -783,6 +1272,60 @@ CREATE POLICY "Allow all access to role_assignments" ON role_assignments FOR ALL
     return sqlTemplates[tableName] || `-- SQL template not available for ${tableName}`
   }
 
+  const generateTestLogs = async () => {
+    if (!currentUser) return
+
+    try {
+      const testLogs = [
+        {
+          user_id: currentUser.id,
+          action_type: "CREATE",
+          entity_type: "test_entity",
+          entity_id: `test-${Date.now()}-1`,
+          details: { action: "Created test entity for demonstration", timestamp: new Date().toISOString() },
+        },
+        {
+          user_id: currentUser.id,
+          action_type: "UPDATE",
+          entity_type: "test_entity",
+          entity_id: `test-${Date.now()}-2`,
+          details: { action: "Updated test entity", changes: ["name", "description"] },
+        },
+        {
+          user_id: currentUser.id,
+          action_type: "DELETE",
+          entity_type: "test_entity",
+          entity_id: `test-${Date.now()}-3`,
+          details: { action: "Deleted test entity", reason: "cleanup" },
+        },
+      ]
+
+      const { error } = await supabase.from("admin_activity_logs").insert(testLogs)
+
+      if (error) {
+        console.error("Error generating test logs:", error)
+        toast({
+          title: "Error",
+          description: "Failed to generate test logs",
+          variant: "destructive",
+        })
+      } else {
+        toast({
+          title: "Success",
+          description: "Generated test activity logs",
+        })
+        loadActivityLogs()
+      }
+    } catch (error) {
+      console.error("Error in generateTestLogs:", error)
+      toast({
+        title: "Error",
+        description: "Failed to generate test logs",
+        variant: "destructive",
+      })
+    }
+  }
+
   if (loading) {
     return (
       <div className="container mx-auto p-6">
@@ -794,7 +1337,7 @@ CREATE POLICY "Allow all access to role_assignments" ON role_assignments FOR ALL
     )
   }
 
-  if (!isAdmin) {
+  if (!isAdminUser) {
     return (
       <div className="container mx-auto p-6">
         <div className="text-center py-12">
@@ -890,24 +1433,35 @@ CREATE POLICY "Allow all access to role_assignments" ON role_assignments FOR ALL
                   <CardTitle>Admin Activity Logs</CardTitle>
                   <CardDescription>Recent administrative actions and system events</CardDescription>
                 </div>
-                <Button
-                  onClick={loadActivityLogs}
-                  variant="outline"
-                  size="sm"
-                  disabled={refreshing.activity || !tableStatuses.admin_activity_logs?.exists}
-                >
-                  {refreshing.activity ? (
-                    <>
-                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                      Refreshing...
-                    </>
-                  ) : (
-                    <>
-                      <RefreshCw className="h-4 w-4 mr-2" />
-                      Refresh
-                    </>
-                  )}
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={generateTestLogs}
+                    variant="outline"
+                    size="sm"
+                    disabled={!currentUser || !tableStatuses.admin_activity_logs?.exists}
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Generate Test Logs
+                  </Button>
+                  <Button
+                    onClick={loadActivityLogs}
+                    variant="outline"
+                    size="sm"
+                    disabled={refreshing.activity || !tableStatuses.admin_activity_logs?.exists}
+                  >
+                    {refreshing.activity ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                        Refreshing...
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2" />
+                        Refresh
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
@@ -997,19 +1551,23 @@ CREATE POLICY "Allow all access to role_assignments" ON role_assignments FOR ALL
                     </>
                   )}
                 </Button>
-                <Dialog>
+                <Dialog open={showCreatePricingDialog} onOpenChange={setShowCreatePricingDialog}>
                   <DialogTrigger asChild>
                     <Button disabled={!tableStatuses.pricing_rules?.exists}>
                       <Plus className="h-4 w-4 mr-2" />
                       Add Rule
                     </Button>
                   </DialogTrigger>
-                  <DialogContent>
+                  <DialogContent className="max-w-md">
                     <DialogHeader>
                       <DialogTitle>Create Pricing Rule</DialogTitle>
                       <DialogDescription>Add a new pricing rule or discount</DialogDescription>
                     </DialogHeader>
-                    <PricingRuleForm onSubmit={createPricingRule} />
+                    <PricingRuleForm
+                      onSubmit={async (data) => {
+                        await createPricingRule(data)
+                      }}
+                    />
                   </DialogContent>
                 </Dialog>
               </div>
@@ -1085,7 +1643,7 @@ CREATE POLICY "Allow all access to role_assignments" ON role_assignments FOR ALL
                               >
                                 {rule.active ? "Deactivate" : "Activate"}
                               </Button>
-                              <Button variant="outline" size="sm">
+                              <Button variant="outline" size="sm" onClick={() => setEditingPricingRule(rule)}>
                                 <Edit className="h-4 w-4" />
                               </Button>
                             </div>
@@ -1097,6 +1655,23 @@ CREATE POLICY "Allow all access to role_assignments" ON role_assignments FOR ALL
                 )}
               </CardContent>
             </Card>
+            {/* Edit Pricing Rule Dialog */}
+            <Dialog open={!!editingPricingRule} onOpenChange={() => setEditingPricingRule(null)}>
+              <DialogContent className="max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Edit Pricing Rule</DialogTitle>
+                  <DialogDescription>Update the pricing rule details</DialogDescription>
+                </DialogHeader>
+                {editingPricingRule && (
+                  <PricingRuleForm
+                    initialData={editingPricingRule}
+                    onSubmit={async (data) => {
+                      await updatePricingRule(data)
+                    }}
+                  />
+                )}
+              </DialogContent>
+            </Dialog>
           </div>
         </TabsContent>
 
@@ -1260,19 +1835,23 @@ CREATE POLICY "Allow all access to role_assignments" ON role_assignments FOR ALL
                     </>
                   )}
                 </Button>
-                <Dialog>
+                <Dialog open={showCreateRoleDialog} onOpenChange={setShowCreateRoleDialog}>
                   <DialogTrigger asChild>
                     <Button disabled={!tableStatuses.user_roles?.exists}>
                       <Plus className="h-4 w-4 mr-2" />
                       Add Role
                     </Button>
                   </DialogTrigger>
-                  <DialogContent>
+                  <DialogContent className="max-w-md">
                     <DialogHeader>
                       <DialogTitle>Create User Role</DialogTitle>
                       <DialogDescription>Define a new user role with permissions</DialogDescription>
                     </DialogHeader>
-                    <UserRoleForm onSubmit={createUserRole} />
+                    <UserRoleForm
+                      onSubmit={async (data) => {
+                        await createUserRole(data)
+                      }}
+                    />
                   </DialogContent>
                 </Dialog>
               </div>
@@ -1310,7 +1889,7 @@ CREATE POLICY "Allow all access to role_assignments" ON role_assignments FOR ALL
                               <h4 className="font-semibold">{role.name}</h4>
                               <p className="text-sm text-gray-600">{role.description}</p>
                             </div>
-                            <Button variant="outline" size="sm">
+                            <Button variant="outline" size="sm" onClick={() => setEditingUserRole(role)}>
                               <Edit className="h-4 w-4" />
                             </Button>
                           </div>
@@ -1360,193 +1939,23 @@ CREATE POLICY "Allow all access to role_assignments" ON role_assignments FOR ALL
           </div>
         </TabsContent>
       </Tabs>
+      {/* Edit User Role Dialog */}
+      <Dialog open={!!editingUserRole} onOpenChange={() => setEditingUserRole(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit User Role</DialogTitle>
+            <DialogDescription>Update the role details and permissions</DialogDescription>
+          </DialogHeader>
+          {editingUserRole && (
+            <UserRoleForm
+              initialData={editingUserRole}
+              onSubmit={async (data) => {
+                await updateUserRole(data)
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
-  )
-}
-
-// Pricing Rule Form Component
-function PricingRuleForm({ onSubmit }: { onSubmit: (data: Partial<PricingRule>) => void }) {
-  const [formData, setFormData] = useState({
-    name: "",
-    description: "",
-    rule_type: "percentage",
-    discount_percentage: 0,
-    discount_amount: 0,
-    valid_from: new Date().toISOString().split("T")[0],
-    valid_until: "",
-    active: true,
-  })
-
-  const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-
-    if (isSubmitting) return
-
-    setIsSubmitting(true)
-
-    try {
-      await onSubmit(formData)
-
-      // Reset form on success
-      setFormData({
-        name: "",
-        description: "",
-        rule_type: "percentage",
-        discount_percentage: 0,
-        discount_amount: 0,
-        valid_from: new Date().toISOString().split("T")[0],
-        valid_until: "",
-        active: true,
-      })
-    } catch (error) {
-      console.error("Form submission error:", error)
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <label className="block text-sm font-medium mb-1">Name *</label>
-        <Input
-          value={formData.name}
-          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          required
-          placeholder="Enter rule name"
-        />
-      </div>
-      <div>
-        <label className="block text-sm font-medium mb-1">Description</label>
-        <Textarea
-          value={formData.description}
-          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-          placeholder="Describe this pricing rule"
-        />
-      </div>
-      <div>
-        <label className="block text-sm font-medium mb-1">Rule Type *</label>
-        <Select value={formData.rule_type} onValueChange={(value) => setFormData({ ...formData, rule_type: value })}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="percentage">Percentage Discount</SelectItem>
-            <SelectItem value="fixed">Fixed Amount Discount</SelectItem>
-            <SelectItem value="bulk">Bulk Pricing</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      {formData.rule_type === "percentage" && (
-        <div>
-          <label className="block text-sm font-medium mb-1">Discount Percentage (%)</label>
-          <Input
-            type="number"
-            min="0"
-            max="100"
-            step="0.01"
-            value={formData.discount_percentage}
-            onChange={(e) => setFormData({ ...formData, discount_percentage: Number(e.target.value) })}
-            placeholder="e.g., 10.5"
-          />
-        </div>
-      )}
-      {formData.rule_type === "fixed" && (
-        <div>
-          <label className="block text-sm font-medium mb-1">Discount Amount ($)</label>
-          <Input
-            type="number"
-            min="0"
-            step="0.01"
-            value={formData.discount_amount}
-            onChange={(e) => setFormData({ ...formData, discount_amount: Number(e.target.value) })}
-            placeholder="e.g., 25.00"
-          />
-        </div>
-      )}
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium mb-1">Valid From *</label>
-          <Input
-            type="date"
-            value={formData.valid_from}
-            onChange={(e) => setFormData({ ...formData, valid_from: e.target.value })}
-            required
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium mb-1">Valid Until (Optional)</label>
-          <Input
-            type="date"
-            value={formData.valid_until}
-            onChange={(e) => setFormData({ ...formData, valid_until: e.target.value })}
-          />
-        </div>
-      </div>
-      <Button type="submit" className="w-full" disabled={isSubmitting}>
-        {isSubmitting ? "Creating..." : "Create Pricing Rule"}
-      </Button>
-    </form>
-  )
-}
-
-// User Role Form Component
-function UserRoleForm({ onSubmit }: { onSubmit: (data: Partial<UserRole>) => void }) {
-  const [formData, setFormData] = useState({
-    name: "",
-    description: "",
-    permissions: {},
-  })
-
-  const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-
-    if (isSubmitting) return
-
-    setIsSubmitting(true)
-
-    try {
-      await onSubmit(formData)
-
-      // Reset form on success
-      setFormData({
-        name: "",
-        description: "",
-        permissions: {},
-      })
-    } catch (error) {
-      console.error("Form submission error:", error)
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <label className="block text-sm font-medium mb-1">Role Name *</label>
-        <Input
-          value={formData.name}
-          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          placeholder="e.g., manager, supervisor"
-          required
-        />
-      </div>
-      <div>
-        <label className="block text-sm font-medium mb-1">Description</label>
-        <Textarea
-          value={formData.description}
-          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-          placeholder="Describe the role and its responsibilities"
-        />
-      </div>
-      <Button type="submit" className="w-full" disabled={isSubmitting}>
-        {isSubmitting ? "Creating..." : "Create Role"}
-      </Button>
-    </form>
   )
 }

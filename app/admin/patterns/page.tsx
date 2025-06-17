@@ -5,24 +5,21 @@ import { Loader2, Trash2, AlertCircle, Search, MoreVertical, CheckCircle, XCircl
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { toast } from '@/components/ui/use-toast'
+import { toast } from "@/components/ui/use-toast"
 import { getAllPatterns, deletePattern, updatePattern } from "@/utils/pattern-service"
-import { hasRole } from "@/utils/role-utils"
-import PatternCreator from './pattern-creator'
+import PatternCreator from "./pattern-creator"
 import type { Pattern } from "@/types/pattern-types"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
-import { 
-  DropdownMenu, 
-  DropdownMenuContent, 
-  DropdownMenuItem, 
-  DropdownMenuLabel, 
-  DropdownMenuSeparator, 
-  DropdownMenuTrigger 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { 
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -31,6 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { isAdmin } from "@/utils/admin-utils"
 
 export default function PatternsAdminPage() {
   const [patterns, setPatterns] = useState<Pattern[]>([])
@@ -43,16 +41,16 @@ export default function PatternsAdminPage() {
 
   useEffect(() => {
     async function checkAccess() {
-      const isAdmin = await hasRole('admin')
-      setIsAuthorized(isAdmin)
-      
-      if (isAdmin) {
+      const adminCheck = await isAdmin()
+      setIsAuthorized(adminCheck)
+
+      if (adminCheck) {
         await loadPatterns()
       }
-      
+
       setIsLoading(false)
     }
-    
+
     checkAccess()
   }, [])
 
@@ -68,7 +66,7 @@ export default function PatternsAdminPage() {
       toast({
         title: "Error loading patterns",
         description: "Failed to load patterns. Please try again.",
-        variant: "destructive"
+        variant: "destructive",
       })
     } finally {
       setIsLoading(false)
@@ -77,15 +75,15 @@ export default function PatternsAdminPage() {
 
   const handleDeletePattern = async () => {
     if (!selectedPattern) return
-    
+
     try {
       console.log(`PatternsPage: Deleting pattern ${selectedPattern.id}`)
       await deletePattern(selectedPattern.id)
-      setPatterns(patterns.filter(p => p.id !== selectedPattern.id))
+      setPatterns(patterns.filter((p) => p.id !== selectedPattern.id))
       toast({
         title: "Pattern deleted",
         description: "The pattern was deleted successfully.",
-        variant: "default"
+        variant: "default",
       })
       setIsDeleteDialogOpen(false)
     } catch (error) {
@@ -93,18 +91,18 @@ export default function PatternsAdminPage() {
       toast({
         title: "Deletion failed",
         description: "Failed to delete the pattern. Please try again.",
-        variant: "destructive"
+        variant: "destructive",
       })
     }
   }
-  
+
   const togglePatternPremium = async (id: string, isPremium: boolean) => {
     try {
       await updatePattern(id, { is_premium: !isPremium })
       toast({
         title: "Pattern updated",
-        description: `Pattern ${!isPremium ? 'set as premium' : 'set as standard'} successfully.`,
-        variant: "default"
+        description: `Pattern ${!isPremium ? "set as premium" : "set as standard"} successfully.`,
+        variant: "default",
       })
       await loadPatterns()
     } catch (error) {
@@ -112,25 +110,25 @@ export default function PatternsAdminPage() {
       toast({
         title: "Update failed",
         description: "Failed to update the pattern. Please try again.",
-        variant: "destructive"
+        variant: "destructive",
       })
     }
   }
 
   // Get unique categories for filtering
-  const patternCategories = Array.from(new Set(
-    patterns.map(pattern => pattern.category || pattern.finishType || 'uncategorized')
-  ))
+  const patternCategories = Array.from(
+    new Set(patterns.map((pattern) => pattern.category || pattern.finishType || "uncategorized")),
+  )
 
   // Filter patterns based on search text and category
-  const filteredPatterns = patterns.filter(pattern => {
+  const filteredPatterns = patterns.filter((pattern) => {
     // Filter by search text
     const matchesSearch = pattern.name.toLowerCase().includes(filter.toLowerCase())
-    
+
     // Filter by category
-    const patternCategory = pattern.category || pattern.finishType || 'uncategorized'
+    const patternCategory = pattern.category || pattern.finishType || "uncategorized"
     const matchesCategory = !activeCategory || patternCategory === activeCategory
-    
+
     return matchesSearch && matchesCategory
   })
 
@@ -150,9 +148,7 @@ export default function PatternsAdminPage() {
             <AlertCircle className="h-5 w-5 text-red-500" />
           </div>
           <div className="ml-3">
-            <p className="text-sm text-red-700">
-              You do not have permission to access this page.
-            </p>
+            <p className="text-sm text-red-700">You do not have permission to access this page.</p>
           </div>
         </div>
       </div>
@@ -177,32 +173,28 @@ export default function PatternsAdminPage() {
             <p className="text-sm text-gray-500 mt-1">Patterns in catalog</p>
           </CardContent>
         </Card>
-        
+
         <Card>
-                <CardHeader className="pb-2">
+          <CardHeader className="pb-2">
             <CardTitle>Premium Patterns</CardTitle>
-                </CardHeader>
-                <CardContent>
-            <div className="text-3xl font-bold text-amber-600">
-              {patterns.filter(p => p.is_premium).length}
-                    </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-amber-600">{patterns.filter((p) => p.is_premium).length}</div>
             <p className="text-sm text-gray-500 mt-1">Premium options</p>
           </CardContent>
         </Card>
-        
+
         <Card>
           <CardHeader className="pb-2">
             <CardTitle>Pattern Categories</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-indigo-600">
-              {patternCategories.length}
-                  </div>
+            <div className="text-3xl font-bold text-indigo-600">{patternCategories.length}</div>
             <p className="text-sm text-gray-500 mt-1">Different pattern categories</p>
-                </CardContent>
-              </Card>
+          </CardContent>
+        </Card>
       </div>
-      
+
       {/* Patterns Table */}
       <div className="bg-white shadow rounded-lg">
         <div className="p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-gray-200">
@@ -210,37 +202,37 @@ export default function PatternsAdminPage() {
             <h2 className="text-lg font-medium text-gray-900">Patterns</h2>
             <p className="text-sm text-gray-500 mt-1">Manage patterns and their pricing</p>
           </div>
-          
+
           <div className="mt-4 sm:mt-0 flex flex-col sm:flex-row gap-4">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                    <Input
+              <Input
                 type="text"
                 placeholder="Search patterns..."
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 className="pl-10 max-w-xs"
-                    />
-                  </div>
+              />
+            </div>
 
-                    <Select
-              value={activeCategory || 'all'} 
-              onValueChange={(value) => setActiveCategory(value === 'all' ? null : value)}
-                    >
+            <Select
+              value={activeCategory || "all"}
+              onValueChange={(value) => setActiveCategory(value === "all" ? null : value)}
+            >
               <SelectTrigger className="w-[180px]">
                 <SelectValue placeholder="Filter by category" />
-                      </SelectTrigger>
-                      <SelectContent>
+              </SelectTrigger>
+              <SelectContent>
                 <SelectItem value="all">All categories</SelectItem>
-                {patternCategories.map(category => (
+                {patternCategories.map((category) => (
                   <SelectItem key={category} value={category} className="capitalize">
-                    {category.replace('_', ' ')}
+                    {category.replace("_", " ")}
                   </SelectItem>
                 ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
 
         <div className="overflow-x-auto">
           <Table>
@@ -256,28 +248,28 @@ export default function PatternsAdminPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredPatterns.map(pattern => (
+              {filteredPatterns.map((pattern) => (
                 <TableRow key={pattern.id}>
                   <TableCell>
-                    <div 
-                      className="h-8 w-8 rounded-full border" 
+                    <div
+                      className="h-8 w-8 rounded-full border"
                       style={{ backgroundColor: (pattern.color_hex || pattern.color || "#CCCCCC") as string }}
                     />
                   </TableCell>
                   <TableCell className="font-medium">{pattern.name}</TableCell>
                   <TableCell className="capitalize">
-                    {(pattern.category || pattern.finishType || "N/A").replace('_', ' ')}
+                    {(pattern.category || pattern.finishType || "N/A").replace("_", " ")}
                   </TableCell>
-                  <TableCell>
-                    {(pattern.price_factor || 1).toFixed(1)}x
-                  </TableCell>
+                  <TableCell>{(pattern.price_factor || 1).toFixed(1)}x</TableCell>
                   <TableCell className="text-center">
-                    <Badge 
-                      className={pattern.is_premium 
-                        ? 'bg-amber-100 text-amber-800 hover:bg-amber-100' 
-                        : 'bg-gray-100 text-gray-800 hover:bg-gray-100'}
+                    <Badge
+                      className={
+                        pattern.is_premium
+                          ? "bg-amber-100 text-amber-800 hover:bg-amber-100"
+                          : "bg-gray-100 text-gray-800 hover:bg-gray-100"
+                      }
                     >
-                      {pattern.is_premium ? 'Premium' : 'Standard'}
+                      {pattern.is_premium ? "Premium" : "Standard"}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-center">
@@ -308,9 +300,7 @@ export default function PatternsAdminPage() {
                           <span>Delete</span>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          onClick={() => togglePatternPremium(pattern.id, !!pattern.is_premium)}
-                        >
+                        <DropdownMenuItem onClick={() => togglePatternPremium(pattern.id, !!pattern.is_premium)}>
                           {pattern.is_premium ? (
                             <>
                               <XCircle className="mr-2 h-4 w-4 text-gray-500" />
@@ -328,7 +318,7 @@ export default function PatternsAdminPage() {
                   </TableCell>
                 </TableRow>
               ))}
-              
+
               {filteredPatterns.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={7} className="text-center py-8 text-gray-500">
@@ -338,8 +328,8 @@ export default function PatternsAdminPage() {
               )}
             </TableBody>
           </Table>
-                  </div>
-                </div>
+        </div>
+      </div>
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
@@ -353,35 +343,28 @@ export default function PatternsAdminPage() {
           <div className="py-4">
             <div className="flex items-center gap-3">
               {selectedPattern && (
-                <div 
-                  className="h-8 w-8 rounded-full border" 
-                  style={{ 
-                    backgroundColor: (selectedPattern.color_hex || selectedPattern.color || "#CCCCCC") as string 
+                <div
+                  className="h-8 w-8 rounded-full border"
+                  style={{
+                    backgroundColor: (selectedPattern.color_hex || selectedPattern.color || "#CCCCCC") as string,
                   }}
                 />
               )}
               <div>
                 <p className="font-medium">{selectedPattern?.name}</p>
                 <p className="text-sm text-gray-500 mt-1 capitalize">
-                  {(selectedPattern?.category || selectedPattern?.finishType || "N/A").replace('_', ' ')}
+                  {(selectedPattern?.category || selectedPattern?.finishType || "N/A").replace("_", " ")}
                 </p>
-                </div>
-                  </div>
-                </div>
+              </div>
+            </div>
+          </div>
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsDeleteDialogOpen(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
               Cancel
             </Button>
-            <Button 
-              variant="destructive"
-              onClick={handleDeletePattern}
-            >
+            <Button variant="destructive" onClick={handleDeletePattern}>
               Delete Pattern
-                  </Button>
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -6,7 +6,6 @@ import Link from "next/link"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { hasRole } from "@/utils/role-utils"
 import {
   Loader2,
   XCircle,
@@ -101,13 +100,14 @@ export default function AdminDashboard() {
           // Method 3: Try database role check with shorter timeout
           else {
             console.log("Attempting database role check...")
-            const roleCheckPromise = hasRole("admin")
+            const roleCheckPromise = isAdmin()
             const timeoutPromise = new Promise((_, reject) =>
               setTimeout(() => reject(new Error("Role check timeout")), 3000),
             )
 
             try {
-              isAdmin = (await Promise.race([roleCheckPromise, timeoutPromise])) as boolean
+              const adminCheck = (await Promise.race([roleCheckPromise, timeoutPromise])) as boolean
+              isAdmin = adminCheck
               method = "database"
               console.log("Admin access checked via database:", isAdmin)
             } catch (roleError) {
@@ -140,7 +140,7 @@ export default function AdminDashboard() {
           return
         }
 
-        setIsAuthorized(true)
+        setIsAuthorized(isAdmin)
         console.log(`User is admin (via ${method}) - loading dashboard stats`)
         await loadDashboardStats()
       } catch (error) {
