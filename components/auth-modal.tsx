@@ -32,23 +32,24 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
       setLoading(true)
       const supabase = getSupabaseClient()
 
-      // Add timeout for OAuth
-      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("OAuth timeout")), 10000))
-
-      const oauthPromise = supabase.auth.signInWithOAuth({
+      // Simplified OAuth without timeout - let browser handle it
+      const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/builder`,
+          redirectTo: `${window.location.origin}/`,
           queryParams: {
             access_type: "offline",
-            prompt: "consent",
+            prompt: "select_account", // Changed from 'consent' to be faster
           },
         },
       })
 
-      await Promise.race([oauthPromise, timeoutPromise])
+      if (error) {
+        throw error
+      }
 
-      // OAuth will redirect, so we don't need to handle success here
+      // OAuth will redirect, so we close the modal immediately
+      onClose()
     } catch (error: any) {
       console.error("Google sign in error:", error)
       toast({
@@ -56,7 +57,6 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
         description: error.message || "There was a problem signing in with Google",
         variant: "destructive",
       })
-    } finally {
       setLoading(false)
     }
   }

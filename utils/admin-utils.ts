@@ -1,12 +1,11 @@
 import { getSupabaseClient } from "@/utils/supabase-client"
+import { hasRole, clearRoleCache } from "@/utils/role-utils"
 
 /**
  * Check if current user has admin role
  */
 export async function isAdmin(): Promise<boolean> {
   try {
-    // Use the role-utils hasRole function for consistency
-    const { hasRole } = await import("@/utils/role-utils")
     return await hasRole("admin")
   } catch (error) {
     console.error("Error checking admin status:", error)
@@ -60,6 +59,9 @@ export async function setAdminRole(userId: string, isAdmin: boolean): Promise<bo
       }
     }
 
+    // Clear cache for the user whose roles changed
+    clearRoleCache(userId)
+
     // Log the activity (optional - will fail silently if logging fails)
     try {
       const {
@@ -87,6 +89,111 @@ export async function setAdminRole(userId: string, isAdmin: boolean): Promise<bo
   } catch (error) {
     console.error("Error in setAdminRole:", error)
     throw error
+  }
+}
+
+/**
+ * Add a role to a user
+ */
+export async function addRoleToUser(userId: string, roleName: string, notes?: string): Promise<boolean> {
+  try {
+    const supabase = getSupabaseClient()
+    const isAdminUser = await hasRole("admin")
+
+    if (!isAdminUser) {
+      throw new Error("Only administrators can assign roles")
+    }
+
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+    const currentUserId = session?.user?.id
+
+    if (!currentUserId) {
+      throw new Error("User not authenticated")
+    }
+
+    const { data: role, error: roleError } = await supabase
+      .from("user_roles")
+      .select("id")
+      .eq("name", roleName)
+      .single()
+
+    if (roleError || !role) {
+      throw new Error(`Role '${roleName}' not found`)
+    }
+
+    const { data: existing } = await supabase
+      .from("role_assignments")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("role_id", role.id)
+      .single()
+
+    if (existing) {
+      return true
+    }
+
+    const { error: assignError } = await supabase.from("role_assignments").insert({
+      user_id: userId,
+      role_id: role.id,
+      assigned_by: currentUserId,
+      notes: notes,
+    })
+
+    if (assignError) {
+      throw assignError
+    }
+
+    // Clear cache for the user whose roles changed
+    clearRoleCache(userId)
+
+    return true
+  } catch (error) {
+    console.error("Error adding role to user:", error)
+    return false
+  }
+}
+
+/**
+ * Remove a role from a user
+ */
+export async function removeRoleFromUser(userId: string, roleName: string): Promise<boolean> {
+  try {
+    const supabase = getSupabaseClient()
+    const isAdminUser = await hasRole("admin")
+
+    if (!isAdminUser) {
+      throw new Error("Only administrators can remove roles")
+    }
+
+    const { data: role, error: roleError } = await supabase
+      .from("user_roles")
+      .select("id")
+      .eq("name", roleName)
+      .single()
+
+    if (roleError || !role) {
+      throw new Error(`Role '${roleName}' not found`)
+    }
+
+    const { error: removeError } = await supabase
+      .from("role_assignments")
+      .delete()
+      .eq("user_id", userId)
+      .eq("role_id", role.id)
+
+    if (removeError) {
+      throw removeError
+    }
+
+    // Clear cache for the user whose roles changed
+    clearRoleCache(userId)
+
+    return true
+  } catch (error) {
+    console.error("Error removing role from user:", error)
+    return false
   }
 }
 

@@ -76,52 +76,20 @@ export interface OrderWithDetails {
 }
 
 /**
- * Get all orders
+ * Get all orders - simplified approach to avoid RLS ambiguity
  */
 export async function getAllOrders(): Promise<OrderWithDetails[]> {
   try {
     console.log("🔍 Fetching all orders from database...")
     const supabase = getSupabaseClient()
 
-    // First check if orders table exists
-    const { data: tableCheck, error: tableError } = await supabase.from("orders").select("count").limit(1)
-
-    if (tableError) {
-      console.error("❌ Orders table not accessible:", tableError)
-      // Return mock data for now
-      return [
-        {
-          id: "mock-1",
-          customer_name: "John Doe",
-          email: "john@example.com",
-          phone: "+1234567890",
-          status: "pending",
-          total: 1250.0,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          furniture_type: "Cabinet",
-          dimensions: { width: 120, height: 80, depth: 40 },
-          materials: { wood: "Oak", finish: "Natural" },
-          description: "Custom kitchen cabinet",
-          address: "123 Main St, City, State",
-        },
-        {
-          id: "mock-2",
-          customer_name: "Jane Smith",
-          email: "jane@example.com",
-          status: "processing",
-          total: 890.0,
-          created_at: new Date(Date.now() - 86400000).toISOString(),
-          updated_at: new Date().toISOString(),
-          furniture_type: "Shelf",
-          dimensions: { width: 100, height: 200, depth: 30 },
-          materials: { wood: "Pine", finish: "Stained" },
-          description: "Bookshelf unit",
-        },
-      ]
-    }
-
-    const { data, error } = await supabase.from("orders").select("*").order("created_at", { ascending: false })
+    // Use a very simple query with explicit column selection to avoid ambiguity
+    const { data, error } = await supabase
+      .from("orders")
+      .select(
+        "id, customer_name, email, phone, status, total, created_at, updated_at, furniture_type, dimensions, materials, address, notes, priority, production_status, assigned_to",
+      )
+      .order("created_at", { ascending: false })
 
     if (error) {
       console.error("❌ Error fetching orders:", error)
@@ -142,8 +110,7 @@ export async function getAllOrders(): Promise<OrderWithDetails[]> {
     }) as OrderWithDetails[]
   } catch (error) {
     console.error("❌ Error in getAllOrders:", error)
-    // Return empty array instead of throwing to prevent dashboard crash
-    return []
+    throw error
   }
 }
 
@@ -167,7 +134,9 @@ export async function getMyAssignedOrders(): Promise<OrderWithDetails[]> {
 
     const { data, error } = await supabase
       .from("orders")
-      .select("*")
+      .select(
+        "id, customer_name, email, phone, status, total, created_at, updated_at, furniture_type, dimensions, materials, address, notes, assigned_to, priority, production_status",
+      )
       .eq("assigned_to", userId)
       .order("created_at", { ascending: false })
 
@@ -187,7 +156,7 @@ export async function getMyAssignedOrders(): Promise<OrderWithDetails[]> {
     }) as OrderWithDetails[]
   } catch (error) {
     console.error("Error fetching assigned orders:", error)
-    return []
+    throw error
   }
 }
 
@@ -214,6 +183,7 @@ export async function getOrderWithDetails(orderId: string): Promise<OrderWithDet
 
     if (itemsError) {
       console.error("Error fetching order items:", itemsError)
+      throw itemsError
     }
 
     // Get order timeline
@@ -225,6 +195,7 @@ export async function getOrderWithDetails(orderId: string): Promise<OrderWithDet
 
     if (timelineError) {
       console.error("Error fetching order timeline:", timelineError)
+      throw timelineError
     }
 
     return {
@@ -239,7 +210,67 @@ export async function getOrderWithDetails(orderId: string): Promise<OrderWithDet
     } as OrderWithDetails
   } catch (error) {
     console.error(`Error fetching order details for ID ${orderId}:`, error)
-    return null
+    throw error
+  }
+}
+
+/**
+ * Get order processing records for an order
+ */
+export async function getOrderProcessing(orderId: string): Promise<any[]> {
+  try {
+    const supabase = getSupabaseClient()
+
+    const { data, error } = await supabase
+      .from("order_processing")
+      .select("*")
+      .eq("order_id", orderId)
+      .order("created_at", { ascending: false })
+
+    if (error) {
+      console.error("Error fetching order processing:", error)
+      throw error
+    }
+
+    return data || []
+  } catch (error) {
+    console.error(`Error fetching order processing for ID ${orderId}:`, error)
+    throw error
+  }
+}
+
+/**
+ * Get all order processing records for assigned orders
+ */
+export async function getMyOrderProcessing(): Promise<any[]> {
+  try {
+    const supabase = getSupabaseClient()
+
+    // Get the current user's ID
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+
+    if (!session) {
+      throw new Error("User not authenticated")
+    }
+
+    const userId = session.user.id
+
+    const { data, error } = await supabase
+      .from("order_processing")
+      .select("*")
+      .eq("created_by", userId)
+      .order("created_at", { ascending: false })
+
+    if (error) {
+      throw error
+    }
+
+    return data || []
+  } catch (error) {
+    console.error("Error fetching my order processing:", error)
+    throw error
   }
 }
 
@@ -285,17 +316,60 @@ export async function assignOrder(orderId: string, operatorId: string): Promise<
  */
 export async function updateOrderStatus(orderId: string, status: OrderStatus, details?: string): Promise<boolean> {
   try {
+    console.log(`🔄 Attempting to update order ${orderId} status to ${status}`)
+
+    const supabase = getSupabaseClient()
+
+    // Get current user session
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession()
+
+    if (sessionError) {
+      console.error("❌ Session error:", sessionError)
+      throw new Error("Authentication error")
+    }
+
+    if (!session) {
+      console.error("❌ No active session")
+      throw new Error("User not authenticated")
+    }
+
+    console.log(`👤 Current user: ${session.user.email}`)
+
     // Verify the user has appropriate rights
     const isAdmin = await hasRole("admin")
     const isOperator = await hasRole("operator")
 
+    console.log(`🔐 User permissions - Admin: ${isAdmin}, Operator: ${isOperator}`)
+
     if (!isAdmin && !isOperator) {
+      console.error("❌ Insufficient permissions")
       throw new Error("Insufficient permissions to update order status")
     }
 
-    const supabase = getSupabaseClient()
+    // First, check if the order exists
+    const { data: existingOrder, error: fetchError } = await supabase
+      .from("orders")
+      .select("id, status, customer_name")
+      .eq("id", orderId)
+      .single()
 
-    const { error } = await supabase
+    if (fetchError) {
+      console.error("❌ Error fetching order:", fetchError)
+      throw new Error(`Failed to fetch order: ${fetchError.message}`)
+    }
+
+    if (!existingOrder) {
+      console.error("❌ Order not found")
+      throw new Error("Order not found")
+    }
+
+    console.log(`📋 Found order: ${existingOrder.customer_name}, current status: ${existingOrder.status}`)
+
+    // Update the order status
+    const { error: updateError } = await supabase
       .from("orders")
       .update({
         status,
@@ -303,16 +377,31 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus, de
       })
       .eq("id", orderId)
 
-    if (error) {
-      throw error
+    if (updateError) {
+      console.error("❌ Error updating order:", updateError)
+      throw new Error(`Failed to update order: ${updateError.message}`)
     }
 
+    console.log(`✅ Order status updated successfully`)
+
     // Add a timeline event
-    await addOrderTimelineEvent(orderId, status, details || `Order status updated to ${status}`)
+    try {
+      const timelineSuccess = await addOrderTimelineEvent(
+        orderId,
+        status,
+        details || `Order status updated to ${status}`,
+      )
+      if (!timelineSuccess) {
+        console.warn("⚠️ Failed to add timeline event, but order update succeeded")
+      }
+    } catch (timelineError) {
+      console.warn("⚠️ Timeline event failed:", timelineError)
+      // Don't fail the entire operation if timeline fails
+    }
 
     return true
   } catch (error) {
-    console.error(`Error updating order status for ID ${orderId}:`, error)
+    console.error(`❌ Error updating order status for ID ${orderId}:`, error)
     return false
   }
 }
@@ -367,14 +456,24 @@ export async function updateProductionStatus(
  */
 export async function addOrderTimelineEvent(orderId: string, status: string, details: string): Promise<boolean> {
   try {
+    console.log(`📝 Adding timeline event for order ${orderId}: ${status}`)
+
     const supabase = getSupabaseClient()
 
     // Get current user
     const {
       data: { session },
+      error: sessionError,
     } = await supabase.auth.getSession()
+
+    if (sessionError) {
+      console.error("❌ Session error in timeline:", sessionError)
+      return false
+    }
+
     if (!session) {
-      throw new Error("User not authenticated")
+      console.error("❌ No session for timeline event")
+      return false
     }
 
     const { error } = await supabase.from("order_timeline").insert([
@@ -387,12 +486,14 @@ export async function addOrderTimelineEvent(orderId: string, status: string, det
     ])
 
     if (error) {
-      throw error
+      console.error("❌ Timeline insert error:", error)
+      return false
     }
 
+    console.log(`✅ Timeline event added successfully`)
     return true
   } catch (error) {
-    console.error(`Error adding timeline event to order ${orderId}:`, error)
+    console.error(`❌ Error adding timeline event to order ${orderId}:`, error)
     return false
   }
 }
@@ -439,5 +540,50 @@ export async function getAvailableOperators(): Promise<{ id: string; full_name: 
   } catch (error) {
     console.error("Error fetching available operators:", error)
     return []
+  }
+}
+
+/**
+ * Get order statistics
+ */
+export async function getOrderStats(): Promise<{
+  total: number
+  pending: number
+  processing: number
+  ready: number
+  shipped: number
+  delivered: number
+  cancelled: number
+}> {
+  try {
+    const supabase = getSupabaseClient()
+
+    const { data, error } = await supabase.from("orders").select("status")
+
+    if (error) {
+      throw error
+    }
+
+    const stats = {
+      total: data?.length || 0,
+      pending: 0,
+      processing: 0,
+      ready: 0,
+      shipped: 0,
+      delivered: 0,
+      cancelled: 0,
+    }
+
+    data?.forEach((order) => {
+      const status = order.status as OrderStatus
+      if (status in stats) {
+        stats[status]++
+      }
+    })
+
+    return stats
+  } catch (error) {
+    console.error("Error fetching order stats:", error)
+    throw error
   }
 }

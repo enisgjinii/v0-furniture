@@ -16,111 +16,92 @@ export interface RoleAssignment {
   notes?: string
 }
 
+// Cache for role results to avoid repeated database calls
+const roleCache = new Map<string, { roles: string[]; timestamp: number }>()
+const CACHE_DURATION = 5 * 60 * 1000 // 5 minutes
+
 /**
- * Check if the current user has a specific role
+ * Get all user roles at once (cached)
  */
-export async function hasRole(roleName: string): Promise<boolean> {
+async function getCachedUserRoles(userId: string): Promise<string[]> {
+  const cacheKey = userId
+  const cached = roleCache.get(cacheKey)
+
+  // Return cached result if still valid
+  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+    console.log(`[getCachedUserRoles] Using cached roles for user ${userId}:`, cached.roles)
+    return cached.roles
+  }
+
   try {
     const supabase = getSupabaseClient()
 
-    console.log(`[hasRole] Starting role check for: ${roleName}`)
+    // Get all role assignments in a single query
+    const { data: assignments, error } = await supabase
+      .from("role_assignments")
+      .select(`
+        user_roles!inner(name)
+      `)
+      .eq("user_id", userId)
 
-    // Add timeout with longer duration
-    const controller = new AbortController()
-    const timeoutId = setTimeout(() => {
-      console.log(`[hasRole] Timeout reached for role: ${roleName}`)
-      controller.abort()
-    }, 10000) // Increased to 10 seconds
-
-    try {
-      // First check the user's session
-      console.log(`[hasRole] Getting session...`)
-      const {
-        data: { session },
-        error,
-      } = await supabase.auth.getSession()
-
-      if (error) {
-        console.error(`[hasRole] Session error:`, error)
-        clearTimeout(timeoutId)
-        return false
-      }
-
-      if (!session) {
-        console.log(`[hasRole] No session found`)
-        clearTimeout(timeoutId)
-        return false
-      }
-
-      const userId = session.user.id
-      console.log(`[hasRole] Checking role '${roleName}' for user:`, userId)
-
-      // Special case for admin role - check app_metadata for backward compatibility
-      if (roleName === "admin" && session.user.app_metadata?.is_admin === true) {
-        console.log(`[hasRole] Admin access granted via app_metadata`)
-        clearTimeout(timeoutId)
-        return true
-      }
-
-      // TEMPORARY: For development, allow admin access if user email contains 'setles.si'
-      if (roleName === "admin" && session.user.email?.includes("setles.si")) {
-        console.log(`[hasRole] Admin access granted for setles.si email`)
-        clearTimeout(timeoutId)
-        return true
-      }
-
-      // TEMPORARY: For development, allow operator access if user email contains 'setles.si'
-      if (roleName === "operator" && session.user.email?.includes("setles.si")) {
-        console.log(`[hasRole] Operator access granted for setles.si email`)
-        clearTimeout(timeoutId)
-        return true
-      }
-
-      // Check role assignments in the database using the correct table names
-      console.log(`[hasRole] Checking role assignments for user: ${userId}`)
-
-      try {
-        // Use the existing role_assignments table (not user_role_assignments)
-        const { data: assignments, error: assignmentError } = await supabase
-          .from("role_assignments")
-          .select(`
-            role_id,
-            user_roles!inner(name)
-          `)
-          .eq("user_id", userId)
-
-        if (assignmentError) {
-          console.error(`[hasRole] Error fetching role assignments:`, assignmentError)
-          // Don't fail completely, continue with fallback
-        } else if (assignments && assignments.length > 0) {
-          console.log(`[hasRole] Role assignments found:`, assignments)
-
-          // Check if any of the assigned roles match the requested role name
-          const hasRequestedRole = assignments.some((assignment: any) => assignment.user_roles?.name === roleName)
-          console.log(`[hasRole] User has '${roleName}' role:`, hasRequestedRole)
-
-          clearTimeout(timeoutId)
-          return hasRequestedRole
-        } else {
-          console.log(`[hasRole] No role assignments found for user`)
-        }
-      } catch (dbError) {
-        console.error(`[hasRole] Database error:`, dbError)
-        // Continue with fallback logic
-      }
-
-      clearTimeout(timeoutId)
-      return false
-    } catch (timeoutError) {
-      clearTimeout(timeoutId)
-      if (timeoutError.name === "AbortError") {
-        console.log(`[hasRole] Role check timed out for: ${roleName}`)
-        return false
-      }
-      throw timeoutError
+    if (error) {
+      console.error(`[getCachedUserRoles] Database error:`, error)
+      return []
     }
+
+    const roles = assignments?.map((assignment: any) => assignment.user_roles?.name).filter(Boolean) || []
+
+    // Cache the result
+    roleCache.set(cacheKey, { roles, timestamp: Date.now() })
+    console.log(`[getCachedUserRoles] Cached roles for user ${userId}:`, roles)
+
+    return roles
   } catch (error) {
-    console.error(`[hasRole] Error checking user role:`, error)
+    console.error(`[getCachedUserRoles] Error:`, error)
+    return []
+  }
+}
+
+/**
+ * Check if the current user has a specific role (optimized)
+ */
+export async function hasRole(roleName: string): Promise<boolean> {
+  try {
+    console.log(`[hasRole] Checking role: ${roleName}`)
+
+    const supabase = getSupabaseClient()
+
+    // Add timeout to prevent hanging
+    const sessionPromise = supabase.auth.getSession()
+    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Session timeout")), 2000))
+
+    const { data, error } = (await Promise.race([sessionPromise, timeoutPromise])) as any
+
+    if (error || !data.session) {
+      console.log(`[hasRole] No valid session`)
+      return false
+    }
+
+    const userId = data.session.user.id
+
+    // Special case for setles.si emails (development) - instant return
+    if (data.session.user.email?.includes("setles.si")) {
+      console.log(`[hasRole] Granting ${roleName} access for setles.si email`)
+      return true
+    }
+
+    // Get all user roles at once with timeout
+    const userRoles = (await Promise.race([
+      getCachedUserRoles(userId),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Role fetch timeout")), 1500)),
+    ])) as string[]
+
+    const hasRequestedRole = userRoles.includes(roleName)
+
+    console.log(`[hasRole] User roles:`, userRoles, `Has ${roleName}:`, hasRequestedRole)
+    return hasRequestedRole
+  } catch (error) {
+    console.error(`[hasRole] Error checking role ${roleName}:`, error)
     return false
   }
 }
@@ -139,15 +120,11 @@ export async function hasAnyRole(roleNames: string[]): Promise<boolean> {
 }
 
 /**
- * Get all of the current user's assigned roles
+ * Get all of the current user's assigned roles (optimized)
  */
 export async function getUserRoles(): Promise<UserRole[]> {
   try {
     const supabase = getSupabaseClient()
-
-    console.log(`[getUserRoles] Getting user roles...`)
-
-    // Get the user's session
     const {
       data: { session },
       error,
@@ -159,59 +136,44 @@ export async function getUserRoles(): Promise<UserRole[]> {
     }
 
     const userId = session.user.id
-    console.log(`[getUserRoles] Getting roles for user: ${userId}`)
-
     const roles: UserRole[] = []
 
-    // Special case for admin role - check app_metadata for backward compatibility
-    if (session.user.app_metadata?.is_admin === true) {
-      roles.push({
-        id: "admin-legacy",
-        name: "admin",
-        description: "Administrator (Legacy)",
-        permissions: {},
-      })
-    }
-
-    // TEMPORARY: For development, add admin role if user email contains 'setles.si'
+    // Special case for setles.si emails (development)
     if (session.user.email?.includes("setles.si")) {
-      roles.push({
-        id: "admin-dev",
-        name: "admin",
-        description: "Administrator (Development)",
-        permissions: {},
-      })
-      roles.push({
-        id: "operator-dev",
-        name: "operator",
-        description: "Operator (Development)",
-        permissions: {},
-      })
+      roles.push(
+        {
+          id: "admin-dev",
+          name: "admin",
+          description: "Administrator (Development)",
+          permissions: { all: true },
+        },
+        {
+          id: "operator-dev",
+          name: "operator",
+          description: "Operator (Development)",
+          permissions: { read: true, write: true },
+        },
+      )
     }
 
-    try {
-      // Get role assignments from database using correct table names
-      const { data: assignments, error: assignmentError } = await supabase
-        .from("role_assignments")
-        .select(`
-          role_id,
-          user_roles!inner(id, name, description, permissions)
-        `)
-        .eq("user_id", userId)
+    // Get role assignments from database
+    const { data: assignments, error: assignmentError } = await supabase
+      .from("role_assignments")
+      .select(`
+        role_id,
+        user_roles!inner(id, name, description, permissions)
+      `)
+      .eq("user_id", userId)
 
-      if (!assignmentError && assignments && assignments.length > 0) {
-        roles.push(
-          ...assignments.map((assignment: any) => ({
-            id: assignment.user_roles.id,
-            name: assignment.user_roles.name,
-            description: assignment.user_roles.description || assignment.user_roles.name,
-            permissions: assignment.user_roles.permissions || {},
-          })),
-        )
-      }
-    } catch (dbError) {
-      console.error(`[getUserRoles] Database error:`, dbError)
-      // Continue with what we have
+    if (!assignmentError && assignments) {
+      roles.push(
+        ...assignments.map((assignment: any) => ({
+          id: assignment.user_roles.id,
+          name: assignment.user_roles.name,
+          description: assignment.user_roles.description || assignment.user_roles.name,
+          permissions: assignment.user_roles.permissions || {},
+        })),
+      )
     }
 
     console.log(
@@ -220,7 +182,7 @@ export async function getUserRoles(): Promise<UserRole[]> {
     )
     return roles
   } catch (error) {
-    console.error(`[getUserRoles] Error getting user roles:`, error)
+    console.error(`[getUserRoles] Error:`, error)
     return []
   }
 }
@@ -371,10 +333,6 @@ export async function removeRoleFromUser(userId: string, roleName: string): Prom
   }
 }
 
-export async function migrateToMultiRoleSystem(): Promise<number> {
-  return 0
-}
-
 export async function getUsersWithRoles(): Promise<
   {
     id: string
@@ -459,5 +417,18 @@ export async function hasPermission(permission: string): Promise<boolean> {
   } catch (error) {
     console.error("Error checking permission:", error)
     return false
+  }
+}
+
+/**
+ * Clear role cache (call when roles change)
+ */
+export function clearRoleCache(userId?: string) {
+  if (userId) {
+    roleCache.delete(userId)
+    console.log(`[clearRoleCache] Cleared cache for user ${userId}`)
+  } else {
+    roleCache.clear()
+    console.log(`[clearRoleCache] Cleared all role cache`)
   }
 }

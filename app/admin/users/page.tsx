@@ -31,19 +31,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { addRoleToUser, removeRoleFromUser, getUsersWithRoles, migrateToMultiRoleSystem } from "@/utils/role-utils"
+import { addRoleToUser, removeRoleFromUser, getUsersWithRoles } from "@/utils/role-utils"
 import { toast } from "@/components/ui/use-toast"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
 
 interface UserWithRoles {
   id: string
@@ -260,33 +249,6 @@ export default function AdminUsers() {
     }
   }
 
-  const handleMigrateToMultiRole = async () => {
-    try {
-      setMigrationInProgress(true)
-
-      // Run the migration
-      const migratedCount = await migrateToMultiRoleSystem()
-
-      // Refresh the user list
-      await loadUsers()
-
-      toast({
-        title: "Migration Complete",
-        description: `Successfully migrated ${migratedCount} users to the multi-role system`,
-        variant: "default",
-      })
-    } catch (error) {
-      console.error("Error during migration:", error)
-      toast({
-        title: "Migration Failed",
-        description: "An error occurred during the migration process",
-        variant: "destructive",
-      })
-    } finally {
-      setMigrationInProgress(false)
-    }
-  }
-
   // Helper to get role badge styling
   const getRoleBadgeStyle = (roleName: string) => {
     switch (roleName) {
@@ -351,35 +313,6 @@ export default function AdminUsers() {
             <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </Button>
-
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="outline" disabled={migrationInProgress}>
-                {migrationInProgress ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <>
-                    <RefreshCw className="h-4 w-4 mr-2" />
-                    Migrate to Multi-Role
-                  </>
-                )}
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Migrate Role System</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This will migrate all users from the single-role to the multi-role system. Any existing roles in user
-                  profiles will be preserved and added to the role_assignments table. This action is safe and won't
-                  affect existing functionality.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleMigrateToMultiRole}>Proceed with Migration</AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
         </div>
       </div>
 

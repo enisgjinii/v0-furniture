@@ -38,14 +38,15 @@ export function Navbar() {
 
   // Check for user authentication status on component mount
   useEffect(() => {
+    let mounted = true
+    let authListener: any = null
+
     const checkUser = async () => {
       try {
-        // First check if Supabase is configured
         if (!isSupabaseConfigured()) {
           console.log("[Navbar] Supabase not configured")
           setSupabaseAvailable(false)
           setLoading(false)
-          // Load cart count from localStorage for demo mode
           loadCartCountFromLocalStorage()
           return
         }
@@ -53,143 +54,120 @@ export function Navbar() {
         setSupabaseAvailable(true)
         const supabase = getSupabaseClient()
 
-        // Add timeout to prevent infinite loading
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("Auth check timeout")), 5000),
-        )
-
-        const authPromise = supabase.auth.getSession()
-        const { data, error } = (await Promise.race([authPromise, timeoutPromise])) as any
-
+        // Get session without waiting for role checks
+        const { data, error } = await supabase.auth.getSession()
         if (error) throw error
 
-        setUser(data.session?.user || null)
+        if (!mounted) return
 
-        // If user is logged in, check roles and fetch profile info
-        if (data.session?.user) {
+        const user = data.session?.user || null
+        setUser(user)
+        setLoading(false) // Set loading to false immediately after getting user
+
+        if (user) {
+          // Load cart count immediately (non-blocking)
+          loadCartCountFromDatabase(user.id).catch(() => loadCartCountFromLocalStorage())
+
+          // Load avatar (non-blocking)
+          supabase
+            .from("profiles")
+            .select("avatar_url")
+            .eq("id", user.id)
+            .single()
+            .then(({ data: profileData }) => {
+              if (mounted && profileData?.avatar_url) {
+                setAvatarUrl(profileData.avatar_url)
+              }
+            })
+            .catch(() => {}) // Ignore avatar errors
+
+          // Check roles in background (non-blocking)
           setRoleCheckLoading(true)
 
-          // Check roles using the role-utils with timeout
-          console.log("[Navbar] Checking user roles...")
-          try {
-            const rolePromises = Promise.all([hasRole("admin"), hasRole("operator")])
-            const roleTimeout = new Promise((_, reject) =>
-              setTimeout(() => reject(new Error("Role check timeout")), 3000),
-            )
-
-            const [adminRoleCheck, operatorRoleCheck] = (await Promise.race([rolePromises, roleTimeout])) as [
-              boolean,
-              boolean,
-            ]
-
-            console.log("[Navbar] Role check results - Admin:", adminRoleCheck, "Operator:", operatorRoleCheck)
-
-            setIsAdmin(adminRoleCheck)
-            setIsOperator(operatorRoleCheck)
-          } catch (roleError) {
-            console.error("[Navbar] Role check failed:", roleError)
-            setIsAdmin(false)
-            setIsOperator(false)
-          }
-
-          setRoleCheckLoading(false)
-
-          // Fetch profile info with timeout
-          try {
-            const profilePromise = supabase
-              .from("profiles")
-              .select("avatar_url")
-              .eq("id", data.session.user.id)
-              .single()
-            const profileTimeout = new Promise((_, reject) =>
-              setTimeout(() => reject(new Error("Profile fetch timeout")), 3000),
-            )
-
-            const { data: profileData } = (await Promise.race([profilePromise, profileTimeout])) as any
-
-            if (profileData?.avatar_url) {
-              setAvatarUrl(profileData.avatar_url)
-            }
-          } catch (profileError) {
-            console.error("[Navbar] Profile fetch failed:", profileError)
-          }
-
-          // Load cart count from database
-          loadCartCountFromDatabase(data.session.user.id)
+          // Fast role check with timeout
+          Promise.race([
+            Promise.all([hasRole("admin"), hasRole("operator")]),
+            new Promise((_, reject) => setTimeout(() => reject(new Error("Role check timeout")), 3000)),
+          ])
+            .then(([adminCheck, operatorCheck]) => {
+              if (mounted) {
+                console.log("[Navbar] Role results - Admin:", adminCheck, "Operator:", operatorCheck)
+                setIsAdmin(adminCheck)
+                setIsOperator(operatorCheck)
+              }
+            })
+            .catch((error) => {
+              console.error("Role check failed:", error)
+              if (mounted) {
+                // Default to false if role check fails
+                setIsAdmin(false)
+                setIsOperator(false)
+              }
+            })
+            .finally(() => {
+              if (mounted) {
+                setRoleCheckLoading(false)
+              }
+            })
         } else {
           setIsAdmin(false)
           setIsOperator(false)
           setRoleCheckLoading(false)
-          // Load cart count from localStorage for anonymous users
           loadCartCountFromLocalStorage()
         }
-
-        setLoading(false)
       } catch (error) {
         console.error("Error checking auth state:", error)
-        setLoading(false)
-        setUser(null)
-        setIsAdmin(false)
-        setIsOperator(false)
-        setRoleCheckLoading(false)
-        loadCartCountFromLocalStorage()
+        if (mounted) {
+          setLoading(false)
+          setUser(null)
+          setIsAdmin(false)
+          setIsOperator(false)
+          setRoleCheckLoading(false)
+          loadCartCountFromLocalStorage()
+        }
       }
     }
 
     checkUser()
 
-    // Set up auth state listener with proper cleanup only if Supabase is available
-    let authListener: any = null
+    // Simplified auth state listener
     if (isSupabaseConfigured()) {
       try {
         const supabase = getSupabaseClient()
         const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
+          if (!mounted) return
+
           console.log("[Navbar] Auth state changed:", event)
           setUser(session?.user || null)
 
-          // Check roles on auth state change
-          if (session?.user) {
+          if (session?.user && event === "SIGNED_IN") {
+            // Only check roles on sign in, with timeout
             setRoleCheckLoading(true)
-            console.log("[Navbar] Auth state change - checking roles...")
 
-            try {
-              const [adminRoleCheck, operatorRoleCheck] = await Promise.all([hasRole("admin"), hasRole("operator")])
+            Promise.race([
+              Promise.all([hasRole("admin"), hasRole("operator")]),
+              new Promise((_, reject) => setTimeout(() => reject(new Error("Role check timeout")), 2000)),
+            ])
+              .then(([adminCheck, operatorCheck]) => {
+                if (mounted) {
+                  setIsAdmin(adminCheck)
+                  setIsOperator(operatorCheck)
+                }
+              })
+              .catch(() => {
+                if (mounted) {
+                  setIsAdmin(false)
+                  setIsOperator(false)
+                }
+              })
+              .finally(() => {
+                if (mounted) {
+                  setRoleCheckLoading(false)
+                }
+              })
 
-              console.log(
-                "[Navbar] Auth state change - Role results - Admin:",
-                adminRoleCheck,
-                "Operator:",
-                operatorRoleCheck,
-              )
-
-              setIsAdmin(adminRoleCheck)
-              setIsOperator(operatorRoleCheck)
-            } catch (error) {
-              console.error("[Navbar] Role check failed on auth change:", error)
-              setIsAdmin(false)
-              setIsOperator(false)
-            }
-
-            setRoleCheckLoading(false)
-
-            // Fetch avatar
-            try {
-              const { data: profileData } = await supabase
-                .from("profiles")
-                .select("avatar_url")
-                .eq("id", session.user.id)
-                .single()
-
-              if (profileData?.avatar_url) {
-                setAvatarUrl(profileData.avatar_url)
-              }
-            } catch (error) {
-              console.error("[Navbar] Avatar fetch failed:", error)
-            }
-
-            // Load cart count
-            loadCartCountFromDatabase(session.user.id)
-          } else {
+            loadCartCountFromDatabase(session.user.id).catch(() => loadCartCountFromLocalStorage())
+          } else if (!session?.user) {
             setIsAdmin(false)
             setIsOperator(false)
             setAvatarUrl(null)
@@ -204,6 +182,7 @@ export function Navbar() {
     }
 
     return () => {
+      mounted = false
       if (authListener?.subscription) {
         authListener.subscription.unsubscribe()
       }
