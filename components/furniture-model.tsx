@@ -4,7 +4,9 @@ import { useRef, useMemo, useEffect, useState } from "react"
 import { useFrame } from "@react-three/fiber"
 import { Box, RoundedBox, Cylinder } from "@react-three/drei"
 import * as THREE from "three"
+import React from "react"
 import { useFurnitureStore } from "@/store/furniture-store"
+import { SelectableCompartment } from "@/components/furniture-parts/SelectableCompartment"
 import { DraggableShelf } from "@/components/furniture-parts/DraggableShelf"
 import { DraggableColumn } from "@/components/furniture-parts/DraggableColumn"
 
@@ -109,56 +111,42 @@ export function FurnitureModel({
     height: 0,
     legStyle: "round",
     legColor: "#222222",
-    hasAdjustableFeet: false,
+    hasAdjustableFeet: false
   },
   doorConfig,
   drawerConfig,
   showFasteners = true,
 }: FurnitureModelProps) {
   // Get the grid visibility state from the store
-  const isGridVisible = useFurnitureStore((state) => state.isGridVisible)
+  const isGridVisible = useFurnitureStore(state => state.isGridVisible)
 
   // Get compartment options from the store to check which compartments have drawers/shelves
-  const compartmentOptions = useFurnitureStore((state) => state.compartmentOptions)
-  const selectedCompartments = useFurnitureStore((state) => state.selectedCompartments)
+  const compartmentOptions = useFurnitureStore(state => state.compartmentOptions)
+  const selectedCompartments = useFurnitureStore(state => state.selectedCompartments)
 
   // Get the shelf and column positions directly from the Zustand store
-  const shelfPositionsFromStore = useFurnitureStore((state) => state.shelfPositions)
-  const columnPositionsFromStore = useFurnitureStore((state) => state.columnPositions)
+  const shelfPositionsFromStore = useFurnitureStore(state => state.shelfPositions)
+  const columnPositionsFromStore = useFurnitureStore(state => state.columnPositions)
 
   // Get actions from the store
-  const setShelfCount = useFurnitureStore((state) => state.setShelfCount)
-  const setColumnCount = useFurnitureStore((state) => state.setColumnCount)
-  const selectedCompartment = useFurnitureStore((state) => state.selectedCompartment)
+  const setShelfCount = useFurnitureStore(state => state.setShelfCount)
+  const setColumnCount = useFurnitureStore(state => state.setColumnCount)
+  const selectedCompartment = useFurnitureStore(state => state.selectedCompartment)
 
   // Add debug logs for compartment selection
   useEffect(() => {
-    console.log("FurnitureModel: selectedCompartment changed to", selectedCompartment)
-  }, [selectedCompartment])
+    console.log("FurnitureModel: selectedCompartment changed to", selectedCompartment);
+  }, [selectedCompartment]);
 
   // Add debug logs for multi-compartment selection
   useEffect(() => {
-    console.log("FurnitureModel: selectedCompartments changed to", selectedCompartments)
-  }, [selectedCompartments])
+    console.log("FurnitureModel: selectedCompartments changed to", selectedCompartments);
+  }, [selectedCompartments]);
 
   // Convert dimensions from cm to Three.js units (meters)
   const width = dimensions.width / 100
   const height = dimensions.height / 100
   const depth = dimensions.depth / 100
-
-  // Calculate thickness of materials based on pattern dimensions
-  const panelThickness = patternDimensions.thickness
-    ? patternDimensions.thickness / 1000
-    : type === "table"
-      ? 0.02
-      : 0.018
-
-  // Check if we have drawers from drawerConfig - move this to component level
-  const hasDrawers = drawerConfig?.hasDrawers || false
-  const drawerCount = drawerConfig?.count || 2
-  const totalDrawerHeight = hasDrawers ? height / 3 : 0 // Allocate 1/3 of height for drawers
-  const drawerHeight = hasDrawers ? totalDrawerHeight / drawerCount : 0
-  const drawerThickness = panelThickness
 
   // Door thickness (2cm)
   const doorThickness = 0.02
@@ -464,10 +452,9 @@ export function FurnitureModel({
 
   // Rotate the furniture slightly on load and animate doors
   useFrame((state, delta) => {
-    // REMOVED: Automatic rotation that was causing misalignment
-    // if (groupRef.current && groupRef.current.rotation.y === 0) {
-    //   groupRef.current.rotation.y = Math.PI / 6
-    // }
+    if (groupRef.current && groupRef.current.rotation.y === 0) {
+      groupRef.current.rotation.y = Math.PI / 6
+    }
 
     // Animate doors opening/closing
     if (hasDoors) {
@@ -565,6 +552,13 @@ export function FurnitureModel({
     }
   })
 
+  // Calculate thickness of materials based on pattern dimensions
+  const panelThickness = patternDimensions.thickness
+    ? patternDimensions.thickness / 1000
+    : type === "table"
+      ? 0.02
+      : 0.018
+
   // Define edge radius for all panels (1mm)
   const edgeRadius = 0.001
 
@@ -573,132 +567,130 @@ export function FurnitureModel({
     // If doorConfig is provided, use its material and color
     if (doorConfig?.material && doorConfig?.color) {
       // Start with the standard material props
-      const baseMaterialProps = { ...materialProps }
-
+      const baseMaterialProps = {...materialProps};
+      
       // Override with door-specific color
-      console.log("Using door material:", doorConfig.material, "with color:", doorConfig.color)
+      console.log("Using door material:", doorConfig.material, "with color:", doorConfig.color);
       return {
         ...baseMaterialProps,
-        color: doorConfig.color,
-      }
+        color: doorConfig.color
+      };
     }
-
+    
     // Fall back to the furniture material if door material not specified
-    console.log("Using default material for doors:", materialProps.color)
-    return materialProps
-  }
+    console.log("Using default material for doors:", materialProps.color);
+    return materialProps;
+  };
 
   // Get door material props once to use in all door renderings
-  const doorMaterialProps = getDoorMaterialProps()
+  const doorMaterialProps = getDoorMaterialProps();
 
   // Add a function to render different door handle types
-  const renderDoorHandle = (position: [number, number, number], isRightSide = false) => {
+  const renderDoorHandle = (position: [number, number, number], isRightSide: boolean = false) => {
     // Get handle type and color from doorConfig, with defaults
-    const handleType = doorConfig?.handleType || "bar"
-    const handleColor = doorConfig?.handleColor || "#888888"
-
+    const handleType = doorConfig?.handleType || "bar";
+    const handleColor = doorConfig?.handleColor || "#888888";
+    
     // Set default position offset for Z
-    let [x, y, z] = position
-    z = z + doorThickness / 2 // Position handle on the surface of the door
-
+    let [x, y, z] = position;
+    z = z + doorThickness / 2; // Position handle on the surface of the door
+    
     switch (handleType) {
       case "knob":
         // Round knob handle
         return (
           <group position={[x, y, z]}>
-            <Cylinder args={[0.015, 0.015, 0.02, 16]} rotation={[Math.PI / 2, 0, 0]}>
+            <Cylinder args={[0.015, 0.015, 0.02, 16]} rotation={[Math.PI/2, 0, 0]}>
               <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
             </Cylinder>
-            <Cylinder args={[0.02, 0.015, 0.005, 16]} position={[0, 0, 0.0125]} rotation={[Math.PI / 2, 0, 0]}>
+            <Cylinder args={[0.02, 0.015, 0.005, 16]} position={[0, 0, 0.0125]} rotation={[Math.PI/2, 0, 0]}>
               <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
             </Cylinder>
           </group>
-        )
-
+        );
+        
       case "edge":
         // Edge pull handle (recessed into door edge)
         return (
-          <group
-            position={
-              isRightSide ? [x + 0.01, y, z - doorThickness / 2 - 0.005] : [x - 0.01, y, z - doorThickness / 2 - 0.005]
-            }
-            rotation={[0, isRightSide ? Math.PI / 2 : -Math.PI / 2, 0]}
+          <group 
+            position={isRightSide ? [x + 0.01, y, z - doorThickness/2 - 0.005] : [x - 0.01, y, z - doorThickness/2 - 0.005]}
+            rotation={[0, isRightSide ? Math.PI/2 : -Math.PI/2, 0]}
           >
             <Box args={[0.02, 0.08, 0.01]}>
               <meshStandardMaterial color="#333333" />
             </Box>
           </group>
-        )
-
+        );
+        
       case "invisible":
         // No visible handle (push-to-open mechanism)
-        return null
-
+        return null;
+        
       case "bar":
       default:
         // Standard bar handle
         return (
           <group position={[x, y, z]}>
             {/* Bar handle mounts */}
-            <Cylinder args={[0.005, 0.005, 0.02, 8]} position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <Cylinder args={[0.005, 0.005, 0.02, 8]} position={[0, 0.02, 0]} rotation={[Math.PI/2, 0, 0]}>
               <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
             </Cylinder>
-            <Cylinder args={[0.005, 0.005, 0.02, 8]} position={[0, -0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <Cylinder args={[0.005, 0.005, 0.02, 8]} position={[0, -0.02, 0]} rotation={[Math.PI/2, 0, 0]}>
               <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
             </Cylinder>
-
+            
             {/* Bar handle */}
-            <Cylinder args={[0.005, 0.005, 0.08, 8]} position={[0, 0, 0.01]} rotation={[0, 0, Math.PI / 2]}>
+            <Cylinder args={[0.005, 0.005, 0.08, 8]} position={[0, 0, 0.01]} rotation={[0, 0, Math.PI/2]}>
               <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
             </Cylinder>
           </group>
-        )
+        );
     }
-  }
+  };
 
   // Create material properties for the drawers based on drawerConfig
   const getDrawerMaterialProps = () => {
     // If drawerConfig is provided, use its material and color
     if (drawerConfig?.material && drawerConfig?.color) {
       // Start with the standard material props
-      const baseMaterialProps = { ...materialProps }
-
+      const baseMaterialProps = {...materialProps};
+      
       // Override with drawer-specific color
-      console.log("Using drawer material:", drawerConfig.material, "with color:", drawerConfig.color)
+      console.log("Using drawer material:", drawerConfig.material, "with color:", drawerConfig.color);
       return {
         ...baseMaterialProps,
-        color: drawerConfig.color,
-      }
+        color: drawerConfig.color
+      };
     }
-
-    // Fall back to the furniture material if door material not specified
-    console.log("Using default material for drawers:", materialProps.color)
-    return materialProps
-  }
+    
+    // Fall back to the furniture material if drawer material not specified
+    console.log("Using default material for drawers:", materialProps.color);
+    return materialProps;
+  };
 
   // Get drawer material props once to use in all drawer renderings
-  const drawerMaterialProps = getDrawerMaterialProps()
+  const drawerMaterialProps = getDrawerMaterialProps();
 
   // Add a function to render different drawer handle types
   const renderDrawerHandle = (position: [number, number, number]) => {
     // Get handle type and color from drawerConfig, with defaults
-    const handleType = drawerConfig?.handleType || "bar"
-    const handleColor = drawerConfig?.handleColor || "#888888"
-
+    const handleType = drawerConfig?.handleType || "bar";
+    const handleColor = drawerConfig?.handleColor || "#888888";
+    
     // Set default position offset for Z
-    const [x, y, z] = position
-
+    let [x, y, z] = position;
+    
     switch (handleType) {
       case "knob":
         // Round knob handle
         return (
           <group position={[x, y, z]}>
-            <Cylinder args={[0.015, 0.015, 0.02, 16]} rotation={[Math.PI / 2, 0, 0]}>
+            <Cylinder args={[0.015, 0.015, 0.02, 16]} rotation={[Math.PI/2, 0, 0]}>
               <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
             </Cylinder>
           </group>
-        )
-
+        );
+        
       case "edge":
         // Edge pull handle (recessed into drawer front)
         return (
@@ -707,125 +699,189 @@ export function FurnitureModel({
               <meshStandardMaterial color="#333333" />
             </Box>
           </group>
-        )
-
+        );
+        
       case "push":
         // No visible handle (push-to-open mechanism)
-        return null
-
+        return null;
+        
       case "bar":
       default:
         // Standard bar handle
         return (
           <group position={[x, y, z]}>
             {/* Bar handle */}
-            <Cylinder args={[0.005, 0.005, 0.1, 8]} position={[0, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <Cylinder args={[0.005, 0.005, 0.1, 8]} position={[0, 0, 0]} rotation={[0, 0, Math.PI/2]}>
               <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
             </Cylinder>
           </group>
-        )
+        );
     }
-  }
+  };
 
   // Render shelf and column fasteners (dowels, screws)
   const renderFasteners = () => {
-    if (!showFasteners) return null
-
+    if (!showFasteners) return null;
+    
     return (
       <group>
         {/* Shelf fasteners */}
         {shelfPositionsFromStore.map((shelf) => (
           <group key={`shelf-fasteners-${shelf.index}`}>
             {/* Left side dowels */}
-            <group position={[-width / 2 + panelThickness / 2, shelf.position, 0]}>
-              <Cylinder args={[0.005, 0.005, 0.03, 8]} rotation={[0, Math.PI / 2, 0]} position={[0, 0, depth / 4]}>
+            <group position={[-width/2 + panelThickness/2, shelf.position, 0]}>
+              <Cylinder 
+                args={[0.005, 0.005, 0.03, 8]} 
+                rotation={[0, Math.PI/2, 0]}
+                position={[0, 0, depth/4]}
+              >
                 <meshStandardMaterial color="#8B4513" />
               </Cylinder>
-              <Cylinder args={[0.005, 0.005, 0.03, 8]} rotation={[0, Math.PI / 2, 0]} position={[0, 0, -depth / 4]}>
+              <Cylinder 
+                args={[0.005, 0.005, 0.03, 8]} 
+                rotation={[0, Math.PI/2, 0]}
+                position={[0, 0, -depth/4]}
+              >
                 <meshStandardMaterial color="#8B4513" />
               </Cylinder>
             </group>
-
+            
             {/* Right side dowels */}
-            <group position={[width / 2 - panelThickness / 2, shelf.position, 0]}>
-              <Cylinder args={[0.005, 0.005, 0.03, 8]} rotation={[0, Math.PI / 2, 0]} position={[0, 0, depth / 4]}>
+            <group position={[width/2 - panelThickness/2, shelf.position, 0]}>
+              <Cylinder 
+                args={[0.005, 0.005, 0.03, 8]} 
+                rotation={[0, Math.PI/2, 0]}
+                position={[0, 0, depth/4]}
+              >
                 <meshStandardMaterial color="#8B4513" />
               </Cylinder>
-              <Cylinder args={[0.005, 0.005, 0.03, 8]} rotation={[0, Math.PI / 2, 0]} position={[0, 0, -depth / 4]}>
+              <Cylinder 
+                args={[0.005, 0.005, 0.03, 8]} 
+                rotation={[0, Math.PI/2, 0]}
+                position={[0, 0, -depth/4]}
+              >
                 <meshStandardMaterial color="#8B4513" />
               </Cylinder>
             </group>
           </group>
         ))}
-
+        
         {/* Column fasteners */}
         {columnPositionsFromStore.map((column) => (
           <group key={`column-fasteners-${column.index}`}>
             {/* Top dowels */}
-            <group position={[column.position, height - panelThickness / 2, 0]}>
-              <Cylinder args={[0.005, 0.005, 0.03, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, depth / 4]}>
+            <group position={[column.position, height - panelThickness/2, 0]}>
+              <Cylinder 
+                args={[0.005, 0.005, 0.03, 8]} 
+                rotation={[Math.PI/2, 0, 0]}
+                position={[0, 0, depth/4]}
+              >
                 <meshStandardMaterial color="#8B4513" />
               </Cylinder>
-              <Cylinder args={[0.005, 0.005, 0.03, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -depth / 4]}>
+              <Cylinder 
+                args={[0.005, 0.005, 0.03, 8]} 
+                rotation={[Math.PI/2, 0, 0]}
+                position={[0, 0, -depth/4]}
+              >
                 <meshStandardMaterial color="#8B4513" />
               </Cylinder>
             </group>
-
+            
             {/* Bottom dowels */}
-            <group position={[column.position, panelThickness / 2, 0]}>
-              <Cylinder args={[0.005, 0.005, 0.03, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, depth / 4]}>
+            <group position={[column.position, panelThickness/2, 0]}>
+              <Cylinder 
+                args={[0.005, 0.005, 0.03, 8]} 
+                rotation={[Math.PI/2, 0, 0]}
+                position={[0, 0, depth/4]}
+              >
                 <meshStandardMaterial color="#8B4513" />
               </Cylinder>
-              <Cylinder args={[0.005, 0.005, 0.03, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -depth / 4]}>
+              <Cylinder 
+                args={[0.005, 0.005, 0.03, 8]} 
+                rotation={[Math.PI/2, 0, 0]}
+                position={[0, 0, -depth/4]}
+              >
                 <meshStandardMaterial color="#8B4513" />
               </Cylinder>
             </group>
           </group>
         ))}
-
+        
         {/* Corner joints - where side panels meet top and bottom */}
         {/* Top left corner */}
-        <group position={[-width / 2 + panelThickness / 2, height - panelThickness / 2, 0]}>
-          <Cylinder args={[0.006, 0.006, 0.04, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, depth / 4]}>
+        <group position={[-width/2 + panelThickness/2, height - panelThickness/2, 0]}>
+          <Cylinder 
+            args={[0.006, 0.006, 0.04, 8]} 
+            rotation={[Math.PI/2, 0, 0]}
+            position={[0, 0, depth/4]}
+          >
             <meshStandardMaterial color="#696969" />
           </Cylinder>
-          <Cylinder args={[0.006, 0.006, 0.04, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -depth / 4]}>
+          <Cylinder 
+            args={[0.006, 0.006, 0.04, 8]} 
+            rotation={[Math.PI/2, 0, 0]}
+            position={[0, 0, -depth/4]}
+          >
             <meshStandardMaterial color="#696969" />
           </Cylinder>
         </group>
-
+        
         {/* Top right corner */}
-        <group position={[width / 2 - panelThickness / 2, height - panelThickness / 2, 0]}>
-          <Cylinder args={[0.006, 0.006, 0.04, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, depth / 4]}>
+        <group position={[width/2 - panelThickness/2, height - panelThickness/2, 0]}>
+          <Cylinder 
+            args={[0.006, 0.006, 0.04, 8]} 
+            rotation={[Math.PI/2, 0, 0]}
+            position={[0, 0, depth/4]}
+          >
             <meshStandardMaterial color="#696969" />
           </Cylinder>
-          <Cylinder args={[0.006, 0.006, 0.04, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -depth / 4]}>
+          <Cylinder 
+            args={[0.006, 0.006, 0.04, 8]} 
+            rotation={[Math.PI/2, 0, 0]}
+            position={[0, 0, -depth/4]}
+          >
             <meshStandardMaterial color="#696969" />
           </Cylinder>
         </group>
-
+        
         {/* Bottom left corner */}
-        <group position={[-width / 2 + panelThickness / 2, panelThickness / 2, 0]}>
-          <Cylinder args={[0.006, 0.006, 0.04, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, depth / 4]}>
+        <group position={[-width/2 + panelThickness/2, panelThickness/2, 0]}>
+          <Cylinder 
+            args={[0.006, 0.006, 0.04, 8]} 
+            rotation={[Math.PI/2, 0, 0]}
+            position={[0, 0, depth/4]}
+          >
             <meshStandardMaterial color="#696969" />
           </Cylinder>
-          <Cylinder args={[0.006, 0.006, 0.04, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -depth / 4]}>
+          <Cylinder 
+            args={[0.006, 0.006, 0.04, 8]} 
+            rotation={[Math.PI/2, 0, 0]}
+            position={[0, 0, -depth/4]}
+          >
             <meshStandardMaterial color="#696969" />
           </Cylinder>
         </group>
-
+        
         {/* Bottom right corner */}
-        <group position={[width / 2 - panelThickness / 2, panelThickness / 2, 0]}>
-          <Cylinder args={[0.006, 0.006, 0.04, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, depth / 4]}>
+        <group position={[width/2 - panelThickness/2, panelThickness/2, 0]}>
+          <Cylinder 
+            args={[0.006, 0.006, 0.04, 8]} 
+            rotation={[Math.PI/2, 0, 0]}
+            position={[0, 0, depth/4]}
+          >
             <meshStandardMaterial color="#696969" />
           </Cylinder>
-          <Cylinder args={[0.006, 0.006, 0.04, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -depth / 4]}>
+          <Cylinder 
+            args={[0.006, 0.006, 0.04, 8]} 
+            rotation={[Math.PI/2, 0, 0]}
+            position={[0, 0, -depth/4]}
+          >
             <meshStandardMaterial color="#696969" />
           </Cylinder>
         </group>
       </group>
-    )
-  }
+    );
+  };
 
   // Render different furniture types
   const renderFurniture = () => {
@@ -835,8 +891,12 @@ export function FurnitureModel({
       case "closet":
         // For closets, we want them directly on the floor regardless of baseConfig
         // So we use renderBookshelf but counteract any baseOffset with negative positioning
-        const baseOffset = baseConfig.type !== "standard" ? baseConfig.height / 100 : 0
-        return <group position={[0, -baseOffset, 0]}>{renderBookshelf()}</group>
+        const baseOffset = baseConfig.type !== "standard" ? baseConfig.height / 100 : 0;
+        return (
+          <group position={[0, -baseOffset, 0]}>
+            {renderBookshelf()}
+          </group>
+        )
       case "cabinet":
         return renderCabinet()
       case "desk":
@@ -850,6 +910,13 @@ export function FurnitureModel({
 
   // Extract the bookshelf internals for reuse
   const renderBookshelfInternals = (applyBaseOffset = true) => {
+    // Check if we have drawers from drawerConfig
+    const hasDrawers = drawerConfig?.hasDrawers || false;
+    const drawerCount = drawerConfig?.count || 2;
+    
+    // Calculate drawer height (if we have drawers)
+    const totalDrawerHeight = hasDrawers ? height / 3 : 0; // Allocate 1/3 of height for drawers
+    
     // Calculate panel dimensions
     const sideThickness = panelThickness
 
@@ -888,7 +955,7 @@ export function FurnitureModel({
       // Calculate column divider positions
       const columnDividerPositions: number[] = []
       const dividerSpacing = width / (columnCount + 1)
-
+      
       for (let i = 1; i <= columnCount; i++) {
         columnDividerPositions.push(-width / 2 + i * dividerSpacing)
       }
@@ -921,7 +988,7 @@ export function FurnitureModel({
 
     return (
       <>
-        {/* Left side panel - positioned so bottom is at y=0 */}
+        {/* Left side panel - with notch for back panel */}
         <RoundedBox
           args={[sideThickness, height, depth]}
           radius={edgeRadius}
@@ -931,7 +998,7 @@ export function FurnitureModel({
           <meshStandardMaterial {...materialProps} />
         </RoundedBox>
 
-        {/* Right side panel - positioned so bottom is at y=0 */}
+        {/* Right side panel - with notch for back panel */}
         <RoundedBox
           args={[sideThickness, height, depth]}
           radius={edgeRadius}
@@ -961,7 +1028,7 @@ export function FurnitureModel({
           <meshStandardMaterial {...materialProps} />
         </RoundedBox>
 
-        {/* Top panel - positioned at the top */}
+        {/* Top panel - inset between side panels with dynamic depth, aligned to front */}
         <RoundedBox
           args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
           radius={edgeRadius}
@@ -971,7 +1038,7 @@ export function FurnitureModel({
           <meshStandardMaterial {...materialProps} />
         </RoundedBox>
 
-        {/* Bottom panel - positioned so its bottom is at y=0 */}
+        {/* Bottom panel - inset between side panels with dynamic depth, aligned to front */}
         <RoundedBox
           args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
           radius={edgeRadius}
@@ -981,7 +1048,7 @@ export function FurnitureModel({
           <meshStandardMaterial {...materialProps} />
         </RoundedBox>
 
-        {/* Back panel */}
+        {/* Back panel - wider to extend into side panels */}
         <Box
           args={[adjustedInternalWidth, backPanelHeight, backPanelThickness]}
           position={[0, height / 2, -depth / 2 + backPanelThickness / 2 + backPanelInset]}
@@ -1015,7 +1082,7 @@ export function FurnitureModel({
               materialProps={materialProps}
             />
           </group>
-        ))}
+          ))}
 
         {/* Mounting holes and dowels for adjustable shelves */}
         {hasMountingStrip && (
@@ -1107,10 +1174,7 @@ export function FurnitureModel({
                       <meshStandardMaterial {...doorMaterialProps} />
                     </RoundedBox>
                     {/* Door handle */}
-                    {renderDoorHandle(
-                      [segmentConfig[0].doorDirection === "left" ? width / 2 : -width / 2, 0, doorThickness / 2],
-                      segmentConfig[0].doorDirection === "right",
-                    )}
+                    {renderDoorHandle([segmentConfig[0].doorDirection === "left" ? width / 2 : -width / 2, 0, doorThickness / 2], segmentConfig[0].doorDirection === "right")}
                   </group>
                 </group>
               )
@@ -1197,12 +1261,15 @@ export function FurnitureModel({
             <group position={[0, totalDrawerHeight / 2, depth / 2 + 0.005]}>
               {/* Drawer fronts */}
               {Array.from({ length: drawerCount }).map((_, i) => {
+                const drawerHeight = totalDrawerHeight / drawerCount
+                const drawerPosition = i * drawerHeight
+                
                 return (
                   <RoundedBox
                     key={`drawer-${i}`}
                     args={[width - 0.04, drawerHeight - 0.01, 0.02]}
                     radius={0.005}
-                    position={[0, i * drawerHeight - totalDrawerHeight / 2 + drawerHeight / 2, 0]}
+                    position={[0, drawerPosition - totalDrawerHeight / 2 + drawerHeight / 2, 0]}
                     smoothness={4}
                   >
                     <meshStandardMaterial {...getDrawerMaterialProps()} />
@@ -1219,16 +1286,141 @@ export function FurnitureModel({
     )
   }
 
+  // Render a basic table
+  const renderTable = () => {
+    const legThickness = 0.05
+    // Adjust the leg height based on baseConfig
+    const legHeight = baseConfig.type === "legs" ? baseConfig.height / 100 : height - panelThickness
+    const topThickness = panelThickness
+
+    // Get leg color from baseConfig
+    const legColor = baseConfig.legColor || "#222222"
+
+    return (
+      <>
+        {/* Table top with rounded edges */}
+        <RoundedBox
+          args={[width, topThickness, depth]}
+          radius={edgeRadius}
+          position={[0, height - topThickness / 2, 0]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
+
+        {/* Table legs - with proper style, thickness, and color */}
+        {[
+          [-width / 2 + legThickness / 2, legHeight / 2, -depth / 2 + legThickness / 2] as [number, number, number],
+          [width / 2 - legThickness / 2, legHeight / 2, -depth / 2 + legThickness / 2] as [number, number, number],
+          [-width / 2 + legThickness / 2, legHeight / 2, depth / 2 - legThickness / 2] as [number, number, number],
+          [width / 2 - legThickness / 2, legHeight / 2, depth / 2 - legThickness / 2] as [number, number, number],
+        ].map((position, index) => (
+          <Box key={index} args={[legThickness, legHeight, legThickness]} position={position}>
+            <meshStandardMaterial color={legColor} metalness={0.2} roughness={0.8} />
+          </Box>
+        ))}
+
+        {/* Fasteners */}
+        {renderFasteners()}
+      </>
+    )
+  }
+
+  // Helper to render furniture base based on baseConfig
+  const renderBase = () => {
+    const baseHeight = baseConfig.height / 100 // Convert from cm to meters
+    
+    switch(baseConfig.type) {
+      case "legs":
+        // Render legs
+        const legThickness = baseConfig.legStyle === "round" ? 0.04 : 0.05
+        const legColor = baseConfig.legColor || "#222222"
+        return (
+          <>
+            {[
+              [-width / 2 + legThickness, baseHeight / 2, -depth / 2 + legThickness] as [number, number, number],
+              [width / 2 - legThickness, baseHeight / 2, -depth / 2 + legThickness] as [number, number, number],
+              [-width / 2 + legThickness, baseHeight / 2, depth / 2 - legThickness] as [number, number, number],
+              [width / 2 - legThickness, baseHeight / 2, depth / 2 - legThickness] as [number, number, number],
+            ].map((position, index) => (
+              <group key={index} position={position}>
+                {baseConfig.legStyle === "round" ? (
+                  <Cylinder args={[legThickness/2, legThickness/2, baseHeight, 16]} rotation={[Math.PI/2, 0, 0]}>
+                    <meshStandardMaterial color={legColor} metalness={0.2} roughness={0.8} />
+                  </Cylinder>
+                ) : (
+                  <Box args={[legThickness, baseHeight, legThickness]}>
+                    <meshStandardMaterial color={legColor} metalness={0.2} roughness={0.8} />
+                  </Box>
+                )}
+                {/* Add adjustable feet if enabled */}
+                {baseConfig.hasAdjustableFeet && (
+                  <Cylinder 
+                    args={[0.015, 0.02, 0.01, 16]} 
+                    position={[0, -baseHeight/2 - 0.005, 0]} 
+                    rotation={[Math.PI/2, 0, 0]}
+                  >
+                    <meshStandardMaterial color="#444" metalness={0.7} roughness={0.3} />
+                  </Cylinder>
+                )}
+              </group>
+            ))}
+          </>
+        )
+      
+      case "plinth":
+        // Render plinth base
+        return (
+          <RoundedBox
+            args={[width - 0.05, baseHeight, depth - 0.05]}
+            radius={edgeRadius}
+            position={[0, baseHeight/2, 0]}
+            smoothness={4}
+          >
+            <meshStandardMaterial {...materialProps} />
+          </RoundedBox>
+        )
+      
+      case "raised":
+        // Render raised base (thicker plinth with recessed area)
+        return (
+          <>
+            {/* Outer frame */}
+            <RoundedBox
+              args={[width, baseHeight, depth]}
+              radius={edgeRadius}
+              position={[0, baseHeight/2, 0]}
+              smoothness={4}
+            >
+              <meshStandardMaterial {...materialProps} />
+            </RoundedBox>
+            
+            {/* Recessed area */}
+            <RoundedBox
+              args={[width - 0.1, baseHeight - 0.02, depth - 0.1]}
+              radius={edgeRadius}
+              position={[0, baseHeight/2, 0]}
+              smoothness={4}
+            >
+              <meshStandardMaterial color="#222222" />
+            </RoundedBox>
+          </>
+        )
+      
+      default:
+        // For standard base, we don't render anything
+        return null
+    }
+  }
+
   // Render a basic bookshelf
   const renderBookshelf = () => {
     // Add the base height to the overall position if we have a base
     const baseOffset = baseConfig.type !== "standard" ? baseConfig.height / 100 : 0
 
-    // Position furniture so its bottom sits directly on the floor at y=0
-    // Since internal positioning uses height/2 for centers, we need to offset by -height/2
     return (
       <group position={[0, baseOffset, 0]}>
-        <group position={[0, -height / 2, 0]}>{renderBookshelfInternals()}</group>
+        {renderBookshelfInternals()}
       </group>
     )
   }
@@ -1237,166 +1429,175 @@ export function FurnitureModel({
   const renderCabinet = () => {
     // Add the base height to the overall position if we have a base
     const baseOffset = baseConfig.type !== "standard" ? baseConfig.height / 100 : 0
-
-    // Position cabinet so its bottom sits directly on the floor at y=0
+    
+    // Calculate drawer dimensions if drawers are enabled
+    const hasDrawers = drawerConfig?.hasDrawers || false;
+    const drawerCount = drawerConfig?.count || 2;
+    
+    // Calculate the height available for drawers
+    const totalDrawerHeight = hasDrawers ? height / 3 : 0; // Allocate 1/3 of height for drawers
+    const drawerHeight = hasDrawers ? totalDrawerHeight / drawerCount : 0;
+    const drawerThickness = panelThickness;
+    
+    // Calculate the position of the drawer section
+    const drawerSectionY = panelThickness + totalDrawerHeight / 2;
+    
+    // Adjust the shelves to sit above the drawer section if drawers are enabled
+    const shelvesHeight = height - panelThickness * 2 - (hasDrawers ? totalDrawerHeight : 0);
+    
     return (
       <group position={[0, baseOffset, 0]}>
-        <group position={[0, -height / 2, 0]}>
-          {/* Basic cabinet structure */}
-          <RoundedBox
-            args={[width, height, panelThickness]}
-            radius={edgeRadius}
-            position={[0, height / 2, -depth / 2 + panelThickness / 2]}
-            smoothness={4}
-          >
-            <meshStandardMaterial {...materialProps} />
-          </RoundedBox>
+        {/* Basic cabinet structure */}
+        <RoundedBox
+          args={[width, height, panelThickness]}
+          radius={edgeRadius}
+          position={[0, height / 2, -depth / 2 + panelThickness / 2]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
 
-          {/* Left side panel */}
-          <RoundedBox
-            args={[panelThickness, height, depth]}
-            radius={edgeRadius}
-            position={[-width / 2 + panelThickness / 2, height / 2, 0]}
-            smoothness={4}
-          >
-            <meshStandardMaterial {...materialProps} />
-          </RoundedBox>
+        {/* Left side panel */}
+        <RoundedBox
+          args={[panelThickness, height, depth]}
+          radius={edgeRadius}
+          position={[-width / 2 + panelThickness / 2, height / 2, 0]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
 
-          {/* Right side panel */}
-          <RoundedBox
-            args={[panelThickness, height, depth]}
-            radius={edgeRadius}
-            position={[width / 2 - panelThickness / 2, height / 2, 0]}
-            smoothness={4}
-          >
-            <meshStandardMaterial {...materialProps} />
-          </RoundedBox>
+        {/* Right side panel */}
+        <RoundedBox
+          args={[panelThickness, height, depth]}
+          radius={edgeRadius}
+          position={[width / 2 - panelThickness / 2, height / 2, 0]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
 
-          {/* Top panel */}
-          <RoundedBox
-            args={[width, panelThickness, depth]}
-            radius={edgeRadius}
-            position={[0, height - panelThickness / 2, 0]}
-            smoothness={4}
-          >
-            <meshStandardMaterial {...materialProps} />
-          </RoundedBox>
+        {/* Top panel */}
+        <RoundedBox
+          args={[width, panelThickness, depth]}
+          radius={edgeRadius}
+          position={[0, height - panelThickness / 2, 0]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
 
-          {/* Bottom panel */}
-          <RoundedBox
-            args={[width, panelThickness, depth]}
-            radius={edgeRadius}
-            position={[0, panelThickness / 2, 0]}
-            smoothness={4}
-          >
-            <meshStandardMaterial {...materialProps} />
-          </RoundedBox>
+        {/* Bottom panel */}
+        <RoundedBox
+          args={[width, panelThickness, depth]}
+          radius={edgeRadius}
+          position={[0, panelThickness / 2, 0]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
 
-          {/* Shelf divider between drawer section and upper section if drawers are enabled */}
-          {hasDrawers && (
+        {/* Shelf divider between drawer section and upper section if drawers are enabled */}
+        {hasDrawers && (
             <RoundedBox
               args={[width - 2 * panelThickness, panelThickness, depth - panelThickness]}
               radius={edgeRadius}
-              position={[0, panelThickness + totalDrawerHeight, 0]}
+            position={[0, panelThickness + totalDrawerHeight, 0]}
               smoothness={4}
             >
               <meshStandardMaterial {...materialProps} />
             </RoundedBox>
-          )}
+        )}
 
-          {/* Shelves in the upper section */}
-          {shelfPositionsFromStore.map((shelf) => {
-            // Only render shelves that are above the drawer section
-            const shelfY = shelf.position
-            if (hasDrawers && shelfY <= panelThickness + totalDrawerHeight) {
-              return null
-            }
-
-            return (
-              <group key={`shelf-group-${shelf.index}`} position={[0, 0, 0]}>
-                <DraggableShelf
-                  key={`draggable-shelf-${shelf.index}`}
-                  index={shelf.index}
-                  minHeight={hasDrawers ? panelThickness + totalDrawerHeight + panelThickness : panelThickness * 2}
-                  maxHeight={height - panelThickness * 2}
-                  dimensions={[width - 2 * panelThickness, panelThickness, depth - panelThickness]}
-                  materialProps={materialProps}
-                />
-              </group>
-            )
-          })}
-
-          {/* Drawers */}
-          {hasDrawers &&
-            drawerCount > 0 &&
-            Array.from({ length: drawerCount }).map((_, index) => {
-              const drawerY = panelThickness + (index + 0.5) * drawerHeight
-              const drawerWidth = width - 2 * panelThickness - 0.01 // Slightly smaller than the space
-              const drawerDepth = depth - panelThickness - 0.01
-
-              return (
-                <group key={`drawer-${index}`}>
-                  {/* Drawer front */}
-                  <RoundedBox
-                    args={[drawerWidth, drawerHeight - 0.01, drawerThickness]}
-                    radius={edgeRadius}
-                    position={[0, drawerY, depth / 2 - drawerThickness / 2]}
-                    smoothness={4}
-                  >
-                    <meshStandardMaterial {...drawerMaterialProps} />
-                  </RoundedBox>
-
-                  {/* Drawer handle */}
-                  {renderDrawerHandle([0, drawerY, depth / 2])}
-                </group>
-              )
-            })}
-
-          {/* Doors */}
-          {hasDoors && (
-            <group position={[0, height / 2, depth / 2 - panelThickness / 2]}>
-              <group ref={(el) => (doorRefs.current[0] = el)} position={[-width / 2 + panelThickness, 0, 0]}>
-                <RoundedBox
-                  args={[
-                    width - 2 * panelThickness,
-                    hasDrawers ? height - totalDrawerHeight - panelThickness : height - 2 * panelThickness,
-                    panelThickness,
-                  ]}
-                  radius={edgeRadius}
-                  position={[width / 2 - panelThickness, hasDrawers ? totalDrawerHeight / 2 : 0, 0]}
-                  smoothness={4}
-                >
-                  <meshStandardMaterial {...doorMaterialProps} />
-                </RoundedBox>
-                {/* Add door handle */}
-                {renderDoorHandle([0, hasDrawers ? totalDrawerHeight / 2 : 0, 0], false)}
-              </group>
+        {/* Shelves in the upper section */}
+        {shelfPositionsFromStore.map((shelf) => {
+          // Only render shelves that are above the drawer section
+          const shelfY = shelf.position;
+          if (hasDrawers && shelfY <= panelThickness + totalDrawerHeight) {
+            return null;
+          }
+          
+          return (
+            <group key={`shelf-group-${shelf.index}`} position={[0, 0, 0]}>
+              <DraggableShelf
+                key={`draggable-shelf-${shelf.index}`}
+                index={shelf.index}
+                minHeight={hasDrawers ? panelThickness + totalDrawerHeight + panelThickness : panelThickness * 2}
+                maxHeight={height - panelThickness * 2}
+                dimensions={[width - 2 * panelThickness, panelThickness, depth - panelThickness]}
+                materialProps={materialProps}
+              />
             </group>
-          )}
+          );
+        })}
 
-          {/* Render the base separately */}
-          {renderBase()}
+        {/* Drawers */}
+        {hasDrawers && drawerCount > 0 && Array.from({ length: drawerCount }).map((_, index) => {
+          const drawerY = panelThickness + (index + 0.5) * drawerHeight;
+          const drawerWidth = width - 2 * panelThickness - 0.01; // Slightly smaller than the space
+          const drawerDepth = depth - panelThickness - 0.01;
+          
+          return (
+            <group key={`drawer-${index}`}>
+              {/* Drawer front */}
+              <RoundedBox
+                args={[drawerWidth, drawerHeight - 0.01, drawerThickness]}
+                radius={edgeRadius}
+                position={[0, drawerY, depth / 2 - drawerThickness / 2]}
+                smoothness={4}
+              >
+                <meshStandardMaterial {...drawerMaterialProps} />
+              </RoundedBox>
+              
+              {/* Drawer handle */}
+              {renderDrawerHandle([0, drawerY, depth / 2])}
+            </group>
+          );
+        })}
 
-          {/* Add furniture structure control buttons */}
-          {/* Add shelf button */}
-          <group position={[width / 2 + 0.05, height / 2, 0]} onClick={handleAddShelf}>
-            <sprite scale={[0.05, 0.05, 0.05]}>
-              <spriteMaterial>
-                <meshBasicMaterial color="#4CAF50" />
-              </spriteMaterial>
-            </sprite>
-            {/* Plus sign */}
-            <Box args={[0.01, 0.03, 0.01]} position={[0, 0, 0.01]}>
-              <meshBasicMaterial color="#FFFFFF" />
-            </Box>
-            <Box args={[0.03, 0.01, 0.01]} position={[0, 0, 0.01]}>
-              <meshBasicMaterial color="#FFFFFF" />
-            </Box>
+        {/* Doors */}
+        {hasDoors && (
+          <group position={[0, height / 2, depth / 2 - panelThickness / 2]}>
+            <group ref={(el) => (doorRefs.current[0] = el)} position={[-width / 2 + panelThickness, 0, 0]}>
+              <RoundedBox
+                args={[width - 2 * panelThickness, hasDrawers ? height - totalDrawerHeight - panelThickness : height - 2 * panelThickness, panelThickness]}
+                radius={edgeRadius}
+                position={[width / 2 - panelThickness, hasDrawers ? totalDrawerHeight / 2 : 0, 0]}
+                smoothness={4}
+              >
+                <meshStandardMaterial {...doorMaterialProps} />
+              </RoundedBox>
+              {/* Add door handle */}
+              {renderDoorHandle([0, hasDrawers ? totalDrawerHeight / 2 : 0, 0], false)}
+            </group>
           </group>
+        )}
 
-          {/* Fasteners */}
-          {renderFasteners()}
+        {/* Render the base separately */}
+        {renderBase()}
+
+        {/* Add furniture structure control buttons */}
+        {/* Add shelf button */}
+        <group 
+          position={[width / 2 + 0.05, height / 2, 0]} 
+          onClick={handleAddShelf}
+        >
+          <sprite scale={[0.05, 0.05, 0.05]}>
+            <spriteMaterial>
+              <meshBasicMaterial color="#4CAF50" />
+            </spriteMaterial>
+          </sprite>
+          {/* Plus sign */}
+          <Box args={[0.01, 0.03, 0.01]} position={[0, 0, 0.01]}>
+            <meshBasicMaterial color="#FFFFFF" />
+          </Box>
+          <Box args={[0.03, 0.01, 0.01]} position={[0, 0, 0.01]}>
+            <meshBasicMaterial color="#FFFFFF" />
+          </Box>
         </group>
+        
+        {/* Fasteners */}
+        {renderFasteners()}
       </group>
     )
   }
@@ -1408,22 +1609,24 @@ export function FurnitureModel({
     const baseHeightInMeters = baseConfig.height / 100
     const legHeight = height - panelThickness
     const topThickness = panelThickness
-
+    
     // Get leg color from baseConfig
     const legColor = baseConfig.legColor || "#222222"
-
-    // Position desk so legs sit on floor - FIXED positioning
-    const deskBaseY = 0 // Position legs so bottom touches floor
 
     return (
       <>
         {/* Desk top with rounded edges */}
-        <RoundedBox args={[width, topThickness, depth]} radius={edgeRadius} position={[0, legHeight, 0]} smoothness={4}>
+        <RoundedBox
+          args={[width, topThickness, depth]}
+          radius={edgeRadius}
+          position={[0, height - topThickness / 2, 0]}
+          smoothness={4}
+        >
           <meshStandardMaterial {...materialProps} />
         </RoundedBox>
 
         {/* Use the base rendering function for legs */}
-        <group position={[0, deskBaseY, 0]}>{renderBase()}</group>
+        {renderBase()}
 
         {/* Fasteners */}
         {renderFasteners()}
@@ -1435,177 +1638,190 @@ export function FurnitureModel({
   const renderSideboard = () => {
     // Add the base height to the overall position if we have a base
     const baseOffset = baseConfig.type !== "standard" ? baseConfig.height / 100 : 0
+    
+    // Calculate drawer dimensions if drawers are enabled
+    const hasDrawers = drawerConfig?.hasDrawers || false;
+    const drawerCount = drawerConfig?.count || 2;
+    
+    // Calculate the height available for drawers
+    const totalDrawerHeight = hasDrawers ? height / 2 : 0; // Allocate 1/2 of height for drawers
+    const drawerHeight = hasDrawers ? totalDrawerHeight / drawerCount : 0;
+    const drawerThickness = panelThickness;
+    
+    // For sideboards, put drawers at the top
+    const drawerSectionY = height - panelThickness - totalDrawerHeight / 2;
+    
+    // Door height only covers the bottom section if drawers are present
+    const doorHeight = hasDrawers ? height - totalDrawerHeight - panelThickness : height - 2 * panelThickness;
 
-    // Position sideboard so bottom sits on floor - FIXED positioning
     return (
       <group position={[0, baseOffset, 0]}>
-        <group position={[0, -height / 2, 0]}>
-          {/* Basic structure with rounded edges */}
+        {/* Basic structure with rounded edges */}
+        <RoundedBox
+          args={[width, height, panelThickness]}
+          radius={edgeRadius}
+          position={[0, height / 2, -depth / 2 + panelThickness / 2]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
+
+        {/* Left side panel */}
+        <RoundedBox
+          args={[panelThickness, height, depth]}
+          radius={edgeRadius}
+          position={[-width / 2 + panelThickness / 2, height / 2, 0]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
+
+        {/* Right side panel */}
+        <RoundedBox
+          args={[panelThickness, height, depth]}
+          radius={edgeRadius}
+          position={[width / 2 - panelThickness / 2, height / 2, 0]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
+
+        {/* Top panel */}
+        <RoundedBox
+          args={[width, panelThickness, depth]}
+          radius={edgeRadius}
+          position={[0, height - panelThickness / 2, 0]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
+
+        {/* Bottom panel */}
+        <RoundedBox
+          args={[width, panelThickness, depth]}
+          radius={edgeRadius}
+          position={[0, panelThickness / 2, 0]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
+        
+        {/* Shelf divider between drawer section and door section if drawers are enabled */}
+        {hasDrawers && (
           <RoundedBox
-            args={[width, height, panelThickness]}
+            args={[width - 2 * panelThickness, panelThickness, depth - panelThickness]}
             radius={edgeRadius}
-            position={[0, height / 2, -depth / 2 + panelThickness / 2]}
+            position={[0, height - panelThickness - totalDrawerHeight, 0]}
             smoothness={4}
           >
             <meshStandardMaterial {...materialProps} />
           </RoundedBox>
-
-          {/* Left side panel */}
-          <RoundedBox
-            args={[panelThickness, height, depth]}
-            radius={edgeRadius}
-            position={[-width / 2 + panelThickness / 2, height / 2, 0]}
-            smoothness={4}
-          >
-            <meshStandardMaterial {...materialProps} />
-          </RoundedBox>
-
-          {/* Right side panel */}
-          <RoundedBox
-            args={[panelThickness, height, depth]}
-            radius={edgeRadius}
-            position={[width / 2 - panelThickness / 2, height / 2, 0]}
-            smoothness={4}
-          >
-            <meshStandardMaterial {...materialProps} />
-          </RoundedBox>
-
-          {/* Top panel */}
-          <RoundedBox
-            args={[width, panelThickness, depth]}
-            radius={edgeRadius}
-            position={[0, height - panelThickness / 2, 0]}
-            smoothness={4}
-          >
-            <meshStandardMaterial {...materialProps} />
-          </RoundedBox>
-
-          {/* Bottom panel */}
-          <RoundedBox
-            args={[width, panelThickness, depth]}
-            radius={edgeRadius}
-            position={[0, panelThickness / 2, 0]}
-            smoothness={4}
-          >
-            <meshStandardMaterial {...materialProps} />
-          </RoundedBox>
-
-          {/* Shelf divider between drawer section and door section if drawers are enabled */}
-          {hasDrawers && (
-            <RoundedBox
-              args={[width - 2 * panelThickness, panelThickness, depth - panelThickness]}
-              radius={edgeRadius}
-              position={[0, height - panelThickness - totalDrawerHeight, 0]}
-              smoothness={4}
-            >
-              <meshStandardMaterial {...materialProps} />
-            </RoundedBox>
-          )}
-
-          {/* Shelves - add draggable shelves */}
-          {shelfPositionsFromStore.map((shelf) => {
-            // Only render shelves that are not in the drawer section
-            const shelfY = shelf.position
-            if (hasDrawers && shelfY >= height - totalDrawerHeight - panelThickness) {
-              return null
-            }
-
-            return (
-              <group key={`shelf-group-${shelf.index}`} position={[0, 0, 0]}>
-                <DraggableShelf
-                  key={`draggable-shelf-${shelf.index}`}
-                  index={shelf.index}
-                  minHeight={panelThickness * 2}
-                  maxHeight={hasDrawers ? height - totalDrawerHeight - panelThickness * 2 : height - panelThickness * 2}
-                  dimensions={[width - 2 * panelThickness, panelThickness, depth - panelThickness]}
-                  materialProps={materialProps}
-                />
-              </group>
-            )
-          })}
-
-          {/* Drawers */}
-          {hasDrawers &&
-            drawerCount > 0 &&
-            Array.from({ length: drawerCount }).map((_, index) => {
-              const drawerY = height - (totalDrawerHeight * (drawerCount - index)) / drawerCount
-              const drawerWidth = width - 2 * panelThickness - 0.01 // Slightly smaller than the space
-              const drawerDepth = depth - panelThickness - 0.01
-
-              return (
-                <group key={`drawer-${index}`}>
-                  {/* Drawer front */}
-                  <RoundedBox
-                    args={[drawerWidth, drawerHeight - 0.01, drawerThickness]}
-                    radius={edgeRadius}
-                    position={[0, drawerY, depth / 2 - drawerThickness / 2]}
-                    smoothness={4}
-                  >
-                    <meshStandardMaterial {...drawerMaterialProps} />
-                  </RoundedBox>
-
-                  {/* Drawer handle */}
-                  {renderDrawerHandle([0, drawerY, depth / 2])}
-                </group>
-              )
-            })}
-
-          {/* Doors - only in lower section if drawers are present */}
-          {hasDoors && (
-            <group position={[0, panelThickness + doorHeight / 2, depth / 2 - panelThickness / 2]}>
-              {/* Two doors for sideboard */}
-              {/* Left door */}
-              <group ref={(el) => (doorRefs.current[0] = el)} position={[-width / 4, 0, 0]}>
-                <RoundedBox
-                  args={[width / 2 - panelThickness, doorHeight, panelThickness]}
-                  radius={edgeRadius}
-                  position={[0, 0, 0]}
-                  smoothness={4}
-                >
-                  <meshStandardMaterial {...doorMaterialProps} />
-                </RoundedBox>
-                {/* Door handle */}
-                {renderDoorHandle([width / 8, 0, 0], false)}
-              </group>
-
-              {/* Right door */}
-              <group ref={(el) => (doorRefs.current[1] = el)} position={[width / 4, 0, 0]}>
-                <RoundedBox
-                  args={[width / 2 - panelThickness, doorHeight, panelThickness]}
-                  radius={edgeRadius}
-                  position={[0, 0, 0]}
-                  smoothness={4}
-                >
-                  <meshStandardMaterial {...doorMaterialProps} />
-                </RoundedBox>
-                {/* Door handle */}
-                {renderDoorHandle([-width / 8, 0, 0], true)}
-              </group>
+        )}
+        
+        {/* Shelves - add draggable shelves */}
+        {shelfPositionsFromStore.map((shelf) => {
+          // Only render shelves that are not in the drawer section
+          const shelfY = shelf.position;
+          if (hasDrawers && shelfY >= height - totalDrawerHeight - panelThickness) {
+            return null;
+          }
+          
+          return (
+            <group key={`shelf-group-${shelf.index}`} position={[0, 0, 0]}>
+              <DraggableShelf
+                key={`draggable-shelf-${shelf.index}`}
+                index={shelf.index}
+                minHeight={panelThickness * 2}
+                maxHeight={hasDrawers ? height - totalDrawerHeight - panelThickness * 2 : height - panelThickness * 2}
+                dimensions={[width - 2 * panelThickness, panelThickness, depth - panelThickness]}
+                materialProps={materialProps}
+              />
             </group>
-          )}
-
-          {/* Render the base separately */}
-          {renderBase()}
-
-          {/* Add shelf button */}
-          <group position={[width / 2 + 0.05, panelThickness + doorHeight / 2, 0]} onClick={handleAddShelf}>
-            <sprite scale={[0.05, 0.05, 0.05]}>
-              <spriteMaterial>
-                <meshBasicMaterial color="#4CAF50" />
-              </spriteMaterial>
-            </sprite>
-            {/* Plus sign */}
-            <Box args={[0.01, 0.03, 0.01]} position={[0, 0, 0.01]}>
-              <meshBasicMaterial color="#FFFFFF" />
-            </Box>
-            <Box args={[0.03, 0.01, 0.01]} position={[0, 0, 0.01]}>
-              <meshBasicMaterial color="#FFFFFF" />
-            </Box>
+          );
+        })}
+        
+        {/* Drawers */}
+        {hasDrawers && drawerCount > 0 && Array.from({ length: drawerCount }).map((_, index) => {
+          const drawerY = height - totalDrawerHeight * (drawerCount - index) / drawerCount;
+          const drawerWidth = width - 2 * panelThickness - 0.01; // Slightly smaller than the space
+          const drawerDepth = depth - panelThickness - 0.01;
+          
+          return (
+            <group key={`drawer-${index}`}>
+              {/* Drawer front */}
+              <RoundedBox
+                args={[drawerWidth, drawerHeight - 0.01, drawerThickness]}
+                radius={edgeRadius}
+                position={[0, drawerY, depth / 2 - drawerThickness / 2]}
+                smoothness={4}
+              >
+                <meshStandardMaterial {...drawerMaterialProps} />
+              </RoundedBox>
+              
+              {/* Drawer handle */}
+              {renderDrawerHandle([0, drawerY, depth / 2])}
+            </group>
+          );
+        })}
+        
+        {/* Doors - only in lower section if drawers are present */}
+        {hasDoors && (
+          <group position={[0, panelThickness + doorHeight / 2, depth / 2 - panelThickness / 2]}>
+            {/* Two doors for sideboard */}
+            {/* Left door */}
+            <group ref={(el) => (doorRefs.current[0] = el)} position={[-width / 4, 0, 0]}>
+              <RoundedBox
+                args={[width / 2 - panelThickness, doorHeight, panelThickness]}
+                radius={edgeRadius}
+                position={[0, 0, 0]}
+                smoothness={4}
+              >
+                <meshStandardMaterial {...doorMaterialProps} />
+              </RoundedBox>
+              {/* Door handle */}
+              {renderDoorHandle([width / 8, 0, 0], false)}
+            </group>
+            
+            {/* Right door */}
+            <group ref={(el) => (doorRefs.current[1] = el)} position={[width / 4, 0, 0]}>
+              <RoundedBox
+                args={[width / 2 - panelThickness, doorHeight, panelThickness]}
+                radius={edgeRadius}
+                position={[0, 0, 0]}
+                smoothness={4}
+              >
+                <meshStandardMaterial {...doorMaterialProps} />
+              </RoundedBox>
+              {/* Door handle */}
+              {renderDoorHandle([-width / 8, 0, 0], true)}
+            </group>
           </group>
+        )}
 
-          {/* Fasteners */}
-          {renderFasteners()}
+        {/* Render the base separately */}
+        {renderBase()}
+        
+        {/* Add shelf button */}
+        <group 
+          position={[width / 2 + 0.05, panelThickness + doorHeight / 2, 0]} 
+          onClick={handleAddShelf}
+        >
+          <sprite scale={[0.05, 0.05, 0.05]}>
+            <spriteMaterial>
+              <meshBasicMaterial color="#4CAF50" />
+            </spriteMaterial>
+          </sprite>
+          {/* Plus sign */}
+          <Box args={[0.01, 0.03, 0.01]} position={[0, 0, 0.01]}>
+            <meshBasicMaterial color="#FFFFFF" />
+          </Box>
+          <Box args={[0.03, 0.01, 0.01]} position={[0, 0, 0.01]}>
+            <meshBasicMaterial color="#FFFFFF" />
+          </Box>
         </group>
+        
+        {/* Fasteners */}
+        {renderFasteners()}
       </group>
     )
   }
@@ -1615,14 +1831,14 @@ export function FurnitureModel({
 
   // Add a function to handle adding a new shelf
   const handleAddShelf = () => {
-    const newShelfCount = shelfPositionsFromStore.length + 1
-    setShelfCount(newShelfCount, height)
+    const newShelfCount = shelfPositionsFromStore.length + 1;
+    setShelfCount(newShelfCount, height);
   }
 
   // Add a function to handle adding a new column
   const handleAddColumn = () => {
-    const newColumnCount = columnPositionsFromStore.length + 1
-    setColumnCount(newColumnCount, width)
+    const newColumnCount = columnPositionsFromStore.length + 1;
+    setColumnCount(newColumnCount, width);
   }
 
   return (
@@ -1630,366 +1846,12 @@ export function FurnitureModel({
       <group position={[0, 0, 0]}>{renderFurniture()}</group>
 
       {/* Floor grid for reference - only render when isGridVisible is true */}
-      {isGridVisible && <gridHelper args={[10, 10, 0x888888, 0x444444]} position={[0, 0, 0]} />}
+      {isGridVisible && (
+      <gridHelper args={[10, 10, 0x888888, 0x444444]} position={[0, -0.01, 0]} />
+      )}
 
       {/* XYZ Axes */}
       <axesHelper args={[1]} position={[0, 0.01, 0]} />
     </group>
   )
-}
-
-// Define renderTable function
-const renderTable = () => {
-  const legThickness = 0.05
-  // For tables, always use the leg base configuration
-  const baseHeightInMeters = baseConfig.height / 100
-  const legHeight = height - panelThickness
-  const topThickness = panelThickness
-
-  // Get leg color from baseConfig
-  const legColor = baseConfig.legColor || "#222222"
-
-  // Position table so legs sit on floor - FIXED positioning
-  const tableBaseY = 0 // Position legs so bottom touches floor
-
-  return (
-    <>
-      {/* Table top with rounded edges */}
-      <RoundedBox args={[width, topThickness, depth]} radius={edgeRadius} position={[0, legHeight, 0]} smoothness={4}>
-        <meshStandardMaterial {...materialProps} />
-      </RoundedBox>
-
-      {/* Use the base rendering function for legs */}
-      <group position={[0, tableBaseY, 0]}>{renderBase()}</group>
-
-      {/* Fasteners */}
-      {renderFasteners()}
-    </>
-  )
-}
-
-// Define renderBase function
-const renderBase = () => {
-  const legThickness = 0.05
-  const baseHeightInMeters = baseConfig.height / 100
-
-  // Get leg color from baseConfig
-  const legColor = baseConfig.legColor || "#222222"
-
-  switch (baseConfig.type) {
-    case "legs":
-      // Four legs at the corners
-      return (
-        <>
-          {/* Front left leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[-width / 2 + legThickness / 2, baseHeightInMeters / 2, depth / 2 - legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-
-          {/* Front right leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[width / 2 - legThickness / 2, baseHeightInMeters / 2, depth / 2 - legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-
-          {/* Back left leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[-width / 2 + legThickness / 2, baseHeightInMeters / 2, -depth / 2 + legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-
-          {/* Back right leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[width / 2 - legThickness / 2, baseHeightInMeters / 2, -depth / 2 + legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-        </>
-      )
-
-    case "platform":
-      // A solid platform base
-      return (
-        <Box args={[width, baseHeightInMeters, depth]} position={[0, baseHeightInMeters / 2, 0]}>
-          <meshStandardMaterial {...materialProps} />
-        </Box>
-      )
-
-    case "recessed":
-      // Recessed platform base
-      return (
-        <Box args={[width, baseHeightInMeters, depth]} position={[0, baseHeightInMeters / 2, 0]}>
-          <meshStandardMaterial {...materialProps} />
-        </Box>
-      )
-
-    case "cabinet":
-      // Cabinet base
-      return (
-        <Box args={[width, baseHeightInMeters, depth]} position={[0, baseHeightInMeters / 2, 0]}>
-          <meshStandardMaterial {...materialProps} />
-        </Box>
-      )
-
-    case "frame":
-      // Frame base
-      return (
-        <Box args={[width, baseHeightInMeters, depth]} position={[0, baseHeightInMeters / 2, 0]}>
-          <meshStandardMaterial {...materialProps} />
-        </Box>
-      )
-
-    case "pedestal":
-      // Pedestal base
-      return (
-        <Box args={[width, baseHeightInMeters, depth]} position={[0, baseHeightInMeters / 2, 0]}>
-          <meshStandardMaterial {...materialProps} />
-        </Box>
-      )
-
-    case "skirted":
-      // Skirted base
-      return (
-        <Box args={[width, baseHeightInMeters, depth]} position={[0, baseHeightInMeters / 2, 0]}>
-          <meshStandardMaterial {...materialProps} />
-        </Box>
-      )
-
-    case "splayed-legs":
-      // Splayed legs
-      return (
-        <>
-          {/* Front left leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[-width / 2 + legThickness / 2, baseHeightInMeters / 2, depth / 2 - legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-
-          {/* Front right leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[width / 2 - legThickness / 2, baseHeightInMeters / 2, depth / 2 - legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-
-          {/* Back left leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[-width / 2 + legThickness / 2, baseHeightInMeters / 2, -depth / 2 + legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-
-          {/* Back right leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[width / 2 - legThickness / 2, baseHeightInMeters / 2, -depth / 2 + legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-        </>
-      )
-
-    case "tapered-legs":
-      // Tapered legs
-      return (
-        <>
-          {/* Front left leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[-width / 2 + legThickness / 2, baseHeightInMeters / 2, depth / 2 - legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-
-          {/* Front right leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[width / 2 - legThickness / 2, baseHeightInMeters / 2, depth / 2 - legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-
-          {/* Back left leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[-width / 2 + legThickness / 2, baseHeightInMeters / 2, -depth / 2 + legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-
-          {/* Back right leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[width / 2 - legThickness / 2, baseHeightInMeters / 2, -depth / 2 + legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-        </>
-      )
-
-    case "turned-legs":
-      // Turned legs
-      return (
-        <>
-          {/* Front left leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[-width / 2 + legThickness / 2, baseHeightInMeters / 2, depth / 2 - legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-
-          {/* Front right leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[width / 2 - legThickness / 2, baseHeightInMeters / 2, depth / 2 - legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-
-          {/* Back left leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[-width / 2 + legThickness / 2, baseHeightInMeters / 2, -depth / 2 + legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-
-          {/* Back right leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[width / 2 - legThickness / 2, baseHeightInMeters / 2, -depth / 2 + legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-        </>
-      )
-
-    case "block-legs":
-      // Block legs
-      return (
-        <>
-          {/* Front left leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[-width / 2 + legThickness / 2, baseHeightInMeters / 2, depth / 2 - legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-
-          {/* Front right leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[width / 2 - legThickness / 2, baseHeightInMeters / 2, depth / 2 - legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-
-          {/* Back left leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[-width / 2 + legThickness / 2, baseHeightInMeters / 2, -depth / 2 + legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-
-          {/* Back right leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[width / 2 - legThickness / 2, baseHeightInMeters / 2, -depth / 2 + legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Box>
-        </>
-      )
-
-    case "metal-legs":
-      // Metal legs
-      return (
-        <>
-          {/* Front left leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[-width / 2 + legThickness / 2, baseHeightInMeters / 2, depth / 2 - legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} metalness={0.8} roughness={0.2} />
-          </Box>
-
-          {/* Front right leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[width / 2 - legThickness / 2, baseHeightInMeters / 2, depth / 2 - legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} metalness={0.8} roughness={0.2} />
-          </Box>
-
-          {/* Back left leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[-width / 2 + legThickness / 2, baseHeightInMeters / 2, -depth / 2 + legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} metalness={0.8} roughness={0.2} />
-          </Box>
-
-          {/* Back right leg */}
-          <Box
-            args={[legThickness, baseHeightInMeters, legThickness]}
-            position={[width / 2 - legThickness / 2, baseHeightInMeters / 2, -depth / 2 + legThickness / 2]}
-          >
-            <meshStandardMaterial color={legColor} metalness={0.8} roughness={0.2} />
-          </Box>
-        </>
-      )
-
-    case "round":
-    default:
-      // Standard base with four round legs
-      return (
-        <>
-          {/* Front left leg */}
-          <Cylinder
-            args={[legThickness / 2, legThickness / 2, baseHeightInMeters, 16]}
-            position={[-width / 2 + legThickness, baseHeightInMeters / 2, depth / 2 - legThickness]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Cylinder>
-
-          {/* Front right leg */}
-          <Cylinder
-            args={[legThickness / 2, legThickness / 2, baseHeightInMeters, 16]}
-            position={[width / 2 - legThickness, baseHeightInMeters / 2, depth / 2 - legThickness]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Cylinder>
-
-          {/* Back left leg */}
-          <Cylinder
-            args={[legThickness / 2, legThickness / 2, baseHeightInMeters, 16]}
-            position={[-width / 2 + legThickness, baseHeightInMeters / 2, -depth / 2 + legThickness]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Cylinder>
-
-          {/* Back right leg */}
-          <Cylinder
-            args={[legThickness / 2, legThickness / 2, baseHeightInMeters, 16]}
-            position={[width / 2 - legThickness, baseHeightInMeters / 2, -depth / 2 + legThickness]}
-          >
-            <meshStandardMaterial color={legColor} />
-          </Cylinder>
-        </>
-      )
-  }
 }
