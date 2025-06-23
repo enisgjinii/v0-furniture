@@ -44,11 +44,11 @@ interface FurnitureState {
 
   // Actions - Compartments
   selectCompartment: (index: number | null) => void
-  toggleCompartmentSelection: (index: number) => void // Toggle selection of a compartment
-  selectMultipleCompartments: (indices: number[]) => void // Select multiple compartments
-  clearCompartmentSelection: () => void // Clear all compartment selections
+  toggleCompartmentSelection: (index: number) => void
+  selectMultipleCompartments: (indices: number[]) => void
+  clearCompartmentSelection: () => void
   updateCompartmentOption: (index: number, option: Partial<CompartmentOption>) => void
-  updateMultipleCompartmentOptions: (indices: number[], option: Partial<CompartmentOption>) => void // Update multiple compartments
+  updateMultipleCompartmentOptions: (indices: number[], option: Partial<CompartmentOption>) => void
 
   // Actions - Room furniture
   addFurniture: (item: RoomFurnitureItem) => void
@@ -74,17 +74,22 @@ export interface RoomFurnitureItem {
   configuration: any // Detailed furniture configuration
 }
 
+// Helper function to calculate correct floor position
+const getFloorPosition = (dimensions: Dimensions): number => {
+  return dimensions.height / 200 // Half height in meters to center furniture vertically
+}
+
 export const useFurnitureStore = create<FurnitureState>()(
   subscribeWithSelector((set) => ({
     shelfPositions: [],
     columnPositions: [],
     compartmentOptions: [],
     selectedCompartment: null,
-    selectedCompartments: [], // Initialize as empty array
+    selectedCompartments: [],
     roomFurniture: [],
     selectedFurnitureId: null,
-    isGridVisible: true, // Grid is visible by default
-    isMagnetizationEnabled: true, // Magnetization is enabled by default
+    isGridVisible: true,
+    isMagnetizationEnabled: true,
 
     // Shelf and column actions
     updateShelfPosition: (index, position) =>
@@ -125,24 +130,20 @@ export const useFurnitureStore = create<FurnitureState>()(
         columnPositions: state.columnPositions.filter((item) => item.index !== index),
       })),
 
-    // Improved shelf count setter - preserves existing positions
     setShelfCount: (count, height) =>
       set((state) => {
         const panelThickness = 0.018 // 18mm
         const currentCount = state.shelfPositions.length
         const shelfSpacing = (height - 2 * panelThickness) / (count + 1)
 
-        // If reducing shelf count, remove excess shelves
         if (count < currentCount) {
           const sortedPositions = [...state.shelfPositions].sort((a, b) => a.index - b.index)
           return { shelfPositions: sortedPositions.slice(0, count) }
         }
 
-        // If adding shelves, keep existing ones and add new ones with calculated positions
         if (count > currentCount) {
           const newPositions = [...state.shelfPositions]
 
-          // Add new shelves with appropriate indices and positions
           for (let i = currentCount; i < count; i++) {
             newPositions.push({
               index: i,
@@ -153,28 +154,23 @@ export const useFurnitureStore = create<FurnitureState>()(
           return { shelfPositions: newPositions }
         }
 
-        // If count hasn't changed, don't modify anything
         return { shelfPositions: state.shelfPositions }
       }),
 
-    // Improved column count setter - preserves existing positions
     setColumnCount: (count, width) =>
       set((state) => {
         const panelThickness = 0.018 // 18mm
         const currentCount = state.columnPositions.length
         const dividerSpacing = width / (count + 1)
 
-        // If reducing column count, remove excess columns
         if (count < currentCount) {
           const sortedPositions = [...state.columnPositions].sort((a, b) => a.index - b.index)
           return { columnPositions: sortedPositions.slice(0, count) }
         }
 
-        // If adding columns, keep existing ones and add new ones with calculated positions
         if (count > currentCount) {
           const newPositions = [...state.columnPositions]
 
-          // Add new columns with appropriate indices and positions
           for (let i = currentCount; i < count; i++) {
             newPositions.push({
               index: i,
@@ -185,14 +181,12 @@ export const useFurnitureStore = create<FurnitureState>()(
           return { columnPositions: newPositions }
         }
 
-        // If count hasn't changed, don't modify anything
         return { columnPositions: state.columnPositions }
       }),
 
     // Compartment actions
     selectCompartment: (index) =>
       set((state) => {
-        // Also update selectedCompartments for backwards compatibility
         return {
           selectedCompartment: index,
           selectedCompartments: index !== null ? [index] : [],
@@ -201,15 +195,11 @@ export const useFurnitureStore = create<FurnitureState>()(
 
     toggleCompartmentSelection: (index) =>
       set((state) => {
-        // Check if the compartment is already selected
         const isSelected = state.selectedCompartments.includes(index)
-
-        // Toggle selection
         const newSelectedCompartments = isSelected
           ? state.selectedCompartments.filter((i) => i !== index)
           : [...state.selectedCompartments, index]
 
-        // Update selectedCompartment to be the last selected one or null if none selected
         const selectedCompartment =
           newSelectedCompartments.length > 0 ? newSelectedCompartments[newSelectedCompartments.length - 1] : null
 
@@ -234,29 +224,23 @@ export const useFurnitureStore = create<FurnitureState>()(
     updateCompartmentOption: (index, option) =>
       set((state) => {
         const updated = [...state.compartmentOptions]
-        // Make sure the compartment id follows the expected format
         const compartmentId = `compartment-${index}`
 
-        // Find the existing option with this id
         const existingIndex = updated.findIndex((item) => item.id === compartmentId)
 
         if (existingIndex >= 0) {
-          // Update existing option
           updated[existingIndex] = {
             ...updated[existingIndex],
             ...option,
-            id: compartmentId, // Ensure id is correct
+            id: compartmentId,
           }
         } else {
-          // Create new option with the proper id
           updated.push({
             id: compartmentId,
             type: "empty",
             ...option,
           })
         }
-
-        console.log("Updated compartment options:", updated)
 
         return { compartmentOptions: updated }
       }),
@@ -265,23 +249,17 @@ export const useFurnitureStore = create<FurnitureState>()(
       set((state) => {
         const updated = [...state.compartmentOptions]
 
-        // Update each compartment in the indices array
         indices.forEach((index) => {
-          // Make sure the compartment id follows the expected format
           const compartmentId = `compartment-${index}`
-
-          // Find the existing option with this id
           const existingIndex = updated.findIndex((item) => item.id === compartmentId)
 
           if (existingIndex >= 0) {
-            // Update existing option
             updated[existingIndex] = {
               ...updated[existingIndex],
               ...option,
-              id: compartmentId, // Ensure id is correct
+              id: compartmentId,
             }
           } else {
-            // Create new option with the proper id
             updated.push({
               id: compartmentId,
               type: "empty",
@@ -290,21 +268,38 @@ export const useFurnitureStore = create<FurnitureState>()(
           }
         })
 
-        console.log("Updated multiple compartment options:", updated)
-
         return { compartmentOptions: updated }
       }),
 
     // Room furniture actions
     addFurniture: (item) =>
-      set((state) => ({
-        roomFurniture: [...state.roomFurniture, item],
-        selectedFurnitureId: item.id,
-      })),
+      set((state) => {
+        // Ensure furniture is positioned on the floor
+        const correctedItem = {
+          ...item,
+          position: [item.position[0], getFloorPosition(item.dimensions), item.position[2]] as [number, number, number],
+        }
+
+        return {
+          roomFurniture: [...state.roomFurniture, correctedItem],
+          selectedFurnitureId: correctedItem.id,
+        }
+      }),
 
     updateFurniturePosition: (id, position) =>
       set((state) => ({
-        roomFurniture: state.roomFurniture.map((item) => (item.id === id ? { ...item, position } : item)),
+        roomFurniture: state.roomFurniture.map((item) => {
+          if (item.id === id) {
+            // Ensure Y position keeps furniture on floor
+            const correctedPosition: [number, number, number] = [
+              position[0],
+              getFloorPosition(item.dimensions),
+              position[2],
+            ]
+            return { ...item, position: correctedPosition }
+          }
+          return item
+        }),
       })),
 
     updateFurnitureRotation: (id, rotation) =>
@@ -314,7 +309,18 @@ export const useFurnitureStore = create<FurnitureState>()(
 
     updateFurnitureDimensions: (id, dimensions) =>
       set((state) => ({
-        roomFurniture: state.roomFurniture.map((item) => (item.id === id ? { ...item, dimensions } : item)),
+        roomFurniture: state.roomFurniture.map((item) => {
+          if (item.id === id) {
+            // Recalculate floor position when dimensions change
+            const newPosition: [number, number, number] = [
+              item.position[0],
+              getFloorPosition(dimensions),
+              item.position[2],
+            ]
+            return { ...item, dimensions, position: newPosition }
+          }
+          return item
+        }),
       })),
 
     updateFurnitureConfiguration: (id, configuration) =>

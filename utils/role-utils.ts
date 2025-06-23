@@ -432,3 +432,115 @@ export function clearRoleCache(userId?: string) {
     console.log(`[clearRoleCache] Cleared all role cache`)
   }
 }
+
+/**
+ * Migrate users from single role system to multi-role system
+ * This function helps transition existing users to the new role system
+ */
+export async function migrateToMultiRoleSystem(): Promise<{
+  success: boolean
+  migratedUsers: number
+  errors: string[]
+}> {
+  try {
+    const supabase = getSupabaseClient()
+    const errors: string[] = []
+    let migratedUsers = 0
+
+    // Check if the current user is an admin
+    const isAdmin = await hasRole("admin")
+    if (!isAdmin) {
+      throw new Error("Only administrators can perform role migration")
+    }
+
+    // Get all profiles that might need migration
+    const { data: profiles, error: profileError } = await supabase.from("profiles").select("id, role")
+
+    if (profileError) {
+      throw profileError
+    }
+
+    if (!profiles || profiles.length === 0) {
+      return { success: true, migratedUsers: 0, errors: [] }
+    }
+
+    // Get current session for audit trail
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+    const currentUserId = session?.user?.id
+
+    if (!currentUserId) {
+      throw new Error("User not authenticated")
+    }
+
+    // Process each profile
+    for (const profile of profiles) {
+      try {
+        // Skip if user already has role assignments
+        const { data: existingAssignments } = await supabase
+          .from("role_assignments")
+          .select("id")
+          .eq("user_id", profile.id)
+          .limit(1)
+
+        if (existingAssignments && existingAssignments.length > 0) {
+          continue // User already migrated
+        }
+
+        // Determine role based on legacy role field
+        let roleName = "user" // default role
+        if (profile.role === "admin") {
+          roleName = "admin"
+        } else if (profile.role === "operator") {
+          roleName = "operator"
+        }
+
+        // Get the role ID
+        const { data: role, error: roleError } = await supabase
+          .from("user_roles")
+          .select("id")
+          .eq("name", roleName)
+          .single()
+
+        if (roleError || !role) {
+          errors.push(`Role '${roleName}' not found for user ${profile.id}`)
+          continue
+        }
+
+        // Create role assignment
+        const { error: assignError } = await supabase.from("role_assignments").insert({
+          user_id: profile.id,
+          role_id: role.id,
+          assigned_by: currentUserId,
+          notes: "Migrated from legacy role system",
+        })
+
+        if (assignError) {
+          errors.push(`Failed to assign role to user ${profile.id}: ${assignError.message}`)
+          continue
+        }
+
+        migratedUsers++
+      } catch (error) {
+        errors.push(`Error processing user ${profile.id}: ${error instanceof Error ? error.message : "Unknown error"}`)
+      }
+    }
+
+    // Clear role cache after migration
+    clearRoleCache()
+
+    return {
+      success: true,
+      migratedUsers,
+      errors,
+    }
+  } catch (error) {
+    console.error("Error in migrateToMultiRoleSystem:", error)
+    return {
+      success: false,
+      migratedUsers: 0,
+      errors: [error instanceof Error ? error.message : "Unknown error occurred"],
+    }
+  }
+}
