@@ -170,6 +170,23 @@ export function Furniture2DStructureVisualizer({
           >
             <Plus className="h-3 w-3 mr-1" /> Column
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 px-2 text-xs"
+            disabled={!hoveredElement}
+            onClick={() => {
+              if (hoveredElement?.type === "shelf") {
+                // Divide shelf compartment horizontally
+                console.log("Dividing shelf compartment horizontally")
+              } else if (hoveredElement?.type === "column") {
+                // Divide column compartment vertically
+                console.log("Dividing column compartment vertically")
+              }
+            }}
+          >
+            <Plus className="h-3 w-3 mr-1" /> Divide
+          </Button>
         </div>
       </div>
 
@@ -362,6 +379,18 @@ export function Furniture2DStructureVisualizer({
 
           {/* Base/bottom panel */}
           <div className="absolute bottom-0 left-0 right-0 h-2 bg-amber-700"></div>
+
+          {/* Add division indicators when hovering */}
+          {hoveredElement && (
+            <div className="absolute inset-0 pointer-events-none">
+              {hoveredElement.type === "shelf" && (
+                <div className="absolute left-2 right-2 h-px bg-blue-300 opacity-50" style={{ top: "25%" }} />
+              )}
+              {hoveredElement.type === "column" && (
+                <div className="absolute top-2 bottom-2 w-px bg-blue-300 opacity-50" style={{ left: "25%" }} />
+              )}
+            </div>
+          )}
         </div>
 
         {/* Dimensions */}

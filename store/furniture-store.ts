@@ -16,6 +16,11 @@ interface CompartmentOption {
   columnPositions?: number[]
 }
 
+interface CompartmentDivision {
+  id: number
+  divisions: Array<{ type: "horizontal" | "vertical"; position: number }>
+}
+
 interface FurnitureState {
   // Shelf and column positions
   shelfPositions: ShelfPosition[]
@@ -25,6 +30,9 @@ interface FurnitureState {
   compartmentOptions: CompartmentOption[]
   selectedCompartment: number | null
   selectedCompartments: number[] // Array of selected compartment indices
+
+  // Compartment divisions
+  compartmentDivisions: CompartmentDivision[]
 
   // UI settings
   isGridVisible: boolean
@@ -49,6 +57,10 @@ interface FurnitureState {
   clearCompartmentSelection: () => void // Clear all compartment selections
   updateCompartmentOption: (index: number, option: Partial<CompartmentOption>) => void
   updateMultipleCompartmentOptions: (indices: number[], option: Partial<CompartmentOption>) => void // Update multiple compartments
+
+  // Actions - Compartment divisions
+  divideCompartment: (compartmentId: number, direction: "horizontal" | "vertical") => void
+  getCompartmentDivisions: () => CompartmentDivision[]
 
   // Actions - Room furniture
   addFurniture: (item: RoomFurnitureItem) => void
@@ -75,15 +87,16 @@ export interface RoomFurnitureItem {
 }
 
 export const useFurnitureStore = create<FurnitureState>()(
-  subscribeWithSelector((set) => ({
+  subscribeWithSelector((set, get) => ({
     shelfPositions: [],
     columnPositions: [],
     compartmentOptions: [],
     selectedCompartment: null,
     selectedCompartments: [], // Initialize as empty array
+    compartmentDivisions: [], // Initialize as empty array
     roomFurniture: [],
     selectedFurnitureId: null,
-    isGridVisible: true, // Grid is visible by default
+    isGridVisible: false, // Grid is visible by default
     isMagnetizationEnabled: true, // Magnetization is enabled by default
 
     // Shelf and column actions
@@ -102,18 +115,9 @@ export const useFurnitureStore = create<FurnitureState>()(
       }),
 
     updateColumnPosition: (index, position) =>
-      set((state) => {
-        const updated = [...state.columnPositions]
-        const existingIndex = updated.findIndex((item) => item.index === index)
-
-        if (existingIndex >= 0) {
-          updated[existingIndex].position = position
-        } else {
-          updated.push({ index, position })
-        }
-
-        return { columnPositions: updated }
-      }),
+      set((state) => ({
+        columnPositions: state.columnPositions.map((item) => (item.index === index ? { ...item, position } : item)),
+      })),
 
     removeShelf: (index) =>
       set((state) => ({
@@ -221,8 +225,8 @@ export const useFurnitureStore = create<FurnitureState>()(
 
     selectMultipleCompartments: (indices) =>
       set(() => ({
-        selectedCompartments: indices,
-        selectedCompartment: indices.length > 0 ? indices[indices.length - 1] : null,
+        selectedCompartments: Array.isArray(indices) ? indices : [],
+        selectedCompartment: Array.isArray(indices) && indices.length > 0 ? indices[indices.length - 1] : null,
       })),
 
     clearCompartmentSelection: () =>
@@ -294,6 +298,39 @@ export const useFurnitureStore = create<FurnitureState>()(
 
         return { compartmentOptions: updated }
       }),
+
+    // Compartment division actions
+    divideCompartment: (compartmentId, direction) =>
+      set((state) => {
+        const divisions = [...(state.compartmentDivisions || [])]
+        const existingDivision = divisions.find((d) => d.id === compartmentId)
+
+        if (existingDivision) {
+          existingDivision.divisions.push({
+            type: direction,
+            position: 0.5,
+          })
+        } else {
+          divisions.push({
+            id: compartmentId,
+            divisions: [
+              {
+                type: direction,
+                position: 0.5,
+              },
+            ],
+          })
+        }
+
+        return {
+          compartmentDivisions: divisions,
+        }
+      }),
+
+    getCompartmentDivisions: () => {
+      const state = get()
+      return state.compartmentDivisions || []
+    },
 
     // Room furniture actions
     addFurniture: (item) =>

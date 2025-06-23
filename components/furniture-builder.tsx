@@ -657,12 +657,12 @@ export function FurnitureBuilder({ initialConfigId = null }) {
       setHasMountingStrip(false)
       setColumnCount(0)
     } else if (furnitureType === "closet") {
-      setHasDoors(true)
+      setHasDoors(false)
       setShelfCount(4)
       setHasMountingStrip(false)
       setColumnCount(0)
     } else if (furnitureType === "cabinet") {
-      setHasDoors(true)
+      setHasDoors(false)
       setShelfCount(2)
       setHasMountingStrip(false)
       setColumnCount(0)
@@ -683,7 +683,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
     setMaterialOption(MATERIAL_CATEGORIES[0].options[0].id)
     setSelectedPattern(null)
     setFinish(FINISHES[0].id)
-    setHasDoors(true) // Set to true for closets
+    setHasDoors(false)
     setShelfCount(4)
     setDoorsOpen(false)
     setDoorConfig("one")

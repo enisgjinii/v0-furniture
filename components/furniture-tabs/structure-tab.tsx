@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { Info } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import type { BaseType } from "./base-tab"
+import { Button } from "@/components/ui/button"
 
 interface StructureTabProps {
   furnitureType: string
@@ -45,6 +46,8 @@ export function StructureTab({
   const [activeTab, setActiveTab] = useState<string>("visual")
   const removeShelf = useFurnitureStore((state) => state.removeShelf)
   const removeColumn = useFurnitureStore((state) => state.removeColumn)
+  const selectedCompartment = useFurnitureStore((state) => state.selectedCompartment)
+  const selectedCompartments = useFurnitureStore((state) => state.selectedCompartments)
 
   // Calculate max shelves and columns based on dimensions
   const maxShelves = Math.floor(dimensions.height / 20) // Minimum 20cm between shelves
@@ -74,6 +77,27 @@ export function StructureTab({
   const handleRemoveColumn = (index: number) => {
     removeColumn(index)
     setColumnCount(columnCount - 1)
+  }
+
+  // Safety checks for selectedCompartments access
+  const safeSelectedCompartments = selectedCompartments || []
+  const safeSelectedCompartment = selectedCompartment
+
+  // Handle compartment division
+  const handleDivideCompartment = (direction: "horizontal" | "vertical") => {
+    if (direction === "horizontal") {
+      // Add a shelf to divide horizontally
+      if (safeSelectedCompartment !== null || safeSelectedCompartments.length > 0) {
+        handleAddShelf()
+        console.log("Dividing compartment horizontally by adding shelf")
+      }
+    } else if (direction === "vertical") {
+      // Add a column to divide vertically
+      if (safeSelectedCompartment !== null || safeSelectedCompartments.length > 0) {
+        handleAddColumn()
+        console.log("Dividing compartment vertically by adding column")
+      }
+    }
   }
 
   return (
@@ -262,6 +286,59 @@ export function StructureTab({
         </TabsContent>
       </Tabs>
 
+      {/* Compartment Division Controls */}
+      <div className="space-y-4 pt-4 border-t">
+        <div className="flex items-center justify-between">
+          <Label className="text-sm font-medium">Divide Compartments</Label>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Info className="h-4 w-4 text-gray-400" />
+              </TooltipTrigger>
+              <TooltipContent>
+                <p className="max-w-xs">Divide existing compartments into smaller sections</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleDivideCompartment("horizontal")}
+            className="flex items-center gap-2"
+            disabled={!safeSelectedCompartment && safeSelectedCompartments.length === 0}
+          >
+            <div className="w-4 h-4 border border-gray-400 relative">
+              <div className="absolute top-1/2 left-0 right-0 h-px bg-gray-400 transform -translate-y-1/2"></div>
+            </div>
+            <span className="text-xs">Horizontal</span>
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleDivideCompartment("vertical")}
+            className="flex items-center gap-2"
+            disabled={!safeSelectedCompartment && safeSelectedCompartments.length === 0}
+          >
+            <div className="w-4 h-4 border border-gray-400 relative">
+              <div className="absolute top-0 bottom-0 left-1/2 w-px bg-gray-400 transform -translate-x-1/2"></div>
+            </div>
+            <span className="text-xs">Vertical</span>
+          </Button>
+        </div>
+
+        <p className="text-xs text-gray-500">
+          {safeSelectedCompartment !== null
+            ? `Selected compartment ${safeSelectedCompartment + 1} will be divided`
+            : safeSelectedCompartments.length > 0
+              ? `${safeSelectedCompartments.length} compartments will be divided`
+              : "Select a compartment to divide it"}
+        </p>
+      </div>
+
       {/* Mounting Strip Option */}
       {furnitureType !== "table" && (
         <div className="flex items-center space-x-2 pt-2">
@@ -274,9 +351,13 @@ export function StructureTab({
 
       <div className="text-xs text-gray-500 mt-4 p-2 bg-blue-50 rounded-md">
         <p>
-          <strong>Note:</strong> All structural changes are reflected in the 3D view, but can only be edited here in the
-          sidebar. Drag the entire furniture piece in the 3D view to position it.
+          <strong>Structure Editor:</strong> Add shelves and columns to create compartments, then divide them further.
         </p>
+        <ul className="mt-1 space-y-1 list-disc list-inside">
+          <li>Horizontal division: Adds shelves to create upper/lower sections</li>
+          <li>Vertical division: Adds columns to create left/right sections</li>
+          <li>Select compartments in the 3D view to divide specific areas</li>
+        </ul>
       </div>
     </div>
   )
