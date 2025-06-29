@@ -11,6 +11,7 @@ import DraggableFurniture from "./furniture-parts/DraggableFurniture"
 import GridToggleButton from "./ui/GridToggleButton"
 import { DoorToggleButton } from "./furniture-controls/door-toggle-button"
 import { Suspense } from "react"
+import { cn } from "@/lib/utils"
 
 interface MaterialProps {
   material: string
@@ -54,6 +55,7 @@ interface FurnitureBuilderCanvasProps {
     fullExtension?: boolean
   }
   showFasteners?: boolean
+  isStructureMode?: boolean // New prop to indicate structure editing mode
 }
 
 // Add a custom ErrorBoundary component
@@ -117,6 +119,7 @@ export function FurnitureBuilderCanvas({
   doorConfig,
   drawerConfig,
   showFasteners,
+  isStructureMode = false, // Default to false
 }: FurnitureBuilderCanvasProps) {
   const canvasRef = useRef<HTMLDivElement>(null)
   const orbitControlsRef = useRef<any>(null)
@@ -131,15 +134,21 @@ export function FurnitureBuilderCanvas({
   const isGridVisible = useFurnitureStore((state) => state.isGridVisible)
   const [isOver, setIsOver] = useState(false)
 
-  // Setup canvas interactions for furniture items
+  // Setup canvas interactions for furniture items - disabled in structure mode
   const bind = useGesture({
     onDragOver: () => {
-      setIsOver(true)
+      if (!isStructureMode) {
+        setIsOver(true)
+      }
     },
     onDragLeave: () => {
-      setIsOver(false)
+      if (!isStructureMode) {
+        setIsOver(false)
+      }
     },
     onDrop: (state) => {
+      if (isStructureMode) return // Disable drop in structure mode
+
       setIsOver(false)
       const event = state.event as DragEvent
 
@@ -169,6 +178,8 @@ export function FurnitureBuilderCanvas({
 
   // Add handler to track furniture dragging state with selective disabling
   const handleFurnitureDragStart = () => {
+    if (isStructureMode) return // Disable dragging in structure mode
+
     setIsDraggingFurniture(true)
     // Disable camera rotation but keep pan and zoom
     if (orbitControlsRef.current) {
@@ -178,6 +189,8 @@ export function FurnitureBuilderCanvas({
   }
 
   const handleFurnitureDragEnd = () => {
+    if (isStructureMode) return // Disable dragging in structure mode
+
     setIsDraggingFurniture(false)
     // Re-enable all camera controls
     if (orbitControlsRef.current) {
@@ -186,8 +199,10 @@ export function FurnitureBuilderCanvas({
     }
   }
 
-  // Add keyboard modifier support
+  // Add keyboard modifier support - disabled in structure mode
   useEffect(() => {
+    if (isStructureMode) return // Disable keyboard controls in structure mode
+
     const handleKeyDown = (e: KeyboardEvent) => {
       // When Alt is pressed, re-enable camera rotation
       if (e.key === "Alt") {
@@ -217,7 +232,7 @@ export function FurnitureBuilderCanvas({
       window.removeEventListener("keydown", handleKeyDown)
       window.removeEventListener("keyup", handleKeyUp)
     }
-  }, [isDraggingFurniture])
+  }, [isDraggingFurniture, isStructureMode])
 
   // Add a useEffect to update the preview model
   useEffect(() => {
@@ -233,9 +248,9 @@ export function FurnitureBuilderCanvas({
     return roomFurniture.find((item) => item.id === selectedFurnitureId)
   }, [roomFurniture, selectedFurnitureId])
 
-  // Keyboard navigation for selected furniture
+  // Keyboard navigation for selected furniture - disabled in structure mode
   useEffect(() => {
-    if (!selectedFurnitureId) return
+    if (!selectedFurnitureId || isStructureMode) return
 
     const selectedItem = memoizedSelectedItem
     if (!selectedItem) return
@@ -305,7 +320,7 @@ export function FurnitureBuilderCanvas({
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [selectedFurnitureId, memoizedSelectedItem, updateFurniturePosition, updateFurnitureRotation])
+  }, [selectedFurnitureId, memoizedSelectedItem, updateFurniturePosition, updateFurnitureRotation, isStructureMode])
 
   // Add a custom event handler that makes sure compartment selection is not blocked
   const handleCanvasClick = (e: React.MouseEvent) => {
@@ -319,9 +334,9 @@ export function FurnitureBuilderCanvas({
     }
   }
 
-  // Add a function to toggle doors open/closed
+  // Add a function to toggle doors open/closed - disabled in structure mode
   const handleToggleDoors = () => {
-    if (!selectedFurnitureId) return
+    if (!selectedFurnitureId || isStructureMode) return
 
     // Find the selected furniture item
     const selectedItem = roomFurniture.find((item) => item.id === selectedFurnitureId)
@@ -355,12 +370,21 @@ export function FurnitureBuilderCanvas({
   return (
     <div
       ref={canvasRef}
-      {...bind()}
-      className={`relative w-full h-full furniture-canvas-drop-zone ${
-        isOver ? "bg-blue-50" : "bg-gray-50"
-      } rounded-lg overflow-hidden min-h-[400px]`}
-      tabIndex={0} // Make div focusable for keyboard events
-      aria-label="Furniture builder canvas. Use arrow keys to move selected furniture. Use E/R to rotate."
+      {...(isStructureMode ? {} : bind())} // Disable gesture binding in structure mode
+      className={cn(
+        "relative w-full h-full rounded-lg overflow-hidden min-h-[400px]",
+        isStructureMode
+          ? "bg-gray-50 cursor-default" // Different styling for structure mode
+          : isOver
+            ? "bg-blue-50 furniture-canvas-drop-zone"
+            : "bg-gray-50 furniture-canvas-drop-zone",
+      )}
+      tabIndex={isStructureMode ? -1 : 0} // Make div non-focusable in structure mode
+      aria-label={
+        isStructureMode
+          ? "3D furniture preview (view only)"
+          : "Furniture builder canvas. Use arrow keys to move selected furniture. Use E/R to rotate."
+      }
       onClick={handleCanvasClick}
     >
       <ErrorBoundary fallback={<ErrorFallback error={null} />}>
@@ -398,8 +422,8 @@ export function FurnitureBuilderCanvas({
             }}
             // Prevent default canvas interactions that might interfere
             onPointerMissed={(event) => {
-              // Only deselect if we actually clicked on empty space
-              if (event && event.type === "click") {
+              // Only deselect if we actually clicked on empty space and not in structure mode
+              if (event && event.type === "click" && !isStructureMode) {
                 selectFurniture(null)
               }
             }}
@@ -444,7 +468,7 @@ export function FurnitureBuilderCanvas({
                       key={item.id}
                       item={item}
                       isSelected={selectedFurnitureId === item.id}
-                      onSelect={() => selectFurniture(item.id)}
+                      onSelect={() => !isStructureMode && selectFurniture(item.id)} // Disable selection in structure mode
                       materialProps={{
                         material: materialProps?.material || "premium-decor",
                         materialColor: materialProps?.materialColor || "#FFFFFF",
@@ -458,6 +482,7 @@ export function FurnitureBuilderCanvas({
                       onDragEnd={handleFurnitureDragEnd}
                       isAltKeyPressed={isAltKeyPressed}
                       showFasteners={showFasteners}
+                      isDraggingDisabled={isStructureMode} // Disable dragging in structure mode
                     />
                   ))}
                 </>
@@ -472,12 +497,13 @@ export function FurnitureBuilderCanvas({
                 baseConfig,
                 isAltKeyPressed,
                 showFasteners,
+                isStructureMode,
               ],
             )}
 
             <OrbitControls
               ref={orbitControlsRef}
-              enablePan={true}
+              enablePan={!isStructureMode} // Disable pan in structure mode
               enableZoom={true}
               enableRotate={!isDraggingFurniture || isAltKeyPressed}
               minPolarAngle={0}
@@ -487,7 +513,7 @@ export function FurnitureBuilderCanvas({
               enableDamping={true}
               dampingFactor={0.05}
               rotateSpeed={0.5}
-              panSpeed={0.8}
+              panSpeed={isStructureMode ? 0 : 0.8} // Disable pan speed in structure mode
               zoomSpeed={1.0}
             />
 
@@ -503,11 +529,13 @@ export function FurnitureBuilderCanvas({
         </Suspense>
       </ErrorBoundary>
 
-      {/* Visual indicator for drop target */}
-      {isOver && <div className="absolute inset-0 border-2 border-blue-400 border-dashed pointer-events-none" />}
+      {/* Visual indicator for drop target - hidden in structure mode */}
+      {isOver && !isStructureMode && (
+        <div className="absolute inset-0 border-2 border-blue-400 border-dashed pointer-events-none" />
+      )}
 
-      {/* Alt key indicator */}
-      {isAltKeyPressed && (
+      {/* Alt key indicator - hidden in structure mode */}
+      {isAltKeyPressed && !isStructureMode && (
         <div className="absolute top-4 left-4 bg-blue-600 text-white px-3 py-1 rounded-md shadow-md text-sm animate-pulse">
           Camera Rotation Mode
         </div>
@@ -518,8 +546,8 @@ export function FurnitureBuilderCanvas({
         <GridToggleButton />
       </div>
 
-      {/* Door toggle button - only show when selected furniture has doors */}
-      {selectedFurnitureHasDoors && (
+      {/* Door toggle button - only show when selected furniture has doors and not in structure mode */}
+      {selectedFurnitureHasDoors && !isStructureMode && (
         <div className="absolute bottom-28 right-2">
           <DoorToggleButton
             isOpen={
@@ -534,25 +562,68 @@ export function FurnitureBuilderCanvas({
 
       {/* Mode tooltip */}
       <div
-        className="absolute top-4 right-4 bg-gray-800 text-white px-3 py-1 rounded-md shadow-md text-xs opacity-70 hover:opacity-100 transition-opacity cursor-help"
-        title="Use mouse to drag furniture. Hold Alt to temporarily enable camera rotation while dragging."
+        className={cn(
+          "absolute top-4 right-4 px-3 py-1 rounded-md shadow-md text-xs transition-opacity cursor-help",
+          isStructureMode
+            ? "bg-orange-800 text-white opacity-90"
+            : "bg-gray-800 text-white opacity-70 hover:opacity-100",
+        )}
+        title={
+          isStructureMode
+            ? "Structure editing mode - 3D view is for preview only"
+            : "Use mouse to drag furniture. Hold Alt to temporarily enable camera rotation while dragging."
+        }
       >
-        {isDraggingFurniture ? "Dragging Mode" : "Edit Mode"}
-        <div className="text-[10px] text-gray-300">Hold Alt for camera rotation</div>
+        {isStructureMode ? (
+          <div>
+            <div>Preview Mode</div>
+            <div className="text-[10px] text-orange-200">View only - edit in 2D</div>
+          </div>
+        ) : isDraggingFurniture ? (
+          <div>
+            <div>Dragging Mode</div>
+            <div className="text-[10px] text-gray-300">Hold Alt for camera rotation</div>
+          </div>
+        ) : (
+          <div>
+            <div>Edit Mode</div>
+            <div className="text-[10px] text-gray-300">Hold Alt for camera rotation</div>
+          </div>
+        )}
       </div>
 
-      {/* Accessibility instructions with Alt key usage hint */}
-      <div className="absolute bottom-2 right-2 text-xs text-gray-500 p-2 bg-white bg-opacity-70 rounded">
-        <p>Press arrow keys to move selected item</p>
-        <p>Press E/R to rotate</p>
-        <p>Hold Alt while dragging to adjust camera view</p>
-        <p>Hold Ctrl/Cmd to select multiple compartments</p>
-      </div>
+      {/* Accessibility instructions with Alt key usage hint - hidden in structure mode */}
+      {!isStructureMode && (
+        <div className="absolute bottom-2 right-2 text-xs text-gray-500 p-2 bg-white bg-opacity-70 rounded">
+          <p>Press arrow keys to move selected item</p>
+          <p>Press E/R to rotate</p>
+          <p>Hold Alt while dragging to adjust camera view</p>
+          <p>Hold Ctrl/Cmd to select multiple compartments</p>
+        </div>
+      )}
 
-      {/* Add a help message to the canvas */}
+      {/* Structure mode instructions */}
+      {isStructureMode && (
+        <div className="absolute bottom-2 right-2 text-xs text-gray-500 p-2 bg-white bg-opacity-70 rounded">
+          <p className="font-medium text-orange-600">Structure Mode</p>
+          <p>3D view is for preview only</p>
+          <p>Use the 2D editor to modify structure</p>
+        </div>
+      )}
+
+      {/* Add a help message to the canvas - updated for structure mode */}
       <div className="absolute top-4 left-4 bg-white bg-opacity-80 p-2 rounded-md shadow-sm text-xs max-w-xs">
-        <p className="font-medium">Drag furniture to position it</p>
-        <p className="text-gray-600">Use the sidebar to edit shelves, columns, and other details</p>
+        {isStructureMode ? (
+          <div>
+            <p className="font-medium text-orange-600">Preview Mode</p>
+            <p className="text-gray-600">View your furniture structure. Use the 2D editor to make changes.</p>
+          </div>
+        ) : (
+          <div>
+            <p className="font-medium">Drag furniture to position it</p>
+            <p className="text-gray-600">Use the sidebar to edit shelves, columns, and other details</p>
+          </div>
+        )}
       </div>
     </div>
   )

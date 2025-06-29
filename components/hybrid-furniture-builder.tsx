@@ -13,7 +13,7 @@ import { StructureTab } from "@/components/furniture-tabs/structure-tab"
 import { SizeTab } from "@/components/furniture-tabs/size-tab"
 import { MaterialTab } from "@/components/furniture-tabs/material-tab"
 import { BackTab } from "@/components/furniture-tabs/back-tab"
-import type { BaseConfig, BaseType } from "@/components/furniture-tabs/base-tab"
+import { BaseTab, type BaseConfig, type BaseType } from "@/components/furniture-tabs/base-tab"
 import { DoorsTab, type DoorConfig } from "@/components/furniture-tabs/doors-tab"
 import { DrawersTab, type DrawerConfig } from "@/components/furniture-tabs/drawers-tab"
 import { calculateCompartmentLayout } from "@/utils/compartment-utils"
@@ -763,12 +763,14 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
 
   // Add handler function for base configuration changes
   const handleBaseConfigChange = (newConfig: BaseConfig) => {
+    console.log("Base config changing:", newConfig)
     setBaseConfig(newConfig)
 
     // Update base configuration for selected furniture
     if (selectedFurnitureId) {
       const selectedItem = roomFurniture.find((item) => item.id === selectedFurnitureId)
       if (selectedItem) {
+        console.log("Updating furniture base config:", newConfig)
         updateFurnitureConfiguration(selectedFurnitureId, {
           ...selectedItem.configuration,
           baseConfig: newConfig,
@@ -1041,6 +1043,16 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
                     baseType={baseConfig.type}
                     setBaseType={(type) => handleBaseConfigChange({ ...baseConfig, type })}
                   />
+
+                  {/* Add Base Configuration Section */}
+                  <div className="mt-6">
+                    <h3 className="text-sm font-medium mb-3">Base Configuration</h3>
+                    <BaseTab
+                      furnitureType={furnitureType}
+                      baseConfig={baseConfig}
+                      setBaseConfig={handleBaseConfigChange}
+                    />
+                  </div>
                 </TabsContent>
 
                 <TabsContent value="interior">
