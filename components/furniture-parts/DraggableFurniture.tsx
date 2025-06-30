@@ -3,11 +3,11 @@
 import { useState, useRef, useEffect } from "react"
 import { useGesture } from "@use-gesture/react"
 import { useThree } from "@react-three/fiber"
-import { Box, Line, Sphere } from "@react-three/drei"
+import { Box, Line } from "@react-three/drei"
 import { useFurnitureStore, type RoomFurnitureItem } from "@/store/furniture-store"
 import { FurnitureModel } from "@/components/furniture-model"
-import type * as THREE from "three"
-import { findBestConnectionMatch, calculateMagnetizedPosition, connectionPointsMap } from "@/utils/magnetization-utils"
+import * as THREE from "three"
+import { findBestConnectionMatch, calculateMagnetizedPosition } from "@/utils/magnetization-utils"
 import { useToast } from "@/components/ui/use-toast"
 
 interface MaterialProps {
@@ -24,9 +24,11 @@ interface MaterialProps {
 }
 
 interface DraggableFurnitureProps {
-  item: RoomFurnitureItem
-  isSelected: boolean
-  onSelect: () => void
+  id: string
+  type: string
+  position: [number, number, number]
+  rotation: [number, number, number]
+  dimensions: { width: number; height: number; depth: number }
   materialProps?: MaterialProps
   doorsOpen?: boolean
   doorConfig?: {
@@ -48,39 +50,45 @@ interface DraggableFurnitureProps {
     softClose?: boolean
     fullExtension?: boolean
   }
+  baseConfig?: {
+    type: string
+    height: number
+    legStyle?: string
+    legColor?: string
+    hasAdjustableFeet?: boolean
+  }
+  isSelected: boolean
+  onSelect: (id: string) => void
+  onPositionUpdate: (id: string, position: [number, number, number]) => void
+  onRotationUpdate: (id: string, rotation: [number, number, number]) => void
   onDragStart?: () => void
   onDragEnd?: () => void
-  isAltKeyPressed?: boolean
+  enableEditing?: boolean
   showFasteners?: boolean
 }
 
 export default function DraggableFurniture({
-  item,
-  isSelected,
-  onSelect,
+  id,
+  type,
+  position,
+  rotation,
+  dimensions,
   materialProps,
   doorsOpen,
   doorConfig,
   drawerConfig,
+  baseConfig,
+  isSelected,
+  onSelect,
+  onPositionUpdate,
+  onRotationUpdate,
   onDragStart,
   onDragEnd,
-  isAltKeyPressed = false,
+  enableEditing = true,
   showFasteners = true,
 }: DraggableFurnitureProps) {
-  const updateFurniturePosition = useFurnitureStore((state) => state.updateFurniturePosition)
   const roomFurniture = useFurnitureStore((state) => state.roomFurniture)
   const isMagnetizationEnabled = useFurnitureStore((state) => state.isMagnetizationEnabled)
-  const updateFurnitureRotation = useFurnitureStore(
-    (state) =>
-      state.updateFurnitureRotation ||
-      ((id: string, rotation: [number, number, number]) => {
-        console.warn("updateFurnitureRotation not implemented in store, using fallback")
-        const item = roomFurniture.find((item) => item.id === id)
-        if (item) {
-          item.rotation = rotation
-        }
-      }),
-  )
 
   const [hovered, setHovered] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
@@ -93,56 +101,32 @@ export default function DraggableFurniture({
     horizontal: [],
   })
 
-  // Add refs to avoid too many renders from alignment updates
-  const alignmentGuidesRef = useRef<{
-    vertical: { x: number; visible: boolean }[]
-    horizontal: { z: number; visible: boolean }[]
-  }>({
-    vertical: [],
-    horizontal: [],
-  })
-  const showAlignmentGuidesRef = useRef(false)
-
-  // Add rotation state and controls - Fixed initialization
+  // Add rotation state and controls
   const [showRotationControls, setShowRotationControls] = useState(false)
-  const [rotationAngle, setRotationAngle] = useState(item.rotation[1]) // Y-axis rotation
+  const [rotationAngle, setRotationAngle] = useState(rotation[1]) // Y-axis rotation
 
   // Create ref for the mesh
   const meshRef = useRef<THREE.Group>(null)
 
   // Get Three.js scene
-  const { scene, camera, viewport } = useThree()
-
-  // Add state for collision indicator
-  const [hasCollision, setHasCollision] = useState(false)
-
-  // Add state to track if connection points should be visible
-  const [showConnectionPoints, setShowConnectionPoints] = useState(false)
-
-  // Add state to track magnetized connections
-  const [magnetizedConnections, setMagnetizedConnections] = useState<{
-    connectedTo: string[]
-    connectionSides: string[]
-  }>({
-    connectedTo: [],
-    connectionSides: [],
-  })
-
-  // Add a ref to track previous connections
-  const previousConnectionsRef = useRef<string[]>([])
+  const { camera, viewport, gl } = useThree()
 
   // Add toast notifications
   const { toast } = useToast()
 
   // Magnetic snapping to nearby furniture
   const snapToNearbyFurniture = (
-    position: [number, number, number],
-    dimensions: { width: number; height: number; depth: number },
+    newPosition: [number, number, number],
+    furnitureDimensions: { width: number; height: number; depth: number },
   ): [number, number, number] => {
     // Create a temporary furniture item with the new position
     const tempItem: RoomFurnitureItem = {
-      ...item,
-      position: position,
+      id,
+      type,
+      position: newPosition,
+      rotation,
+      dimensions: furnitureDimensions,
+      configuration: {},
     }
 
     // If magnetization is enabled, use the advanced magnetization utilities
@@ -155,7 +139,7 @@ export default function DraggableFurniture({
 
       // Check each furniture piece for potential connections
       for (const furniture of roomFurniture) {
-        if (furniture.id === item.id) continue // Skip self
+        if (furniture.id === id) continue // Skip self
 
         // Find the best connection match between the furniture items
         const match = findBestConnectionMatch(tempItem, furniture)
@@ -199,43 +183,34 @@ export default function DraggableFurniture({
           visible: true,
         })
 
-        // Update alignment guides with refs first to avoid extra renders
-        alignmentGuidesRef.current = {
+        // Update alignment guides
+        setAlignmentGuides({
           vertical: snapVerticalGuides,
           horizontal: snapHorizontalGuides,
-        }
-        showAlignmentGuidesRef.current = true
-
-        // Only update state once per frame to avoid excessive re-renders
-        if (isDragging) {
-          // Use a debounced or throttled update for the visible state
-          setAlignmentGuides(alignmentGuidesRef.current)
-          setShowAlignmentGuides(true)
-        }
+        })
+        setShowAlignmentGuides(true)
 
         return magnetizedPosition
       }
-
-      // If no magnetic connection, fall back to the original snapping logic
     }
 
     // Original snapping logic (for when magnetization is disabled)
     const SNAP_THRESHOLD = 0.15 // 15cm snap threshold
-    let [x, y, z] = position
+    let [x, y, z] = newPosition
     const snapVerticalGuides: { x: number; visible: boolean }[] = []
     const snapHorizontalGuides: { z: number; visible: boolean }[] = []
 
     // Check each furniture piece for potential snapping
     for (const furniture of roomFurniture) {
-      if (furniture.id === item.id) continue // Skip self
+      if (furniture.id === id) continue // Skip self
 
       // Calculate bounds for both items
       const currentItemBounds = {
-        minX: x - dimensions.width / 200, // Convert to meters
-        maxX: x + dimensions.width / 200,
+        minX: x - furnitureDimensions.width / 200, // Convert to meters
+        maxX: x + furnitureDimensions.width / 200,
         centerX: x,
-        minZ: z - dimensions.depth / 200,
-        maxZ: z + dimensions.depth / 200,
+        minZ: z - furnitureDimensions.depth / 200,
+        maxZ: z + furnitureDimensions.depth / 200,
         centerZ: z,
       }
 
@@ -262,65 +237,50 @@ export default function DraggableFurniture({
 
       // Check for snapping on X-axis (align to left or right edge)
       if (Math.abs(currentItemBounds.minX - otherItemBounds.maxX) < SNAP_THRESHOLD) {
-        x = otherItemBounds.maxX + dimensions.width / 200
+        x = otherItemBounds.maxX + furnitureDimensions.width / 200
         snapVerticalGuides.push({ x: otherItemBounds.maxX, visible: true })
       } else if (Math.abs(currentItemBounds.maxX - otherItemBounds.minX) < SNAP_THRESHOLD) {
-        x = otherItemBounds.minX - dimensions.width / 200
+        x = otherItemBounds.minX - furnitureDimensions.width / 200
         snapVerticalGuides.push({ x: otherItemBounds.minX, visible: true })
       }
 
       // Check for snapping on Z-axis (align to front or back edge)
       if (Math.abs(currentItemBounds.minZ - otherItemBounds.maxZ) < SNAP_THRESHOLD) {
-        z = otherItemBounds.maxZ + dimensions.depth / 200
+        z = otherItemBounds.maxZ + furnitureDimensions.depth / 200
         snapHorizontalGuides.push({ z: otherItemBounds.maxZ, visible: true })
       } else if (Math.abs(currentItemBounds.maxZ - otherItemBounds.minZ) < SNAP_THRESHOLD) {
-        z = otherItemBounds.minZ - dimensions.depth / 200
+        z = otherItemBounds.minZ - furnitureDimensions.depth / 200
         snapHorizontalGuides.push({ z: otherItemBounds.minZ, visible: true })
       }
     }
 
-    // Update alignment guides reference first
-    alignmentGuidesRef.current = {
+    // Update alignment guides
+    setAlignmentGuides({
       vertical: snapVerticalGuides,
       horizontal: snapHorizontalGuides,
-    }
-    showAlignmentGuidesRef.current = snapVerticalGuides.length > 0 || snapHorizontalGuides.length > 0
-
-    // Only update state when necessary
-    if (isDragging) {
-      setAlignmentGuides(alignmentGuidesRef.current)
-      setShowAlignmentGuides(showAlignmentGuidesRef.current)
-    }
+    })
+    setShowAlignmentGuides(snapVerticalGuides.length > 0 || snapHorizontalGuides.length > 0)
 
     return [x, y, z]
   }
 
-  // Snap position to grid
-  const snapPositionToGrid = (position: [number, number, number]): [number, number, number] => {
-    const gridSize = 0.1 // 10cm grid
-    const [x, y, z] = position
-    const snappedX = Math.round(x / gridSize) * gridSize
-    const snappedZ = Math.round(z / gridSize) * gridSize
-    return [snappedX, y, snappedZ]
-  }
-
   // Check for collisions with other furniture
   const checkCollisions = (
-    position: [number, number, number],
-    dimensions: { width: number; height: number; depth: number },
+    newPosition: [number, number, number],
+    furnitureDimensions: { width: number; height: number; depth: number },
   ): boolean => {
     // Calculate bounds for current item
-    const [x, y, z] = position
+    const [x, y, z] = newPosition
     const currentItemBounds = {
-      minX: x - dimensions.width / 200,
-      maxX: x + dimensions.width / 200,
-      minZ: z - dimensions.depth / 200,
-      maxZ: z + dimensions.depth / 200,
+      minX: x - furnitureDimensions.width / 200,
+      maxX: x + furnitureDimensions.width / 200,
+      minZ: z - furnitureDimensions.depth / 200,
+      maxZ: z + furnitureDimensions.depth / 200,
     }
 
     // Check for overlap with other furniture
     for (const furniture of roomFurniture) {
-      if (furniture.id === item.id) continue // Skip self
+      if (furniture.id === id) continue // Skip self
 
       // Calculate bounds for other item
       const otherItemBounds = {
@@ -345,341 +305,174 @@ export default function DraggableFurniture({
     return false
   }
 
-  // Show/hide rotation controls when the furniture is selected
-  useEffect(() => {
-    setShowRotationControls(isSelected)
-  }, [isSelected])
+  // Create state for collision indicator
+  const [hasCollision, setHasCollision] = useState(false)
 
-  // Sync rotation from props to state
-  useEffect(() => {
-    setRotationAngle(item.rotation[1])
-  }, [item.rotation])
+  // Convert screen movement to world movement based on camera orientation
+  const convertScreenToWorldMovement = (screenDelta: [number, number]): [number, number] => {
+    // Get camera position and target
+    const cameraPosition = camera.position.clone()
+    const cameraTarget = new THREE.Vector3(0, 0, 0) // Assuming we're looking at origin
 
-  // Show/hide connection points when the furniture is selected or dragging
-  useEffect(() => {
-    setShowConnectionPoints(isSelected || isDragging)
-  }, [isSelected, isDragging])
+    // Calculate camera direction (from camera to target)
+    const cameraDirection = new THREE.Vector3()
+    cameraDirection.subVectors(cameraTarget, cameraPosition).normalize()
 
-  // Update method called when item is selected
-  const handleSelect = () => {
-    // Call original onSelect
-    onSelect()
-    // Show rotation controls
-    setShowRotationControls(true)
+    // Calculate camera right vector (perpendicular to direction, in XZ plane)
+    const cameraRight = new THREE.Vector3()
+    cameraRight.set(-cameraDirection.z, 0, cameraDirection.x).normalize()
+
+    // Calculate camera forward vector (projected onto XZ plane)
+    const cameraForward = new THREE.Vector3()
+    cameraForward.set(cameraDirection.x, 0, cameraDirection.z).normalize()
+
+    // Convert screen delta to world delta
+    const factor = viewport.factor
+    const screenDx = screenDelta[0] / factor // Horizontal screen movement
+    const screenDz = -screenDelta[1] / factor // Vertical screen movement (inverted for intuitive movement)
+
+    // Apply camera-relative transformation
+    // Screen X movement -> world movement along camera right vector
+    // Screen Y movement -> world movement along camera forward vector
+    const worldDx = cameraRight.x * screenDx + cameraForward.x * screenDz
+    const worldDz = cameraRight.z * screenDx + cameraForward.z * screenDz
+
+    return [worldDx, worldDz]
   }
 
-  // When item is deselected, hide rotation controls
-  useEffect(() => {
-    if (!isSelected) {
-      setShowRotationControls(false)
-    }
-  }, [isSelected])
-
-  // Check for magnetized connections on mount and position change
-  useEffect(() => {
-    if (!isMagnetizationEnabled) {
-      setMagnetizedConnections({ connectedTo: [], connectionSides: [] })
-      previousConnectionsRef.current = []
-      return
-    }
-
-    const connectedTo: string[] = []
-    const connectionSides: string[] = []
-
-    // Check each furniture piece for connections
-    for (const furniture of roomFurniture) {
-      if (furniture.id === item.id) continue // Skip self
-
-      // Find the best connection match
-      const match = findBestConnectionMatch(item, furniture)
-
-      if (match && match.distance < match.point1.magnetThreshold) {
-        connectedTo.push(furniture.id)
-        connectionSides.push(match.point1.side)
-      }
-    }
-
-    // Check if any new connections were made
-    const newConnections = connectedTo.filter((id) => !previousConnectionsRef.current.includes(id))
-
-    // Show toast notification for new connections
-    if (newConnections.length > 0 && isDragging) {
-      // Get the furniture type names
-      const newlyConnectedItems = roomFurniture
-        .filter((furniture) => newConnections.includes(furniture.id))
-        .map((furniture) => furniture.type.charAt(0).toUpperCase() + furniture.type.slice(1))
-
-      if (newlyConnectedItems.length > 0) {
-        toast({
-          title: "Furniture Magnetized",
-          description: `${item.type.charAt(0).toUpperCase() + item.type.slice(1)} connected to ${newlyConnectedItems.join(", ")}`,
-          variant: "default",
-        })
-      }
-    }
-
-    // Update the previous connections ref
-    previousConnectionsRef.current = connectedTo
-
-    setMagnetizedConnections({
-      connectedTo,
-      connectionSides,
-    })
-  }, [item.position, roomFurniture, isMagnetizationEnabled, item, toast, isDragging])
-
-  // Render collision indicator
-  const renderCollisionIndicator = () => {
-    if (!hasCollision || !isDragging) return null
-
-    return (
-      <group position={item.position}>
-        <Box
-          args={[
-            item.dimensions.width / 100 + 0.05, // Slightly larger than item
-            item.dimensions.height / 100,
-            item.dimensions.depth / 100 + 0.05,
-          ]}
-          position={[0, 0, 0]}
-        >
-          <meshBasicMaterial color="#ff0000" wireframe transparent opacity={0.7} />
-        </Box>
-      </group>
-    )
-  }
-
-  // Render connection points for visualization
-  const renderConnectionPoints = () => {
-    if (!showConnectionPoints || !isMagnetizationEnabled) return null
-
-    // Get connection points for this furniture type
-    const getPoints = connectionPointsMap[item.type]
-    if (!getPoints) return null
-
-    const connectionPoints = getPoints(item.dimensions)
-
-    return (
-      <>
-        {connectionPoints.map((point) => (
-          <Sphere
-            key={point.id}
-            args={[0.03]} // Small sphere
-            position={point.relativePosition}
-          >
-            <meshBasicMaterial
-              color={
-                point.side === "left" || point.side === "right"
-                  ? "#2196f3" // Blue for left/right
-                  : point.side === "top" || point.side === "bottom"
-                    ? "#4caf50" // Green for top/bottom
-                    : "#ff9800" // Orange for front/back
-              }
-              transparent
-              opacity={0.7}
-            />
-          </Sphere>
-        ))}
-      </>
-    )
-  }
-
-  // Render magnetization indicator
-  const renderMagnetizationIndicator = () => {
-    if (!isMagnetizationEnabled || magnetizedConnections.connectedTo.length === 0) return null
-
-    return (
-      <>
-        {magnetizedConnections.connectionSides.map((side, index) => {
-          // Determine position and rotation based on the connection side
-          let position: [number, number, number] = [0, 0, 0]
-
-          switch (side) {
-            case "left":
-              position = [-item.dimensions.width / 200, 0, 0]
-              break
-            case "right":
-              position = [item.dimensions.width / 200, 0, 0]
-              break
-            case "top":
-              position = [0, item.dimensions.height / 200, 0]
-              break
-            case "bottom":
-              position = [0, -item.dimensions.height / 200, 0]
-              break
-            case "front":
-              position = [0, 0, item.dimensions.depth / 200]
-              break
-            case "back":
-              position = [0, 0, -item.dimensions.depth / 200]
-              break
-          }
-
-          return (
-            <group key={`magnet-${index}`} position={position}>
-              {/* Circular magnetization indicator */}
-              <Sphere args={[0.05]}>
-                <meshBasicMaterial color="#f50057" transparent opacity={0.8} />
-              </Sphere>
-
-              {/* Pulsating effect */}
-              <PulsatingRing side={side} />
-            </group>
-          )
-        })}
-      </>
-    )
-  }
-
-  // Pulsating ring effect to indicate magnetization
-  const PulsatingRing = ({ side }: { side: string }) => {
-    const [scale, setScale] = useState(1.0)
-    const scaleRef = useRef(1.0)
-    const ringRef = useRef<THREE.Mesh>(null)
-
-    // Animation loop for pulsating effect
-    useEffect(() => {
-      let animationFrame: number
-      const startTime = Date.now()
-
-      const animate = () => {
-        const elapsedTime = Date.now() - startTime
-        // Scale between 1 and 1.5 with a 1-second cycle
-        scaleRef.current = 1 + 0.5 * Math.sin(elapsedTime / 500)
-
-        // Apply scale directly to the mesh instead of using state
-        if (ringRef.current) {
-          ringRef.current.scale.set(scaleRef.current, scaleRef.current, scaleRef.current)
-          // Update opacity based on scale
-          const material = ringRef.current.material as THREE.MeshBasicMaterial
-          if (material) {
-            material.opacity = 0.6 - (scaleRef.current - 1) * 0.4
-          }
-        }
-
-        animationFrame = requestAnimationFrame(animate)
-      }
-
-      animate()
-      return () => cancelAnimationFrame(animationFrame)
-    }, [])
-
-    // Determine rotation based on the side
-    let rotation: [number, number, number] = [0, 0, 0]
-    switch (side) {
-      case "left":
-      case "right":
-        rotation = [0, 0, Math.PI / 2]
-        break
-      case "top":
-      case "bottom":
-        rotation = [Math.PI / 2, 0, 0]
-        break
-      case "front":
-      case "back":
-        rotation = [0, Math.PI / 2, 0]
-        break
-    }
-
-    return (
-      <group rotation={rotation}>
-        <mesh ref={ringRef}>
-          <ringGeometry args={[0.055, 0.075, 32]} />
-          <meshBasicMaterial color="#f50057" transparent opacity={0.6} />
-        </mesh>
-      </group>
-    )
-  }
-
-  // Update the onDrag handler to check for Alt key
+  // Gesture handling for dragging
   const bind = useGesture(
     {
-      onDragStart: (state) => {
-        // Prevent event from bubbling to camera controls
-        if (state.event && typeof state.event.stopPropagation === "function") {
-          state.event.stopPropagation()
-        }
+      onDragStart: ({ event }) => {
+        if (!enableEditing) return
+
+        event?.stopPropagation()
         setIsDragging(true)
-        onDragStart?.()
+        onDragStart?.() // Notify parent to disable camera
+        gl.domElement.style.cursor = "grabbing"
+        
+        // Log camera position for debugging
+        console.log("🎥 Camera Position:", {
+          position: camera.position.toArray(),
+          angle: Math.atan2(camera.position.x, camera.position.z) * 180 / Math.PI,
+          distance: camera.position.distanceTo(new THREE.Vector3(0, 0, 0))
+        })
       },
       onDrag: ({ delta, event }) => {
-        // Prevent camera movement during furniture drag
-        if (event && typeof event.stopPropagation === "function") {
-          event.stopPropagation()
-        }
+        if (!isDragging || !meshRef.current || !enableEditing) return
 
-        // If Alt key is pressed, skip furniture movement and let camera rotate
-        if (isAltKeyPressed) return
+        event?.stopPropagation()
 
-        if (!meshRef.current) return
+        // Convert screen delta to world delta based on camera orientation
+        const [worldDx, worldDz] = convertScreenToWorldMovement(delta)
 
-        // Convert screen delta to world delta with proper scaling
-        const factor = viewport.width / viewport.distance
-        const dx = (-delta[0] / factor) * 0.01 // Adjust sensitivity
-        const dz = (delta[1] / factor) * 0.01 // Adjust sensitivity
+        // Log movement for debugging
+        console.log("🔄 Movement:", {
+          screenDelta: delta,
+          worldDelta: [worldDx, worldDz],
+          cameraAngle: Math.atan2(camera.position.x, camera.position.z) * 180 / Math.PI
+        })
 
         // Apply delta to current position
-        const newPos: [number, number, number] = [item.position[0] + dx, item.position[1], item.position[2] + dz]
+        const newPos: [number, number, number] = [position[0] + worldDx, position[1], position[2] + worldDz]
 
         // Check for alignment while dragging
-        const alignedPos = snapToNearbyFurniture(newPos, item.dimensions)
+        const alignedPos = snapToNearbyFurniture(newPos, dimensions)
 
         // Check for collisions
-        const collision = checkCollisions(alignedPos, item.dimensions)
+        const collision = checkCollisions(alignedPos, dimensions)
         setHasCollision(collision)
 
         // Only update position if no collision
         if (!collision) {
-          updateFurniturePosition(item.id, alignedPos)
+          onPositionUpdate(id, alignedPos)
         }
       },
-      onDragEnd: (state) => {
-        if (state.event && typeof state.event.stopPropagation === "function") {
-          state.event.stopPropagation()
-        }
+      onDragEnd: ({ event }) => {
+        if (!isDragging) return
+
+        event?.stopPropagation()
         setIsDragging(false)
         setShowAlignmentGuides(false)
         setHasCollision(false)
+        onDragEnd?.() // Notify parent to re-enable camera
+        gl.domElement.style.cursor = "auto"
 
-        // Only finalize position if Alt key is not pressed
-        if (!isAltKeyPressed) {
-          // On drag end, snap to grid and nearby furniture
-          let snappedPos = snapPositionToGrid(item.position)
-          snappedPos = snapToNearbyFurniture(snappedPos, item.dimensions)
+        // Final snap to grid
+        const gridSize = 0.1 // 10cm grid
+        const snappedPos: [number, number, number] = [
+          Math.round(position[0] / gridSize) * gridSize,
+          position[1],
+          Math.round(position[2] / gridSize) * gridSize,
+        ]
 
-          // Final collision check
-          const collision = checkCollisions(snappedPos, item.dimensions)
-          if (!collision) {
-            updateFurniturePosition(item.id, snappedPos)
-          }
+        // Final collision check
+        const collision = checkCollisions(snappedPos, dimensions)
+        if (!collision) {
+          onPositionUpdate(id, snappedPos)
         }
-
-        onDragEnd?.()
+        
+        console.log("✅ Drag ended at position:", snappedPos)
       },
     },
     {
       drag: {
-        // Use pointer events for better cross-device compatibility
-        pointer: { touch: true },
-        // Reduce threshold for more responsive dragging
-        threshold: 1,
-        // Filter out right-clicks and middle-clicks
+        pointer: { buttons: 1 }, // Left mouse button only
+        delay: 0,
         filterTaps: true,
-        // Set axis to allow movement in both X and Z directions
-        axis: undefined,
+        threshold: 0.01,
       },
     },
   )
 
+  // Show/hide rotation controls when the furniture is selected
+  useEffect(() => {
+    setShowRotationControls(isSelected && enableEditing)
+  }, [isSelected, enableEditing])
+
+  // Sync rotation from props to state
+  useEffect(() => {
+    setRotationAngle(rotation[1])
+  }, [rotation])
+
+  // Handle rotation
+  const handleRotate = (direction: "left" | "right") => {
+    const rotationStep = Math.PI / 4 // 45 degrees
+    const newAngle = rotationAngle + (direction === "left" ? -rotationStep : rotationStep)
+    setRotationAngle(newAngle)
+    onRotationUpdate(id, [rotation[0], newAngle, rotation[2]])
+  }
+
+  // Handle click to select
+  const handleClick = (event: THREE.Event) => {
+    event.stopPropagation()
+    onSelect(id)
+  }
+
+  // Handle hover
+  const handlePointerOver = (event: THREE.Event) => {
+    event.stopPropagation()
+    setHovered(true)
+    if (enableEditing) {
+      gl.domElement.style.cursor = "grab"
+    }
+  }
+
+  const handlePointerOut = () => {
+    setHovered(false)
+    if (!isDragging) {
+      gl.domElement.style.cursor = "auto"
+    }
+  }
+
   // Render alignment guides
   const renderAlignmentGuides = () => {
-    if (!showAlignmentGuides && !showAlignmentGuidesRef.current) return null
-
-    // Use the ref for rendering when possible to avoid state-based renders
-    const guides = showAlignmentGuides ? alignmentGuides : alignmentGuidesRef.current
+    if (!showAlignmentGuides) return null
 
     return (
       <>
         {/* Vertical alignment guides */}
-        {guides.vertical.map((guide, index) => (
+        {alignmentGuides.vertical.map((guide, index) => (
           <Line
             key={`vertical-${index}`}
             points={[
@@ -693,7 +486,7 @@ export default function DraggableFurniture({
         ))}
 
         {/* Horizontal alignment guides */}
-        {guides.horizontal.map((guide, index) => (
+        {alignmentGuides.horizontal.map((guide, index) => (
           <Line
             key={`horizontal-${index}`}
             points={[
@@ -709,12 +502,24 @@ export default function DraggableFurniture({
     )
   }
 
-  // Handle rotation
-  const handleRotate = (direction: "left" | "right") => {
-    const rotationStep = Math.PI / 4 // 45 degrees
-    const newAngle = rotationAngle + (direction === "left" ? -rotationStep : rotationStep)
-    setRotationAngle(newAngle)
-    updateFurnitureRotation(item.id, [item.rotation[0], newAngle, item.rotation[2]])
+  // Render collision indicator
+  const renderCollisionIndicator = () => {
+    if (!hasCollision || !isDragging) return null
+
+    return (
+      <group position={position}>
+        <Box
+          args={[
+            dimensions.width / 100 + 0.05, // Slightly larger than item
+            dimensions.height / 100,
+            dimensions.depth / 100 + 0.05,
+          ]}
+          position={[0, 0, 0]}
+        >
+          <meshBasicMaterial color="#ff0000" wireframe transparent opacity={0.7} />
+        </Box>
+      </group>
+    )
   }
 
   // Add rotation controls UI
@@ -722,7 +527,7 @@ export default function DraggableFurniture({
     if (!showRotationControls) return null
 
     return (
-      <group position={[0, item.dimensions.height / 100 + 0.2, 0]}>
+      <group position={[0, dimensions.height / 100 + 0.2, 0]}>
         {/* Rotation indicator */}
         <mesh position={[0, 0.05, 0]}>
           <cylinderGeometry args={[0.1, 0.1, 0.01, 16]} />
@@ -741,10 +546,6 @@ export default function DraggableFurniture({
             <boxGeometry args={[0.08, 0.08, 0.08]} />
             <meshBasicMaterial color="#f44336" />
           </mesh>
-          <mesh position={[0, 0, 0.05]}>
-            <planeGeometry args={[0.06, 0.06]} />
-            <meshBasicMaterial color="#ffffff" />
-          </mesh>
         </group>
 
         {/* Right rotation button */}
@@ -759,10 +560,6 @@ export default function DraggableFurniture({
             <boxGeometry args={[0.08, 0.08, 0.08]} />
             <meshBasicMaterial color="#4caf50" />
           </mesh>
-          <mesh position={[0, 0, 0.05]}>
-            <planeGeometry args={[0.06, 0.06]} />
-            <meshBasicMaterial color="#ffffff" />
-          </mesh>
         </group>
       </group>
     )
@@ -771,40 +568,21 @@ export default function DraggableFurniture({
   return (
     <>
       <group
-        position={item.position}
-        rotation={item.rotation}
-        onClick={(e) => {
-          e.stopPropagation()
-          handleSelect()
-        }}
-        onPointerOver={(e) => {
-          e.stopPropagation()
-          setHovered(true)
-          document.body.style.cursor = "grab"
-        }}
-        onPointerOut={(e) => {
-          e.stopPropagation()
-          setHovered(false)
-          document.body.style.cursor = "auto"
-        }}
-        onPointerDown={(e) => {
-          e.stopPropagation()
-          document.body.style.cursor = "grabbing"
-        }}
-        onPointerUp={(e) => {
-          e.stopPropagation()
-          document.body.style.cursor = hovered ? "grab" : "auto"
-        }}
+        position={position}
+        rotation={rotation}
+        onClick={handleClick}
+        onPointerOver={handlePointerOver}
+        onPointerOut={handlePointerOut}
         ref={meshRef}
-        {...bind()}
+        {...(enableEditing ? bind() : {})}
       >
         {/* Highlight when selected or hovered */}
         {(isSelected || hovered) && (
           <Box
             args={[
-              item.dimensions.width / 100, // Convert to meters
-              item.dimensions.height / 100,
-              item.dimensions.depth / 100,
+              dimensions.width / 100, // Convert to meters
+              dimensions.height / 100,
+              dimensions.depth / 100,
             ]}
             position={[0, 0, 0]}
           >
@@ -812,42 +590,36 @@ export default function DraggableFurniture({
           </Box>
         )}
 
-        {/* Connection points visualization */}
-        {renderConnectionPoints()}
-
-        {/* Magnetization indicator */}
-        {renderMagnetizationIndicator()}
-
         {/* Render the actual furniture model */}
         <FurnitureModel
-          type={item.type}
-          dimensions={item.dimensions}
+          type={type}
+          dimensions={dimensions}
           position={[0, 0, 0]}
-          material={materialProps?.material || item.configuration?.material || "premium-decor"}
-          materialColor={materialProps?.materialColor || item.configuration?.materialColor || "#FFFFFF"}
-          finish={materialProps?.finish || item.configuration?.finish || "matte"}
-          hasDoors={item.configuration?.doorConfig?.hasDoors || item.configuration?.hasDoors || false}
-          shelfCount={item.configuration?.shelfCount || 0}
-          columnCount={item.configuration?.columnCount || 0}
-          doorsOpen={doorsOpen !== undefined ? doorsOpen : item.configuration?.doorsOpen || false}
-          segments={item.configuration?.doorConfig?.type === "double" ? 2 : 1}
+          material={materialProps?.material || "premium-decor"}
+          materialColor={materialProps?.materialColor || "#FFFFFF"}
+          finish={materialProps?.finish || "matte"}
+          hasDoors={doorConfig?.hasDoors || false}
+          shelfCount={0}
+          columnCount={0}
+          doorsOpen={doorsOpen || false}
+          segments={doorConfig?.type === "double" ? 2 : 1}
           segmentConfig={[
-            { id: 1, doorDirection: item.configuration?.doorConfig?.type === "single-left" ? "left" : "right" },
+            { id: 1, doorDirection: doorConfig?.type === "single-left" ? "left" : "right" },
             { id: 2, doorDirection: "right" },
           ]}
-          compartmentDoors={item.configuration?.compartmentDoors || []}
-          backPanelConfig={item.configuration?.backPanelConfig}
-          baseConfig={item.configuration?.baseConfig}
-          doorConfig={item.configuration?.doorConfig}
+          compartmentDoors={[]}
+          backPanelConfig={undefined}
+          baseConfig={baseConfig}
+          doorConfig={doorConfig}
           drawerConfig={drawerConfig}
-          hasMountingStrip={item.configuration?.hasMountingStrip || false}
+          hasMountingStrip={false}
           showFasteners={showFasteners}
         />
 
         {/* Show shadow projection when dragging */}
         {isDragging && (
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -item.dimensions.height / 200, 0]} receiveShadow>
-            <planeGeometry args={[item.dimensions.width / 100 + 0.1, item.dimensions.depth / 100 + 0.1]} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -dimensions.height / 200, 0]} receiveShadow>
+            <planeGeometry args={[dimensions.width / 100 + 0.1, dimensions.depth / 100 + 0.1]} />
             <shadowMaterial transparent opacity={0.2} />
           </mesh>
         )}

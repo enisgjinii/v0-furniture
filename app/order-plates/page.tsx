@@ -1,30 +1,13 @@
 "use client"
 
-import type React from "react"
-
-import { useState, useEffect, useRef } from "react"
-import {
-  Plus,
-  Minus,
-  Trash2,
-  ShoppingCart,
-  Info,
-  Package,
-  Layers,
-  Upload,
-  Download,
-  Copy,
-  X,
-  FileText,
-} from "lucide-react"
+import { useState, useEffect } from "react"
+import { Plus, Trash2, ShoppingCart, Info, ChevronDown, ChevronRight, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Separator } from "@/components/ui/separator"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Textarea } from "@/components/ui/textarea"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { getSupabaseClient, getCurrentUserId, isAuthenticated } from "@/utils/supabase-client"
 import { isSupabaseConfigured } from "@/lib/env-check"
 import { useRouter } from "next/navigation"
@@ -38,18 +21,22 @@ interface PlateOrder {
   length_cm: number
   width_cm: number
   quantity: number
-  edge_treatment: string
+  length_edge: string
+  width_edge: string
   area_m2: number
   price: number
+  notes?: string
   created_at?: string
 }
 
-interface BulkDimension {
+interface DimensionLine {
   id: string
+  quantity: number
   length_cm: number
   width_cm: number
-  quantity: number
-  label?: string
+  length_edge: string
+  width_edge: string
+  notes: string
 }
 
 interface Material {
@@ -58,13 +45,8 @@ interface Material {
   color: string
   description: string
   image: string
-}
-
-interface EdgeTreatment {
-  name: string
-  price: number
-  description: string
-  icon: string
+  properties: string[]
+  applications: string[]
 }
 
 // Constants
@@ -74,90 +56,95 @@ const MATERIALS: Material[] = [
     basePrice: 18,
     color: "#F8F9FA",
     description: "Melamine-faced chipboard, white finish",
-    image: "/placeholder.svg?height=60&width=60",
+    image: "/placeholder.svg?height=200&width=200&text=White+Chipboard",
+    properties: ["Moisture resistant", "Easy to clean", "Smooth surface", "Lightweight"],
+    applications: ["Kitchen cabinets", "Office furniture", "Shelving", "Interior panels"],
   },
   {
     name: "Chipboard Oak",
     basePrice: 22,
     color: "#D2B48C",
     description: "Oak-effect melamine chipboard",
-    image: "/placeholder.svg?height=60&width=60",
+    image: "/placeholder.svg?height=200&width=200&text=Oak+Chipboard",
+    properties: ["Wood grain texture", "Durable finish", "Scratch resistant", "Natural appearance"],
+    applications: ["Living room furniture", "Bedroom sets", "Dining tables", "Decorative panels"],
   },
   {
     name: "MDF",
     basePrice: 15,
     color: "#8B7355",
     description: "Medium-density fiberboard, raw finish",
-    image: "/placeholder.svg?height=60&width=60",
+    image: "/placeholder.svg?height=200&width=200&text=MDF+Board",
+    properties: ["Smooth surface", "Easy to machine", "Paint-ready", "Consistent density"],
+    applications: ["Painted furniture", "Moldings", "Craft projects", "Speaker boxes"],
   },
   {
     name: "Plywood Birch",
     basePrice: 28,
     color: "#F5DEB3",
     description: "Baltic birch plywood, natural finish",
-    image: "/placeholder.svg?height=60&width=60",
+    image: "/placeholder.svg?height=200&width=200&text=Birch+Plywood",
+    properties: ["High strength", "Beautiful grain", "Void-free core", "Premium quality"],
+    applications: ["Furniture making", "Cabinetry", "Architectural millwork", "High-end projects"],
   },
   {
     name: "OSB",
     basePrice: 12,
     color: "#DEB887",
     description: "Oriented strand board, structural grade",
-    image: "/placeholder.svg?height=60&width=60",
+    image: "/placeholder.svg?height=200&width=200&text=OSB+Board",
+    properties: ["Structural strength", "Cost effective", "Moisture resistant", "Large panels"],
+    applications: ["Construction", "Subflooring", "Wall sheathing", "Temporary structures"],
   },
 ]
 
 const THICKNESSES = [
-  { value: 6, label: "6mm", modifier: 0 },
-  { value: 9, label: "9mm", modifier: 2 },
-  { value: 12, label: "12mm", modifier: 4 },
-  { value: 16, label: "16mm", modifier: 6 },
-  { value: 18, label: "18mm", modifier: 8 },
-  { value: 22, label: "22mm", modifier: 10 },
-  { value: 25, label: "25mm", modifier: 12 },
-  { value: 30, label: "30mm", modifier: 15 },
+  { value: 6, label: "6mm", modifier: 0, description: "Thin panels, backing" },
+  { value: 9, label: "9mm", modifier: 2, description: "Light shelving, drawer bottoms" },
+  { value: 12, label: "12mm", modifier: 4, description: "Standard shelving, panels" },
+  { value: 16, label: "16mm", modifier: 6, description: "Heavy duty shelving" },
+  { value: 18, label: "18mm", modifier: 8, description: "Worktops, thick shelves" },
+  { value: 22, label: "22mm", modifier: 10, description: "Heavy worktops, structural" },
+  { value: 25, label: "25mm", modifier: 12, description: "Extra thick worktops" },
+  { value: 30, label: "30mm", modifier: 15, description: "Industrial applications" },
 ]
 
-const EDGE_TREATMENTS: EdgeTreatment[] = [
-  { name: "Raw edge", price: 0, description: "Unfinished cut edge", icon: "⬜" },
-  { name: "ABS edge", price: 3, description: "ABS plastic edge banding", icon: "📏" },
-  { name: "Veneer edge", price: 5, description: "Real wood veneer edge", icon: "🌳" },
-  { name: "Soft forming", price: 4, description: "Rounded soft-form edge", icon: "🔄" },
+const EDGE_OPTIONS = [
+  { value: "none", label: "No Edge", icon: "⬜", price: 0, description: "Raw cut edge" },
+  { value: "single", label: "Single Edge", icon: "📏", price: 2, description: "One edge banded" },
+  { value: "double", label: "Double Edge", icon: "📐", price: 4, description: "Both edges banded" },
 ]
-
-// CSV Template
-const CSV_TEMPLATE = `Length (cm),Width (cm),Quantity,Label
-100,60,2,Shelf
-80,40,4,Door panel
-120,30,1,Top panel`
 
 export default function OrderPlatesPage() {
+  // Step management
+  const [currentStep, setCurrentStep] = useState(1)
+  const [completedSteps, setCompletedSteps] = useState<number[]>([])
+
   // Form state
-  const [material, setMaterial] = useState("")
-  const [thickness, setThickness] = useState<number>(16)
-  const [edgeTreatment, setEdgeTreatment] = useState("Raw edge")
-  const [unitToggle, setUnitToggle] = useState<"cm" | "mm">("cm")
+  const [selectedMaterial, setSelectedMaterial] = useState<string>("")
+  const [selectedThickness, setSelectedThickness] = useState<number>(16)
 
-  // Single dimension state
-  const [lengthCm, setLengthCm] = useState<number>(100)
-  const [widthCm, setWidthCm] = useState<number>(60)
-  const [quantity, setQuantity] = useState<number>(1)
-
-  // Bulk dimensions state
-  const [bulkDimensions, setBulkDimensions] = useState<BulkDimension[]>([])
-  const [csvText, setCsvText] = useState("")
-  const [csvError, setCsvError] = useState("")
-  const [showCsvDialog, setShowCsvDialog] = useState(false)
-  const [showBulkDialog, setShowBulkDialog] = useState(false)
+  // Dimensions state
+  const [dimensionLines, setDimensionLines] = useState<DimensionLine[]>([
+    {
+      id: "line_1",
+      quantity: 1,
+      length_cm: 100,
+      width_cm: 60,
+      length_edge: "none",
+      width_edge: "none",
+      notes: "",
+    },
+  ])
+  const [selectedLineId, setSelectedLineId] = useState<string>("line_1")
 
   // Order management state
   const [orders, setOrders] = useState<PlateOrder[]>([])
-  const [editingOrder, setEditingOrder] = useState<PlateOrder | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [isUserAuthenticated, setIsUserAuthenticated] = useState(false)
   const [supabaseAvailable, setSupabaseAvailable] = useState(false)
 
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const router = useRouter()
 
   // Initialize component
@@ -231,146 +218,91 @@ export default function OrderPlatesPage() {
     }
   }
 
-  // Add bulk dimension
-  const addBulkDimension = () => {
-    const newDimension: BulkDimension = {
-      id: `bulk_${Date.now()}`,
+  // Step management functions
+  const completeStep = (step: number) => {
+    if (!completedSteps.includes(step)) {
+      setCompletedSteps([...completedSteps, step])
+    }
+    if (step < 3) {
+      setCurrentStep(step + 1)
+    }
+  }
+
+  const goToStep = (step: number) => {
+    if (step === 1 || completedSteps.includes(step - 1)) {
+      setCurrentStep(step)
+    }
+  }
+
+  // Material selection
+  const selectMaterial = (material: string) => {
+    setSelectedMaterial(material)
+    completeStep(1)
+  }
+
+  // Thickness selection
+  const selectThickness = (thickness: number) => {
+    setSelectedThickness(thickness)
+    completeStep(2)
+  }
+
+  // Dimension line management
+  const addDimensionLine = () => {
+    const newLine: DimensionLine = {
+      id: `line_${Date.now()}`,
+      quantity: 1,
       length_cm: 100,
       width_cm: 60,
-      quantity: 1,
-      label: "",
+      length_edge: "none",
+      width_edge: "none",
+      notes: "",
     }
-    setBulkDimensions([...bulkDimensions, newDimension])
+    setDimensionLines([...dimensionLines, newLine])
+    setSelectedLineId(newLine.id)
   }
 
-  // Update bulk dimension
-  const updateBulkDimension = (id: string, field: keyof BulkDimension, value: any) => {
-    setBulkDimensions(bulkDimensions.map((dim) => (dim.id === id ? { ...dim, [field]: value } : dim)))
-  }
-
-  // Remove bulk dimension
-  const removeBulkDimension = (id: string) => {
-    setBulkDimensions(bulkDimensions.filter((dim) => dim.id !== id))
-  }
-
-  // Parse CSV
-  const parseCSV = (csvContent: string): BulkDimension[] => {
-    const lines = csvContent.trim().split("\n")
-    if (lines.length < 2) {
-      throw new Error("CSV must have at least a header row and one data row")
-    }
-
-    const header = lines[0].toLowerCase()
-    const expectedHeaders = ["length", "width", "quantity"]
-
-    if (!expectedHeaders.every((h) => header.includes(h))) {
-      throw new Error("CSV must include columns: Length (cm), Width (cm), Quantity")
-    }
-
-    const dimensions: BulkDimension[] = []
-
-    for (let i = 1; i < lines.length; i++) {
-      const values = lines[i].split(",").map((v) => v.trim())
-      if (values.length < 3) continue
-
-      const length = Number.parseFloat(values[0])
-      const width = Number.parseFloat(values[1])
-      const quantity = Number.parseInt(values[2])
-      const label = values[3] || `Item ${i}`
-
-      if (isNaN(length) || isNaN(width) || isNaN(quantity) || length <= 0 || width <= 0 || quantity <= 0) {
-        throw new Error(`Invalid data in row ${i + 1}: Length, Width, and Quantity must be positive numbers`)
+  const removeDimensionLine = (lineId: string) => {
+    if (dimensionLines.length > 1) {
+      const updatedLines = dimensionLines.filter((line) => line.id !== lineId)
+      setDimensionLines(updatedLines)
+      if (selectedLineId === lineId) {
+        setSelectedLineId(updatedLines[0]?.id || "")
       }
-
-      dimensions.push({
-        id: `csv_${Date.now()}_${i}`,
-        length_cm: length,
-        width_cm: width,
-        quantity,
-        label,
-      })
-    }
-
-    return dimensions
-  }
-
-  // Import CSV
-  const importCSV = () => {
-    try {
-      setCsvError("")
-      const dimensions = parseCSV(csvText)
-      setBulkDimensions([...bulkDimensions, ...dimensions])
-      setCsvText("")
-      setShowCsvDialog(false)
-    } catch (err) {
-      setCsvError(err instanceof Error ? err.message : "Failed to parse CSV")
     }
   }
 
-  // Handle file upload
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (!file) return
-
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      const content = e.target?.result as string
-      setCsvText(content)
-    }
-    reader.readAsText(file)
+  const updateDimensionLine = (lineId: string, field: keyof DimensionLine, value: any) => {
+    setDimensionLines(dimensionLines.map((line) => (line.id === lineId ? { ...line, [field]: value } : line)))
   }
 
-  // Download CSV template
-  const downloadTemplate = () => {
-    const blob = new Blob([CSV_TEMPLATE], { type: "text/csv" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = "plate_dimensions_template.csv"
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
-  }
+  // Calculate order for dimension line
+  const calculateLineOrder = (line: DimensionLine) => {
+    if (!selectedMaterial) return { area: 0, price: 0 }
 
-  // Calculate order for single dimension
-  const calculateSingleOrder = () => {
-    if (!material || lengthCm <= 0 || widthCm <= 0 || quantity <= 0) {
+    const material = MATERIALS.find((m) => m.name === selectedMaterial)
+    const thickness = THICKNESSES.find((t) => t.value === selectedThickness)
+    const lengthEdge = EDGE_OPTIONS.find((e) => e.value === line.length_edge)
+    const widthEdge = EDGE_OPTIONS.find((e) => e.value === line.width_edge)
+
+    if (!material || !thickness || !lengthEdge || !widthEdge) {
       return { area: 0, price: 0 }
     }
-
-    return calculateOrderForDimensions(lengthCm, widthCm, quantity)
-  }
-
-  // Calculate order for given dimensions
-  const calculateOrderForDimensions = (length: number, width: number, qty: number) => {
-    const selectedMaterial = MATERIALS.find((m) => m.name === material)
-    const selectedThickness = THICKNESSES.find((t) => t.value === thickness)
-    const selectedEdge = EDGE_TREATMENTS.find((e) => e.name === edgeTreatment)
-
-    if (!selectedMaterial || !selectedThickness || !selectedEdge) {
-      return { area: 0, price: 0 }
-    }
-
-    // Convert dimensions based on unit toggle
-    const lengthInCm = unitToggle === "mm" ? length / 10 : length
-    const widthInCm = unitToggle === "mm" ? width / 10 : width
 
     // Calculate area in m²
-    const area = (lengthInCm * widthInCm * qty) / 10000
+    const area = (line.length_cm * line.width_cm * line.quantity) / 10000
 
     // Calculate price
-    const pricePerM2 = selectedMaterial.basePrice + selectedThickness.modifier + selectedEdge.price
+    const pricePerM2 = material.basePrice + thickness.modifier + lengthEdge.price + widthEdge.price
     const totalPrice = pricePerM2 * area
 
     return { area: Number(area.toFixed(4)), price: Number(totalPrice.toFixed(2)) }
   }
 
-  // Calculate bulk totals
-  const calculateBulkTotals = () => {
-    return bulkDimensions.reduce(
-      (totals, dim) => {
-        const { area, price } = calculateOrderForDimensions(dim.length_cm, dim.width_cm, dim.quantity)
+  // Calculate totals
+  const calculateTotals = () => {
+    return dimensionLines.reduce(
+      (totals, line) => {
+        const { area, price } = calculateLineOrder(line)
         return {
           area: totals.area + area,
           price: totals.price + price,
@@ -380,45 +312,10 @@ export default function OrderPlatesPage() {
     )
   }
 
-  // Add single order
-  const addSingleOrder = async () => {
-    if (!material) {
-      setError("Please select a material")
-      return
-    }
-
-    const { area, price } = calculateSingleOrder()
-    if (area === 0 || price === 0) {
-      setError("Please enter valid dimensions")
-      return
-    }
-
-    await addOrderToDatabase({
-      material,
-      thickness,
-      length_cm: unitToggle === "mm" ? lengthCm / 10 : lengthCm,
-      width_cm: unitToggle === "mm" ? widthCm / 10 : widthCm,
-      quantity,
-      edge_treatment: edgeTreatment,
-      area_m2: area,
-      price,
-    })
-
-    // Reset single form
-    setLengthCm(100)
-    setWidthCm(60)
-    setQuantity(1)
-  }
-
-  // Add bulk orders
-  const addBulkOrders = async () => {
-    if (!material) {
-      setError("Please select a material")
-      return
-    }
-
-    if (bulkDimensions.length === 0) {
-      setError("Please add at least one dimension")
+  // Add orders to database
+  const addOrdersToDatabase = async () => {
+    if (!selectedMaterial) {
+      setError("Please complete all steps")
       return
     }
 
@@ -426,17 +323,19 @@ export default function OrderPlatesPage() {
       setLoading(true)
       setError("")
 
-      const ordersToAdd = bulkDimensions.map((dim) => {
-        const { area, price } = calculateOrderForDimensions(dim.length_cm, dim.width_cm, dim.quantity)
+      const ordersToAdd = dimensionLines.map((line) => {
+        const { area, price } = calculateLineOrder(line)
         return {
-          material,
-          thickness,
-          length_cm: dim.length_cm,
-          width_cm: dim.width_cm,
-          quantity: dim.quantity,
-          edge_treatment: edgeTreatment,
+          material: selectedMaterial,
+          thickness: selectedThickness,
+          length_cm: line.length_cm,
+          width_cm: line.width_cm,
+          quantity: line.quantity,
+          length_edge: line.length_edge,
+          width_edge: line.width_edge,
           area_m2: area,
           price,
+          notes: line.notes,
         }
       })
 
@@ -444,12 +343,26 @@ export default function OrderPlatesPage() {
         await addOrderToDatabase(order)
       }
 
-      // Clear bulk dimensions
-      setBulkDimensions([])
-      setShowBulkDialog(false)
+      // Reset form
+      setDimensionLines([
+        {
+          id: "line_1",
+          quantity: 1,
+          length_cm: 100,
+          width_cm: 60,
+          length_edge: "none",
+          width_edge: "none",
+          notes: "",
+        },
+      ])
+      setSelectedLineId("line_1")
+      setCurrentStep(1)
+      setCompletedSteps([])
+      setSelectedMaterial("")
+      setSelectedThickness(16)
     } catch (err) {
-      console.error("Error adding bulk orders:", err)
-      setError("Failed to add bulk orders")
+      console.error("Error adding orders:", err)
+      setError("Failed to add orders")
     } finally {
       setLoading(false)
     }
@@ -510,17 +423,56 @@ export default function OrderPlatesPage() {
     }
   }
 
-  // Calculate totals
-  const totals = orders.reduce(
-    (acc, order) => ({
-      area: acc.area + order.area_m2,
-      price: acc.price + order.price,
-    }),
-    { area: 0, price: 0 },
-  )
+  // Edge button component
+  const EdgeButton = ({
+    type,
+    value,
+    selected,
+    onClick,
+  }: {
+    type: "length" | "width"
+    value: string
+    selected: boolean
+    onClick: () => void
+  }) => {
+    const option = EDGE_OPTIONS.find((e) => e.value === value)
+    if (!option) return null
 
-  const { area: currentArea, price: currentPrice } = calculateSingleOrder()
-  const { area: bulkArea, price: bulkPrice } = calculateBulkTotals()
+    const isWidth = type === "width"
+
+    return (
+      <button
+        onClick={onClick}
+        className={`p-1 border rounded transition-all hover:border-teal-400 ${
+          selected ? "border-teal-500 bg-teal-50" : "border-gray-300 bg-white"
+        }`}
+        title={option.label}
+      >
+        <div className={`w-4 h-4 border border-gray-400 relative ${isWidth ? "rotate-90" : ""}`}>
+          {value === "single" && (
+            <div
+              className={`absolute ${isWidth ? "top-0 left-0 w-full h-0.5" : "left-0 top-0 w-0.5 h-full"} bg-gray-600`}
+            />
+          )}
+          {value === "double" && (
+            <>
+              <div
+                className={`absolute ${isWidth ? "top-0 left-0 w-full h-0.5" : "left-0 top-0 w-0.5 h-full"} bg-gray-600`}
+              />
+              <div
+                className={`absolute ${isWidth ? "bottom-0 left-0 w-full h-0.5" : "right-0 top-0 w-0.5 h-full"} bg-gray-600`}
+              />
+            </>
+          )}
+        </div>
+      </button>
+    )
+  }
+
+  const selectedLine = dimensionLines.find((line) => line.id === selectedLineId)
+  const totals = calculateTotals()
+  const selectedMaterialData = MATERIALS.find((m) => m.name === selectedMaterial)
+  const selectedThicknessData = THICKNESSES.find((t) => t.value === selectedThickness)
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -565,498 +517,519 @@ export default function OrderPlatesPage() {
             </Alert>
           )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* Product Image Section - Properly positioned sticky */}
-            <div className="lg:col-span-1">
-              <div className="bg-white rounded-lg shadow-sm border p-6 lg:sticky lg:top-[calc(theme(spacing.24)+theme(spacing.3))] lg:self-start transition-all duration-300 ease-in-out lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
-                <div className="aspect-square bg-gray-100 rounded-lg mb-4 flex items-center justify-center">
-                  {material ? (
-                    <img
-                      src={MATERIALS.find((m) => m.name === material)?.image || "/placeholder.svg"}
-                      alt={material}
-                      className="w-full h-full object-cover rounded-lg"
-                    />
-                  ) : (
-                    <div className="text-center text-gray-500">
-                      <Package className="h-16 w-16 mx-auto mb-2 opacity-50" />
-                      <p>Select a material to preview</p>
-                    </div>
-                  )}
-                </div>
+          {error && (
+            <Alert variant="destructive" className="mb-6 bg-red-50 border-red-200">
+              <AlertDescription className="text-red-800">{error}</AlertDescription>
+            </Alert>
+          )}
 
-                {/* Material Info */}
-                {material && (
-                  <div className="space-y-2">
-                    <h3 className="font-semibold text-lg">{material}</h3>
-                    <p className="text-sm text-gray-600">{MATERIALS.find((m) => m.name === material)?.description}</p>
-                    <div className="flex items-center gap-2 text-sm">
-                      <Layers className="h-4 w-4" />
-                      <span>{thickness}mm thickness</span>
+          {/* Main Layout - 3/4 screen width with left preview and right selection */}
+          <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 w-full max-w-none">
+            {/* Left Side - Material Preview (1/4) */}
+            <div className="lg:col-span-1">
+              <div className="bg-white rounded-lg shadow-sm border p-6 sticky top-6">
+                <h3 className="text-lg font-semibold mb-4">Material Preview</h3>
+
+                {selectedMaterial ? (
+                  <div className="space-y-4">
+                    {/* Material Image */}
+                    <div className="aspect-square bg-gray-100 rounded-lg overflow-hidden">
+                      <img
+                        src={selectedMaterialData?.image || "/placeholder.svg"}
+                        alt={selectedMaterial}
+                        className="w-full h-full object-cover"
+                      />
                     </div>
-                    <div className="flex items-center gap-2 text-sm">
-                      <span className="text-teal-600 font-medium">{edgeTreatment}</span>
+
+                    {/* Material Details */}
+                    <div className="space-y-3">
+                      <div>
+                        <h4 className="font-semibold text-gray-900">{selectedMaterial}</h4>
+                        <p className="text-sm text-gray-600">{selectedMaterialData?.description}</p>
+                      </div>
+
+                      {/* Thickness Info */}
+                      {completedSteps.includes(1) && (
+                        <div className="bg-gray-50 p-3 rounded-lg">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-sm font-medium">Thickness:</span>
+                            <span className="text-sm font-semibold">{selectedThickness}mm</span>
+                          </div>
+                          <p className="text-xs text-gray-600">{selectedThicknessData?.description}</p>
+                        </div>
+                      )}
+
+                      {/* Pricing */}
+                      <div className="bg-teal-50 p-3 rounded-lg">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-sm font-medium">Base Price:</span>
+                          <span className="text-sm font-semibold text-teal-600">
+                            €{selectedMaterialData?.basePrice}/m²
+                          </span>
+                        </div>
+                        {completedSteps.includes(1) && selectedThicknessData && selectedThicknessData.modifier > 0 && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-gray-600">Thickness modifier:</span>
+                            <span className="text-xs text-teal-600">+€{selectedThicknessData.modifier}/m²</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Properties */}
+                      <div>
+                        <h5 className="text-sm font-medium mb-2">Properties:</h5>
+                        <div className="space-y-1">
+                          {selectedMaterialData?.properties.map((property, index) => (
+                            <div key={index} className="flex items-center gap-2">
+                              <div className="w-1.5 h-1.5 bg-teal-500 rounded-full"></div>
+                              <span className="text-xs text-gray-600">{property}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Applications */}
+                      <div>
+                        <h5 className="text-sm font-medium mb-2">Applications:</h5>
+                        <div className="space-y-1">
+                          {selectedMaterialData?.applications.map((application, index) => (
+                            <div key={index} className="flex items-center gap-2">
+                              <div className="w-1.5 h-1.5 bg-blue-500 rounded-full"></div>
+                              <span className="text-xs text-gray-600">{application}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Current Order Summary */}
+                      {completedSteps.includes(2) && totals.area > 0 && (
+                        <div className="bg-green-50 p-3 rounded-lg border border-green-200">
+                          <h5 className="text-sm font-medium mb-2 text-green-800">Current Order:</h5>
+                          <div className="space-y-1">
+                            <div className="flex justify-between text-xs">
+                              <span className="text-green-700">Total Area:</span>
+                              <span className="font-semibold text-green-800">{totals.area.toFixed(4)} m²</span>
+                            </div>
+                            <div className="flex justify-between text-xs">
+                              <span className="text-green-700">Total Price:</span>
+                              <span className="font-semibold text-green-800">€{totals.price.toFixed(2)}</span>
+                            </div>
+                            <div className="flex justify-between text-xs">
+                              <span className="text-green-700">Lines:</span>
+                              <span className="font-semibold text-green-800">{dimensionLines.length}</span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
+                  </div>
+                ) : (
+                  <div className="text-center text-gray-500 py-8">
+                    <div className="w-16 h-16 bg-gray-200 rounded-lg mx-auto mb-3 flex items-center justify-center">
+                      <Info className="h-8 w-8 text-gray-400" />
+                    </div>
+                    <p className="text-sm">Select a material to see preview and details</p>
                   </div>
                 )}
-
-                {/* Visual indicator for sticky behavior */}
-                <div className="hidden lg:block mt-4 pt-4 border-t border-gray-100">
-                  <div className="text-xs text-gray-500 text-center">
-                    <Info className="h-3 w-3 inline mr-1" />
-                    Preview follows as you scroll
-                  </div>
-                </div>
               </div>
             </div>
 
-            {/* Configuration Panel */}
-            <div className="lg:col-span-2">
-              <div className="bg-white rounded-lg shadow-sm border">
-                <div className="p-6 border-b">
-                  <h1 className="text-2xl font-bold text-gray-900 mb-2">Configure {material || "Custom Plate"}</h1>
-                  <p className="text-gray-600">Specify your requirements and see real-time pricing</p>
-                </div>
-
-                <div className="p-6 space-y-8">
-                  {error && (
-                    <Alert variant="destructive" className="bg-red-50 border-red-200">
-                      <AlertDescription className="text-red-800">{error}</AlertDescription>
-                    </Alert>
-                  )}
-
-                  {/* Material Selection */}
-                  <div className="space-y-4">
-                    <Label className="text-base font-semibold text-gray-900">Material</Label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {MATERIALS.map((mat) => (
-                        <button
-                          key={mat.name}
-                          onClick={() => setMaterial(mat.name)}
-                          className={`p-4 border-2 rounded-lg text-left transition-all hover:border-teal-300 ${
-                            material === mat.name ? "border-teal-500 bg-teal-50" : "border-gray-200 bg-white"
+            {/* Right Side - Selection Steps (3/4) */}
+            <div className="lg:col-span-3">
+              <div className="space-y-6">
+                {/* Step 1: Material Selection */}
+                <Card>
+                  <CardHeader className="cursor-pointer" onClick={() => goToStep(1)}>
+                    <CardTitle className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
+                            completedSteps.includes(1)
+                              ? "bg-green-500 text-white"
+                              : currentStep === 1
+                                ? "bg-teal-500 text-white"
+                                : "bg-gray-200 text-gray-600"
                           }`}
                         >
-                          <div className="flex items-center gap-3">
-                            <img
-                              src={mat.image || "/placeholder.svg"}
-                              alt={mat.name}
-                              className="w-12 h-12 rounded border object-cover"
-                            />
-                            <div className="flex-1">
-                              <div className="font-medium text-gray-900">{mat.name}</div>
-                              <div className="text-sm text-gray-600">{mat.description}</div>
-                              <div className="text-sm font-semibold text-teal-600">€{mat.basePrice}/m²</div>
-                            </div>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Thickness Selection */}
-                  <div className="space-y-4">
-                    <Label className="text-base font-semibold text-gray-900">Thickness</Label>
-                    <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-                      {THICKNESSES.map((t) => (
-                        <button
-                          key={t.value}
-                          onClick={() => setThickness(t.value)}
-                          className={`p-3 border-2 rounded-lg text-center transition-all hover:border-teal-300 ${
-                            thickness === t.value ? "border-teal-500 bg-teal-50" : "border-gray-200 bg-white"
-                          }`}
-                        >
-                          <div className="font-medium text-sm">{t.label}</div>
-                          {t.modifier > 0 && <div className="text-xs text-gray-500">+€{t.modifier}</div>}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Edge Treatment */}
-                  <div className="space-y-4">
-                    <Label className="text-base font-semibold text-gray-900">Edge Treatment</Label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {EDGE_TREATMENTS.map((edge) => (
-                        <button
-                          key={edge.name}
-                          onClick={() => setEdgeTreatment(edge.name)}
-                          className={`p-4 border-2 rounded-lg text-left transition-all hover:border-teal-300 ${
-                            edgeTreatment === edge.name ? "border-teal-500 bg-teal-50" : "border-gray-200 bg-white"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              <span className="text-2xl">{edge.icon}</span>
+                          1
+                        </div>
+                        <span>Select Material</span>
+                        {selectedMaterial && (
+                          <Badge variant="secondary" className="bg-teal-100 text-teal-800">
+                            {selectedMaterial}
+                          </Badge>
+                        )}
+                      </div>
+                      {currentStep === 1 ? <ChevronDown className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
+                    </CardTitle>
+                  </CardHeader>
+                  {currentStep === 1 && (
+                    <CardContent className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {MATERIALS.map((material) => (
+                          <button
+                            key={material.name}
+                            onClick={() => selectMaterial(material.name)}
+                            className={`p-4 border-2 rounded-lg text-left transition-all hover:border-teal-300 ${
+                              selectedMaterial === material.name
+                                ? "border-teal-500 bg-teal-50"
+                                : "border-gray-200 bg-white"
+                            }`}
+                          >
+                            <div className="space-y-3">
+                              <img
+                                src={material.image || "/placeholder.svg"}
+                                alt={material.name}
+                                className="w-full h-24 rounded border object-cover"
+                              />
                               <div>
-                                <div className="font-medium text-gray-900">{edge.name}</div>
-                                <div className="text-sm text-gray-600">{edge.description}</div>
+                                <div className="font-medium text-gray-900">{material.name}</div>
+                                <div className="text-sm text-gray-600 line-clamp-2">{material.description}</div>
+                                <div className="text-sm font-semibold text-teal-600 mt-1">€{material.basePrice}/m²</div>
                               </div>
                             </div>
-                            {edge.price > 0 && (
-                              <Badge variant="secondary" className="bg-teal-100 text-teal-800">
-                                +€{edge.price}/m²
-                              </Badge>
-                            )}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                          </button>
+                        ))}
+                      </div>
+                    </CardContent>
+                  )}
+                </Card>
 
-                  {/* Dimensions Input Tabs */}
-                  <div className="space-y-4">
-                    <Label className="text-base font-semibold text-gray-900">Dimensions</Label>
-
-                    <Tabs defaultValue="single" className="w-full">
-                      <TabsList className="grid w-full grid-cols-3">
-                        <TabsTrigger value="single">Single Size</TabsTrigger>
-                        <TabsTrigger value="multiple">Multiple Sizes</TabsTrigger>
-                        <TabsTrigger value="csv">Import CSV</TabsTrigger>
-                      </TabsList>
-
-                      {/* Single Dimension Tab */}
-                      <TabsContent value="single" className="space-y-4">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium">Unit</Label>
-                          <div className="flex border rounded-lg overflow-hidden">
-                            <button
-                              onClick={() => setUnitToggle("cm")}
-                              className={`px-3 py-1 text-sm transition-colors ${
-                                unitToggle === "cm"
-                                  ? "bg-teal-500 text-white"
-                                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                              }`}
-                            >
-                              cm
-                            </button>
-                            <button
-                              onClick={() => setUnitToggle("mm")}
-                              className={`px-3 py-1 text-sm transition-colors ${
-                                unitToggle === "mm"
-                                  ? "bg-teal-500 text-white"
-                                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                              }`}
-                            >
-                              mm
-                            </button>
-                          </div>
+                {/* Step 2: Thickness Selection */}
+                <Card>
+                  <CardHeader
+                    className={`cursor-pointer ${!completedSteps.includes(1) ? "opacity-50 cursor-not-allowed" : ""}`}
+                    onClick={() => goToStep(2)}
+                  >
+                    <CardTitle className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
+                            completedSteps.includes(2)
+                              ? "bg-green-500 text-white"
+                              : currentStep === 2
+                                ? "bg-teal-500 text-white"
+                                : "bg-gray-200 text-gray-600"
+                          }`}
+                        >
+                          2
                         </div>
-
-                        <div className="grid grid-cols-3 gap-4">
-                          <div className="space-y-2">
-                            <Label htmlFor="length" className="text-sm font-medium">
-                              Length ({unitToggle})
-                            </Label>
-                            <Input
-                              id="length"
-                              type="number"
-                              value={lengthCm}
-                              onChange={(e) => setLengthCm(Number(e.target.value))}
-                              min="1"
-                              className="h-12 text-lg"
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label htmlFor="width" className="text-sm font-medium">
-                              Width ({unitToggle})
-                            </Label>
-                            <Input
-                              id="width"
-                              type="number"
-                              value={widthCm}
-                              onChange={(e) => setWidthCm(Number(e.target.value))}
-                              min="1"
-                              className="h-12 text-lg"
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label htmlFor="quantity" className="text-sm font-medium">
-                              Quantity
-                            </Label>
-                            <div className="flex items-center gap-2">
-                              <Button
-                                variant="outline"
-                                size="icon"
-                                onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                                disabled={quantity <= 1}
-                                className="h-12 w-12"
-                              >
-                                <Minus className="h-4 w-4" />
-                              </Button>
-                              <Input
-                                type="number"
-                                value={quantity}
-                                onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
-                                min="1"
-                                className="h-12 text-lg text-center"
-                              />
-                              <Button
-                                variant="outline"
-                                size="icon"
-                                onClick={() => setQuantity(quantity + 1)}
-                                className="h-12 w-12"
-                              >
-                                <Plus className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Single Order Calculation */}
-                        <div className="bg-gray-50 p-4 rounded-lg border">
-                          <div className="grid grid-cols-2 gap-4 mb-4">
-                            <div className="flex justify-between items-center">
-                              <span className="font-medium text-gray-700">Area:</span>
-                              <span className="text-lg font-semibold">{currentArea.toFixed(4)} m²</span>
-                            </div>
-                            <div className="flex justify-between items-center">
-                              <span className="font-medium text-gray-700">Price:</span>
-                              <span className="text-2xl font-bold text-teal-600">€{currentPrice.toFixed(2)}</span>
-                            </div>
-                          </div>
-                          <Button
-                            onClick={addSingleOrder}
-                            disabled={loading || !material}
-                            className="w-full h-12 bg-teal-600 hover:bg-teal-700"
+                        <span>Select Thickness</span>
+                        {completedSteps.includes(2) && (
+                          <Badge variant="secondary" className="bg-teal-100 text-teal-800">
+                            {selectedThickness}mm
+                          </Badge>
+                        )}
+                      </div>
+                      {currentStep === 2 ? <ChevronDown className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
+                    </CardTitle>
+                  </CardHeader>
+                  {currentStep === 2 && completedSteps.includes(1) && (
+                    <CardContent className="space-y-4">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+                        {THICKNESSES.map((thickness) => (
+                          <button
+                            key={thickness.value}
+                            onClick={() => selectThickness(thickness.value)}
+                            className={`p-4 border-2 rounded-lg text-center transition-all hover:border-teal-300 ${
+                              selectedThickness === thickness.value
+                                ? "border-teal-500 bg-teal-50"
+                                : "border-gray-200 bg-white"
+                            }`}
                           >
-                            <Plus className="h-4 w-4 mr-2" />
-                            Add to Order
-                          </Button>
-                        </div>
-                      </TabsContent>
+                            <div className="font-medium text-sm">{thickness.label}</div>
+                            <div className="text-xs text-gray-500 mt-1">{thickness.description}</div>
+                            {thickness.modifier > 0 && (
+                              <div className="text-xs text-teal-600 mt-1">+€{thickness.modifier}</div>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </CardContent>
+                  )}
+                </Card>
 
-                      {/* Multiple Dimensions Tab */}
-                      <TabsContent value="multiple" className="space-y-4">
-                        <div className="flex justify-between items-center">
-                          <p className="text-sm text-gray-600">Add multiple different sizes at once</p>
-                          <Button onClick={addBulkDimension} variant="outline" size="sm">
-                            <Plus className="h-4 w-4 mr-2" />
-                            Add Size
-                          </Button>
+                {/* Step 3: Dimensions */}
+                <Card>
+                  <CardHeader
+                    className={`cursor-pointer ${!completedSteps.includes(2) ? "opacity-50 cursor-not-allowed" : ""}`}
+                    onClick={() => goToStep(3)}
+                  >
+                    <CardTitle className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
+                            currentStep === 3 ? "bg-teal-500 text-white" : "bg-gray-200 text-gray-600"
+                          }`}
+                        >
+                          3
                         </div>
+                        <span>Configure Dimensions</span>
+                        <Badge variant="secondary" className="bg-teal-100 text-teal-800">
+                          {dimensionLines.length} line{dimensionLines.length > 1 ? "s" : ""}
+                        </Badge>
+                      </div>
+                      {currentStep === 3 ? <ChevronDown className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
+                    </CardTitle>
+                  </CardHeader>
+                  {currentStep === 3 && completedSteps.includes(2) && (
+                    <CardContent className="space-y-4">
+                      {/* Table Header */}
+                      <div className="bg-gray-50 border rounded-lg">
+                        <div className="grid grid-cols-12 gap-4 items-center p-3 text-sm font-medium text-gray-700">
+                          <div className="col-span-1 text-center">#</div>
+                          <div className="col-span-1 text-center">Qty</div>
+                          <div className="col-span-1 text-center">Length (cm)</div>
+                          <div className="col-span-1 text-center">Width (cm)</div>
+                          <div className="col-span-2 text-center">Length Edge</div>
+                          <div className="col-span-2 text-center">Width Edge</div>
+                          <div className="col-span-3 text-center">Notes</div>
+                          <div className="col-span-1"></div>
+                        </div>
+                      </div>
 
-                        {bulkDimensions.length > 0 && (
-                          <div className="space-y-3 max-h-64 overflow-y-auto border rounded-lg p-4">
-                            {bulkDimensions.map((dim) => (
-                              <div key={dim.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+                      {/* Dimension Lines */}
+                      <div className="space-y-2">
+                        {dimensionLines.map((line, index) => (
+                          <div key={line.id} className="bg-white border rounded-lg p-3">
+                            {/* Single Line Configuration */}
+                            <div className="grid grid-cols-12 gap-4 items-center">
+                              {/* Position Number */}
+                              <div className="col-span-1 text-center">
+                                <span className="text-sm font-medium text-gray-700">{index + 1}</span>
+                              </div>
+
+                              {/* Quantity */}
+                              <div className="col-span-1">
                                 <Input
                                   type="number"
-                                  value={dim.length_cm}
-                                  onChange={(e) => updateBulkDimension(dim.id, "length_cm", Number(e.target.value))}
-                                  placeholder="Length"
-                                  className="w-20"
+                                  value={line.quantity}
+                                  onChange={(e) =>
+                                    updateDimensionLine(line.id, "quantity", Math.max(1, Number(e.target.value)))
+                                  }
                                   min="1"
+                                  className="h-8 text-sm text-center"
                                 />
-                                <span className="text-gray-500">×</span>
+                              </div>
+
+                              {/* Length */}
+                              <div className="col-span-1">
                                 <Input
                                   type="number"
-                                  value={dim.width_cm}
-                                  onChange={(e) => updateBulkDimension(dim.id, "width_cm", Number(e.target.value))}
-                                  placeholder="Width"
-                                  className="w-20"
+                                  value={line.length_cm}
+                                  onChange={(e) => updateDimensionLine(line.id, "length_cm", Number(e.target.value))}
                                   min="1"
+                                  className="h-8 text-sm text-center"
                                 />
-                                <span className="text-gray-500">cm</span>
+                              </div>
+
+                              {/* Width */}
+                              <div className="col-span-1">
                                 <Input
                                   type="number"
-                                  value={dim.quantity}
-                                  onChange={(e) => updateBulkDimension(dim.id, "quantity", Number(e.target.value))}
-                                  placeholder="Qty"
-                                  className="w-16"
+                                  value={line.width_cm}
+                                  onChange={(e) => updateDimensionLine(line.id, "width_cm", Number(e.target.value))}
                                   min="1"
+                                  className="h-8 text-sm text-center"
                                 />
+                              </div>
+
+                              {/* Length Edge - Horizontal Layout */}
+                              <div className="col-span-2">
+                                <div className="flex gap-1 justify-center">
+                                  <div className="flex flex-col items-center gap-1">
+                                    <div className="text-xs text-gray-500 mb-1">Length Edge</div>
+                                    <div className="flex gap-1">
+                                      {EDGE_OPTIONS.map((option) => (
+                                        <EdgeButton
+                                          key={option.value}
+                                          type="length"
+                                          value={option.value}
+                                          selected={line.length_edge === option.value}
+                                          onClick={() => updateDimensionLine(line.id, "length_edge", option.value)}
+                                        />
+                                      ))}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Width Edge */}
+                              <div className="col-span-2">
+                                <div className="flex gap-1 justify-center">
+                                  {EDGE_OPTIONS.map((option) => (
+                                    <EdgeButton
+                                      key={option.value}
+                                      type="width"
+                                      value={option.value}
+                                      selected={line.width_edge === option.value}
+                                      onClick={() => updateDimensionLine(line.id, "width_edge", option.value)}
+                                    />
+                                  ))}
+                                </div>
+                              </div>
+
+                              {/* Notes */}
+                              <div className="col-span-3">
                                 <Input
                                   type="text"
-                                  value={dim.label || ""}
-                                  onChange={(e) => updateBulkDimension(dim.id, "label", e.target.value)}
-                                  placeholder="Label (optional)"
-                                  className="flex-1"
+                                  value={line.notes}
+                                  onChange={(e) => updateDimensionLine(line.id, "notes", e.target.value)}
+                                  placeholder="Optional notes..."
+                                  className="h-8 text-xs"
                                 />
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => removeBulkDimension(dim.id)}
-                                  className="text-red-600 hover:text-red-700"
-                                >
-                                  <X className="h-4 w-4" />
-                                </Button>
                               </div>
-                            ))}
-                          </div>
-                        )}
 
-                        {bulkDimensions.length > 0 && (
-                          <div className="bg-gray-50 p-4 rounded-lg border">
-                            <div className="grid grid-cols-2 gap-4 mb-4">
-                              <div className="flex justify-between items-center">
-                                <span className="font-medium text-gray-700">Total Area:</span>
-                                <span className="text-lg font-semibold">{bulkArea.toFixed(4)} m²</span>
-                              </div>
-                              <div className="flex justify-between items-center">
-                                <span className="font-medium text-gray-700">Total Price:</span>
-                                <span className="text-2xl font-bold text-teal-600">€{bulkPrice.toFixed(2)}</span>
+                              {/* Remove Button */}
+                              <div className="col-span-1 flex justify-center">
+                                {dimensionLines.length > 1 && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => removeDimensionLine(line.id)}
+                                    className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50"
+                                  >
+                                    <X className="h-4 w-4" />
+                                  </Button>
+                                )}
                               </div>
                             </div>
-                            <Button
-                              onClick={addBulkOrders}
-                              disabled={loading || !material || bulkDimensions.length === 0}
-                              className="w-full h-12 bg-teal-600 hover:bg-teal-700"
-                            >
-                              <Plus className="h-4 w-4 mr-2" />
-                              Add All to Order ({bulkDimensions.length} items)
-                            </Button>
                           </div>
-                        )}
-                      </TabsContent>
+                        ))}
 
-                      {/* CSV Import Tab */}
-                      <TabsContent value="csv" className="space-y-4">
-                        <div className="space-y-4">
-                          <div className="flex justify-between items-center">
-                            <p className="text-sm text-gray-600">Import dimensions from a CSV file</p>
-                            <div className="flex gap-2">
-                              <Button onClick={downloadTemplate} variant="outline" size="sm">
-                                <Download className="h-4 w-4 mr-2" />
-                                Download Template
-                              </Button>
-                              <Button onClick={() => fileInputRef.current?.click()} variant="outline" size="sm">
-                                <Upload className="h-4 w-4 mr-2" />
-                                Upload CSV
-                              </Button>
-                            </div>
-                          </div>
+                        {/* Add Line Button - Below existing lines */}
+                        <div className="flex justify-center pt-2">
+                          <Button
+                            onClick={addDimensionLine}
+                            variant="outline"
+                            size="sm"
+                            className="text-teal-600 border-teal-200 hover:bg-teal-50 hover:border-teal-300 bg-transparent"
+                          >
+                            <Plus className="h-4 w-4 mr-2" />
+                            Add Line
+                          </Button>
+                        </div>
+                      </div>
 
-                          <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept=".csv"
-                            onChange={handleFileUpload}
-                            className="hidden"
-                          />
-
-                          <div className="space-y-2">
-                            <Label htmlFor="csv-text">Or paste CSV data:</Label>
-                            <Textarea
-                              id="csv-text"
-                              value={csvText}
-                              onChange={(e) => setCsvText(e.target.value)}
-                              placeholder="Length (cm),Width (cm),Quantity,Label&#10;100,60,2,Shelf&#10;80,40,4,Door panel"
-                              className="h-32 font-mono text-sm"
-                            />
-                          </div>
-
-                          {csvError && (
-                            <Alert variant="destructive">
-                              <AlertDescription>{csvError}</AlertDescription>
-                            </Alert>
-                          )}
-
-                          <div className="flex gap-2">
-                            <Button onClick={importCSV} disabled={!csvText.trim()} variant="outline" className="flex-1">
-                              <FileText className="h-4 w-4 mr-2" />
-                              Import CSV Data
-                            </Button>
-                            <Button
-                              onClick={() => navigator.clipboard.writeText(CSV_TEMPLATE)}
-                              variant="outline"
-                              size="sm"
-                            >
-                              <Copy className="h-4 w-4 mr-2" />
-                              Copy Template
-                            </Button>
-                          </div>
-
-                          <div className="text-xs text-gray-500 bg-gray-50 p-3 rounded">
-                            <strong>CSV Format:</strong> Length (cm), Width (cm), Quantity, Label (optional)
-                            <br />
-                            <strong>Example:</strong> 100,60,2,Shelf
+                      {/* Order Summary */}
+                      <div className="bg-gray-50 p-4 rounded-lg border">
+                        <div className="flex justify-between items-center mb-4">
+                          <h4 className="font-semibold">Order Summary</h4>
+                          <div className="text-right">
+                            <div className="text-sm text-gray-600">{totals.area.toFixed(4)} m²</div>
+                            <div className="text-lg font-bold text-teal-600">€{totals.price.toFixed(2)}</div>
                           </div>
                         </div>
-                      </TabsContent>
-                    </Tabs>
-                  </div>
-                </div>
-              </div>
 
-              {/* Order Summary */}
-              {orders.length > 0 && (
-                <div className="mt-8 bg-white rounded-lg shadow-sm border">
-                  <div className="p-6 border-b">
-                    <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-                      <ShoppingCart className="h-5 w-5" />
-                      Your Order ({orders.length} items)
-                    </h2>
-                  </div>
-                  <div className="p-6">
-                    <div className="space-y-4 mb-6 max-h-96 overflow-y-auto">
-                      {orders.map((order, index) => (
-                        <div key={order.id || index} className="border rounded-lg p-4 bg-gray-50">
-                          <div className="flex justify-between items-start mb-3">
-                            <div className="flex items-center gap-3">
-                              <img
-                                src={MATERIALS.find((m) => m.name === order.material)?.image || "/placeholder.svg"}
-                                alt={order.material}
-                                className="w-12 h-12 rounded border object-cover"
-                              />
-                              <div>
-                                <span className="font-semibold text-gray-900">{order.material}</span>
-                                <div className="text-sm text-gray-600">
-                                  {order.thickness}mm • {order.length_cm} × {order.width_cm} cm
-                                </div>
-                                <div className="text-sm text-gray-600">
-                                  {order.quantity} piece{order.quantity > 1 ? "s" : ""} • {order.edge_treatment}
-                                </div>
-                                <div className="text-xs text-gray-500">{order.area_m2.toFixed(4)} m²</div>
-                              </div>
-                            </div>
+                        <Button
+                          onClick={addOrdersToDatabase}
+                          disabled={loading || !selectedMaterial || dimensionLines.length === 0}
+                          className="w-full h-10 bg-teal-600 hover:bg-teal-700"
+                        >
+                          {loading ? (
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-lg">€{order.price.toFixed(2)}</span>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => deleteOrder(order.id!)}
-                                className="h-8 w-8 text-red-600 hover:text-red-700"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                              Adding to Order...
                             </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    <Separator className="my-6" />
-
-                    {/* Totals */}
-                    <div className="space-y-3 mb-6">
-                      <div className="flex justify-between items-center text-lg">
-                        <span className="font-semibold">Total Area:</span>
-                        <span className="font-bold">{totals.area.toFixed(4)} m²</span>
+                          ) : (
+                            <>
+                              <ShoppingCart className="h-4 w-4 mr-2" />
+                              Add to Order ({dimensionLines.length} lines)
+                            </>
+                          )}
+                        </Button>
                       </div>
-                      <div className="flex justify-between items-center text-xl">
-                        <span className="font-bold">Total Price:</span>
-                        <span className="font-bold text-teal-600">€{totals.price.toFixed(2)}</span>
-                      </div>
-                    </div>
-
-                    {/* Checkout Button */}
-                    <Button
-                      className="w-full h-14 text-lg bg-green-600 hover:bg-green-700"
-                      onClick={() => {
-                        if (!supabaseAvailable || !isUserAuthenticated) {
-                          router.push("/auth?redirect=/order-plates")
-                        } else {
-                          router.push("/checkout")
-                        }
-                      }}
-                    >
-                      {!supabaseAvailable || !isUserAuthenticated ? "Sign In to Checkout" : "Choose Purchase Type"}
-                    </Button>
-                  </div>
-                </div>
-              )}
+                    </CardContent>
+                  )}
+                </Card>
+              </div>
             </div>
           </div>
+
+          {/* Order History */}
+          {orders.length > 0 && (
+            <Card className="mt-8">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <ShoppingCart className="h-5 w-5" />
+                  Your Orders ({orders.length} items)
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4 mb-6 max-h-96 overflow-y-auto">
+                  {orders.map((order, index) => (
+                    <div key={order.id || index} className="border rounded-lg p-4 bg-gray-50">
+                      <div className="flex justify-between items-start mb-3">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={MATERIALS.find((m) => m.name === order.material)?.image || "/placeholder.svg"}
+                            alt={order.material}
+                            className="w-12 h-12 rounded border object-cover"
+                          />
+                          <div>
+                            <span className="font-semibold text-gray-900">{order.material}</span>
+                            <div className="text-sm text-gray-600">
+                              {order.thickness}mm • {order.length_cm} × {order.width_cm} cm
+                            </div>
+                            <div className="text-sm text-gray-600">
+                              {order.quantity} piece{order.quantity > 1 ? "s" : ""} • Length:{" "}
+                              {EDGE_OPTIONS.find((e) => e.value === order.length_edge)?.label} • Width:{" "}
+                              {EDGE_OPTIONS.find((e) => e.value === order.width_edge)?.label}
+                            </div>
+                            <div className="text-xs text-gray-500">{order.area_m2.toFixed(4)} m²</div>
+                            {order.notes && <div className="text-xs text-gray-500 mt-1">Note: {order.notes}</div>}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-lg">€{order.price.toFixed(2)}</span>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => deleteOrder(order.id!)}
+                            className="h-8 w-8 text-red-600 hover:text-red-700"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <Separator className="my-6" />
+
+                {/* Final Totals */}
+                <div className="space-y-3 mb-6">
+                  <div className="flex justify-between items-center text-lg">
+                    <span className="font-semibold">Total Area:</span>
+                    <span className="font-bold">
+                      {orders.reduce((acc, order) => acc + order.area_m2, 0).toFixed(4)} m²
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center text-xl">
+                    <span className="font-bold">Total Price:</span>
+                    <span className="font-bold text-teal-600">
+                      €{orders.reduce((acc, order) => acc + order.price, 0).toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Checkout Button */}
+                <Button
+                  className="w-full h-14 text-lg bg-green-600 hover:bg-green-700"
+                  onClick={() => {
+                    if (!supabaseAvailable || !isUserAuthenticated) {
+                      router.push("/auth?redirect=/order-plates")
+                    } else {
+                      router.push("/checkout")
+                    }
+                  }}
+                >
+                  {!supabaseAvailable || !isUserAuthenticated ? "Sign In to Checkout" : "Proceed to Checkout"}
+                </Button>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
     </div>

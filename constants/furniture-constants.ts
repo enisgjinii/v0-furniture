@@ -1,56 +1,73 @@
 import { BookOpen, Table, Archive, Monitor, Tv } from "lucide-react"
-import type { FurnitureType, MaterialCategory, Finish, DoorType } from "@/types/furniture-types"
 
-// Furniture types with their default dimensions and icons
-export const FURNITURE_TYPES: Record<string, FurnitureType> = {
-  closet: { 
-    name: "Closet", 
-    width: 80, height: 180, depth: 30, 
-    minWidth: 40, maxWidth: 200,
-    minHeight: 80, maxHeight: 240,
-    minDepth: 20, maxDepth: 60,
-    icon: BookOpen 
+export const FURNITURE_TYPES = {
+  closet: {
+    name: "Closet",
+    description: "Spacious wardrobe with adjustable shelves and hanging space",
+    width: 100,
+    height: 200,
+    depth: 50,
+    category: "storage",
+    basePrice: 299,
+    icon: BookOpen,
   },
-  table: { 
-    name: "Table", 
-    width: 120, height: 75, depth: 80, 
-    minWidth: 60, maxWidth: 200,
-    minHeight: 40, maxHeight: 90,
-    minDepth: 40, maxDepth: 100,
-    icon: Table 
+  cabinet: {
+    name: "Cabinet",
+    description: "Versatile storage cabinet with shelves",
+    width: 80,
+    height: 120,
+    depth: 40,
+    category: "storage",
+    basePrice: 199,
+    icon: Archive,
   },
-  cabinet: { 
-    name: "Cabinet", 
-    width: 100, height: 90, depth: 45, 
-    minWidth: 40, maxWidth: 160,
-    minHeight: 40, maxHeight: 120,
-    minDepth: 30, maxDepth: 60,
-    icon: Archive 
+  table: {
+    name: "Table",
+    description: "Adjustable height dining or work table",
+    width: 120,
+    height: 75,
+    depth: 80,
+    category: "surface",
+    basePrice: 149,
+    icon: Table,
   },
-  desk: { 
-    name: "Desk", 
-    width: 140, height: 75, depth: 60, 
-    minWidth: 80, maxWidth: 200,
-    minHeight: 65, maxHeight: 85,
-    minDepth: 40, maxDepth: 90,
-    icon: Monitor 
+  desk: {
+    name: "Desk",
+    description: "Modern work desk with cable management",
+    width: 140,
+    height: 75,
+    depth: 70,
+    category: "work",
+    basePrice: 179,
+    icon: Monitor,
   },
-  sideboard: { 
-    name: "Sideboard", 
-    width: 160, height: 80, depth: 40, 
-    minWidth: 80, maxWidth: 240,
-    minHeight: 60, maxHeight: 100,
-    minDepth: 30, maxDepth: 60,
-    icon: Tv 
+  sideboard: {
+    name: "Sideboard",
+    description: "Low storage unit perfect for living rooms",
+    width: 160,
+    height: 80,
+    depth: 45,
+    category: "storage",
+    basePrice: 249,
+    icon: Tv,
+  },
+  bookshelf: {
+    name: "Bookshelf",
+    description: "Open shelving unit for books and display",
+    width: 80,
+    height: 180,
+    depth: 30,
+    category: "storage",
+    basePrice: 129,
+    icon: BookOpen,
   },
 }
 
-// Materials with their properties
-export const MATERIAL_CATEGORIES: MaterialCategory[] = [
+export const MATERIAL_CATEGORIES = [
   {
     id: "premium-decor",
     name: "Premium Decor",
-    description: "Lighter, high-quality coated boards suitable for larger furniture",
+    description: "High-quality melamine finish boards",
     info: "Premium Decor options are sourced from leading manufacturers like Egger and Kronospan, offering modern, durable finishes.",
     options: [
       {
@@ -84,141 +101,145 @@ export const MATERIAL_CATEGORIES: MaterialCategory[] = [
     ],
   },
   {
-    id: "mdf",
-    name: "MDF",
-    description: "Medium-Density Fiberboard with lacquered or coated surfaces",
-    info: "MDF options provide a smooth, versatile surface ideal for painting or veneering.",
-    options: [
-      {
-        id: "white-matte",
-        name: "White",
-        color: "#F5F5F5",
-        description: "A soft, non-reflective white finish for a minimalist style",
-        price: 1.0,
-      },
-      {
-        id: "grey-matte",
-        name: "Grey",
-        color: "#AAAAAA",
-        description: "A muted, contemporary grey with a smooth, matte texture",
-        price: 1.0,
-      },
-      {
-        id: "black-matte",
-        name: "Black",
-        color: "#333333",
-        description: "A deep, understated black with a velvety matte finish",
-        price: 1.1,
-      },
-      {
-        id: "beige-matte",
-        name: "Beige",
-        color: "#D9C9B6",
-        description: "A gentle, earthy beige with a matte surface for warmth",
-        price: 1.0,
-      },
-    ],
-  },
-  {
-    id: "solid-wood",
-    name: "Solid Wood",
-    description: "Natural, sustainable wood with various treatments",
-    info: "Solid Wood options reflect Pickawood's use of twelve solid wood types, such as maple, oak, or walnut, with natural or oiled finishes.",
+    id: "wood-veneer",
+    name: "Wood Veneer",
+    description: "Natural wood veneer finish",
+    info: "Wood Veneer options provide authentic wood appearance with the stability of engineered boards.",
     options: [
       {
         id: "oak",
         name: "Oak",
-        color: "#D4BE9C",
-        description: "A light, durable wood with visible grain and a natural oil finish",
-        price: 1.8,
+        color: "#DEB887",
+        description: "Classic oak wood grain with natural warmth",
+        price: 1.5,
       },
       {
         id: "walnut",
         name: "Walnut",
-        color: "#5C4033",
-        description: "A rich, dark brown wood with a warm tone and smooth oil treatment",
-        price: 2.0,
+        color: "#8B4513",
+        description: "Rich walnut with deep brown tones",
+        price: 1.7,
       },
       {
         id: "maple",
         name: "Maple",
-        color: "#F0E0C0",
-        description: "A pale, creamy wood with a subtle white oil finish for brightness",
-        price: 1.7,
+        color: "#F5DEB3",
+        description: "Light maple with subtle grain pattern",
+        price: 1.4,
       },
       {
-        id: "beech",
-        name: "Beech",
-        color: "#C19A6B",
-        description: "A light reddish-brown wood with a uniform grain and natural oil",
+        id: "cherry",
+        name: "Cherry",
+        color: "#CD853F",
+        description: "Warm cherry wood with reddish undertones",
         price: 1.6,
       },
     ],
   },
   {
-    id: "plywood",
-    name: "Plywood",
-    description: "Layered birch wood with a modern, stable structure",
-    info: "Plywood options emphasize strength and the characteristic layered edge look.",
+    id: "high-gloss",
+    name: "High Gloss",
+    description: "Glossy acrylic finish",
+    info: "High Gloss finishes provide a modern, reflective surface that's easy to clean and maintain.",
     options: [
       {
-        id: "birch-natural",
-        name: "Birch Plywood (Natural)",
-        color: "#F5DEB3",
-        description: "A light, blonde finish with visible layers and a natural coating",
-        price: 1.4,
+        id: "gloss-white",
+        name: "Gloss White",
+        color: "#FFFFFF",
+        description: "Brilliant white with mirror-like finish",
+        price: 1.8,
       },
       {
-        id: "birch-white",
-        name: "Birch Plywood (White)",
-        color: "#F8F8F8",
-        description: "A bright, white-coated surface retaining the plywood edge aesthetic",
-        price: 1.5,
+        id: "gloss-black",
+        name: "Gloss Black",
+        color: "#000000",
+        description: "Deep black with high-gloss reflection",
+        price: 1.8,
       },
       {
-        id: "birch-grey",
-        name: "Birch Plywood (Grey)",
-        color: "#B0B0B0",
-        description: "A modern grey finish highlighting the layered birch construction",
-        price: 1.5,
+        id: "gloss-red",
+        name: "Gloss Red",
+        color: "#FF0000",
+        description: "Vibrant red with glossy finish",
+        price: 2.0,
       },
       {
-        id: "birch-black",
-        name: "Birch Plywood (Black)",
-        color: "#2A2A2A",
-        description: "A striking black coating with the distinctive plywood edge visible",
-        price: 1.6,
+        id: "gloss-blue",
+        name: "Gloss Blue",
+        color: "#0000FF",
+        description: "Bold blue with high-gloss surface",
+        price: 2.0,
       },
     ],
   },
 ]
 
-// Finishes with their properties
-export const FINISHES: Finish[] = [
+export const FINISHES = [
   { id: "natural", name: "Natural", factor: 1.0 },
   { id: "matte", name: "Matte", factor: 1.1 },
-  { id: "glossy", name: "Glossy", factor: 1.2 },
-  { id: "oiled", name: "Oiled", factor: 1.15 },
+  { id: "satin", name: "Satin", factor: 1.15 },
+  { id: "gloss", name: "Gloss", factor: 1.2 },
+  { id: "textured", name: "Textured", factor: 1.25 },
 ]
 
-// Door types
-export const DOOR_TYPES: DoorType[] = [
-  { id: "none", name: "No Door" },
-  { id: "single-left", name: "Single Door (Left Hinge)" },
-  { id: "single-right", name: "Single Door (Right Hinge)" },
+export const DOOR_TYPES = [
+  { id: "none", name: "No Doors" },
+  { id: "single", name: "Single Door" },
+  { id: "single-left", name: "Single Door (Left)" },
+  { id: "single-right", name: "Single Door (Right)" },
   { id: "double", name: "Double Doors" },
+  { id: "sliding", name: "Sliding Doors" },
+  { id: "folding", name: "Folding Doors" },
 ]
 
-// Base prices for different furniture types
-export const BASE_PRICES: Record<string, number> = {
-  closet: 199,
-  table: 299,
-  cabinet: 249,
-  desk: 279,
-  sideboard: 349,
+export const HANDLE_TYPES = [
+  { id: "none", name: "No Handle" },
+  { id: "bar", name: "Bar Handle" },
+  { id: "knob", name: "Knob" },
+  { id: "integrated", name: "Integrated" },
+  { id: "rail", name: "Rail Handle" },
+  { id: "edge", name: "Edge Pull" },
+]
+
+export const BASE_TYPES = [
+  { id: "none", name: "No Base" },
+  { id: "standard", name: "Standard Base" },
+  { id: "legs", name: "Legs" },
+  { id: "plinth", name: "Plinth Base" },
+  { id: "floating", name: "Wall Mounted" },
+]
+
+export const LEG_STYLES = [
+  { id: "round", name: "Round" },
+  { id: "square", name: "Square" },
+  { id: "tapered", name: "Tapered" },
+  { id: "hairpin", name: "Hairpin" },
+]
+
+export const EDGE_TYPES = [
+  { id: "none", name: "No Edge" },
+  { id: "abs", name: "ABS Edge" },
+  { id: "pvc", name: "PVC Edge" },
+  { id: "wood", name: "Wood Edge" },
+  { id: "aluminum", name: "Aluminum Edge" },
+]
+
+export const HINGE_TYPES = [
+  { id: "standard", name: "Standard Hinges" },
+  { id: "soft-close", name: "Soft Close Hinges" },
+  { id: "push-open", name: "Push to Open" },
+  { id: "invisible", name: "Invisible Hinges" },
+]
+
+export const BASE_PRICES = {
+  closet: 299,
+  cabinet: 199,
+  table: 149,
+  desk: 179,
+  sideboard: 249,
+  bookshelf: 129,
 }
 
-// Tab categories for the furniture builder
 export const TAB_CATEGORIES = {
   ROW_ONE: [
     { id: "type", label: "Type" },
