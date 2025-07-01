@@ -438,29 +438,35 @@ export default function OrderPlatesPage() {
     const option = EDGE_OPTIONS.find((e) => e.value === value)
     if (!option) return null
 
-    const isWidth = type === "width"
+    const isLength = type === "length"
 
     return (
       <button
         onClick={onClick}
-        className={`p-1 border rounded transition-all hover:border-teal-400 ${
+        className={`p-1.5 border rounded transition-all hover:border-teal-400 ${
           selected ? "border-teal-500 bg-teal-50" : "border-gray-300 bg-white"
         }`}
         title={option.label}
       >
-        <div className={`w-4 h-4 border border-gray-400 relative ${isWidth ? "rotate-90" : ""}`}>
+        <div className={`w-5 h-5 border-2 border-gray-400 relative`}>
           {value === "single" && (
             <div
-              className={`absolute ${isWidth ? "top-0 left-0 w-full h-0.5" : "left-0 top-0 w-0.5 h-full"} bg-gray-600`}
+              className={`absolute ${
+                isLength ? "top-0 left-0 w-full h-1 bg-red-500" : "left-0 top-0 w-1 h-full bg-red-500"
+              }`}
             />
           )}
           {value === "double" && (
             <>
               <div
-                className={`absolute ${isWidth ? "top-0 left-0 w-full h-0.5" : "left-0 top-0 w-0.5 h-full"} bg-gray-600`}
+                className={`absolute ${
+                  isLength ? "top-0 left-0 w-full h-1 bg-red-500" : "left-0 top-0 w-1 h-full bg-red-500"
+                }`}
               />
               <div
-                className={`absolute ${isWidth ? "bottom-0 left-0 w-full h-0.5" : "right-0 top-0 w-0.5 h-full"} bg-gray-600`}
+                className={`absolute ${
+                  isLength ? "bottom-0 left-0 w-full h-1 bg-red-500" : "right-0 top-0 w-1 h-full bg-red-500"
+                }`}
               />
             </>
           )}
@@ -808,7 +814,7 @@ export default function OrderPlatesPage() {
                                     updateDimensionLine(line.id, "quantity", Math.max(1, Number(e.target.value)))
                                   }
                                   min="1"
-                                  className="h-8 text-sm text-center"
+                                  className="h-10 text-sm text-center"
                                 />
                               </div>
 
@@ -819,7 +825,7 @@ export default function OrderPlatesPage() {
                                   value={line.length_cm}
                                   onChange={(e) => updateDimensionLine(line.id, "length_cm", Number(e.target.value))}
                                   min="1"
-                                  className="h-8 text-sm text-center"
+                                  className="h-10 text-sm text-center w-24"
                                 />
                               </div>
 
@@ -830,7 +836,7 @@ export default function OrderPlatesPage() {
                                   value={line.width_cm}
                                   onChange={(e) => updateDimensionLine(line.id, "width_cm", Number(e.target.value))}
                                   min="1"
-                                  className="h-8 text-sm text-center"
+                                  className="h-10 text-sm text-center w-24"
                                 />
                               </div>
 
@@ -838,7 +844,6 @@ export default function OrderPlatesPage() {
                               <div className="col-span-2">
                                 <div className="flex gap-1 justify-center">
                                   <div className="flex flex-col items-center gap-1">
-                                    <div className="text-xs text-gray-500 mb-1">Length Edge</div>
                                     <div className="flex gap-1">
                                       {EDGE_OPTIONS.map((option) => (
                                         <EdgeButton
@@ -876,7 +881,7 @@ export default function OrderPlatesPage() {
                                   value={line.notes}
                                   onChange={(e) => updateDimensionLine(line.id, "notes", e.target.value)}
                                   placeholder="Optional notes..."
-                                  className="h-8 text-xs"
+                                  className="h-10 text-sm"
                                 />
                               </div>
 
@@ -887,7 +892,7 @@ export default function OrderPlatesPage() {
                                     variant="ghost"
                                     size="icon"
                                     onClick={() => removeDimensionLine(line.id)}
-                                    className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50"
+                                    className="h-10 w-10 text-red-500 hover:text-red-700 hover:bg-red-50"
                                   >
                                     <X className="h-4 w-4" />
                                   </Button>
@@ -1007,7 +1012,7 @@ export default function OrderPlatesPage() {
                     </span>
                   </div>
                   <div className="flex justify-between items-center text-xl">
-                    <span className="font-bold">Total Price:</span>
+                    <span className="font-semibold">Total Price:</span>
                     <span className="font-bold text-teal-600">
                       €{orders.reduce((acc, order) => acc + order.price, 0).toFixed(2)}
                     </span>

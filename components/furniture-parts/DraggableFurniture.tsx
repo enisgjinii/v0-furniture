@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
-import { useGesture } from "@use-gesture/react"
-import { useThree } from "@react-three/fiber"
+import { useState, useRef, useEffect, useCallback } from "react"
+import { useGesture, useDrag } from "@use-gesture/react"
+import { useThree, useFrame } from "@react-three/fiber"
 import { Box, Line } from "@react-three/drei"
 import { useFurnitureStore, type RoomFurnitureItem } from "@/store/furniture-store"
 import { FurnitureModel } from "@/components/furniture-model"
@@ -109,10 +109,46 @@ export default function DraggableFurniture({
   const meshRef = useRef<THREE.Group>(null)
 
   // Get Three.js scene
-  const { camera, viewport, gl } = useThree()
+  const { camera, viewport, gl, raycaster, scene } = useThree()
 
   // Add toast notifications
   const { toast } = useToast()
+
+  // Camera position tracking for debugging
+  const [cameraInfo, setCameraInfo] = useState({ angle: 0, distance: 0, position: [0, 0, 0] })
+
+  useFrame(() => {
+    if (camera) {
+      const distance = camera.position.distanceTo(new THREE.Vector3(0, 0, 0))
+      const angle = Math.atan2(camera.position.x, camera.position.z) * (180 / Math.PI)
+      setCameraInfo({
+        angle: Math.round(angle),
+        distance: Math.round(distance * 10) / 10,
+        position: [
+          Math.round(camera.position.x * 10) / 10,
+          Math.round(camera.position.y * 10) / 10,
+          Math.round(camera.position.z * 10) / 10
+        ]
+      })
+    }
+  })
+
+  const getIntersectionPoint = useCallback((clientX: number, clientY: number) => {
+    const rect = gl.domElement.getBoundingClientRect()
+    const mouse = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    )
+
+    raycaster.setFromCamera(mouse, camera)
+    
+    // Create a plane at y=0 for intersection
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+    const intersectionPoint = new THREE.Vector3()
+    raycaster.ray.intersectPlane(plane, intersectionPoint)
+    
+    return intersectionPoint
+  }, [camera, raycaster, gl])
 
   // Magnetic snapping to nearby furniture
   const snapToNearbyFurniture = (
@@ -341,88 +377,60 @@ export default function DraggableFurniture({
   }
 
   // Gesture handling for dragging
-  const bind = useGesture(
-    {
-      onDragStart: ({ event }) => {
-        if (!enableEditing) return
-
-        event?.stopPropagation()
+  const bind = useDrag(
+    ({ active, movement: [mx, my], first, last, event }) => {
+      if (first) {
+        console.log(`🎯 Starting drag for ${type} (${id})`)
+        console.log(`📷 Camera: angle=${cameraInfo.angle}°, distance=${cameraInfo.distance}, pos=[${cameraInfo.position.join(', ')}]`)
         setIsDragging(true)
         onDragStart?.() // Notify parent to disable camera
         gl.domElement.style.cursor = "grabbing"
+      }
+
+      if (active && event) {
+        const clientX = (event as any).clientX || (event as any).touches?.[0]?.clientX
+        const clientY = (event as any).clientY || (event as any).touches?.[0]?.clientY
         
-        // Log camera position for debugging
-        console.log("🎥 Camera Position:", {
-          position: camera.position.toArray(),
-          angle: Math.atan2(camera.position.x, camera.position.z) * 180 / Math.PI,
-          distance: camera.position.distanceTo(new THREE.Vector3(0, 0, 0))
-        })
-      },
-      onDrag: ({ delta, event }) => {
-        if (!isDragging || !meshRef.current || !enableEditing) return
+        if (clientX !== undefined && clientY !== undefined) {
+          const intersectionPoint = getIntersectionPoint(clientX, clientY)
+          
+          // Apply magnetization (snap to grid)
+          const gridSize = 0.5
+          const snappedX = Math.round(intersectionPoint.x / gridSize) * gridSize
+          const snappedZ = Math.round(intersectionPoint.z / gridSize) * gridSize
+          
+          const newPosition: [number, number, number] = [snappedX, position[1], snappedZ]
+          
+          console.log(`🔄 Moving ${type}: screen=[${mx}, ${my}] → world=[${snappedX.toFixed(2)}, ${snappedZ.toFixed(2)}]`)
+          
+          // Check for alignment while dragging
+          const alignedPos = snapToNearbyFurniture(newPosition, dimensions)
 
-        event?.stopPropagation()
+          // Check for collisions
+          const collision = checkCollisions(alignedPos, dimensions)
+          setHasCollision(collision)
 
-        // Convert screen delta to world delta based on camera orientation
-        const [worldDx, worldDz] = convertScreenToWorldMovement(delta)
-
-        // Log movement for debugging
-        console.log("🔄 Movement:", {
-          screenDelta: delta,
-          worldDelta: [worldDx, worldDz],
-          cameraAngle: Math.atan2(camera.position.x, camera.position.z) * 180 / Math.PI
-        })
-
-        // Apply delta to current position
-        const newPos: [number, number, number] = [position[0] + worldDx, position[1], position[2] + worldDz]
-
-        // Check for alignment while dragging
-        const alignedPos = snapToNearbyFurniture(newPos, dimensions)
-
-        // Check for collisions
-        const collision = checkCollisions(alignedPos, dimensions)
-        setHasCollision(collision)
-
-        // Only update position if no collision
-        if (!collision) {
-          onPositionUpdate(id, alignedPos)
+          // Only update position if no collision
+          if (!collision) {
+            onPositionUpdate(id, alignedPos)
+          }
         }
-      },
-      onDragEnd: ({ event }) => {
-        if (!isDragging) return
+      }
 
-        event?.stopPropagation()
+      if (last) {
+        console.log(`✅ Finished dragging ${type} at position [${position.join(', ')}]`)
         setIsDragging(false)
         setShowAlignmentGuides(false)
         setHasCollision(false)
         onDragEnd?.() // Notify parent to re-enable camera
         gl.domElement.style.cursor = "auto"
-
-        // Final snap to grid
-        const gridSize = 0.1 // 10cm grid
-        const snappedPos: [number, number, number] = [
-          Math.round(position[0] / gridSize) * gridSize,
-          position[1],
-          Math.round(position[2] / gridSize) * gridSize,
-        ]
-
-        // Final collision check
-        const collision = checkCollisions(snappedPos, dimensions)
-        if (!collision) {
-          onPositionUpdate(id, snappedPos)
-        }
-        
-        console.log("✅ Drag ended at position:", snappedPos)
-      },
+      }
     },
     {
-      drag: {
-        pointer: { buttons: 1 }, // Left mouse button only
-        delay: 0,
-        filterTaps: true,
-        threshold: 0.01,
-      },
-    },
+      threshold: 5,
+      filterTaps: true,
+      preventDefault: true
+    }
   )
 
   // Show/hide rotation controls when the furniture is selected
@@ -444,9 +452,12 @@ export default function DraggableFurniture({
   }
 
   // Handle click to select
-  const handleClick = (event: THREE.Event) => {
-    event.stopPropagation()
-    onSelect(id)
+  const handleClick = (e: any) => {
+    e.stopPropagation()
+    if (!isDragging) {
+      console.log(`🖱️ Selected ${type} (${id})`)
+      onSelect(id)
+    }
   }
 
   // Handle hover
@@ -567,6 +578,41 @@ export default function DraggableFurniture({
 
   return (
     <>
+      {/* Camera Debug Info */}
+      <div style={{
+        position: 'absolute',
+        top: '10px',
+        left: '10px',
+        background: 'rgba(0,0,0,0.8)',
+        color: 'white',
+        padding: '8px',
+        borderRadius: '4px',
+        fontSize: '12px',
+        fontFamily: 'monospace',
+        zIndex: 1000,
+        pointerEvents: 'none'
+      }}>
+        📷 Camera: {cameraInfo.angle}° | Dist: {cameraInfo.distance} | Pos: [{cameraInfo.position.join(', ')}]
+      </div>
+
+      {/* Camera Preset Controls */}
+      <div style={{
+        position: 'absolute',
+        top: '60px',
+        left: '10px',
+        zIndex: 1000,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '4px'
+      }}>
+        <button onClick={() => camera.position.set(0, 5, 10)} style={{ padding: '4px 8px', fontSize: '10px' }}>Front</button>
+        <button onClick={() => camera.position.set(0, 5, -10)} style={{ padding: '4px 8px', fontSize: '10px' }}>Back</button>
+        <button onClick={() => camera.position.set(10, 5, 0)} style={{ padding: '4px 8px', fontSize: '10px' }}>Right</button>
+        <button onClick={() => camera.position.set(-10, 5, 0)} style={{ padding: '4px 8px', fontSize: '10px' }}>Left</button>
+        <button onClick={() => camera.position.set(0, 15, 0)} style={{ padding: '4px 8px', fontSize: '10px' }}>Top</button>
+        <button onClick={() => camera.position.set(7, 7, 7)} style={{ padding: '4px 8px', fontSize: '10px' }}>Diagonal</button>
+      </div>
+
       <group
         position={position}
         rotation={rotation}
