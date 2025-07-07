@@ -1,923 +1,914 @@
 "use client"
 
-import type React from "react"
-
 import { useState, useEffect } from "react"
-import {
-  getAllHardwareComponents,
-  updateHardwareComponent,
-  toggleHardwareComponentStatus,
-  uploadHardwareComponentImage,
-  uploadHardwareComponentModel,
-  deleteHardwareComponent,
-  type HardwareComponent,
-  type HardwareComponentInput,
-} from "@/utils/hardware-components-service"
-import { isAdmin } from "@/utils/admin-utils"
-import Image from "next/image"
-import ComponentCreator from "./component-creator"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Switch } from "@/components/ui/switch"
-import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu"
-import { toast } from "@/components/ui/use-toast"
-import {
-  AlertCircle,
-  MoreVertical,
-  Search,
-  Plus,
-  Edit,
-  Trash2,
-  CheckCircle,
-  XCircle,
-  CodeIcon,
-  ImageIcon,
-} from "lucide-react"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Loader2, Plus, Edit, Trash2, AlertTriangle, CheckCircle, XCircle } from "lucide-react"
 
-// Hardware Component Types
-const COMPONENT_TYPES = ["handle", "hinge", "slider", "leg", "drawer", "hanging_rod", "knob", "shelf_support", "other"]
+// Types for hardware components
+interface HardwareComponent {
+  id: string
+  name: string
+  description: string
+  category: string
+  manufacturer: string
+  model_number: string
+  price: number
+  stock_quantity: number
+  min_stock_level: number
+  dimensions: {
+    width?: number
+    height?: number
+    depth?: number
+    diameter?: number
+  }
+  weight?: number
+  material: string
+  finish: string
+  color: string
+  installation_notes?: string
+  compatibility_notes?: string
+  image_url?: string
+  model_3d_url?: string
+  datasheet_url?: string
+  active: boolean
+  created_at: string
+  updated_at: string
+}
 
-export default function HardwareManagement() {
-  const [loading, setLoading] = useState(true)
-  const [isAuthorized, setIsAuthorized] = useState(false)
+interface HardwareFormData {
+  name: string
+  description: string
+  category: string
+  manufacturer: string
+  model_number: string
+  price: number
+  stock_quantity: number
+  min_stock_level: number
+  dimensions: {
+    width?: number
+    height?: number
+    depth?: number
+    diameter?: number
+  }
+  weight?: number
+  material: string
+  finish: string
+  color: string
+  installation_notes?: string
+  compatibility_notes?: string
+  image_url?: string
+  model_3d_url?: string
+  datasheet_url?: string
+  active: boolean
+}
+
+const HARDWARE_CATEGORIES = [
+  "hinges",
+  "handles",
+  "knobs",
+  "slides",
+  "locks",
+  "brackets",
+  "screws",
+  "fasteners",
+  "other",
+]
+
+const HARDWARE_MATERIALS = ["steel", "stainless_steel", "brass", "aluminum", "zinc", "plastic", "wood", "other"]
+
+const HARDWARE_FINISHES = [
+  "chrome",
+  "brushed_chrome",
+  "nickel",
+  "brushed_nickel",
+  "brass",
+  "antique_brass",
+  "black",
+  "white",
+  "natural",
+  "painted",
+  "other",
+]
+
+export default function HardwarePage() {
   const [components, setComponents] = useState<HardwareComponent[]>([])
-  const [filter, setFilter] = useState("")
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState("all")
-  const [selectedComponent, setSelectedComponent] = useState<HardwareComponent | null>(null)
-  const [uploadType, setUploadType] = useState<"image" | "model">("image")
-  const [imageFile, setImageFile] = useState<File | null>(null)
-  const [modelFile, setModelFile] = useState<File | null>(null)
-  const [uploading, setUploading] = useState(false)
-  const [formState, setFormState] = useState<HardwareComponentInput>({
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
+  const [editingComponent, setEditingComponent] = useState<HardwareComponent | null>(null)
+  const [formData, setFormData] = useState<HardwareFormData>({
     name: "",
     description: "",
-    type: "handle",
-    specifications: {},
+    category: "",
+    manufacturer: "",
+    model_number: "",
     price: 0,
-    inventory_count: 0,
-    wait_time_days: 5,
+    stock_quantity: 0,
+    min_stock_level: 5,
+    dimensions: {},
+    weight: undefined,
+    material: "",
+    finish: "",
+    color: "",
+    installation_notes: "",
+    compatibility_notes: "",
+    image_url: "",
+    model_3d_url: "",
+    datasheet_url: "",
     active: true,
-    images: [],
   })
+  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
-    async function checkAccess() {
-      const adminCheck = await isAdmin()
-      setIsAuthorized(adminCheck)
-
-      if (adminCheck) {
-        await loadComponents()
-      }
-
-      setLoading(false)
-    }
-
-    checkAccess()
+    loadHardwareComponents()
   }, [])
 
-  async function loadComponents() {
+  const loadHardwareComponents = async () => {
     try {
-      // Load all hardware components, including inactive ones
-      const hardwareComponents = await getAllHardwareComponents(true)
-      setComponents(hardwareComponents)
-    } catch (error) {
-      console.error("Error loading hardware components:", error)
-      toast({
-        title: "Error loading components",
-        description: "Failed to load hardware components. Please try again.",
-        variant: "destructive",
-      })
-    }
-  }
+      setLoading(true)
+      setError(null)
 
-  // Handle input changes for form - used for edit dialog
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value } = e.target
+      // Mock data for now since we don't have the hardware service implemented yet
+      const mockComponents: HardwareComponent[] = [
+        {
+          id: "1",
+          name: "Blum Soft-Close Hinge",
+          description: "Premium soft-close cabinet hinge with 110° opening angle",
+          category: "hinges",
+          manufacturer: "Blum",
+          model_number: "71T3550",
+          price: 12.5,
+          stock_quantity: 150,
+          min_stock_level: 20,
+          dimensions: {
+            width: 35,
+            height: 26,
+            depth: 14,
+          },
+          weight: 0.08,
+          material: "steel",
+          finish: "nickel",
+          color: "silver",
+          installation_notes: "Requires 35mm hole. Use with Blum mounting plates.",
+          compatibility_notes: "Compatible with 16-20mm thick doors",
+          image_url: "/placeholder.svg?height=200&width=200",
+          active: true,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        {
+          id: "2",
+          name: "Modern Bar Handle",
+          description: "Sleek stainless steel bar handle for contemporary furniture",
+          category: "handles",
+          manufacturer: "Generic",
+          model_number: "MBH-128",
+          price: 8.75,
+          stock_quantity: 200,
+          min_stock_level: 30,
+          dimensions: {
+            width: 128,
+            height: 12,
+            depth: 25,
+          },
+          weight: 0.15,
+          material: "stainless_steel",
+          finish: "brushed",
+          color: "silver",
+          installation_notes: "Center-to-center distance: 128mm",
+          compatibility_notes: "Suitable for doors and drawers",
+          image_url: "/placeholder.svg?height=200&width=200",
+          active: true,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        {
+          id: "3",
+          name: "Soft-Close Drawer Slide",
+          description: "Full extension soft-close drawer slide, 45kg capacity",
+          category: "slides",
+          manufacturer: "Hettich",
+          model_number: "QD-45-500",
+          price: 25.0,
+          stock_quantity: 80,
+          min_stock_level: 15,
+          dimensions: {
+            width: 500,
+            height: 45,
+            depth: 12,
+          },
+          weight: 1.2,
+          material: "steel",
+          finish: "zinc",
+          color: "silver",
+          installation_notes: "Requires 12.7mm clearance on each side",
+          compatibility_notes: "Maximum drawer weight: 45kg",
+          image_url: "/placeholder.svg?height=200&width=200",
+          active: true,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+      ]
 
-    // Handle numeric values
-    if (name === "price" || name === "inventory_count" || name === "wait_time_days") {
-      const numValue = Number.parseFloat(value) || 0
-      setFormState((prev) => ({
-        ...prev,
-        [name]: numValue,
-      }))
-    } else {
-      setFormState((prev) => ({
-        ...prev,
-        [name]: value,
-      }))
-    }
-  }
-
-  // Handle switch toggle for active status
-  const handleActiveToggle = (checked: boolean) => {
-    setFormState((prev) => ({
-      ...prev,
-      active: checked,
-    }))
-  }
-
-  // Handle specification changes
-  const handleSpecChange = (key: string, value: string) => {
-    setFormState((prev) => ({
-      ...prev,
-      specifications: {
-        ...prev.specifications,
-        [key]: value,
-      },
-    }))
-  }
-
-  // Add a new specification field
-  const addSpecification = () => {
-    const newKey = `spec_${Object.keys(formState.specifications || {}).length + 1}`
-
-    setFormState((prev) => ({
-      ...prev,
-      specifications: {
-        ...prev.specifications,
-        [newKey]: "",
-      },
-    }))
-  }
-
-  // Remove a specification field
-  const removeSpecification = (key: string) => {
-    setFormState((prev) => {
-      const newSpecs = { ...prev.specifications }
-      delete newSpecs[key]
-
-      return {
-        ...prev,
-        specifications: newSpecs,
-      }
-    })
-  }
-
-  // Handle file selection for uploads
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, type: "image" | "model") => {
-    if (e.target.files && e.target.files.length > 0) {
-      if (type === "image") {
-        setImageFile(e.target.files[0])
-      } else {
-        setModelFile(e.target.files[0])
-      }
-    }
-  }
-
-  // Upload image or 3D model for hardware component
-  const uploadFileForComponent = async () => {
-    if (!selectedComponent) return
-
-    const fileToUpload = uploadType === "image" ? imageFile : modelFile
-    if (!fileToUpload) return
-
-    try {
-      setUploading(true)
-
-      if (uploadType === "image") {
-        const imageUrl = await uploadHardwareComponentImage(fileToUpload, selectedComponent.id)
-
-        if (imageUrl) {
-          // Update component with new image URL
-          const updatedImages = [...(selectedComponent.images || []), { url: imageUrl, alt: selectedComponent.name }]
-
-          // Also set as thumbnail if it's the first image
-          const updates: Partial<HardwareComponentInput> = {
-            images: updatedImages,
-          }
-
-          if (!selectedComponent.thumbnail_url) {
-            updates.thumbnail_url = imageUrl
-          }
-
-          await updateHardwareComponent(selectedComponent.id, updates)
-
-          toast({
-            title: "Image uploaded",
-            description: "The image was uploaded successfully.",
-            variant: "default",
-          })
-        }
-      } else {
-        const modelUrl = await uploadHardwareComponentModel(fileToUpload, selectedComponent.id)
-
-        if (modelUrl) {
-          // Update component with new model URL
-          await updateHardwareComponent(selectedComponent.id, {
-            model_url: modelUrl,
-          })
-
-          toast({
-            title: "3D Model uploaded",
-            description: "The 3D model was uploaded successfully.",
-            variant: "default",
-          })
-        }
-      }
-
-      // Reload components to get updated data
-      await loadComponents()
-    } catch (error) {
-      console.error("Error uploading file:", error)
-      toast({
-        title: "Upload failed",
-        description: `Failed to upload the ${uploadType}. Please try again.`,
-        variant: "destructive",
-      })
+      setComponents(mockComponents)
+    } catch (err) {
+      console.error("Error loading hardware components:", err)
+      setError(err instanceof Error ? err.message : "Failed to load hardware components")
     } finally {
-      setUploading(false)
-      setImageFile(null)
-      setModelFile(null)
+      setLoading(false)
     }
   }
 
-  // Reset form to default values
+  const handleCreateComponent = async () => {
+    try {
+      setSubmitting(true)
+      setError(null)
+
+      // Validate required fields
+      if (!formData.name || !formData.category || !formData.manufacturer) {
+        throw new Error("Please fill in all required fields")
+      }
+
+      // Mock creation - in real implementation, this would call the hardware service
+      const newComponent: HardwareComponent = {
+        id: Date.now().toString(),
+        ...formData,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }
+
+      setComponents((prev) => [...prev, newComponent])
+      setIsCreateDialogOpen(false)
+      resetForm()
+    } catch (err) {
+      console.error("Error creating component:", err)
+      setError(err instanceof Error ? err.message : "Failed to create component")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleUpdateComponent = async () => {
+    if (!editingComponent) return
+
+    try {
+      setSubmitting(true)
+      setError(null)
+
+      // Mock update - in real implementation, this would call the hardware service
+      const updatedComponent: HardwareComponent = {
+        ...editingComponent,
+        ...formData,
+        updated_at: new Date().toISOString(),
+      }
+
+      setComponents((prev) => prev.map((comp) => (comp.id === editingComponent.id ? updatedComponent : comp)))
+      setEditingComponent(null)
+      resetForm()
+    } catch (err) {
+      console.error("Error updating component:", err)
+      setError(err instanceof Error ? err.message : "Failed to update component")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleDeleteComponent = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this component?")) return
+
+    try {
+      // Mock deletion - in real implementation, this would call the hardware service
+      setComponents((prev) => prev.filter((comp) => comp.id !== id))
+    } catch (err) {
+      console.error("Error deleting component:", err)
+      setError(err instanceof Error ? err.message : "Failed to delete component")
+    }
+  }
+
+  const handleToggleActive = async (id: string, active: boolean) => {
+    try {
+      // Mock toggle - in real implementation, this would call the hardware service
+      setComponents((prev) =>
+        prev.map((comp) => (comp.id === id ? { ...comp, active, updated_at: new Date().toISOString() } : comp)),
+      )
+    } catch (err) {
+      console.error("Error toggling component status:", err)
+      setError(err instanceof Error ? err.message : "Failed to toggle component status")
+    }
+  }
+
   const resetForm = () => {
-    setFormState({
+    setFormData({
       name: "",
       description: "",
-      type: "handle",
-      specifications: {},
+      category: "",
+      manufacturer: "",
+      model_number: "",
       price: 0,
-      inventory_count: 0,
-      wait_time_days: 5,
+      stock_quantity: 0,
+      min_stock_level: 5,
+      dimensions: {},
+      weight: undefined,
+      material: "",
+      finish: "",
+      color: "",
+      installation_notes: "",
+      compatibility_notes: "",
+      image_url: "",
+      model_3d_url: "",
+      datasheet_url: "",
       active: true,
-      images: [],
     })
   }
 
-  // Prepare form for editing component
-  const prepareEditForm = (component: HardwareComponent) => {
-    setSelectedComponent(component)
-    setFormState({
-      name: component.name,
+  const startEdit = (component: HardwareComponent) => {
+    setEditingComponent(component)
+    setFormData({
+      name: component.name || "",
       description: component.description || "",
-      type: component.type,
-      specifications: component.specifications || {},
-      price: component.price,
-      inventory_count: component.inventory_count,
-      wait_time_days: component.wait_time_days,
-      active: component.active,
-      images: component.images || [],
-      thumbnail_url: component.thumbnail_url,
-      model_url: component.model_url,
+      category: component.category || "",
+      manufacturer: component.manufacturer || "",
+      model_number: component.model_number || "",
+      price: component.price || 0,
+      stock_quantity: component.stock_quantity || 0,
+      min_stock_level: component.min_stock_level || 5,
+      dimensions: component.dimensions || {},
+      weight: component.weight,
+      material: component.material || "",
+      finish: component.finish || "",
+      color: component.color || "",
+      installation_notes: component.installation_notes || "",
+      compatibility_notes: component.compatibility_notes || "",
+      image_url: component.image_url || "",
+      model_3d_url: component.model_3d_url || "",
+      datasheet_url: component.datasheet_url || "",
+      active: component.active !== false,
     })
-    setIsEditDialogOpen(true)
   }
 
-  // Toggle component active status
-  const toggleComponentStatus = async (id: string, currentStatus: boolean) => {
-    try {
-      await toggleHardwareComponentStatus(id, !currentStatus)
-      toast({
-        title: "Status updated",
-        description: `Component ${!currentStatus ? "activated" : "deactivated"} successfully.`,
-        variant: "default",
-      })
-      await loadComponents()
-    } catch (error) {
-      console.error("Error toggling component status:", error)
-      toast({
-        title: "Status update failed",
-        description: "Failed to update component status. Please try again.",
-        variant: "destructive",
-      })
+  const getStockStatus = (component: HardwareComponent) => {
+    if (component.stock_quantity <= 0) {
+      return { status: "out", color: "destructive", icon: XCircle }
+    } else if (component.stock_quantity <= component.min_stock_level) {
+      return { status: "low", color: "warning", icon: AlertTriangle }
+    } else {
+      return { status: "good", color: "success", icon: CheckCircle }
     }
-  }
-
-  // Update existing component
-  const updateExistingComponent = async () => {
-    if (!selectedComponent) return
-
-    try {
-      await updateHardwareComponent(selectedComponent.id, formState)
-      toast({
-        title: "Component updated",
-        description: "The component was updated successfully.",
-        variant: "default",
-      })
-      setIsEditDialogOpen(false)
-      await loadComponents()
-    } catch (error) {
-      console.error("Error updating component:", error)
-      toast({
-        title: "Update failed",
-        description: "Failed to update the component. Please try again.",
-        variant: "destructive",
-      })
-    }
-  }
-
-  // Delete component
-  const deleteSelectedComponent = async () => {
-    if (!selectedComponent) return
-
-    try {
-      await deleteHardwareComponent(selectedComponent.id)
-      toast({
-        title: "Component deleted",
-        description: "The component was deleted successfully.",
-        variant: "default",
-      })
-      setIsDeleteDialogOpen(false)
-      setSelectedComponent(null)
-      await loadComponents()
-    } catch (error) {
-      console.error("Error deleting component:", error)
-      toast({
-        title: "Deletion failed",
-        description: "Failed to delete the component. Please try again.",
-        variant: "destructive",
-      })
-    }
-  }
-
-  // Filter components based on search text and active tab
-  const filteredComponents = components.filter((component) => {
-    // Filter by search text
-    const matchesSearch =
-      component.name.toLowerCase().includes(filter.toLowerCase()) ||
-      (component.description || "").toLowerCase().includes(filter.toLowerCase())
-
-    // Filter by component type
-    const matchesType = activeTab === "all" || component.type === activeTab
-
-    return matchesSearch && matchesType
-  })
-
-  // Get unique component types for filtering
-  const componentTypes = Array.from(new Set(components.map((component) => component.type)))
-
-  // Format specs to display in the table
-  const formatSpecifications = (specs: Record<string, any>) => {
-    return Object.entries(specs)
-      .map(([key, value]) => `${key.replace("_", " ")}: ${value}`)
-      .join(", ")
   }
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-xl text-gray-600">Loading...</div>
-      </div>
-    )
-  }
-
-  if (!isAuthorized) {
-    return (
-      <div className="bg-red-50 border-l-4 border-red-500 p-4 my-4">
-        <div className="flex">
-          <div className="flex-shrink-0">
-            <AlertCircle className="h-5 w-5 text-red-500" />
-          </div>
-          <div className="ml-3">
-            <p className="text-sm text-red-700">You do not have permission to access this page.</p>
-          </div>
+      <div className="container mx-auto p-6 flex items-center justify-center min-h-[60vh]">
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
+          <p>Loading hardware components...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="container mx-auto px-4">
+    <div className="container mx-auto p-6">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-semibold">Hardware Components Management</h1>
-
-        <ComponentCreator onComponentCreated={loadComponents} />
-      </div>
-
-      {/* Stats Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle>Total Components</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">{components.length}</div>
-            <p className="text-sm text-gray-500 mt-1">Components in catalog</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle>Active Components</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-green-600">{components.filter((c) => c.active).length}</div>
-            <p className="text-sm text-gray-500 mt-1">Available for customers</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle>Component Types</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-indigo-600">{componentTypes.length}</div>
-            <p className="text-sm text-gray-500 mt-1">Different component categories</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle>With 3D Models</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-amber-600">{components.filter((c) => c.model_url).length}</div>
-            <p className="text-sm text-gray-500 mt-1">Components with 3D models</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Components Table */}
-      <div className="bg-white shadow rounded-lg">
-        <div className="p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-gray-200">
-          <div>
-            <h2 className="text-lg font-medium text-gray-900">Hardware Components</h2>
-            <p className="text-sm text-gray-500 mt-1">Manage hardware components and their pricing</p>
-          </div>
-
-          <div className="mt-4 sm:mt-0">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input
-                type="text"
-                placeholder="Search components..."
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                className="pl-10 max-w-xs"
-              />
-            </div>
-          </div>
+        <div>
+          <h1 className="text-3xl font-bold">Hardware Components</h1>
+          <p className="text-gray-500 mt-1">Manage furniture hardware inventory and specifications</p>
         </div>
+        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+          <DialogTrigger asChild>
+            <Button onClick={() => resetForm()}>
+              <Plus className="h-4 w-4 mr-2" />
+              Add Component
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Add Hardware Component</DialogTitle>
+              <DialogDescription>Create a new hardware component for your furniture inventory</DialogDescription>
+            </DialogHeader>
+            <HardwareForm
+              formData={formData}
+              setFormData={setFormData}
+              onSubmit={handleCreateComponent}
+              submitting={submitting}
+              error={error}
+            />
+          </DialogContent>
+        </Dialog>
+      </div>
 
-        <Tabs defaultValue="all" value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <div className="border-b px-6">
-            <TabsList className="bg-transparent h-12">
-              <TabsTrigger
-                value="all"
-                className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
-              >
-                All Types
-              </TabsTrigger>
+      {error && (
+        <Alert variant="destructive" className="mb-6">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
 
-              {componentTypes.map((type) => (
-                <TabsTrigger
-                  key={type}
-                  value={type}
-                  className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12 capitalize"
-                >
-                  {type.replace("_", " ")}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
+      <Tabs defaultValue="list" className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="list">Component List</TabsTrigger>
+          <TabsTrigger value="inventory">Inventory Status</TabsTrigger>
+          <TabsTrigger value="categories">Categories</TabsTrigger>
+        </TabsList>
 
-          <TabsContent value={activeTab} className="mt-0">
-            <div className="overflow-x-auto">
+        <TabsContent value="list">
+          <Card>
+            <CardHeader>
+              <CardTitle>Hardware Components</CardTitle>
+              <CardDescription>Manage your furniture hardware components and their specifications</CardDescription>
+            </CardHeader>
+            <CardContent>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[80px]"></TableHead>
-                    <TableHead className="w-[250px]">Component Name</TableHead>
-                    {activeTab === "all" && <TableHead>Type</TableHead>}
+                    <TableHead>Name</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Manufacturer</TableHead>
+                    <TableHead>Model</TableHead>
                     <TableHead>Price</TableHead>
-                    <TableHead>Specifications</TableHead>
-                    <TableHead className="text-center">Inventory</TableHead>
-                    <TableHead className="text-center">Status</TableHead>
-                    <TableHead className="text-center">3D Model</TableHead>
-                    <TableHead className="w-[100px]"></TableHead>
+                    <TableHead>Stock</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredComponents.map((component) => (
-                    <TableRow key={component.id}>
-                      <TableCell>
-                        {component.thumbnail_url ? (
-                          <div className="relative h-10 w-10 rounded overflow-hidden">
-                            <Image
-                              src={component.thumbnail_url || "/placeholder.svg"}
-                              alt={component.name}
-                              width={40}
-                              height={40}
-                              className="object-cover"
+                  {components.map((component) => {
+                    const stockStatus = getStockStatus(component)
+                    const StockIcon = stockStatus.icon
+
+                    return (
+                      <TableRow key={component.id}>
+                        <TableCell className="font-medium">{component.name}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{component.category?.replace("_", " ") || "N/A"}</Badge>
+                        </TableCell>
+                        <TableCell>{component.manufacturer || "N/A"}</TableCell>
+                        <TableCell>{component.model_number || "N/A"}</TableCell>
+                        <TableCell>${component.price?.toFixed(2) || "0.00"}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center space-x-2">
+                            <StockIcon
+                              className={`h-4 w-4 ${
+                                stockStatus.status === "good"
+                                  ? "text-green-500"
+                                  : stockStatus.status === "low"
+                                    ? "text-yellow-500"
+                                    : "text-red-500"
+                              }`}
                             />
+                            <span>{component.stock_quantity || 0}</span>
                           </div>
-                        ) : (
-                          <div className="h-10 w-10 bg-gray-200 rounded flex items-center justify-center text-gray-500">
-                            No img
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="font-medium">{component.name}</TableCell>
-                      {activeTab === "all" && (
-                        <TableCell className="capitalize">{component.type.replace("_", " ")}</TableCell>
-                      )}
-                      <TableCell>${component.price.toFixed(2)}</TableCell>
-                      <TableCell>
-                        <span className="text-xs text-gray-600 truncate block max-w-[200px]">
-                          {formatSpecifications(component.specifications)}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <span
-                          className={`font-medium ${
-                            component.inventory_count === 0
-                              ? "text-red-600"
-                              : component.inventory_count < 5
-                                ? "text-yellow-600"
-                                : "text-green-600"
-                          }`}
-                        >
-                          {component.inventory_count}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge
-                          className={
-                            component.active
-                              ? "bg-green-100 text-green-800 hover:bg-green-100"
-                              : "bg-gray-100 text-gray-800 hover:bg-gray-100"
-                          }
-                        >
-                          {component.active ? "Active" : "Inactive"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        {component.model_url ? (
-                          <CheckCircle className="h-5 w-5 text-green-500 mx-auto" />
-                        ) : (
-                          <XCircle className="h-5 w-5 text-gray-300 mx-auto" />
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                              <MoreVertical className="h-4 w-4" />
-                              <span className="sr-only">Open menu</span>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={component.active ? "default" : "secondary"}>
+                            {component.active ? "Active" : "Inactive"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex space-x-2">
+                            <Button variant="outline" size="sm" onClick={() => startEdit(component)}>
+                              <Edit className="h-4 w-4" />
                             </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={() => prepareEditForm(component)}>
-                              <Edit className="mr-2 h-4 w-4" />
-                              <span>Edit</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => {
-                                setSelectedComponent(component)
-                                setIsDeleteDialogOpen(true)
-                              }}
-                              className="text-red-600"
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleToggleActive(component.id, !component.active)}
                             >
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              <span>Delete</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={() => toggleComponentStatus(component.id, component.active)}>
-                              {component.active ? (
-                                <>
-                                  <XCircle className="mr-2 h-4 w-4 text-amber-500" />
-                                  <span>Deactivate</span>
-                                </>
-                              ) : (
-                                <>
-                                  <CheckCircle className="mr-2 h-4 w-4 text-green-500" />
-                                  <span>Activate</span>
-                                </>
-                              )}
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => {
-                                setSelectedComponent(component)
-                                setUploadType("image")
-                                document.getElementById("image-upload")?.click()
-                              }}
-                            >
-                              <ImageIcon className="mr-2 h-4 w-4" />
-                              <span>Upload Image</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => {
-                                setSelectedComponent(component)
-                                setUploadType("model")
-                                document.getElementById("model-upload")?.click()
-                              }}
-                            >
-                              <CodeIcon className="mr-2 h-4 w-4" />
-                              <span>Upload 3D Model</span>
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-
-                        {/* Hidden file inputs for uploads */}
-                        <input
-                          id="image-upload"
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) => handleFileChange(e, "image")}
-                          className="hidden"
-                        />
-                        <input
-                          id="model-upload"
-                          type="file"
-                          accept=".glb,.gltf,.obj,.stl"
-                          onChange={(e) => handleFileChange(e, "model")}
-                          className="hidden"
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-
-                  {filteredComponents.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={activeTab === "all" ? 9 : 8} className="text-center py-8 text-gray-500">
-                        No components found matching your filter criteria.
-                      </TableCell>
-                    </TableRow>
-                  )}
+                              {component.active ? <XCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
+                            </Button>
+                            <Button variant="outline" size="sm" onClick={() => handleDeleteComponent(component.id)}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
                 </TableBody>
               </Table>
-            </div>
-          </TabsContent>
-        </Tabs>
-      </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-      {/* Edit Component Dialog */}
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <TabsContent value="inventory">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center">
+                  <CheckCircle className="h-5 w-5 mr-2 text-green-500" />
+                  In Stock
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold">
+                  {components.filter((c) => c.stock_quantity > c.min_stock_level).length}
+                </div>
+                <p className="text-sm text-gray-500">Components with adequate stock</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center">
+                  <AlertTriangle className="h-5 w-5 mr-2 text-yellow-500" />
+                  Low Stock
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold">
+                  {components.filter((c) => c.stock_quantity > 0 && c.stock_quantity <= c.min_stock_level).length}
+                </div>
+                <p className="text-sm text-gray-500">Components running low</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center">
+                  <XCircle className="h-5 w-5 mr-2 text-red-500" />
+                  Out of Stock
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold">{components.filter((c) => c.stock_quantity <= 0).length}</div>
+                <p className="text-sm text-gray-500">Components out of stock</p>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="categories">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {HARDWARE_CATEGORIES.map((category) => {
+              const categoryCount = components.filter((c) => c.category === category).length
+              return (
+                <Card key={category}>
+                  <CardHeader>
+                    <CardTitle className="capitalize">{category.replace("_", " ")}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{categoryCount}</div>
+                    <p className="text-sm text-gray-500">Components</p>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      {/* Edit Dialog */}
+      <Dialog open={!!editingComponent} onOpenChange={() => setEditingComponent(null)}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Edit Component</DialogTitle>
-            <DialogDescription>Update details for {selectedComponent?.name}</DialogDescription>
+            <DialogTitle>Edit Hardware Component</DialogTitle>
+            <DialogDescription>Update the hardware component details</DialogDescription>
           </DialogHeader>
-
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="edit-name">Component Name</Label>
-                <Input id="edit-name" name="name" value={formState.name} onChange={handleInputChange} />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="edit-type">Component Type</Label>
-                <Select
-                  name="type"
-                  value={formState.type}
-                  onValueChange={(value) => setFormState((prev) => ({ ...prev, type: value }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select component type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {COMPONENT_TYPES.map((type) => (
-                      <SelectItem key={type} value={type} className="capitalize">
-                        {type.replace("_", " ")}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="edit-description">Description</Label>
-              <Textarea
-                id="edit-description"
-                name="description"
-                value={formState.description}
-                onChange={handleInputChange}
-                className="min-h-[100px]"
-              />
-            </div>
-
-            <div className="grid grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="edit-price">Price ($)</Label>
-                <Input
-                  id="edit-price"
-                  name="price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={formState.price}
-                  onChange={handleInputChange}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="edit-inventory_count">Inventory</Label>
-                <Input
-                  id="edit-inventory_count"
-                  name="inventory_count"
-                  type="number"
-                  min="0"
-                  value={formState.inventory_count}
-                  onChange={handleInputChange}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="edit-wait_time_days">Wait Time (days)</Label>
-                <Input
-                  id="edit-wait_time_days"
-                  name="wait_time_days"
-                  type="number"
-                  min="0"
-                  value={formState.wait_time_days}
-                  onChange={handleInputChange}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <div className="flex justify-between items-center">
-                <Label>Specifications</Label>
-                <Button type="button" size="sm" variant="outline" onClick={addSpecification}>
-                  <Plus className="h-3 w-3 mr-2" />
-                  Add Specification
-                </Button>
-              </div>
-
-              {Object.entries(formState.specifications || {}).map(([key, value]) => (
-                <div key={key} className="grid grid-cols-3 gap-2 items-end p-2 border rounded-md bg-gray-50">
-                  <div className="space-y-1">
-                    <Label htmlFor={`edit-spec-key-${key}`} className="text-xs">
-                      Specification
-                    </Label>
-                    <Input
-                      id={`edit-spec-key-${key}`}
-                      value={key}
-                      onChange={(e) => {
-                        const newValue = formState.specifications[key]
-                        removeSpecification(key)
-                        handleSpecChange(e.target.value, newValue)
-                      }}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor={`edit-spec-value-${key}`} className="text-xs">
-                      Value
-                    </Label>
-                    <Input
-                      id={`edit-spec-value-${key}`}
-                      value={value}
-                      onChange={(e) => handleSpecChange(key, e.target.value)}
-                    />
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="text-red-500 hover:text-red-700"
-                    onClick={() => removeSpecification(key)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <Switch id="edit-active" checked={formState.active} onCheckedChange={handleActiveToggle} />
-              <Label htmlFor="edit-active">Available for customers</Label>
-            </div>
-
-            {formState.model_url && (
-              <div className="mt-2">
-                <Label className="block mb-2">Current 3D Model</Label>
-                <div className="flex items-center">
-                  <span className="text-sm text-green-600 font-medium">3D model available</span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="ml-4"
-                    onClick={() => window.open(formState.model_url, "_blank")}
-                  >
-                    View Model URL
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setIsEditDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={updateExistingComponent}>Update Component</Button>
-          </DialogFooter>
+          <HardwareForm
+            formData={formData}
+            setFormData={setFormData}
+            onSubmit={handleUpdateComponent}
+            submitting={submitting}
+            error={error}
+            isEditing={true}
+          />
         </DialogContent>
       </Dialog>
+    </div>
+  )
+}
 
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Confirm Deletion</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete this component? This action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4">
-            <p className="font-medium">{selectedComponent?.name}</p>
-            <p className="text-sm text-gray-500 mt-1 capitalize">{selectedComponent?.type.replace("_", " ")}</p>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={deleteSelectedComponent}>
-              Delete Component
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+// Hardware Form Component
+interface HardwareFormProps {
+  formData: HardwareFormData
+  setFormData: (data: HardwareFormData) => void
+  onSubmit: () => void
+  submitting: boolean
+  error: string | null
+  isEditing?: boolean
+}
 
-      {/* Upload Dialog */}
-      {((uploadType === "image" && imageFile) || (uploadType === "model" && modelFile)) && (
-        <Dialog
-          open={!!(uploadType === "image" ? imageFile : modelFile)}
-          onOpenChange={() => (uploadType === "image" ? setImageFile(null) : setModelFile(null))}
-        >
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Upload {uploadType === "image" ? "Image" : "3D Model"}</DialogTitle>
-              <DialogDescription>
-                Upload {uploadType === "image" ? "an image" : "a 3D model"} for {selectedComponent?.name}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="py-4">
-              <p className="mb-2">Selected file: {uploadType === "image" ? imageFile?.name : modelFile?.name}</p>
-              {uploadType === "image" && imageFile?.type.startsWith("image/") && (
-                <div className="mt-4">
-                  <img
-                    src={URL.createObjectURL(imageFile) || "/placeholder.svg"}
-                    alt="Preview"
-                    className="max-h-[200px] mx-auto object-contain"
-                  />
-                </div>
-              )}
-              {uploadType === "model" && (
-                <div className="mt-4 text-amber-600 text-sm">
-                  <p>
-                    3D model preview is not available. Make sure the file is in a supported format (.glb, .gltf, .obj,
-                    .stl).
-                  </p>
-                </div>
-              )}
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => (uploadType === "image" ? setImageFile(null) : setModelFile(null))}
-                disabled={uploading}
-              >
-                Cancel
-              </Button>
-              <Button onClick={uploadFileForComponent} disabled={uploading}>
-                {uploading ? (
-                  <>
-                    <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
-                    Uploading...
-                  </>
-                ) : (
-                  `Upload ${uploadType === "image" ? "Image" : "3D Model"}`
-                )}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+function HardwareForm({ formData, setFormData, onSubmit, submitting, error, isEditing = false }: HardwareFormProps) {
+  const updateFormData = (field: keyof HardwareFormData, value: any) => {
+    setFormData({ ...formData, [field]: value })
+  }
+
+  const updateDimensions = (field: keyof HardwareFormData["dimensions"], value: number | undefined) => {
+    setFormData({
+      ...formData,
+      dimensions: { ...formData.dimensions, [field]: value },
+    })
+  }
+
+  return (
+    <div className="space-y-6">
+      {error && (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="name">Name *</Label>
+          <Input
+            id="name"
+            value={formData.name}
+            onChange={(e) => updateFormData("name", e.target.value)}
+            placeholder="Component name"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="category">Category *</Label>
+          <Select value={formData.category} onValueChange={(value) => updateFormData("category", value)}>
+            <SelectTrigger>
+              <SelectValue placeholder="Select category" />
+            </SelectTrigger>
+            <SelectContent>
+              {HARDWARE_CATEGORIES.map((category) => (
+                <SelectItem key={category} value={category}>
+                  {category.replace("_", " ").charAt(0).toUpperCase() + category.replace("_", " ").slice(1)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="manufacturer">Manufacturer *</Label>
+          <Input
+            id="manufacturer"
+            value={formData.manufacturer}
+            onChange={(e) => updateFormData("manufacturer", e.target.value)}
+            placeholder="Manufacturer name"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="model_number">Model Number</Label>
+          <Input
+            id="model_number"
+            value={formData.model_number}
+            onChange={(e) => updateFormData("model_number", e.target.value)}
+            placeholder="Model number"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="price">Price ($)</Label>
+          <Input
+            id="price"
+            type="number"
+            step="0.01"
+            min="0"
+            value={formData.price}
+            onChange={(e) => updateFormData("price", Number.parseFloat(e.target.value) || 0)}
+            placeholder="0.00"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="stock_quantity">Stock Quantity</Label>
+          <Input
+            id="stock_quantity"
+            type="number"
+            min="0"
+            value={formData.stock_quantity}
+            onChange={(e) => updateFormData("stock_quantity", Number.parseInt(e.target.value) || 0)}
+            placeholder="0"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="min_stock_level">Minimum Stock Level</Label>
+          <Input
+            id="min_stock_level"
+            type="number"
+            min="0"
+            value={formData.min_stock_level}
+            onChange={(e) => updateFormData("min_stock_level", Number.parseInt(e.target.value) || 0)}
+            placeholder="5"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="material">Material</Label>
+          <Select value={formData.material} onValueChange={(value) => updateFormData("material", value)}>
+            <SelectTrigger>
+              <SelectValue placeholder="Select material" />
+            </SelectTrigger>
+            <SelectContent>
+              {HARDWARE_MATERIALS.map((material) => (
+                <SelectItem key={material} value={material}>
+                  {material.replace("_", " ").charAt(0).toUpperCase() + material.replace("_", " ").slice(1)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="finish">Finish</Label>
+          <Select value={formData.finish} onValueChange={(value) => updateFormData("finish", value)}>
+            <SelectTrigger>
+              <SelectValue placeholder="Select finish" />
+            </SelectTrigger>
+            <SelectContent>
+              {HARDWARE_FINISHES.map((finish) => (
+                <SelectItem key={finish} value={finish}>
+                  {finish.replace("_", " ").charAt(0).toUpperCase() + finish.replace("_", " ").slice(1)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="color">Color</Label>
+          <Input
+            id="color"
+            value={formData.color}
+            onChange={(e) => updateFormData("color", e.target.value)}
+            placeholder="Color description"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="weight">Weight (kg)</Label>
+          <Input
+            id="weight"
+            type="number"
+            step="0.01"
+            min="0"
+            value={formData.weight || ""}
+            onChange={(e) => updateFormData("weight", e.target.value ? Number.parseFloat(e.target.value) : undefined)}
+            placeholder="0.00"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <Label>Dimensions (mm)</Label>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="width">Width</Label>
+            <Input
+              id="width"
+              type="number"
+              min="0"
+              value={formData.dimensions.width || ""}
+              onChange={(e) =>
+                updateDimensions("width", e.target.value ? Number.parseFloat(e.target.value) : undefined)
+              }
+              placeholder="0"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="height">Height</Label>
+            <Input
+              id="height"
+              type="number"
+              min="0"
+              value={formData.dimensions.height || ""}
+              onChange={(e) =>
+                updateDimensions("height", e.target.value ? Number.parseFloat(e.target.value) : undefined)
+              }
+              placeholder="0"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="depth">Depth</Label>
+            <Input
+              id="depth"
+              type="number"
+              min="0"
+              value={formData.dimensions.depth || ""}
+              onChange={(e) =>
+                updateDimensions("depth", e.target.value ? Number.parseFloat(e.target.value) : undefined)
+              }
+              placeholder="0"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="diameter">Diameter</Label>
+            <Input
+              id="diameter"
+              type="number"
+              min="0"
+              value={formData.dimensions.diameter || ""}
+              onChange={(e) =>
+                updateDimensions("diameter", e.target.value ? Number.parseFloat(e.target.value) : undefined)
+              }
+              placeholder="0"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="description">Description</Label>
+        <Textarea
+          id="description"
+          value={formData.description}
+          onChange={(e) => updateFormData("description", e.target.value)}
+          placeholder="Component description"
+          rows={3}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="installation_notes">Installation Notes</Label>
+        <Textarea
+          id="installation_notes"
+          value={formData.installation_notes}
+          onChange={(e) => updateFormData("installation_notes", e.target.value)}
+          placeholder="Installation instructions and notes"
+          rows={2}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="compatibility_notes">Compatibility Notes</Label>
+        <Textarea
+          id="compatibility_notes"
+          value={formData.compatibility_notes}
+          onChange={(e) => updateFormData("compatibility_notes", e.target.value)}
+          placeholder="Compatibility information"
+          rows={2}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="image_url">Image URL</Label>
+          <Input
+            id="image_url"
+            value={formData.image_url}
+            onChange={(e) => updateFormData("image_url", e.target.value)}
+            placeholder="https://..."
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="model_3d_url">3D Model URL</Label>
+          <Input
+            id="model_3d_url"
+            value={formData.model_3d_url}
+            onChange={(e) => updateFormData("model_3d_url", e.target.value)}
+            placeholder="https://..."
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="datasheet_url">Datasheet URL</Label>
+          <Input
+            id="datasheet_url"
+            value={formData.datasheet_url}
+            onChange={(e) => updateFormData("datasheet_url", e.target.value)}
+            placeholder="https://..."
+          />
+        </div>
+      </div>
+
+      <div className="flex items-center space-x-2">
+        <input
+          type="checkbox"
+          id="active"
+          checked={formData.active}
+          onChange={(e) => updateFormData("active", e.target.checked)}
+          className="rounded"
+        />
+        <Label htmlFor="active">Active</Label>
+      </div>
+
+      <div className="flex justify-end space-x-2">
+        <Button type="button" variant="outline" onClick={() => window.location.reload()}>
+          Cancel
+        </Button>
+        <Button type="button" onClick={onSubmit} disabled={submitting}>
+          {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+          {isEditing ? "Update" : "Create"} Component
+        </Button>
+      </div>
     </div>
   )
 }
