@@ -18,36 +18,115 @@ const mockConfigs: FurnitureConfig[] = [
     hingeType: "blum",
     userId: "temp-user-id",
   },
+  {
+    id: "modern-bookshelf",
+    name: "Modern Oak Bookshelf",
+    width: 800,
+    height: 1800,
+    depth: 350,
+    material: "oak",
+    finish: "natural",
+    hasDoors: false,
+    hasBackPanel: true,
+    shelfCount: 4,
+    doorStyle: "flat",
+    hingeType: "standard",
+    userId: "admin-user-id",
+  },
+  {
+    id: "walnut-cabinet",
+    name: "Walnut Storage Cabinet",
+    width: 1200,
+    height: 900,
+    depth: 450,
+    material: "walnut",
+    finish: "glossy",
+    hasDoors: true,
+    hasBackPanel: true,
+    shelfCount: 2,
+    doorStyle: "shaker",
+    hingeType: "blum",
+    userId: "admin-user-id",
+  },
+  {
+    id: "pine-sideboard",
+    name: "Pine Media Sideboard",
+    width: 1600,
+    height: 600,
+    depth: 450,
+    material: "pine",
+    finish: "matte",
+    hasDoors: true,
+    hasBackPanel: true,
+    shelfCount: 1,
+    doorStyle: "flat",
+    hingeType: "soft-close",
+    userId: "admin-user-id",
+  },
 ]
 
 export async function getConfigurations(userId = "temp-user-id"): Promise<FurnitureConfig[]> {
   try {
     const supabase = getSupabaseClient()
-    const { data, error } = await supabase.from("configurations").select("*").eq("userId", userId)
+
+    // Use the correct table name from the existing schema
+    const { data, error } = await supabase.from("furniture_configurations").select("*").eq("user_id", userId)
 
     if (error) {
       console.error("Error fetching configurations:", error)
       return mockConfigs
     }
 
-    return data as FurnitureConfig[]
+    // If no data from database, return mock configs
+    if (!data || data.length === 0) {
+      return mockConfigs
+    }
+
+    // Transform database data to FurnitureConfig format
+    return data.map(transformDbToConfig)
   } catch (error) {
     console.error("Error fetching configurations:", error)
     return mockConfigs
   }
 }
 
+export async function getAllPublicConfigurations(): Promise<FurnitureConfig[]> {
+  try {
+    const supabase = getSupabaseClient()
+
+    // Get all configurations that could be public
+    const { data, error } = await supabase.from("furniture_configurations").select("*").neq("name", "Default Cabinet") // Exclude default items
+
+    if (error) {
+      console.error("Error fetching public configurations:", error)
+      // Return mock configs excluding the default one
+      return mockConfigs.filter((config) => config.id !== "default")
+    }
+
+    // If no data from database, return mock configs (excluding default)
+    if (!data || data.length === 0) {
+      return mockConfigs.filter((config) => config.id !== "default")
+    }
+
+    // Transform database data to FurnitureConfig format
+    return data.map(transformDbToConfig)
+  } catch (error) {
+    console.error("Error fetching public configurations:", error)
+    return mockConfigs.filter((config) => config.id !== "default")
+  }
+}
+
 export async function getConfigurationById(id: string): Promise<FurnitureConfig | null> {
   try {
     const supabase = getSupabaseClient()
-    const { data, error } = await supabase.from("configurations").select("*").eq("id", id).single()
+    const { data, error } = await supabase.from("furniture_configurations").select("*").eq("id", id).single()
 
     if (error) {
       console.error("Error fetching configuration:", error)
       return mockConfigs.find((c) => c.id === id) || null
     }
 
-    return data as FurnitureConfig
+    return transformDbToConfig(data)
   } catch (error) {
     console.error("Error fetching configuration:", error)
     return mockConfigs.find((c) => c.id === id) || null
@@ -57,14 +136,18 @@ export async function getConfigurationById(id: string): Promise<FurnitureConfig 
 export async function createConfiguration(config: Omit<FurnitureConfig, "id">): Promise<FurnitureConfig | null> {
   try {
     const supabase = getSupabaseClient()
-    const { data, error } = await supabase.from("configurations").insert([config]).select().single()
+
+    // Transform config to database format
+    const dbConfig = transformConfigToDb(config)
+
+    const { data, error } = await supabase.from("furniture_configurations").insert([dbConfig]).select().single()
 
     if (error) {
       console.error("Error creating configuration:", error)
       return null
     }
 
-    return data as FurnitureConfig
+    return transformDbToConfig(data)
   } catch (error) {
     console.error("Error creating configuration:", error)
     return null
@@ -77,14 +160,23 @@ export async function updateConfiguration(
 ): Promise<FurnitureConfig | null> {
   try {
     const supabase = getSupabaseClient()
-    const { data, error } = await supabase.from("configurations").update(config).eq("id", id).select().single()
+
+    // Transform config to database format
+    const dbConfig = transformConfigToDb(config)
+
+    const { data, error } = await supabase
+      .from("furniture_configurations")
+      .update(dbConfig)
+      .eq("id", id)
+      .select()
+      .single()
 
     if (error) {
       console.error("Error updating configuration:", error)
       return null
     }
 
-    return data as FurnitureConfig
+    return transformDbToConfig(data)
   } catch (error) {
     console.error("Error updating configuration:", error)
     return null
@@ -94,7 +186,7 @@ export async function updateConfiguration(
 export async function deleteConfiguration(id: string): Promise<boolean> {
   try {
     const supabase = getSupabaseClient()
-    const { error } = await supabase.from("configurations").delete().eq("id", id)
+    const { error } = await supabase.from("furniture_configurations").delete().eq("id", id)
 
     if (error) {
       console.error("Error deleting configuration:", error)
@@ -105,5 +197,86 @@ export async function deleteConfiguration(id: string): Promise<boolean> {
   } catch (error) {
     console.error("Error deleting configuration:", error)
     return false
+  }
+}
+
+export async function publishConfiguration(id: string, isPublic = true): Promise<boolean> {
+  try {
+    const supabase = getSupabaseClient()
+
+    // Update the configuration field to mark as public
+    const { error } = await supabase
+      .from("furniture_configurations")
+      .update({
+        configuration: { isPublic },
+      })
+      .eq("id", id)
+
+    if (error) {
+      console.error("Error publishing configuration:", error)
+      return false
+    }
+
+    return true
+  } catch (error) {
+    console.error("Error publishing configuration:", error)
+    return false
+  }
+}
+
+// Helper function to transform database record to FurnitureConfig
+function transformDbToConfig(dbRecord: any): FurnitureConfig {
+  const dimensions = dbRecord.dimensions || {}
+  const materials = dbRecord.materials || {}
+  const config = dbRecord.configuration || {}
+  const modelConfig = dbRecord.model_config || {}
+
+  return {
+    id: dbRecord.id,
+    name: dbRecord.name || "Untitled Furniture",
+    width: dimensions.width || modelConfig.width || 800,
+    height: dimensions.height || modelConfig.height || 600,
+    depth: dimensions.depth || modelConfig.depth || 400,
+    material: materials.type || materials.material || "oak",
+    finish: materials.finish || "natural",
+    hasDoors: config.hasDoors || modelConfig.hasDoors || false,
+    hasBackPanel: config.hasBackPanel || modelConfig.hasBackPanel || true,
+    shelfCount: config.shelfCount || modelConfig.shelfCount || 0,
+    doorStyle: config.doorStyle || "flat",
+    hingeType: config.hingeType || "standard",
+    userId: dbRecord.user_id || "unknown",
+  }
+}
+
+// Helper function to transform FurnitureConfig to database format
+function transformConfigToDb(config: Partial<FurnitureConfig>): any {
+  return {
+    name: config.name,
+    user_id: config.userId,
+    furniture_type: "closet", // Default type
+    dimensions: {
+      width: config.width,
+      height: config.height,
+      depth: config.depth,
+    },
+    materials: {
+      type: config.material,
+      finish: config.finish,
+    },
+    configuration: {
+      hasDoors: config.hasDoors,
+      hasBackPanel: config.hasBackPanel,
+      shelfCount: config.shelfCount,
+      doorStyle: config.doorStyle,
+      hingeType: config.hingeType,
+    },
+    model_config: {
+      width: config.width,
+      height: config.height,
+      depth: config.depth,
+      hasDoors: config.hasDoors,
+      hasBackPanel: config.hasBackPanel,
+      shelfCount: config.shelfCount,
+    },
   }
 }

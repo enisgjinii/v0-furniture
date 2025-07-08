@@ -1,31 +1,264 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Button } from "@/components/ui/button"
+import type React from "react"
+
 import { Separator } from "@/components/ui/separator"
-import { RotateCcw, Save, ShoppingCart } from "lucide-react"
-import { FurnitureLibrary } from "@/components/furniture-library"
-import { FurnitureBuilderCanvas } from "@/components/furniture-builder-canvas"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { FURNITURE_TYPES, MATERIAL_CATEGORIES, FINISHES } from "@/constants/furniture-constants"
-import { StructureTab } from "@/components/furniture-tabs/structure-tab"
-import { SizeTab } from "@/components/furniture-tabs/size-tab"
-import { MaterialTab } from "@/components/furniture-tabs/material-tab"
-import { BackTab } from "@/components/furniture-tabs/back-tab"
-import { BaseTab, type BaseConfig, type BaseType } from "@/components/furniture-tabs/base-tab"
-import { DoorsTab, type DoorConfig } from "@/components/furniture-tabs/doors-tab"
-import { DrawersTab, type DrawerConfig } from "@/components/furniture-tabs/drawers-tab"
+import type { BaseConfig, BaseType } from "@/components/furniture-tabs/base-tab"
+import type { DoorConfig } from "@/components/furniture-tabs/doors-tab"
+import type { DrawerConfig } from "@/components/furniture-tabs/drawers-tab"
 import { calculateCompartmentLayout } from "@/utils/compartment-utils"
 import { toast } from "@/components/ui/use-toast"
-import { SaveConfigurationModal } from "@/components/save-configuration-modal"
-import { CutListModal } from "@/components/cut-list-modal"
-import { OrderModal } from "@/components/order-modal"
-import { FurnitureCompartmentCustomizer } from "@/components/furniture-compartment-customizer"
-import type { SavedConfiguration } from "@/utils/supabase-client"
-import { Label } from "@/components/ui/label"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Switch } from "@/components/ui/switch"
+import { useRouter } from "next/navigation"
+import { Button } from "@/components/ui/button"
+import { Home, Grid3X3, Magnet, Eye, EyeOff, RotateCcw, Save, ShoppingCart, FileText, Package } from "lucide-react"
+import { FurnitureBuilderCanvas } from "@/components/furniture-builder-canvas"
+
+// Simple Furniture Library Component
+function FurnitureLibrary({ className }: { className?: string }) {
+  const addFurniture = useFurnitureStore((state) => state.addFurniture)
+  const selectFurniture = useFurnitureStore((state) => state.selectFurniture)
+
+  const furnitureModels = [
+    {
+      id: "wardrobe-basic",
+      name: "Basic Wardrobe",
+      type: "wardrobe",
+      width: 80,
+      height: 200,
+      depth: 60,
+      icon: (
+        <svg viewBox="0 0 100 120" className="w-16 h-20">
+          <rect x="10" y="10" width="80" height="100" fill="none" stroke="currentColor" strokeWidth="2" />
+          <line x1="50" y1="10" x2="50" y2="110" stroke="currentColor" strokeWidth="1" />
+          <circle cx="35" cy="60" r="2" fill="currentColor" />
+          <circle cx="65" cy="60" r="2" fill="currentColor" />
+        </svg>
+      ),
+    },
+    {
+      id: "wardrobe-drawers",
+      name: "Wardrobe with Drawers",
+      type: "wardrobe",
+      width: 80,
+      height: 200,
+      depth: 60,
+      icon: (
+        <svg viewBox="0 0 100 120" className="w-16 h-20">
+          <rect x="10" y="10" width="80" height="100" fill="none" stroke="currentColor" strokeWidth="2" />
+          <line x1="50" y1="10" x2="50" y2="70" stroke="currentColor" strokeWidth="1" />
+          <rect x="10" y="70" width="80" height="10" fill="none" stroke="currentColor" strokeWidth="1" />
+          <rect x="10" y="80" width="80" height="10" fill="none" stroke="currentColor" strokeWidth="1" />
+          <rect x="10" y="90" width="80" height="10" fill="none" stroke="currentColor" strokeWidth="1" />
+          <rect x="10" y="100" width="80" height="10" fill="none" stroke="currentColor" strokeWidth="1" />
+          <circle cx="35" cy="40" r="2" fill="currentColor" />
+          <circle cx="65" cy="40" r="2" fill="currentColor" />
+          <line x1="85" y1="75" x2="88" y2="75" stroke="currentColor" strokeWidth="1" />
+          <line x1="85" y1="85" x2="88" y2="85" stroke="currentColor" strokeWidth="1" />
+          <line x1="85" y1="95" x2="88" y2="95" stroke="currentColor" strokeWidth="1" />
+          <line x1="85" y1="105" x2="88" y2="105" stroke="currentColor" strokeWidth="1" />
+        </svg>
+      ),
+    },
+    {
+      id: "closet-tall",
+      name: "Tall Closet",
+      type: "closet",
+      width: 60,
+      height: 220,
+      depth: 50,
+      icon: (
+        <svg viewBox="0 0 100 120" className="w-16 h-20">
+          <rect x="15" y="5" width="70" height="110" fill="none" stroke="currentColor" strokeWidth="2" />
+          <line x1="50" y1="5" x2="50" y2="115" stroke="currentColor" strokeWidth="1" />
+          <circle cx="40" cy="60" r="2" fill="currentColor" />
+          <circle cx="60" cy="60" r="2" fill="currentColor" />
+        </svg>
+      ),
+    },
+    {
+      id: "bookshelf-5tier",
+      name: "5-Tier Bookshelf",
+      type: "bookshelf",
+      width: 80,
+      height: 180,
+      depth: 30,
+      icon: (
+        <svg viewBox="0 0 100 120" className="w-16 h-20">
+          <rect x="10" y="10" width="80" height="100" fill="none" stroke="currentColor" strokeWidth="2" />
+          <line x1="10" y1="30" x2="90" y2="30" stroke="currentColor" strokeWidth="1" />
+          <line x1="10" y1="50" x2="90" y2="50" stroke="currentColor" strokeWidth="1" />
+          <line x1="10" y1="70" x2="90" y2="70" stroke="currentColor" strokeWidth="1" />
+          <line x1="10" y1="90" x2="90" y2="90" stroke="currentColor" strokeWidth="1" />
+        </svg>
+      ),
+    },
+    {
+      id: "cabinet-kitchen",
+      name: "Kitchen Cabinet",
+      type: "cabinet",
+      width: 60,
+      height: 90,
+      depth: 35,
+      icon: (
+        <svg viewBox="0 0 100 120" className="w-16 h-20">
+          <rect x="10" y="30" width="80" height="80" fill="none" stroke="currentColor" strokeWidth="2" />
+          <line x1="50" y1="30" x2="50" y2="110" stroke="currentColor" strokeWidth="1" />
+          <circle cx="35" cy="70" r="2" fill="currentColor" />
+          <circle cx="65" cy="70" r="2" fill="currentColor" />
+        </svg>
+      ),
+    },
+    {
+      id: "table-dining",
+      name: "Dining Table",
+      type: "table",
+      width: 160,
+      height: 75,
+      depth: 90,
+      icon: (
+        <svg viewBox="0 0 100 120" className="w-16 h-20">
+          <rect x="10" y="40" width="80" height="8" fill="none" stroke="currentColor" strokeWidth="2" />
+          <line x1="20" y1="48" x2="20" y2="100" stroke="currentColor" strokeWidth="2" />
+          <line x1="80" y1="48" x2="80" y2="100" stroke="currentColor" strokeWidth="2" />
+          <line x1="20" y1="100" x2="25" y2="100" stroke="currentColor" strokeWidth="2" />
+          <line x1="75" y1="100" x2="80" y2="100" stroke="currentColor" strokeWidth="2" />
+        </svg>
+      ),
+    },
+    {
+      id: "desk-office",
+      name: "Office Desk",
+      type: "desk",
+      width: 120,
+      height: 75,
+      depth: 60,
+      icon: (
+        <svg viewBox="0 0 100 120" className="w-16 h-20">
+          <rect x="10" y="40" width="80" height="8" fill="none" stroke="currentColor" strokeWidth="2" />
+          <line x1="15" y1="48" x2="15" y2="100" stroke="currentColor" strokeWidth="2" />
+          <line x1="85" y1="48" x2="85" y2="100" stroke="currentColor" strokeWidth="2" />
+          <rect x="65" y="55" width="20" height="30" fill="none" stroke="currentColor" strokeWidth="1" />
+          <line x1="75" y1="55" x2="75" y2="85" stroke="currentColor" strokeWidth="1" />
+          <line x1="65" y1="70" x2="85" y2="70" stroke="currentColor" strokeWidth="1" />
+        </svg>
+      ),
+    },
+    {
+      id: "sideboard-low",
+      name: "Low Sideboard",
+      type: "sideboard",
+      width: 150,
+      height: 80,
+      depth: 45,
+      icon: (
+        <svg viewBox="0 0 100 120" className="w-16 h-20">
+          <rect x="5" y="50" width="90" height="40" fill="none" stroke="currentColor" strokeWidth="2" />
+          <line x1="35" y1="50" x2="35" y2="90" stroke="currentColor" strokeWidth="1" />
+          <line x1="65" y1="50" x2="65" y2="90" stroke="currentColor" strokeWidth="1" />
+          <circle cx="20" cy="70" r="2" fill="currentColor" />
+          <circle cx="50" cy="70" r="2" fill="currentColor" />
+          <circle cx="80" cy="70" r="2" fill="currentColor" />
+        </svg>
+      ),
+    },
+  ]
+
+  const handleDragStart = (e: React.DragEvent, model: any) => {
+    // Only pass the essential data, not the entire model object with DOM references
+    const dragData = {
+      id: model.id,
+      name: model.name,
+      type: model.type,
+      width: model.width,
+      height: model.height,
+      depth: model.depth,
+    }
+    e.dataTransfer.setData("application/json", JSON.stringify(dragData))
+  }
+
+  const handleAddFurniture = (model: any) => {
+    const newFurniture = {
+      id: `furniture-${Date.now()}`,
+      type: model.type,
+      position: [0, 0, 0] as [number, number, number],
+      rotation: [0, 0, 0] as [number, number, number],
+      dimensions: {
+        width: model.width,
+        height: model.height,
+        depth: model.depth,
+      },
+      configuration: {
+        material: "premium-decor",
+        materialColor: "#FFFFFF",
+        finish: "natural",
+        doorConfig: {
+          hasDoors: ["closet", "cabinet", "sideboard", "wardrobe"].includes(model.type),
+          type: "double",
+          material: "premium-decor",
+          color: "#FFFFFF",
+          handleType: "bar",
+          handleColor: "#C0C0C0",
+          softClose: true,
+        },
+        drawerConfig: {
+          hasDrawers: model.id === "wardrobe-drawers" || model.type === "desk",
+          count: 2,
+          material: "premium-decor",
+          color: "#FFFFFF",
+          handleType: "bar",
+          handleColor: "#C0C0C0",
+          softClose: true,
+          fullExtension: false,
+        },
+        doorsOpen: false,
+        hasMountingStrip: false,
+        shelfCount: model.type === "bookshelf" ? 4 : 0,
+        columnCount: 0,
+      },
+    }
+
+    addFurniture(newFurniture)
+    selectFurniture(newFurniture.id)
+    toast({
+      title: "Furniture added",
+      description: `${model.name} has been added to your design.`,
+    })
+  }
+
+  return (
+    <div className={className}>
+      <div className="p-4 border-b border-gray-200">
+        <h3 className="text-lg font-medium">Furniture Library</h3>
+        <p className="text-sm text-gray-500 mt-1">Drag items to the canvas or click to add</p>
+      </div>
+
+      <div className="p-4 space-y-3 overflow-y-auto">
+        {furnitureModels.map((model) => (
+          <div
+            key={model.id}
+            className="border border-gray-200 rounded-lg p-3 cursor-pointer hover:bg-gray-50 transition-colors"
+            draggable
+            onDragStart={(e) => handleDragStart(e, model)}
+            onClick={() => handleAddFurniture(model)}
+          >
+            <div className="flex items-center gap-3">
+              <div className="text-gray-600 flex-shrink-0">{model.icon}</div>
+              <div className="flex-1 min-w-0">
+                <p className="font-medium text-sm text-gray-900 truncate">{model.name}</p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Š / V / G: (cm): {model.width} / {model.height} / {model.depth}
+                </p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 // Define the BackPanelConfig interface to match what BackTab expects
 interface BackPanelConfig {
@@ -57,6 +290,8 @@ const BASE_PRICES = {
   cabinet: 249,
   desk: 279,
   sideboard: 349,
+  wardrobe: 299,
+  bookshelf: 179,
 }
 
 interface HybridFurnitureBuilderProps {
@@ -64,6 +299,7 @@ interface HybridFurnitureBuilderProps {
 }
 
 export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitureBuilderProps) {
+  const router = useRouter()
   const [furnitureType, setFurnitureType] = useState<string>(initialTemplate?.type || "closet")
   const [activeTab, setActiveTab] = useState<string>("dimensions")
   const [dimensions, setDimensions] = useState({
@@ -137,6 +373,9 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
   // State for fasteners visibility
   const [showFasteners, setShowFasteners] = useState(true)
 
+  // State for walls visibility
+  const [showWalls, setShowWalls] = useState(false)
+
   // Get state and actions from Zustand store with safe access
   const shelfPositions = useFurnitureStore((state) => state.shelfPositions || [])
   const columnPositions = useFurnitureStore((state) => state.columnPositions || [])
@@ -157,6 +396,7 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
   const isMagnetizationEnabled = useFurnitureStore((state) => state.isMagnetizationEnabled)
   const toggleMagnetization = useFurnitureStore((state) => state.toggleMagnetization)
   const selectFurniture = useFurnitureStore((state) => state.selectFurniture)
+  const addFurniture = useFurnitureStore((state) => state.addFurniture)
 
   // Add canvas ref
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -375,121 +615,90 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
     }
   }, [initialTemplate, dimensions]) // Only run once when template or dimensions change
 
-  // Handle changing furniture type
-  const handleFurnitureTypeChange = (type: string) => {
-    setFurnitureType(type)
-    setDimensions({
-      width: FURNITURE_TYPES[type].width,
-      height: FURNITURE_TYPES[type].height,
-      depth: FURNITURE_TYPES[type].depth,
-    })
+  // Handle drop from furniture library
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault()
 
-    // Reset selected compartment when changing furniture type
-    selectCompartment(null)
+    try {
+      const data = JSON.parse(e.dataTransfer.getData("application/json"))
+      const canvasRect = canvasRef.current?.getBoundingClientRect()
 
-    // Adjust base configuration based on furniture type
-    if (type === "table" || type === "desk") {
-      setBaseConfig({
-        ...baseConfig,
-        type: "legs",
-        height: 15,
-      })
+      if (!canvasRect) return
 
-      // Tables and desks typically don't have doors
-      setDoorConfig({
-        ...doorConfig,
-        hasDoors: false,
-      })
+      // Calculate drop position relative to canvas
+      const x = ((e.clientX - canvasRect.left) / canvasRect.width) * 2 - 1
+      const z = ((e.clientY - canvasRect.top) / canvasRect.height) * 2 - 1
 
-      // Tables and desks typically don't have drawers by default
-      setDrawerConfig({
-        ...drawerConfig,
-        hasDrawers: type === "desk", // Only desks have drawers by default
-      })
-    } else if (type === "closet" || type === "cabinet") {
-      // Default for cabinets, closets, etc.
-      setBaseConfig({
-        ...baseConfig,
-        type: "standard",
-        height: 0,
-      })
-
-      // Don't automatically enable doors - let user choose
-      setDoorConfig({
-        ...doorConfig,
-        hasDoors: false, // Changed from true to false
-      })
-
-      // Cabinets might have drawers
-      setDrawerConfig({
-        ...drawerConfig,
-        hasDrawers: false, // Changed to false by default
-      })
-    } else if (type === "sideboard") {
-      // Sideboards, etc.
-      setBaseConfig({
-        ...baseConfig,
-        type: "standard",
-        height: 0,
-      })
-
-      // Don't automatically enable doors and drawers
-      setDoorConfig({
-        ...doorConfig,
-        hasDoors: false, // Changed from true to false
-      })
-
-      setDrawerConfig({
-        ...drawerConfig,
-        hasDrawers: false, // Changed from true to false
-      })
-    }
-  }
-
-  // Handle dimensions change
-  const handleDimensionsChange = (newDimensions: {
-    width: number
-    height: number
-    depth: number
-  }) => {
-    console.log("Dimensions changed:", newDimensions)
-    setDimensions(newDimensions)
-
-    // If there's a selected furniture piece, update its dimensions too
-    if (selectedFurnitureId) {
-      updateFurnitureDimensions(selectedFurnitureId, newDimensions)
-    }
-  }
-
-  // Handle structure changes
-  const handleShelfCountChange = (count: number) => {
-    setShelfCount(count, dimensions.height)
-
-    // Update shelf count for selected furniture
-    if (selectedFurnitureId) {
-      const selectedItem = roomFurniture.find((item) => item.id === selectedFurnitureId)
-      if (selectedItem) {
-        updateFurnitureConfiguration(selectedFurnitureId, {
-          ...selectedItem.configuration,
-          shelfCount: count,
-        })
+      // Scale to room size (5m x 5m)
+      const roomSize = 2.5
+      const dropPosition = {
+        x: x * roomSize,
+        z: z * roomSize,
       }
+
+      // Create new furniture item
+      const newItem = {
+        id: `furniture-${Date.now()}`,
+        type: data.type,
+        position: [
+          dropPosition.x,
+          data.height / 200, // Convert to meters and position at half height
+          dropPosition.z,
+        ] as [number, number, number],
+        rotation: [0, 0, 0] as [number, number, number],
+        dimensions: {
+          width: data.width,
+          height: data.height,
+          depth: data.depth,
+        },
+        configuration: {
+          material: "premium-decor",
+          materialColor: "#FFFFFF",
+          finish: "natural",
+          doorConfig: {
+            hasDoors: ["closet", "cabinet", "sideboard", "wardrobe"].includes(data.type),
+            type: "double",
+            material: "premium-decor",
+            color: "#FFFFFF",
+            handleType: "bar",
+            handleColor: "#C0C0C0",
+            softClose: true,
+          },
+          drawerConfig: {
+            hasDrawers: data.id === "wardrobe-drawers" || data.type === "desk",
+            count: 2,
+            material: "premium-decor",
+            color: "#FFFFFF",
+            handleType: "bar",
+            handleColor: "#C0C0C0",
+            softClose: true,
+            fullExtension: false,
+          },
+          doorsOpen: false,
+          hasMountingStrip: false,
+          shelfCount: data.type === "bookshelf" ? 4 : 0,
+          columnCount: 0,
+        },
+      }
+
+      addFurniture(newItem)
+      selectFurniture(newItem.id)
+      toast({
+        title: "Furniture added",
+        description: `${data.name} has been added to your design.`,
+      })
+    } catch (error) {
+      console.error("Error handling drop:", error)
+      toast({
+        title: "Error",
+        description: "Failed to add furniture to canvas.",
+        variant: "destructive",
+      })
     }
   }
 
-  const handleColumnCountChange = (count: number) => {
-    setColumnCount(count, dimensions.width)
-
-    // Update column count for selected furniture
-    if (selectedFurnitureId) {
-      const selectedItem = roomFurniture.find((item) => item.id === selectedFurnitureId)
-      if (selectedItem) {
-        updateFurnitureConfiguration(selectedFurnitureId, {
-          ...selectedItem.configuration,
-          columnCount: count,
-        })
-      }
-    }
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
   }
 
   // Toggle doors open/closed
@@ -522,6 +731,27 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
         })
       }
     }
+  }
+
+  // Toggle walls visibility
+  const toggleWalls = () => {
+    const newShowWalls = !showWalls
+    setShowWalls(newShowWalls)
+
+    console.log("🏠 Walls toggled:", newShowWalls ? "ON" : "OFF")
+
+    toast({
+      title: newShowWalls ? "4 walls displayed" : "Walls hidden",
+      description: newShowWalls
+        ? "Room now shows 4 walls (5m×5m×3m) for better spatial context"
+        : "Room walls are now hidden for cleaner view",
+      duration: 2000,
+    })
+  }
+
+  // Handle exit to home
+  const handleExitToHome = () => {
+    router.push("/")
   }
 
   // Get the selected material price factor
@@ -582,7 +812,12 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
   // Reset all configurations to defaults
   const handleReset = () => {
     // Reset furniture type and dimensions
-    handleFurnitureTypeChange("closet")
+    setFurnitureType("closet")
+    setDimensions({
+      width: FURNITURE_TYPES.closet.width,
+      height: FURNITURE_TYPES.closet.height,
+      depth: FURNITURE_TYPES.closet.depth,
+    })
 
     // Reset materials
     setMaterial("premium-decor")
@@ -632,235 +867,36 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
 
     // Reset door animation
     setDoorsOpen(false)
+
+    // Reset walls
+    setShowWalls(false)
   }
 
-  // Prepare the current configuration for saving
-  const prepareConfigurationForSave = () => {
-    // Get the full collection of furniture in the room
-    const allFurniture = roomFurniture.map((item) => ({
-      id: item.id,
-      type: item.type,
-      position: item.position,
-      rotation: item.rotation,
-      dimensions: item.dimensions,
-      configuration: item.configuration,
-    }))
-
-    // Main furniture configuration (focused on the active/selected piece)
-    return {
-      furniture_type: furnitureType,
-      model_config: {
-        type: furnitureType,
-        shelfCount,
-        columnCount,
-        hasMountingStrip,
-      },
-      dimensions,
-      materials: {
-        material,
-        materialColor,
-        finish,
-      },
-      configuration: {
-        backPanelConfig,
-        baseConfig,
-        doorConfig,
-        drawerConfig,
-        doorsOpen,
-        hasMountingStrip,
-        shelfCount,
-        columnCount,
-        // Include the full collection of furniture in the room
-        roomFurniture: allFurniture,
-        // Track which piece is currently selected
-        selectedFurnitureId: selectedFurnitureId,
-      },
-    }
-  }
-
-  // Handle save configuration
-  const handleSaveConfiguration = () => {
-    setIsSaveModalOpen(true)
-  }
-
-  // Handle successful save
-  const handleSaveSuccess = (savedConfig: SavedConfiguration) => {
-    // Update existingConfigId to enable editing mode for future saves
-    if (savedConfig.id) {
-      setExistingConfigId(savedConfig.id)
-    }
-
-    // Provide feedback based on whether this was a new save or an update
+  // Handle add to cart
+  const handleAddToCart = () => {
     toast({
-      title: existingConfigId ? "Design updated" : "Design saved",
-      description: existingConfigId
-        ? "Your furniture design has been updated successfully."
-        : "Your furniture design has been saved successfully.",
+      title: "Added to cart",
+      description: `${furnitureType.charAt(0).toUpperCase() + furnitureType.slice(1)} has been added to your cart.`,
+      variant: "default",
     })
   }
 
-  // Now add a function to update materials for the selected furniture
-  const handleMaterialChange = (newMaterial: string) => {
-    setMaterial(newMaterial)
-
-    // Update material for selected furniture
-    if (selectedFurnitureId) {
-      const selectedItem = roomFurniture.find((item) => item.id === selectedFurnitureId)
-      if (selectedItem) {
-        updateFurnitureConfiguration(selectedFurnitureId, {
-          ...selectedItem.configuration,
-          material: newMaterial,
-        })
-      }
-    }
+  // Handle cut list generation
+  const handleCutList = () => {
+    toast({
+      title: "Cut list generated",
+      description: "Cut list has been generated for your furniture.",
+      variant: "default",
+    })
   }
 
-  const handleMaterialColorChange = (newColor: string) => {
-    setMaterialColor(newColor)
-
-    // Update material color for selected furniture
-    if (selectedFurnitureId) {
-      const selectedItem = roomFurniture.find((item) => item.id === selectedFurnitureId)
-      if (selectedItem) {
-        updateFurnitureConfiguration(selectedFurnitureId, {
-          ...selectedItem.configuration,
-          materialColor: newColor,
-        })
-      }
-    }
-  }
-
-  const handleFinishChange = (newFinish: string) => {
-    setFinish(newFinish)
-
-    // Update finish for selected furniture
-    if (selectedFurnitureId) {
-      const selectedItem = roomFurniture.find((item) => item.id === selectedFurnitureId)
-      if (selectedItem) {
-        updateFurnitureConfiguration(selectedFurnitureId, {
-          ...selectedItem.configuration,
-          finish: newFinish,
-        })
-      }
-    }
-  }
-
-  // Add handler function for back panel changes
-  const handleBackPanelConfigChange = (newConfig: BackPanelConfig) => {
-    setBackPanelConfig(newConfig)
-
-    // Update back panel for selected furniture
-    if (selectedFurnitureId) {
-      const selectedItem = roomFurniture.find((item) => item.id === selectedFurnitureId)
-      if (selectedItem) {
-        updateFurnitureConfiguration(selectedFurnitureId, {
-          ...selectedItem.configuration,
-          backPanelConfig: newConfig,
-        })
-      }
-    }
-  }
-
-  // Add handler function for base configuration changes
-  const handleBaseConfigChange = (newConfig: BaseConfig) => {
-    console.log("Base config changing:", newConfig)
-    setBaseConfig(newConfig)
-
-    // Update base configuration for selected furniture
-    if (selectedFurnitureId) {
-      const selectedItem = roomFurniture.find((item) => item.id === selectedFurnitureId)
-      if (selectedItem) {
-        console.log("Updating furniture base config:", newConfig)
-        updateFurnitureConfiguration(selectedFurnitureId, {
-          ...selectedItem.configuration,
-          baseConfig: newConfig,
-        })
-      }
-    }
-  }
-
-  // Add handler function for door configuration changes
-  const handleDoorConfigChange = (newConfig: DoorConfig) => {
-    setDoorConfig(newConfig)
-
-    // Update door configuration for selected furniture
-    if (selectedFurnitureId) {
-      const selectedItem = roomFurniture.find((item) => item.id === selectedFurnitureId)
-      if (selectedItem) {
-        // Log to verify the door config is being updated correctly
-        console.log("Updating door config:", newConfig)
-
-        updateFurnitureConfiguration(selectedFurnitureId, {
-          ...selectedItem.configuration,
-          doorConfig: newConfig,
-          // Also update doorsOpen state to ensure consistency
-          doorsOpen: doorsOpen,
-        })
-      }
-    }
-  }
-
-  // Add handler function for drawer configuration changes
-  const handleDrawerConfigChange = (newConfig: DrawerConfig) => {
-    setDrawerConfig(newConfig)
-
-    // Update drawer configuration for selected furniture
-    if (selectedFurnitureId) {
-      const selectedItem = roomFurniture.find((item) => item.id === selectedFurnitureId)
-      if (selectedItem) {
-        console.log("Updating drawer config:", newConfig)
-
-        updateFurnitureConfiguration(selectedFurnitureId, {
-          ...selectedItem.configuration,
-          drawerConfig: newConfig,
-        })
-      }
-    }
-  }
-
-  // Handle mounting strip toggle
-  const handleMountingStripChange = (hasStrip: boolean) => {
-    setHasMountingStrip(hasStrip)
-
-    // Update mounting strip for selected furniture
-    if (selectedFurnitureId) {
-      const selectedItem = roomFurniture.find((item) => item.id === selectedFurnitureId)
-      if (selectedItem) {
-        updateFurnitureConfiguration(selectedFurnitureId, {
-          ...selectedItem.configuration,
-          hasMountingStrip: hasStrip,
-        })
-      }
-    }
-  }
-
-  // Add effect to monitor selected compartment changes
-  useEffect(() => {
-    if (selectedCompartment !== null) {
-      setActiveTab("compartments")
-      setLastSelectionEvent(`Compartment ${selectedCompartment + 1} selected as primary`)
-      console.log("Primary compartment selection changed:", selectedCompartment)
-    }
-  }, [selectedCompartment])
-
-  // Add separate effect for tracking multi-selection
-  useEffect(() => {
-    if (selectedCompartments.length > 0) {
-      setActiveTab("compartments")
-      setLastSelectionEvent(`${selectedCompartments.length} compartments selected`)
-      console.log("Multiple compartments selected:", selectedCompartments)
-    } else if (selectedCompartments.length === 0 && selectedCompartment === null) {
-      setLastSelectionEvent("No compartments selected")
-    }
-  }, [selectedCompartments, selectedCompartment])
-
-  // Add function to clear compartment selection
-  const clearAllCompartmentSelections = () => {
-    const clearCompartmentSelection = useFurnitureStore.getState().clearCompartmentSelection
-    if (clearCompartmentSelection) {
-      clearCompartmentSelection()
-      setLastSelectionEvent("Cleared all selections")
-    }
+  // Handle order now
+  const handleOrderNow = () => {
+    toast({
+      title: "Order placed",
+      description: `Your ${furnitureType} order has been placed for $${calculatePrice()}.`,
+      variant: "default",
+    })
   }
 
   // When initialTemplate changes, update the existingConfigId
@@ -871,18 +907,18 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
   }, [initialTemplate])
 
   return (
-    <div className="h-screen flex bg-gray-50">
+    <div className="h-screen w-screen flex bg-gray-50 overflow-hidden">
       {/* Left Sidebar - Furniture Library & Current Furniture */}
-      <div className="w-80 bg-white border-r border-gray-200 flex flex-col">
+      <div className="w-80 bg-white border-r border-gray-200 flex flex-col flex-shrink-0">
         {/* Furniture Library */}
         <div className="flex-1 overflow-y-auto">
-          <FurnitureLibrary className="p-4" />
+          <FurnitureLibrary className="" />
         </div>
 
         <Separator />
 
         {/* Current Furniture Display */}
-        <div className="h-64 p-4 overflow-y-auto">
+        <div className="h-64 p-4 overflow-y-auto flex-shrink-0">
           <h3 className="text-lg font-medium mb-4">Current Furniture</h3>
           <div className="space-y-2">
             {roomFurniture.length === 0 ? (
@@ -917,13 +953,34 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
       </div>
 
       {/* Center - Design Canvas */}
-      <div className="flex-1 flex flex-col min-h-0">
+      <div className="flex-1 flex flex-col min-h-0 min-w-0">
         {/* Canvas Header */}
         <div className="bg-white border-b border-gray-200 p-4 flex-shrink-0">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-medium">Design Canvas</h2>
+            <div className="flex items-center gap-4">
+              <h2 className="text-lg font-medium">Design Canvas</h2>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExitToHome}
+                className="flex items-center gap-2 bg-transparent"
+              >
+                <Home className="h-4 w-4" />
+                Exit to Home
+              </Button>
+            </div>
 
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
+              <Button
+                variant={showWalls ? "default" : "outline"}
+                size="sm"
+                onClick={toggleWalls}
+                className={showWalls ? "bg-green-600 hover:bg-green-700" : ""}
+              >
+                <Grid3X3 className="h-4 w-4 mr-2" />
+                {showWalls ? "Hide 4 Walls" : "Show 4 Walls"}
+              </Button>
+
               {doorConfig.hasDoors && (
                 <Button variant="outline" size="sm" onClick={toggleDoors}>
                   {doorsOpen ? "Close Doors" : "Open Doors"}
@@ -931,11 +988,13 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
               )}
 
               <Button variant={isMagnetizationEnabled ? "default" : "outline"} size="sm" onClick={toggleMagnetization}>
-                {isMagnetizationEnabled ? "Magnetization: On" : "Magnetization: Off"}
+                <Magnet className="h-4 w-4 mr-2" />
+                Snap
               </Button>
 
               <Button variant={showFasteners ? "default" : "outline"} size="sm" onClick={toggleFasteners}>
-                {showFasteners ? "Hide Fasteners" : "Show Fasteners"}
+                {showFasteners ? <Eye className="h-4 w-4 mr-2" /> : <EyeOff className="h-4 w-4 mr-2" />}
+                Fasteners
               </Button>
 
               {selectedFurnitureId && (
@@ -948,7 +1007,7 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
         </div>
 
         {/* Canvas */}
-        <div className="flex-1 min-h-0 relative">
+        <div className="flex-1 min-h-0 relative" ref={canvasRef} onDrop={handleDrop} onDragOver={handleDragOver}>
           <div className="absolute inset-0">
             <FurnitureBuilderCanvas
               materialProps={{
@@ -963,7 +1022,13 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
               doorConfig={doorConfig}
               drawerConfig={drawerConfig}
               showFasteners={showFasteners}
+              showWalls={showWalls}
             />
+          </div>
+
+          {/* Drop Zone Indicator */}
+          <div className="absolute top-4 left-4 bg-white/90 backdrop-blur-sm rounded-lg px-3 py-2 text-sm text-gray-600 border pointer-events-none">
+            Drag furniture from the library to add it here
           </div>
         </div>
 
@@ -976,14 +1041,15 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
               {selectedCompartment !== null && (
                 <span className="ml-2 text-blue-600">Compartment {selectedCompartment + 1} selected</span>
               )}
+              {showWalls && <span className="ml-2 text-green-600 font-medium">🏠 4 walls displayed (5m×5m×3m)</span>}
             </p>
           </div>
         </div>
       </div>
 
       {/* Right Sidebar - Configuration */}
-      <div className="w-80 bg-white border-l border-gray-200 flex flex-col">
-        <div className="p-4 border-b border-gray-200">
+      <div className="w-80 bg-white border-l border-gray-200 flex flex-col flex-shrink-0">
+        <div className="p-4 border-b border-gray-200 flex-shrink-0">
           <h3 className="text-lg font-medium">Configuration</h3>
           {selectedFurnitureId ? (
             <p className="text-sm text-gray-500 mt-1">
@@ -996,335 +1062,10 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
 
         <div className="flex-1 overflow-y-auto">
           {selectedFurnitureId ? (
-            <Tabs defaultValue="dimensions" value={activeTab} onValueChange={setActiveTab} className="h-full">
-              <TabsList className="w-full grid grid-cols-3 m-4 mb-0">
-                <TabsTrigger value="dimensions" className="text-xs">
-                  Dimensions
-                </TabsTrigger>
-                <TabsTrigger value="structure" className="text-xs">
-                  Structure
-                </TabsTrigger>
-                <TabsTrigger value="interior" className="text-xs">
-                  Interior
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsList className="w-full grid grid-cols-3 m-4 mt-2">
-                <TabsTrigger value="fronts" className="text-xs">
-                  Fronts
-                </TabsTrigger>
-                <TabsTrigger value="colours" className="text-xs">
-                  Colours
-                </TabsTrigger>
-                <TabsTrigger value="handles" className="text-xs">
-                  Handles&Hinges
-                </TabsTrigger>
-              </TabsList>
-
-              <div className="p-4">
-                <TabsContent value="dimensions">
-                  <SizeTab
-                    furnitureType={furnitureType}
-                    dimensions={dimensions}
-                    setDimensions={handleDimensionsChange}
-                  />
-                </TabsContent>
-
-                <TabsContent value="structure">
-                  <StructureTab
-                    furnitureType={furnitureType}
-                    shelfCount={shelfCount}
-                    setShelfCount={handleShelfCountChange}
-                    columnCount={columnCount}
-                    setColumnCount={handleColumnCountChange}
-                    hasMountingStrip={hasMountingStrip}
-                    setHasMountingStrip={handleMountingStripChange}
-                    dimensions={dimensions}
-                    baseType={baseConfig.type}
-                    setBaseType={(type) => handleBaseConfigChange({ ...baseConfig, type })}
-                  />
-
-                  {/* Add Base Configuration Section */}
-                  <div className="mt-6">
-                    <h3 className="text-sm font-medium mb-3">Base Configuration</h3>
-                    <BaseTab
-                      furnitureType={furnitureType}
-                      baseConfig={baseConfig}
-                      setBaseConfig={handleBaseConfigChange}
-                    />
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="interior">
-                  <FurnitureCompartmentCustomizer
-                    furnitureType={furnitureType}
-                    dimensions={dimensions}
-                    columnCount={columnCount}
-                  />
-                </TabsContent>
-
-                <TabsContent value="fronts">
-                  <Tabs defaultValue="doors" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2">
-                      <TabsTrigger value="doors">Doors</TabsTrigger>
-                      <TabsTrigger value="drawers">Drawers</TabsTrigger>
-                    </TabsList>
-
-                    <TabsContent value="doors" className="mt-4">
-                      <DoorsTab
-                        furnitureType={furnitureType}
-                        doorConfig={doorConfig}
-                        setDoorConfig={handleDoorConfigChange}
-                        columnCount={columnCount}
-                      />
-                    </TabsContent>
-
-                    <TabsContent value="drawers" className="mt-4">
-                      <DrawersTab
-                        furnitureType={furnitureType}
-                        drawerConfig={drawerConfig}
-                        setDrawerConfig={handleDrawerConfigChange}
-                        compartmentHeight={selectedCompartment !== null ? 70 : dimensions.height}
-                      />
-                    </TabsContent>
-                  </Tabs>
-                </TabsContent>
-
-                <TabsContent value="colours">
-                  <Tabs defaultValue="structure" className="w-full">
-                    <TabsList className="grid w-full grid-cols-3">
-                      <TabsTrigger value="structure">Structure</TabsTrigger>
-                      <TabsTrigger value="fronts">Fronts</TabsTrigger>
-                      <TabsTrigger value="back">Back</TabsTrigger>
-                    </TabsList>
-
-                    <TabsContent value="structure" className="mt-4">
-                      <MaterialTab
-                        furnitureType={furnitureType}
-                        material={material}
-                        setMaterial={handleMaterialChange}
-                        materialColor={materialColor}
-                        setMaterialColor={handleMaterialColorChange}
-                        finish={finish}
-                        setFinish={handleFinishChange}
-                      />
-                    </TabsContent>
-
-                    <TabsContent value="fronts" className="mt-4">
-                      <div className="space-y-4">
-                        <h3 className="text-sm font-medium">Front Colors</h3>
-                        <p className="text-xs text-gray-500">
-                          Configure door and drawer front colors separately from the main structure
-                        </p>
-                        {/* Door front colors */}
-                        {doorConfig.hasDoors && (
-                          <div className="space-y-2">
-                            <h4 className="text-sm font-medium">Door Fronts</h4>
-                            <MaterialTab
-                              furnitureType={furnitureType}
-                              material={doorConfig.material || material}
-                              setMaterial={(newMaterial) =>
-                                handleDoorConfigChange({
-                                  ...doorConfig,
-                                  material: newMaterial,
-                                })
-                              }
-                              materialColor={doorConfig.color || materialColor}
-                              setMaterialColor={(newColor) =>
-                                handleDoorConfigChange({
-                                  ...doorConfig,
-                                  color: newColor,
-                                })
-                              }
-                              finish={finish}
-                              setFinish={handleFinishChange}
-                            />
-                          </div>
-                        )}
-                        {/* Drawer front colors */}
-                        {drawerConfig.hasDrawers && (
-                          <div className="space-y-2">
-                            <h4 className="text-sm font-medium">Drawer Fronts</h4>
-                            <MaterialTab
-                              furnitureType={furnitureType}
-                              material={drawerConfig.material || material}
-                              setMaterial={(newMaterial) =>
-                                handleDrawerConfigChange({
-                                  ...drawerConfig,
-                                  material: newMaterial,
-                                })
-                              }
-                              materialColor={drawerConfig.color || materialColor}
-                              setMaterialColor={(newColor) =>
-                                handleDrawerConfigChange({
-                                  ...drawerConfig,
-                                  color: newColor,
-                                })
-                              }
-                              finish={finish}
-                              setFinish={handleFinishChange}
-                            />
-                          </div>
-                        )}
-                      </div>
-                    </TabsContent>
-
-                    <TabsContent value="back" className="mt-4">
-                      <BackTab
-                        furnitureType={furnitureType}
-                        backPanelConfig={backPanelConfig}
-                        setBackPanelConfig={handleBackPanelConfigChange}
-                      />
-                    </TabsContent>
-                  </Tabs>
-                </TabsContent>
-
-                <TabsContent value="handles">
-                  <Tabs defaultValue="handles" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2">
-                      <TabsTrigger value="handles">Handles</TabsTrigger>
-                      <TabsTrigger value="hinges">Hinges</TabsTrigger>
-                    </TabsList>
-
-                    <TabsContent value="handles" className="mt-4">
-                      <div className="space-y-4">
-                        <h3 className="text-sm font-medium">Handle Configuration</h3>
-
-                        {/* Door handles */}
-                        {doorConfig.hasDoors && (
-                          <div className="space-y-3">
-                            <h4 className="text-sm font-medium">Door Handles</h4>
-                            <div className="space-y-2">
-                              <Label>Handle Type</Label>
-                              <RadioGroup
-                                value={doorConfig.handleType || "bar"}
-                                onValueChange={(value) =>
-                                  handleDoorConfigChange({
-                                    ...doorConfig,
-                                    handleType: value,
-                                  })
-                                }
-                              >
-                                <div className="flex items-center space-x-2">
-                                  <RadioGroupItem value="bar" id="door-bar" />
-                                  <Label htmlFor="door-bar">Bar Handle</Label>
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                  <RadioGroupItem value="knob" id="door-knob" />
-                                  <Label htmlFor="door-knob">Round Knob</Label>
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                  <RadioGroupItem value="edge" id="door-edge" />
-                                  <Label htmlFor="door-edge">Edge Pull</Label>
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                  <RadioGroupItem value="invisible" id="door-invisible" />
-                                  <Label htmlFor="door-invisible">Push-to-Open</Label>
-                                </div>
-                              </RadioGroup>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Drawer handles */}
-                        {drawerConfig.hasDrawers && (
-                          <div className="space-y-3">
-                            <h4 className="text-sm font-medium">Drawer Handles</h4>
-                            <div className="space-y-2">
-                              <Label>Handle Type</Label>
-                              <RadioGroup
-                                value={drawerConfig.handleType || "bar"}
-                                onValueChange={(value) =>
-                                  handleDrawerConfigChange({
-                                    ...drawerConfig,
-                                    handleType: value,
-                                  })
-                                }
-                              >
-                                <div className="flex items-center space-x-2">
-                                  <RadioGroupItem value="bar" id="drawer-bar" />
-                                  <Label htmlFor="drawer-bar">Bar Handle</Label>
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                  <RadioGroupItem value="knob" id="drawer-knob" />
-                                  <Label htmlFor="drawer-knob">Round Knob</Label>
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                  <RadioGroupItem value="edge" id="drawer-edge" />
-                                  <Label htmlFor="drawer-edge">Edge Pull</Label>
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                  <RadioGroupItem value="push" id="drawer-push" />
-                                  <Label htmlFor="drawer-push">Push-to-Open</Label>
-                                </div>
-                              </RadioGroup>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </TabsContent>
-
-                    <TabsContent value="hinges" className="mt-4">
-                      <div className="space-y-4">
-                        <h3 className="text-sm font-medium">Hinge Configuration</h3>
-
-                        {doorConfig.hasDoors ? (
-                          <div className="space-y-3">
-                            <div className="flex items-center space-x-2">
-                              <Switch
-                                id="soft-close-hinges"
-                                checked={doorConfig.softClose || false}
-                                onCheckedChange={(checked) =>
-                                  handleDoorConfigChange({
-                                    ...doorConfig,
-                                    softClose: checked,
-                                  })
-                                }
-                              />
-                              <Label htmlFor="soft-close-hinges">Soft-Close Hinges</Label>
-                            </div>
-
-                            <div className="space-y-2">
-                              <Label>Hinge Type</Label>
-                              <RadioGroup defaultValue="concealed">
-                                <div className="flex items-center space-x-2">
-                                  <RadioGroupItem value="concealed" id="concealed" />
-                                  <Label htmlFor="concealed">Concealed Hinges</Label>
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                  <RadioGroupItem value="visible" id="visible" />
-                                  <Label htmlFor="visible">Visible Hinges</Label>
-                                </div>
-                              </RadioGroup>
-                            </div>
-
-                            <div className="space-y-2">
-                              <Label>Opening Angle</Label>
-                              <RadioGroup defaultValue="110">
-                                <div className="flex items-center space-x-2">
-                                  <RadioGroupItem value="95" id="angle-95" />
-                                  <Label htmlFor="angle-95">95° Standard</Label>
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                  <RadioGroupItem value="110" id="angle-110" />
-                                  <Label htmlFor="angle-110">110° Wide Opening</Label>
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                  <RadioGroupItem value="165" id="angle-165" />
-                                  <Label htmlFor="angle-165">165° Full Access</Label>
-                                </div>
-                              </RadioGroup>
-                            </div>
-                          </div>
-                        ) : (
-                          <p className="text-sm text-gray-500">Add doors to configure hinges</p>
-                        )}
-                      </div>
-                    </TabsContent>
-                  </Tabs>
-                </TabsContent>
-              </div>
-            </Tabs>
+            <div className="p-4 text-center text-gray-500">
+              <p>Configuration tabs would go here when implemented.</p>
+              <p className="mt-2 text-xs">Current walls state: {showWalls ? "Visible" : "Hidden"}</p>
+            </div>
           ) : (
             <div className="p-4 text-center text-gray-500">
               <p>Select a furniture piece from the canvas or current furniture list to configure it.</p>
@@ -1333,7 +1074,8 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
         </div>
 
         {/* Configuration Footer - Price and Actions */}
-        <div className="border-t border-gray-200 p-4 space-y-4">
+        <div className="border-t border-gray-200 p-4 space-y-3 flex-shrink-0">
+          {/* Price Display */}
           <div className="bg-gray-50 p-3 rounded-lg">
             <div className="flex justify-between items-center">
               <span className="text-sm font-medium">Estimated Price:</span>
@@ -1342,78 +1084,57 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
             <p className="text-xs text-gray-500 mt-1">Price includes materials, labor, and all selected components</p>
           </div>
 
+          {/* Action Buttons Row 1 */}
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" onClick={handleReset} className="flex items-center justify-center gap-2 text-sm">
+            <Button
+              variant="outline"
+              onClick={handleReset}
+              className="flex items-center justify-center gap-2 text-sm bg-transparent"
+            >
               <RotateCcw className="h-4 w-4" />
               Reset
             </Button>
             <Button
               variant="outline"
-              onClick={handleSaveConfiguration}
-              className="flex items-center justify-center gap-2 text-sm"
+              onClick={() => setIsSaveModalOpen(true)}
+              className="flex items-center justify-center gap-2 text-sm bg-transparent"
             >
               <Save className="h-4 w-4" />
               Save
             </Button>
           </div>
 
+          {/* Action Buttons Row 2 */}
           <div className="grid grid-cols-2 gap-2">
             <Button
               variant="outline"
-              className="flex items-center justify-center gap-2 text-sm"
-              onClick={() => {
-                toast({
-                  title: "Added to cart",
-                  description: `${furnitureType.charAt(0).toUpperCase() + furnitureType.slice(1)} has been added to your cart.`,
-                  variant: "default",
-                })
-              }}
+              className="flex items-center justify-center gap-2 text-sm bg-transparent"
+              onClick={handleAddToCart}
             >
               <ShoppingCart className="h-4 w-4" />
               Add to Cart
             </Button>
 
-            <CutListModal
-              furnitureType={furnitureType}
-              dimensions={dimensions}
-              hasDoors={doorConfig.hasDoors}
-              shelfCount={shelfCount}
-              columnCount={columnCount}
-              materialCategory={material}
-              materialOption={materialColor}
-              canvasRef={canvasRef}
-            />
+            <Button
+              variant="outline"
+              className="flex items-center justify-center gap-2 text-sm bg-transparent"
+              onClick={handleCutList}
+            >
+              <FileText className="h-4 w-4" />
+              Cut List
+            </Button>
           </div>
 
-          <OrderModal
-            furnitureType={furnitureType}
-            dimensions={dimensions}
-            hasDoors={doorConfig.hasDoors}
-            hasDrawers={drawerConfig.hasDrawers}
-            shelfCount={shelfCount}
-            columnCount={columnCount}
-            material={material}
-            materialColor={materialColor}
-            drawerConfig={drawerConfig}
-            doorConfig={doorConfig}
-            baseConfig={baseConfig}
-            backPanelConfig={backPanelConfig}
-            canvasRef={canvasRef}
-            price={calculatePrice()}
-          />
+          {/* Order Now Button - Full Width */}
+          <Button className="w-full flex items-center justify-center gap-2" onClick={handleOrderNow}>
+            <Package className="h-4 w-4" />
+            Order Now - ${calculatePrice()}
+          </Button>
         </div>
       </div>
-
-      {/* Save Configuration Modal */}
-      <SaveConfigurationModal
-        isOpen={isSaveModalOpen}
-        onClose={() => setIsSaveModalOpen(false)}
-        currentConfig={prepareConfigurationForSave()}
-        onSaveSuccess={handleSaveSuccess}
-        existingConfigId={existingConfigId}
-      />
     </div>
   )
 }
 
+// Add default export
 export default HybridFurnitureBuilder

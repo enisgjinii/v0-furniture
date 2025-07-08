@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react"
 import HybridFurnitureBuilder from "@/components/hybrid-furniture-builder"
 import { Loader2 } from "lucide-react"
-import { useSearchParams } from "next/navigation"
+import { useSearchParams, usePathname } from "next/navigation"
 import { getConfigurationById } from "@/utils/supabase-client"
 import { toast } from "@/components/ui/use-toast"
 
@@ -17,20 +17,64 @@ interface TemplateData {
   material: string
   materialColor: string
   configuration: any
-  id?: string // Add ID field to track existing configurations
+  id?: string
 }
 
 export default function BuilderPage() {
   const searchParams = useSearchParams()
+  const pathname = usePathname()
   const [templateData, setTemplateData] = useState<TemplateData | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+
+  // Add CSS to hide navbar and footer for builder page and ensure fullscreen
+  useEffect(() => {
+    if (pathname === "/builder") {
+      const style = document.createElement("style")
+      style.id = "builder-fullscreen-styles"
+      style.textContent = `
+        .builder-hide { 
+          display: none !important; 
+        }
+        .builder-full-height { 
+          height: 100vh !important; 
+          min-height: unset !important; 
+        }
+        body { 
+          overflow: hidden; 
+          margin: 0;
+          padding: 0;
+        }
+        html {
+          overflow: hidden;
+        }
+        /* Ensure the builder takes full screen */
+        #__next {
+          height: 100vh;
+        }
+        /* Hide any potential scrollbars */
+        ::-webkit-scrollbar {
+          width: 0px;
+          background: transparent;
+        }
+      `
+      document.head.appendChild(style)
+
+      return () => {
+        const existingStyle = document.getElementById("builder-fullscreen-styles")
+        if (existingStyle) {
+          document.head.removeChild(existingStyle)
+        }
+        document.body.style.overflow = ""
+        document.documentElement.style.overflow = ""
+      }
+    }
+  }, [pathname])
 
   useEffect(() => {
     const loadData = async () => {
       try {
         setIsLoading(true)
 
-        // Check if config ID parameter exists (for editing existing designs)
         const configId = searchParams.get("config")
         if (configId) {
           const configData = await getConfigurationById(configId)
@@ -38,7 +82,6 @@ export default function BuilderPage() {
           if (configData) {
             console.log("Loaded configuration:", configData)
 
-            // Convert saved configuration to template format
             const template: TemplateData = {
               id: configData.id,
               type: configData.furniture_type || "closet",
@@ -95,12 +138,10 @@ export default function BuilderPage() {
             })
           }
         } else {
-          // Check if template parameter exists (for pre-built templates)
           const templateParam = searchParams.get("template")
 
           if (templateParam) {
             try {
-              // Decode and parse the template data
               const decodedTemplate = decodeURIComponent(templateParam)
               const parsedTemplate = JSON.parse(decodedTemplate)
               setTemplateData(parsedTemplate)
@@ -129,20 +170,30 @@ export default function BuilderPage() {
     loadData()
   }, [searchParams])
 
+  useEffect(() => {
+    // Add class to body for fullscreen mode
+    document.body.classList.add("builder-page")
+
+    return () => {
+      // Remove class when leaving the page
+      document.body.classList.remove("builder-page")
+    }
+  }, [])
+
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="w-screen h-screen overflow-hidden bg-gray-50">
       <Suspense
         fallback={
-          <div className="flex items-center justify-center h-screen">
+          <div className="flex items-center justify-center h-full">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <span className="ml-2">Loading furniture builder...</span>
+            <span className="ml-2 text-gray-600">Loading furniture builder...</span>
           </div>
         }
       >
         {isLoading ? (
-          <div className="flex items-center justify-center h-screen">
+          <div className="flex items-center justify-center h-full">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <span className="ml-2">Loading configuration...</span>
+            <span className="ml-2 text-gray-600">Loading configuration...</span>
           </div>
         ) : (
           <HybridFurnitureBuilder initialTemplate={templateData} />
