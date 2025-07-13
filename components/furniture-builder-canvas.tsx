@@ -1,16 +1,12 @@
 "use client"
 
 import type React from "react"
-
-import { useRef, useState, useEffect, useMemo, Component } from "react"
+import { useRef, useState, Component, useCallback } from "react"
 import { Canvas } from "@react-three/fiber"
-import { OrbitControls, Grid, Environment, PerspectiveCamera, Box, Plane } from "@react-three/drei"
+import { OrbitControls, Grid, Environment, PerspectiveCamera } from "@react-three/drei"
 import { useFurnitureStore } from "@/store/furniture-store"
-import DraggableFurniture from "./furniture-parts/DraggableFurniture"
 import { Suspense } from "react"
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import { GridIcon, CameraIcon, RotateCcwIcon } from "lucide-react"
 
 interface MaterialProps {
   material: string
@@ -55,6 +51,13 @@ interface FurnitureBuilderCanvasProps {
   }
   showFasteners?: boolean
   showWalls?: boolean
+  customDividers?: Array<{
+    id: string
+    type: "horizontal" | "vertical"
+    position: number
+    compartmentId: string
+  }>
+  onSelectionChange?: (furnitureId: string | null) => void
 }
 
 class ErrorBoundary extends Component<{ children: React.ReactNode; fallback: React.ReactNode }> {
@@ -111,68 +114,347 @@ function CanvasLoader() {
 function RoomWalls({ showWalls }: { showWalls: boolean }) {
   if (!showWalls) return null
 
-  const roomSize = 5 // 5m x 5m room
-  const wallHeight = 3 // 3m high walls
-  const wallThickness = 0.1 // 10cm thick walls
+  const wallHeight = 3
+  const roomSize = 5
 
   return (
     <group>
       {/* Floor */}
-      <Plane args={[roomSize, roomSize]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
+      <mesh position={[0, -0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[roomSize * 2, roomSize * 2]} />
         <meshStandardMaterial color="#f5f5f5" />
-      </Plane>
+      </mesh>
 
       {/* Back Wall */}
-      <Box args={[roomSize, wallHeight, wallThickness]} position={[0, wallHeight / 2, -roomSize / 2]}>
-        <meshStandardMaterial color="#e8e8e8" />
-      </Box>
-
-      {/* Front Wall (partial - with opening) */}
-      <Box args={[roomSize, wallHeight, wallThickness]} position={[0, wallHeight / 2, roomSize / 2]}>
-        <meshStandardMaterial color="#e8e8e8" transparent opacity={0.3} />
-      </Box>
+      <mesh position={[0, wallHeight / 2, -roomSize]} receiveShadow>
+        <planeGeometry args={[roomSize * 2, wallHeight]} />
+        <meshStandardMaterial color="#e8e8e8" side={2} />
+      </mesh>
 
       {/* Left Wall */}
-      <Box args={[wallThickness, wallHeight, roomSize]} position={[-roomSize / 2, wallHeight / 2, 0]}>
-        <meshStandardMaterial color="#e8e8e8" />
-      </Box>
+      <mesh position={[-roomSize, wallHeight / 2, 0]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <planeGeometry args={[roomSize * 2, wallHeight]} />
+        <meshStandardMaterial color="#e8e8e8" side={2} />
+      </mesh>
 
       {/* Right Wall */}
-      <Box args={[wallThickness, wallHeight, roomSize]} position={[roomSize / 2, wallHeight / 2, 0]}>
-        <meshStandardMaterial color="#e8e8e8" />
-      </Box>
+      <mesh position={[roomSize, wallHeight / 2, 0]} rotation={[0, -Math.PI / 2, 0]} receiveShadow>
+        <planeGeometry args={[roomSize * 2, wallHeight]} />
+        <meshStandardMaterial color="#e8e8e8" side={2} />
+      </mesh>
 
-      {/* Ceiling (optional, semi-transparent) */}
-      <Plane args={[roomSize, roomSize]} rotation={[Math.PI / 2, 0, 0]} position={[0, wallHeight, 0]}>
-        <meshStandardMaterial color="#ffffff" transparent opacity={0.1} />
-      </Plane>
-
-      {/* Room corner indicators */}
-      <Box args={[0.05, 0.05, 0.05]} position={[-roomSize / 2, 0, -roomSize / 2]}>
-        <meshStandardMaterial color="#666666" />
-      </Box>
-      <Box args={[0.05, 0.05, 0.05]} position={[roomSize / 2, 0, -roomSize / 2]}>
-        <meshStandardMaterial color="#666666" />
-      </Box>
-      <Box args={[0.05, 0.05, 0.05]} position={[-roomSize / 2, 0, roomSize / 2]}>
-        <meshStandardMaterial color="#666666" />
-      </Box>
-      <Box args={[0.05, 0.05, 0.05]} position={[roomSize / 2, 0, roomSize / 2]}>
-        <meshStandardMaterial color="#666666" />
-      </Box>
+      {/* Front Wall (partial, with opening) */}
+      <mesh position={[0, wallHeight / 2, roomSize]} rotation={[0, Math.PI, 0]} receiveShadow>
+        <planeGeometry args={[roomSize * 2, wallHeight]} />
+        <meshStandardMaterial color="#e8e8e8" side={2} transparent opacity={0.3} />
+      </mesh>
     </group>
   )
 }
 
-// Camera preset positions for smooth movement
-const cameraPresets = [
-  { name: "Front", position: [0, 3, 5], description: "Standard front view" },
-  { name: "Back", position: [0, 3, -5], description: "Back view" },
-  { name: "Left", position: [-5, 3, 0], description: "Left side view" },
-  { name: "Right", position: [5, 3, 0], description: "Right side view" },
-  { name: "Top", position: [0, 8, 0], description: "Top-down view" },
-  { name: "Diagonal", position: [4, 4, 4], description: "Diagonal perspective" },
-]
+// Helper function to check if two dividers would overlap
+function checkDividerOverlap(
+  divider1: { type: string; position: number },
+  divider2: { type: string; position: number },
+  tolerance = 0.05,
+): boolean {
+  // Only check overlap for dividers of the same type
+  if (divider1.type !== divider2.type) return false
+
+  // Check if positions are too close (within tolerance)
+  return Math.abs(divider1.position - divider2.position) < tolerance
+}
+
+// Helper function to filter out overlapping dividers
+function filterOverlappingDividers(
+  dividers: Array<{
+    id: string
+    type: "horizontal" | "vertical"
+    position: number
+    compartmentId: string
+  }>,
+): Array<{
+  id: string
+  type: "horizontal" | "vertical"
+  position: number
+  compartmentId: string
+}> {
+  const filtered: Array<{
+    id: string
+    type: "horizontal" | "vertical"
+    position: number
+    compartmentId: string
+  }> = []
+
+  dividers.forEach((divider) => {
+    // Check if this divider overlaps with any already filtered divider
+    const hasOverlap = filtered.some((existingDivider) =>
+      checkDividerOverlap(
+        { type: divider.type, position: divider.position },
+        { type: existingDivider.type, position: existingDivider.position },
+      ),
+    )
+
+    if (!hasOverlap) {
+      filtered.push(divider)
+    } else {
+      console.log("🚫 Filtered out overlapping divider:", divider)
+    }
+  })
+
+  return filtered
+}
+
+// Helper function to calculate compartment boundaries for 3D rendering
+function calculateCompartmentBounds(
+  compartmentId: string,
+  dividers: Array<{ id: string; type: "horizontal" | "vertical"; position: number; compartmentId: string }>,
+  furnitureWidth: number,
+  furnitureHeight: number,
+  furnitureDepth: number,
+  panelThickness: number,
+) {
+  const interiorWidth = furnitureWidth - panelThickness * 2
+  const interiorHeight = furnitureHeight - panelThickness * 2
+  const interiorDepth = furnitureDepth - panelThickness
+
+  // Base bounds for root compartment
+  let bounds = {
+    x: -furnitureWidth / 2 + panelThickness,
+    y: -furnitureHeight / 2 + panelThickness,
+    z: -furnitureDepth / 2 + panelThickness,
+    width: interiorWidth,
+    height: interiorHeight,
+    depth: interiorDepth,
+    centerX: 0,
+    centerY: 0,
+    centerZ: 0,
+  }
+
+  if (compartmentId === "root") {
+    return bounds
+  }
+
+  // Parse compartment path (e.g., "root-1", "root-1-2", etc.)
+  const pathParts = compartmentId.split("-").slice(1) // Remove "root"
+
+  // Traverse the compartment hierarchy
+  let currentCompartmentId = "root"
+
+  for (let i = 0; i < pathParts.length; i++) {
+    const childIndex = Number.parseInt(pathParts[i])
+    const parentDivider = dividers.find((d) => d.compartmentId === currentCompartmentId)
+
+    if (!parentDivider) {
+      console.warn(`No parent divider found for compartment: ${currentCompartmentId}`)
+      break
+    }
+
+    if (parentDivider.type === "horizontal") {
+      // Horizontal split - child 1 is top, child 2 is bottom
+      if (childIndex === 1) {
+        // Top compartment
+        const newHeight = bounds.height * parentDivider.position
+        bounds = {
+          ...bounds,
+          height: newHeight,
+          centerY: bounds.y + newHeight / 2,
+        }
+      } else {
+        // Bottom compartment
+        const topHeight = bounds.height * parentDivider.position
+        const newHeight = bounds.height * (1 - parentDivider.position)
+        bounds = {
+          ...bounds,
+          y: bounds.y + topHeight,
+          height: newHeight,
+          centerY: bounds.y + topHeight + newHeight / 2,
+        }
+      }
+    } else {
+      // Vertical split - child 1 is left, child 2 is right
+      if (childIndex === 1) {
+        // Left compartment
+        const newWidth = bounds.width * parentDivider.position
+        bounds = {
+          ...bounds,
+          width: newWidth,
+          centerX: bounds.x + newWidth / 2,
+        }
+      } else {
+        // Right compartment
+        const leftWidth = bounds.width * parentDivider.position
+        const newWidth = bounds.width * (1 - parentDivider.position)
+        bounds = {
+          ...bounds,
+          x: bounds.x + leftWidth,
+          width: newWidth,
+          centerX: bounds.x + leftWidth + newWidth / 2,
+        }
+      }
+    }
+
+    currentCompartmentId += `-${childIndex}`
+  }
+
+  return bounds
+}
+
+// Detailed Furniture Model Component with proper panels and custom dividers
+function DetailedFurnitureModel({
+  type,
+  dimensions,
+  position,
+  materialColor = "#FFFFFF",
+  baseConfig,
+  isSelected = false,
+  shelfCount = 0,
+  columnCount = 0,
+  customDividers = [],
+}: {
+  type: string
+  dimensions: { width: number; height: number; depth: number }
+  position: [number, number, number]
+  materialColor?: string
+  baseConfig?: any
+  isSelected?: boolean
+  shelfCount?: number
+  columnCount?: number
+  customDividers?: Array<{
+    id: string
+    type: "horizontal" | "vertical"
+    position: number
+    compartmentId: string
+  }>
+}) {
+  // Convert cm to meters for 3D scene
+  const width = dimensions.width / 100
+  const height = dimensions.height / 100
+  const depth = dimensions.depth / 100
+  const panelThickness = 0.018 // 18mm panels
+
+  const baseHeight = baseConfig?.height ? baseConfig.height / 100 : 0
+
+  // Fix positioning - furniture should sit on ground (y=0) plus base height
+  const furnitureY = baseHeight + height / 2
+
+  // Filter out overlapping dividers
+  const filteredDividers = filterOverlappingDividers(customDividers)
+
+  console.log("🎨 DetailedFurnitureModel rendering with filtered custom dividers:", filteredDividers)
+
+  return (
+    <group position={position}>
+      {/* Base/Plinth - positioned on ground */}
+      {baseConfig?.type !== "standard" && baseHeight > 0 && (
+        <mesh position={[0, baseHeight / 2, 0]} castShadow>
+          <boxGeometry args={[width, baseHeight, depth]} />
+          <meshStandardMaterial color={baseConfig.legColor || "#8B4513"} />
+        </mesh>
+      )}
+
+      {/* Main furniture structure - positioned above base */}
+      <group position={[0, furnitureY, 0]}>
+        {/* Left side panel */}
+        <mesh position={[-width / 2 + panelThickness / 2, 0, 0]} castShadow>
+          <boxGeometry args={[panelThickness, height, depth]} />
+          <meshStandardMaterial color={materialColor} />
+        </mesh>
+
+        {/* Right side panel */}
+        <mesh position={[width / 2 - panelThickness / 2, 0, 0]} castShadow>
+          <boxGeometry args={[panelThickness, height, depth]} />
+          <meshStandardMaterial color={materialColor} />
+        </mesh>
+
+        {/* Top panel */}
+        <mesh position={[0, height / 2 - panelThickness / 2, 0]} castShadow>
+          <boxGeometry args={[width, panelThickness, depth]} />
+          <meshStandardMaterial color={materialColor} />
+        </mesh>
+
+        {/* Bottom panel */}
+        <mesh position={[0, -height / 2 + panelThickness / 2, 0]} castShadow>
+          <boxGeometry args={[width, panelThickness, depth]} />
+          <meshStandardMaterial color={materialColor} />
+        </mesh>
+
+        {/* Back panel */}
+        <mesh position={[0, 0, -depth / 2 + panelThickness / 2]} castShadow>
+          <boxGeometry args={[width - panelThickness * 2, height - panelThickness * 2, panelThickness]} />
+          <meshStandardMaterial color={materialColor} opacity={0.9} transparent />
+        </mesh>
+
+        {/* Fixed horizontal shelves */}
+        {Array.from({ length: shelfCount }, (_, i) => {
+          const shelfY = -height / 2 + panelThickness + ((height - panelThickness * 2) / (shelfCount + 1)) * (i + 1)
+          return (
+            <mesh key={`shelf-${i}`} position={[0, shelfY, 0]} castShadow>
+              <boxGeometry args={[width - panelThickness * 2, panelThickness, depth - panelThickness]} />
+              <meshStandardMaterial color={materialColor} />
+            </mesh>
+          )
+        })}
+
+        {/* Fixed vertical dividers */}
+        {Array.from({ length: columnCount }, (_, i) => {
+          const dividerX = -width / 2 + panelThickness + ((width - panelThickness * 2) / (columnCount + 1)) * (i + 1)
+          return (
+            <mesh key={`divider-${i}`} position={[dividerX, 0, 0]} castShadow>
+              <boxGeometry args={[panelThickness, height - panelThickness * 2, depth - panelThickness]} />
+              <meshStandardMaterial color={materialColor} />
+            </mesh>
+          )
+        })}
+
+        {/* Custom dividers from 2D editor - render as proper furniture panels within compartments */}
+        {filteredDividers.map((divider) => {
+          console.log("🎨 Rendering custom divider:", divider)
+
+          // Calculate the bounds of the compartment this divider belongs to
+          const compartmentBounds = calculateCompartmentBounds(
+            divider.compartmentId,
+            filteredDividers,
+            width,
+            height,
+            depth,
+            panelThickness,
+          )
+
+          if (divider.type === "horizontal") {
+            // Horizontal divider within the specific compartment
+            const dividerY = compartmentBounds.y + compartmentBounds.height * divider.position
+
+            return (
+              <mesh key={divider.id} position={[compartmentBounds.centerX, dividerY, 0]} castShadow>
+                <boxGeometry args={[compartmentBounds.width, panelThickness, compartmentBounds.depth]} />
+                <meshStandardMaterial color={materialColor} />
+              </mesh>
+            )
+          } else {
+            // Vertical divider within the specific compartment
+            const dividerX = compartmentBounds.x + compartmentBounds.width * divider.position
+
+            return (
+              <mesh key={divider.id} position={[dividerX, compartmentBounds.centerY, 0]} castShadow>
+                <boxGeometry args={[panelThickness, compartmentBounds.height, compartmentBounds.depth]} />
+                <meshStandardMaterial color={materialColor} />
+              </mesh>
+            )
+          }
+        })}
+
+        {/* Selection indicator - subtle blue glow */}
+        {isSelected && (
+          <mesh position={[0, 0, 0]}>
+            <boxGeometry args={[width + 0.02, height + 0.02, depth + 0.02]} />
+            <meshBasicMaterial color="#3b82f6" transparent opacity={0.15} />
+          </mesh>
+        )}
+      </group>
+    </group>
+  )
+}
 
 export function FurnitureBuilderCanvas({
   materialProps,
@@ -184,14 +466,14 @@ export function FurnitureBuilderCanvas({
   drawerConfig,
   showFasteners,
   showWalls = false,
+  customDividers = [],
+  onSelectionChange,
 }: FurnitureBuilderCanvasProps) {
   const canvasRef = useRef<HTMLDivElement>(null)
   const orbitControlsRef = useRef<any>(null)
   const [isDraggingFurniture, setIsDraggingFurniture] = useState(false)
-  const [showGrid, setShowGrid] = useState(true)
+  const [showGrid] = useState(true)
   const [isOver, setIsOver] = useState(false)
-  const [currentCameraPosition, setCurrentCameraPosition] = useState([5, 5, 5])
-  const [cameraInfo, setCameraInfo] = useState({ angle: 0, distance: 0 })
 
   // Get furniture data from store
   const roomFurniture = useFurnitureStore((state) => state.roomFurniture || [])
@@ -201,236 +483,158 @@ export function FurnitureBuilderCanvas({
   const selectFurniture = useFurnitureStore((state) => state.selectFurniture)
   const addFurniture = useFurnitureStore((state) => state.addFurniture)
 
-  // Update camera info when camera moves
-  useEffect(() => {
-    const updateCameraInfo = () => {
-      if (orbitControlsRef.current) {
-        const camera = orbitControlsRef.current.object
-        const angle = (Math.atan2(camera.position.x, camera.position.z) * 180) / Math.PI
-        const distance = camera.position.distanceTo(orbitControlsRef.current.target)
-        setCameraInfo({ angle: Math.round(angle), distance: Math.round(distance * 10) / 10 })
-        setCurrentCameraPosition([camera.position.x, camera.position.y, camera.position.z])
-      }
-    }
-
-    const interval = setInterval(updateCameraInfo, 100)
-    return () => clearInterval(interval)
-  }, [])
+  console.log("🎨 FurnitureBuilderCanvas received custom dividers:", customDividers)
 
   // Handle furniture dragging state - disable camera controls during drag
-  const handleFurnitureDragStart = () => {
+  const handleFurnitureDragStart = useCallback(() => {
     setIsDraggingFurniture(true)
     if (orbitControlsRef.current) {
       orbitControlsRef.current.enabled = false
     }
-  }
+  }, [])
 
-  const handleFurnitureDragEnd = () => {
+  const handleFurnitureDragEnd = useCallback(() => {
     setIsDraggingFurniture(false)
     if (orbitControlsRef.current) {
       orbitControlsRef.current.enabled = true
     }
-  }
-
-  // Set camera to preset position with smooth transition
-  const setCameraPreset = (preset: (typeof cameraPresets)[0]) => {
-    if (orbitControlsRef.current) {
-      orbitControlsRef.current.object.position.set(...preset.position)
-      orbitControlsRef.current.target.set(0, 0, 0)
-      orbitControlsRef.current.update()
-      console.log(`📷 Camera set to ${preset.name}: ${preset.description}`)
-    }
-  }
-
-  // Reset camera to default position
-  const resetCamera = () => {
-    setCameraPreset({ name: "Default", position: [5, 5, 5], description: "Default view" })
-  }
-
-  // Memoize selected item to avoid unnecessary re-renders
-  const memoizedSelectedItem = useMemo(() => {
-    return roomFurniture.find((item) => item.id === selectedFurnitureId)
-  }, [roomFurniture, selectedFurnitureId])
-
-  // Enhanced keyboard navigation for selected furniture
-  useEffect(() => {
-    if (!selectedFurnitureId) return
-
-    const selectedItem = memoizedSelectedItem
-    if (!selectedItem) return
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const MOVE_STEP = 0.1 // 10cm movement per key press
-      const ROTATION_STEP = Math.PI / 8 // 22.5 degrees rotation
-
-      // Only handle keys if canvas is focused or no other input is focused
-      if (document.activeElement?.tagName === "INPUT" || document.activeElement?.tagName === "TEXTAREA") return
-
-      switch (e.key) {
-        case "ArrowLeft":
-          updateFurniturePosition(selectedFurnitureId, [
-            selectedItem.position[0] - MOVE_STEP,
-            selectedItem.position[1],
-            selectedItem.position[2],
-          ])
-          e.preventDefault()
-          break
-        case "ArrowRight":
-          updateFurniturePosition(selectedFurnitureId, [
-            selectedItem.position[0] + MOVE_STEP,
-            selectedItem.position[1],
-            selectedItem.position[2],
-          ])
-          e.preventDefault()
-          break
-        case "ArrowUp":
-          updateFurniturePosition(selectedFurnitureId, [
-            selectedItem.position[0],
-            selectedItem.position[1],
-            selectedItem.position[2] - MOVE_STEP,
-          ])
-          e.preventDefault()
-          break
-        case "ArrowDown":
-          updateFurniturePosition(selectedFurnitureId, [
-            selectedItem.position[0],
-            selectedItem.position[1],
-            selectedItem.position[2] + MOVE_STEP,
-          ])
-          e.preventDefault()
-          break
-        case "q":
-        case "Q":
-          // Rotate counter-clockwise
-          updateFurnitureRotation(selectedFurnitureId, [
-            selectedItem.rotation[0],
-            selectedItem.rotation[1] - ROTATION_STEP,
-            selectedItem.rotation[2],
-          ])
-          e.preventDefault()
-          break
-        case "e":
-        case "E":
-          // Rotate clockwise
-          updateFurnitureRotation(selectedFurnitureId, [
-            selectedItem.rotation[0],
-            selectedItem.rotation[1] + ROTATION_STEP,
-            selectedItem.rotation[2],
-          ])
-          e.preventDefault()
-          break
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [selectedFurnitureId, memoizedSelectedItem, updateFurniturePosition, updateFurnitureRotation])
+  }, [])
 
   // Handle drag and drop from furniture library
-  const handleDragOver = (e: React.DragEvent) => {
+  const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault()
     e.dataTransfer.dropEffect = "copy"
     setIsOver(true)
-  }
+  }, [])
 
-  const handleDragLeave = (e: React.DragEvent) => {
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
     if (!canvasRef.current?.contains(e.relatedTarget as Node)) {
       setIsOver(false)
     }
-  }
+  }, [])
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault()
-    setIsOver(false)
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault()
+      setIsOver(false)
 
-    const furnitureData = e.dataTransfer?.getData("application/json")
-    if (!furnitureData) return
+      const furnitureData = e.dataTransfer?.getData("application/json")
+      if (!furnitureData) return
 
-    try {
-      const furniture = JSON.parse(furnitureData)
+      try {
+        const furniture = JSON.parse(furnitureData)
 
-      // Get canvas dimensions
-      const canvasRect = canvasRef.current?.getBoundingClientRect()
-      if (!canvasRect) return
+        // Get canvas dimensions
+        const canvasRect = canvasRef.current?.getBoundingClientRect()
+        if (!canvasRect) return
 
-      // Calculate normalized position (-1 to 1)
-      const x = ((e.clientX - canvasRect.left) / canvasRect.width) * 2 - 1
-      const z = ((e.clientY - canvasRect.top) / canvasRect.height) * 2 - 1
+        // Calculate normalized position (-1 to 1)
+        const x = ((e.clientX - canvasRect.left) / canvasRect.width) * 2 - 1
+        const z = ((e.clientY - canvasRect.top) / canvasRect.height) * 2 - 1
 
-      // Scale to room size (5m x 5m)
-      const roomSize = 2.5
-      const position: [number, number, number] = [
-        x * roomSize,
-        furniture.height / 200, // Convert height to meters and position at half height
-        z * roomSize,
-      ]
+        // Scale to room size (5m x 5m)
+        const roomSize = 2.5
+        const position: [number, number, number] = [
+          x * roomSize,
+          0, // Place on ground level
+          z * roomSize,
+        ]
 
-      // Create new furniture item
-      const newItem = {
-        id: `furniture-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-        type: furniture.type,
-        position,
-        rotation: [0, 0, 0] as [number, number, number],
-        dimensions: {
-          width: furniture.width,
-          height: furniture.height,
-          depth: furniture.depth,
-        },
-        configuration: {
-          material: materialProps?.material || "premium-decor",
-          materialColor: materialProps?.materialColor || "#FFFFFF",
-          finish: materialProps?.finish || "matte",
-          doorConfig: {
-            hasDoors: furniture.type === "closet" || furniture.type === "cabinet",
-            type: "double",
-            material: "premium-decor",
-            color: "#FFFFFF",
-            handleType: "bar",
-            handleColor: "#C0C0C0",
-            softClose: true,
+        // Create new furniture item
+        const newItem = {
+          id: `furniture-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+          type: furniture.type,
+          position,
+          rotation: [0, 0, 0] as [number, number, number],
+          dimensions: {
+            width: furniture.width,
+            height: furniture.height,
+            depth: furniture.depth,
           },
-          drawerConfig: {
-            hasDrawers: furniture.type === "desk",
-            count: furniture.type === "desk" ? 2 : 0,
-            material: "premium-decor",
-            color: "#FFFFFF",
-            handleType: "bar",
-            handleColor: "#C0C0C0",
-            softClose: true,
-            fullExtension: true,
+          configuration: {
+            material: materialProps?.material || "premium-decor",
+            materialColor: materialProps?.materialColor || "#FFFFFF",
+            finish: materialProps?.finish || "matte",
+            doorConfig: {
+              hasDoors: ["closet", "cabinet", "sideboard", "wardrobe"].includes(furniture.type),
+              type: "double",
+              material: "premium-decor",
+              color: "#FFFFFF",
+              handleType: "bar",
+              handleColor: "#C0C0C0",
+              softClose: true,
+            },
+            drawerConfig: {
+              hasDrawers: furniture.id === "wardrobe-drawers" || furniture.type === "desk",
+              count: 2,
+              material: "premium-decor",
+              color: "#FFFFFF",
+              handleType: "bar",
+              handleColor: "#C0C0C0",
+              softClose: true,
+              fullExtension: false,
+            },
+            baseConfig: baseConfig || {
+              type: furniture.type === "table" || furniture.type === "desk" ? "legs" : "standard",
+              height: 10,
+              legStyle: "square",
+              legColor: "#8B4513",
+              hasAdjustableFeet: false,
+            },
+            doorsOpen: false,
+            hasMountingStrip: false,
+            shelfCount: furniture.type === "bookshelf" ? 4 : 0,
+            columnCount: 0,
+            showFasteners: showFasteners !== undefined ? showFasteners : true,
+            customDividers: [],
           },
-          baseConfig: baseConfig || {
-            type: furniture.type === "table" || furniture.type === "desk" ? "legs" : "standard",
-            height: 10,
-            legStyle: "square",
-            legColor: "#8B4513",
-            hasAdjustableFeet: false,
-          },
-          doorsOpen: false,
-          showFasteners: showFasteners !== undefined ? showFasteners : true,
-        },
+        }
+
+        addFurniture(newItem)
+        selectFurniture(newItem.id) // Auto-select the newly added furniture
+        onSelectionChange?.(newItem.id)
+        console.log("Furniture placed:", newItem)
+      } catch (error) {
+        console.error("Error placing furniture:", error)
       }
+    },
+    [materialProps, baseConfig, showFasteners, addFurniture, selectFurniture, onSelectionChange],
+  )
 
-      addFurniture(newItem)
-      selectFurniture(newItem.id) // Auto-select the newly added furniture
-      console.log("Furniture placed:", newItem)
-    } catch (error) {
-      console.error("Error placing furniture:", error)
-    }
-  }
+  // Handle functions
+  const handleFurnitureSelect = useCallback(
+    (id: string) => {
+      selectFurniture(id)
+      onSelectionChange?.(id)
+    },
+    [selectFurniture, onSelectionChange],
+  )
 
-  // Declare the missing functions
-  const handleFurnitureSelect = (id: string) => {
-    selectFurniture(id)
-  }
+  const handlePositionUpdate = useCallback(
+    (id: string, position: [number, number, number]) => {
+      updateFurniturePosition(id, position)
+    },
+    [updateFurniturePosition],
+  )
 
-  const handlePositionUpdate = (id: string, position: [number, number, number]) => {
-    updateFurniturePosition(id, position)
-  }
+  const handleRotationUpdate = useCallback(
+    (id: string, rotation: [number, number, number]) => {
+      updateFurnitureRotation(id, rotation)
+    },
+    [updateFurnitureRotation],
+  )
 
-  const handleRotationUpdate = (id: string, rotation: [number, number, number]) => {
-    updateFurnitureRotation(id, rotation)
-  }
+  // Handle canvas click to deselect furniture
+  const handleCanvasClick = useCallback(
+    (e: any) => {
+      // Only deselect if clicking on the ground plane or empty space
+      if (e.eventObject && e.eventObject.name === "ground-plane") {
+        selectFurniture("")
+        onSelectionChange?.(null)
+      }
+    },
+    [selectFurniture, onSelectionChange],
+  )
 
   return (
     <div
@@ -440,26 +644,20 @@ export function FurnitureBuilderCanvas({
         isOver ? "bg-blue-50 border-2 border-blue-400 border-dashed" : "bg-gray-50",
       )}
       tabIndex={0}
-      aria-label="Design canvas. Drag furniture from library to place. Click and hold furniture to move. Camera moves when dragging empty space."
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
       <ErrorBoundary fallback={<ErrorFallback error={null} />}>
         <Suspense fallback={<CanvasLoader />}>
-          <Canvas
-            shadows
-            camera={{ position: [5, 5, 5], fov: 50 }}
-            gl={{ antialias: true, alpha: false }}
-            frameloop="always" // Always render for smooth animations
-          >
+          <Canvas shadows camera={{ position: [5, 5, 5], fov: 50 }} gl={{ antialias: true, alpha: false }}>
             <PerspectiveCamera makeDefault position={[5, 5, 5]} />
 
-            {/* Enhanced Lighting for better visuals */}
-            <ambientLight intensity={0.5} />
+            {/* Lighting */}
+            <ambientLight intensity={0.6} />
             <directionalLight
               position={[10, 10, 5]}
-              intensity={1.2}
+              intensity={1.0}
               castShadow
               shadow-mapSize-width={2048}
               shadow-mapSize-height={2048}
@@ -469,7 +667,6 @@ export function FurnitureBuilderCanvas({
               shadow-camera-top={10}
               shadow-camera-bottom={-10}
             />
-            <pointLight position={[-10, 10, -10]} intensity={0.3} />
 
             {/* Environment */}
             <Environment preset="apartment" />
@@ -477,8 +674,8 @@ export function FurnitureBuilderCanvas({
             {/* Room Walls */}
             <RoomWalls showWalls={showWalls} />
 
-            {/* Enhanced Grid */}
-            {showGrid && (
+            {/* Grid */}
+            {showGrid && !showWalls && (
               <Grid
                 position={[0, 0, 0]}
                 args={[20, 20]}
@@ -495,55 +692,69 @@ export function FurnitureBuilderCanvas({
               />
             )}
 
-            {/* Render all furniture pieces with enhanced controls */}
-            {roomFurniture.map((furniture) => (
-              <DraggableFurniture
-                key={furniture.id}
-                id={furniture.id}
-                type={furniture.type}
-                position={furniture.position}
-                rotation={furniture.rotation}
-                dimensions={furniture.dimensions}
-                materialProps={{
-                  material: furniture.configuration?.material || materialProps?.material || "premium-decor",
-                  materialColor: furniture.configuration?.materialColor || materialProps?.materialColor || "#FFFFFF",
-                  finish: furniture.configuration?.finish || materialProps?.finish || "matte",
-                }}
-                baseConfig={furniture.configuration?.baseConfig || baseConfig}
-                doorsOpen={furniture.configuration?.doorsOpen || doorsOpen || false}
-                doorConfig={furniture.configuration?.doorConfig || doorConfig}
-                drawerConfig={furniture.configuration?.drawerConfig || drawerConfig}
-                showFasteners={
-                  furniture.configuration?.showFasteners !== undefined
-                    ? furniture.configuration.showFasteners
-                    : showFasteners !== undefined
-                      ? showFasteners
-                      : true
-                }
-                isSelected={selectedFurnitureId === furniture.id}
-                onSelect={handleFurnitureSelect}
-                onPositionUpdate={handlePositionUpdate}
-                onRotationUpdate={handleRotationUpdate}
-                onDragStart={handleFurnitureDragStart}
-                onDragEnd={handleFurnitureDragEnd}
-                enableEditing={true}
-              />
-            ))}
+            {/* Invisible ground plane for click detection */}
+            <mesh
+              name="ground-plane"
+              position={[0, -0.01, 0]}
+              rotation={[-Math.PI / 2, 0, 0]}
+              visible={false}
+              onClick={handleCanvasClick}
+            >
+              <planeGeometry args={[50, 50]} />
+              <meshBasicMaterial transparent opacity={0} />
+            </mesh>
 
+            {/* Render all furniture pieces */}
+            {roomFurniture.map((item) => {
+              const isSelected = selectedFurnitureId === item.id
+              const itemCustomDividers = item.configuration?.customDividers || []
+
+              console.log(`🎨 Rendering furniture ${item.id} with custom dividers:`, itemCustomDividers)
+
+              return (
+                <group key={item.id}>
+                  <DetailedFurnitureModel
+                    type={item.type}
+                    dimensions={item.dimensions}
+                    position={item.position}
+                    materialColor={item.configuration?.materialColor || "#FFFFFF"}
+                    baseConfig={item.configuration?.baseConfig}
+                    isSelected={isSelected}
+                    shelfCount={item.configuration?.shelfCount || 0}
+                    columnCount={item.configuration?.columnCount || 0}
+                    customDividers={itemCustomDividers}
+                  />
+
+                  {/* Clickable area for selection */}
+                  <mesh
+                    position={item.position}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleFurnitureSelect(item.id)
+                    }}
+                    visible={false}
+                  >
+                    <boxGeometry
+                      args={[item.dimensions.width / 100, item.dimensions.height / 100, item.dimensions.depth / 100]}
+                    />
+                    <meshBasicMaterial transparent opacity={0} />
+                  </mesh>
+                </group>
+              )
+            })}
+
+            {/* Camera Controls */}
             <OrbitControls
               ref={orbitControlsRef}
               enablePan={true}
               enableZoom={true}
               enableRotate={true}
-              enabled={!isDraggingFurniture}
               minDistance={2}
               maxDistance={20}
+              minPolarAngle={0}
               maxPolarAngle={Math.PI / 2}
-              enableDamping={true}
-              dampingFactor={0.05}
-              rotateSpeed={0.5}
-              zoomSpeed={0.8}
-              panSpeed={0.8}
+              target={[0, 1, 0]}
+              enabled={!isDraggingFurniture}
             />
           </Canvas>
         </Suspense>
@@ -551,122 +762,17 @@ export function FurnitureBuilderCanvas({
 
       {/* Drop zone indicator */}
       {isOver && (
-        <div className="absolute inset-4 border-2 border-blue-400 border-dashed rounded-lg pointer-events-none bg-blue-50/50 flex items-center justify-center">
-          <div className="text-blue-600 font-medium text-lg">Drop furniture here</div>
+        <div className="absolute inset-0 flex items-center justify-center bg-blue-100/50 backdrop-blur-sm">
+          <div className="bg-white p-6 rounded-lg shadow-lg border-2 border-blue-400 border-dashed">
+            <p className="text-lg font-medium text-blue-600">Drop furniture here to place it in the scene</p>
+          </div>
         </div>
       )}
 
-      {/* Enhanced Camera Info Display */}
-      <div className="absolute top-4 left-4 bg-white/95 backdrop-blur-sm p-3 rounded-lg shadow-lg text-sm max-w-xs border">
-        <div className="flex items-center gap-2 mb-2">
-          <CameraIcon className="h-4 w-4 text-blue-600" />
-          <span className="font-medium text-gray-800">Camera Position</span>
-        </div>
-        <div className="text-gray-600 space-y-1">
-          <div>
-            Angle: <span className="font-mono">{cameraInfo.angle}°</span>
-          </div>
-          <div>
-            Distance: <span className="font-mono">{cameraInfo.distance}m</span>
-          </div>
-          <div className="text-xs">
-            Position: [{currentCameraPosition.map((p) => Math.round(p * 10) / 10).join(", ")}]
-          </div>
-          {showWalls && <div className="text-xs text-green-600 font-medium">🏠 Room walls visible</div>}
-        </div>
+      {/* Debug info */}
+      <div className="absolute top-4 left-4 bg-black/75 text-white px-3 py-1 rounded text-sm">
+        Furniture: {roomFurniture.length} | Selected: {selectedFurnitureId || "none"}
       </div>
-
-      {/* Enhanced Camera Preset Buttons */}
-      <div className="absolute bottom-4 right-4 z-10 space-y-2">
-        <div className="flex gap-2">
-          <Button
-            variant={showGrid ? "default" : "outline"}
-            size="sm"
-            onClick={() => setShowGrid(!showGrid)}
-            className="bg-white/90 backdrop-blur-sm"
-          >
-            <GridIcon className="h-4 w-4 mr-2" />
-            {showGrid ? "Hide Grid" : "Show Grid"}
-          </Button>
-          <Button variant="outline" size="sm" onClick={resetCamera} className="bg-white/90 backdrop-blur-sm">
-            <RotateCcwIcon className="h-4 w-4 mr-2" />
-            Reset
-          </Button>
-        </div>
-
-        <div className="bg-white/95 backdrop-blur-sm rounded-lg p-3 shadow-lg border">
-          <div className="text-xs font-medium text-gray-700 mb-2">Camera Presets:</div>
-          <div className="grid grid-cols-3 gap-1">
-            {cameraPresets.map((preset) => (
-              <Button
-                key={preset.name}
-                variant="outline"
-                size="sm"
-                onClick={() => setCameraPreset(preset)}
-                className="text-xs h-8 hover:bg-blue-50"
-                title={preset.description}
-              >
-                {preset.name}
-              </Button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Enhanced Movement Instructions */}
-      <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur-sm p-3 rounded-lg shadow-lg text-sm max-w-xs border">
-        <p className="font-medium text-gray-800 mb-2">🎯 Smooth Furniture Controls</p>
-        <div className="text-gray-600 space-y-1">
-          <p>
-            • <strong>Click furniture</strong> to select and show controls
-          </p>
-          <p>
-            • <strong>Blue sphere</strong> - drag to move smoothly
-          </p>
-          <p>
-            • <strong>Red/Green buttons</strong> - click to rotate left/right
-          </p>
-          <p>
-            • <strong>Arrow keys</strong> - fine positioning
-          </p>
-          <p>
-            • <strong>Q/E keys</strong> - keyboard rotation
-          </p>
-          <div className="text-xs mt-2 p-2 bg-blue-50 rounded border">
-            All movements are smoothly animated with magnetic snapping!
-          </div>
-        </div>
-      </div>
-
-      {/* Movement status with enhanced feedback */}
-      {isDraggingFurniture && (
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-blue-600 text-white px-4 py-2 rounded-lg shadow-lg text-sm font-medium">
-          🔄 Moving Furniture - Smooth & Responsive
-        </div>
-      )}
-
-      {/* Enhanced walls status indicator */}
-      {showWalls && (
-        <div className="absolute top-20 left-4 bg-green-100 border border-green-300 text-green-800 px-3 py-2 rounded-lg shadow-lg text-sm">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-            <span className="font-medium">4 Walls Active</span>
-          </div>
-          <div className="text-xs mt-1">Room: 5m × 5m × 3m</div>
-          <div className="text-xs">Smooth movement enabled</div>
-        </div>
-      )}
-
-      {/* Selected furniture indicator */}
-      {selectedFurnitureId && (
-        <div className="absolute top-20 right-4 bg-blue-100 border border-blue-300 text-blue-800 px-3 py-2 rounded-lg shadow-lg text-sm">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
-            <span className="font-medium">Furniture Selected</span>
-          </div>
-          <div className="text-xs mt-1">3D controls visible</div>
-        </div>
-      )}
     </div>
   )
 }
