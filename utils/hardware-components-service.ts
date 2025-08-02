@@ -1,4 +1,6 @@
-import { getSupabaseClient } from "@/utils/supabase-client"
+import { createClient } from "@/lib/supabase"
+
+const supabase = createClient()
 
 export interface HardwareComponent {
   id: string
@@ -82,8 +84,6 @@ export interface HardwareComponentInput {
  */
 export async function getAllHardwareComponents(includeInactive = false): Promise<HardwareComponent[]> {
   try {
-    const supabase = getSupabaseClient()
-
     let query = supabase.from("hardware_components").select("*").order("name", { ascending: true })
 
     if (!includeInactive) {
@@ -131,8 +131,6 @@ export async function getHardwareComponents(includeInactive = false): Promise<Ha
  */
 export async function getHardwareComponentsByType(type: string): Promise<HardwareComponent[]> {
   try {
-    const supabase = getSupabaseClient()
-
     const { data, error } = await supabase
       .from("hardware_components")
       .select("*")
@@ -172,8 +170,6 @@ export async function getHardwareComponentsByType(type: string): Promise<Hardwar
  */
 export async function getHardwareComponentById(id: string): Promise<HardwareComponent | null> {
   try {
-    const supabase = getSupabaseClient()
-
     const { data, error } = await supabase.from("hardware_components").select("*").eq("id", id).single()
 
     if (error) {
@@ -206,8 +202,6 @@ export async function getHardwareComponentById(id: string): Promise<HardwareComp
  */
 export async function createHardwareComponent(input: HardwareComponentInput): Promise<HardwareComponent | null> {
   try {
-    const supabase = getSupabaseClient()
-
     const { data, error } = await supabase
       .from("hardware_components")
       .insert({
@@ -255,8 +249,6 @@ export async function updateHardwareComponent(
   input: Partial<HardwareComponentInput>,
 ): Promise<HardwareComponent | null> {
   try {
-    const supabase = getSupabaseClient()
-
     const updateData: any = {
       ...input,
       updated_at: new Date().toISOString(),
@@ -306,8 +298,6 @@ export async function updateHardwareComponent(
  */
 export async function updateInventory(id: string, inventoryCount: number): Promise<boolean> {
   try {
-    const supabase = getSupabaseClient()
-
     const { error } = await supabase
       .from("hardware_components")
       .update({
@@ -332,8 +322,6 @@ export async function updateInventory(id: string, inventoryCount: number): Promi
  */
 export async function toggleHardwareComponentStatus(id: string): Promise<boolean> {
   try {
-    const supabase = getSupabaseClient()
-
     // First get the current status
     const { data: current, error: fetchError } = await supabase
       .from("hardware_components")
@@ -370,8 +358,6 @@ export async function toggleHardwareComponentStatus(id: string): Promise<boolean
  */
 export async function deleteHardwareComponent(id: string): Promise<boolean> {
   try {
-    const supabase = getSupabaseClient()
-
     const { error } = await supabase.from("hardware_components").delete().eq("id", id)
 
     if (error) {
@@ -386,14 +372,26 @@ export async function deleteHardwareComponent(id: string): Promise<boolean> {
 }
 
 /**
- * Upload hardware component image (placeholder)
+ * Upload hardware component image
  */
 export async function uploadHardwareComponentImage(componentId: string, file: File): Promise<string | null> {
   try {
-    // This is a placeholder implementation
-    // In a real implementation, you would upload to Supabase Storage
-    console.log("Uploading image for component:", componentId, file.name)
-    return null
+    const fileExt = file.name.split(".").pop()
+    const fileName = `${componentId}-${Date.now()}.${fileExt}`
+    const filePath = `hardware-components/${fileName}`
+
+    const { data, error } = await supabase.storage.from("hardware-images").upload(filePath, file)
+
+    if (error) {
+      console.error("Error uploading hardware component image:", error)
+      return null
+    }
+
+    const {
+      data: { publicUrl },
+    } = supabase.storage.from("hardware-images").getPublicUrl(filePath)
+
+    return publicUrl
   } catch (error) {
     console.error("Error uploading hardware component image:", error)
     return null
@@ -401,14 +399,26 @@ export async function uploadHardwareComponentImage(componentId: string, file: Fi
 }
 
 /**
- * Upload hardware component 3D model (placeholder)
+ * Upload hardware component 3D model
  */
 export async function uploadHardwareComponentModel(componentId: string, file: File): Promise<string | null> {
   try {
-    // This is a placeholder implementation
-    // In a real implementation, you would upload to Supabase Storage
-    console.log("Uploading 3D model for component:", componentId, file.name)
-    return null
+    const fileExt = file.name.split(".").pop()
+    const fileName = `${componentId}-model-${Date.now()}.${fileExt}`
+    const filePath = `hardware-models/${fileName}`
+
+    const { data, error } = await supabase.storage.from("hardware-models").upload(filePath, file)
+
+    if (error) {
+      console.error("Error uploading hardware component model:", error)
+      return null
+    }
+
+    const {
+      data: { publicUrl },
+    } = supabase.storage.from("hardware-models").getPublicUrl(filePath)
+
+    return publicUrl
   } catch (error) {
     console.error("Error uploading hardware component model:", error)
     return null

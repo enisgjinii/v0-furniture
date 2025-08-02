@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Progress } from "@/components/ui/progress"
 import { Users, ShoppingCart, Package, Activity, DollarSign, Eye, Download, TrendingUp } from "lucide-react"
-import { supabase } from "@/lib/supabase"
+import { createClient } from "@/lib/supabase"
+
+const supabase = createClient()
 
 interface AnalyticsData {
   totalUsers: number

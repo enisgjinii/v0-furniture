@@ -3,24 +3,26 @@ const nextConfig = {
   experimental: {
     // Updated for Next.js 15
   },
-  serverExternalPackages: ['@react-three/fiber', '@react-three/drei'],
+  serverExternalPackages: ['@react-three/fiber', '@react-three/drei', 'three'],
   images: {
-    domains: ['localhost', 'supabase.com'],
+    domains: ['localhost', 'supabase.co'],
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: '*.supabase.co',
-        port: '',
-        pathname: '/storage/v1/object/public/**',
+        hostname: '**.supabase.co',
+      },
+      {
+        protocol: 'https',
+        hostname: 'images.unsplash.com',
       },
     ],
-    unoptimized: true,
+    unoptimized: true, // Added from updates
   },
   eslint: {
-    ignoreDuringBuilds: true,
+    ignoreDuringBuilds: true, // Added from updates
   },
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: true, // Added from updates
   },
   webpack: (config) => {
     config.externals.push({
