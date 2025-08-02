@@ -1,54 +1,33 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  eslint: {
-    ignoreDuringBuilds: true,
+  experimental: {
+    // Removed deprecated serverComponentsExternalPackages
   },
-  typescript: {
-    ignoreBuildErrors: true,
-  },
+  // Updated for Next.js 15
+  serverExternalPackages: ['@react-three/fiber', '@react-three/drei'],
   images: {
-    unoptimized: true,
-    domains: [],
+    domains: ['localhost'],
     remotePatterns: [
       {
         protocol: 'https',
         hostname: '**',
       },
     ],
+    unoptimized: true, // Added from updates
   },
-  experimental: {
-    serverComponentsExternalPackages: ['three'],
+  eslint: {
+    ignoreDuringBuilds: true, // Added from updates
   },
-  webpack: (config, { isServer }) => {
-    // Handle three.js and other client-side libraries
-    if (!isServer) {
-      config.resolve.fallback = {
-        ...config.resolve.fallback,
-        fs: false,
-        path: false,
-        crypto: false,
-        stream: false,
-        util: false,
-        buffer: false,
-      }
-    }
-    
-    // Handle .glb files
-    config.module.rules.push({
-      test: /\.(glb|gltf)$/,
-      type: 'asset/resource',
+  typescript: {
+    ignoreBuildErrors: true, // Added from updates
+  },
+  webpack: (config) => {
+    config.externals.push({
+      'utf-8-validate': 'commonjs utf-8-validate',
+      'bufferutil': 'commonjs bufferutil',
     })
-    
-    // Ensure three.js is treated as an external module on the server
-    if (isServer) {
-      config.externals = [...(config.externals || []), 'three']
-    }
-    
     return config
   },
-  // Ensure static export works
-  trailingSlash: false,
-  output: 'standalone',
 }
 
 export default nextConfig

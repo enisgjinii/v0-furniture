@@ -1,124 +1,175 @@
 "use client"
 
+import type React from "react"
+
 import { useState, useEffect } from "react"
-import { hasRole } from "@/utils/role-utils"
-import Link from "next/link"
-import { getAllHardwareComponents } from "@/utils/hardware-components-service"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-} from "@/components/ui/dropdown-menu"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { AlertCircle, MoreVertical, Search, Eye, Package, Settings } from "lucide-react"
-import Image from "next/image"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { toast } from "@/hooks/use-toast"
+import { Search, MoreVertical, Package, Wrench, Zap, Edit, Trash2, Plus } from "lucide-react"
+import { getHardwareComponents, updateInventory, deleteHardwareComponent } from "@/utils/hardware-components-service"
 
 interface HardwareComponent {
   id: string
-  type: string
   name: string
-  description?: string
+  type: "hinge" | "handle" | "drawer_slide" | "other"
+  description: string | null
   price: number | null
-  thumbnail_url?: string
-  inventory_count: number
-  wait_time_days: number
-  active: boolean
+  inventory_count: number | null
+  image_url: string | null
+  created_at: string
+  updated_at: string
 }
 
 export default function OperatorComponentsPage() {
-  const [loading, setLoading] = useState(true)
-  const [isAuthorized, setIsAuthorized] = useState(false)
   const [components, setComponents] = useState<HardwareComponent[]>([])
-  const [filter, setFilter] = useState("")
-  const [activeTab, setActiveTab] = useState("all")
-  const [componentTypes, setComponentTypes] = useState<string[]>([])
+  const [loading, setLoading] = useState(true)
+  const [searchTerm, setSearchTerm] = useState("")
+  const [selectedType, setSelectedType] = useState<string>("all")
 
   useEffect(() => {
-    async function checkAccess() {
-      const canAccess = (await hasRole("operator")) || (await hasRole("admin"))
-      setIsAuthorized(canAccess)
-
-      if (canAccess) {
-        await loadComponents()
-      }
-
-      setLoading(false)
-    }
-
-    checkAccess()
+    loadComponents()
   }, [])
 
-  async function loadComponents() {
+  const loadComponents = async () => {
     try {
-      // Load all components, including inactive ones
-      const hardwareComponents = await getAllHardwareComponents(true)
-
-      // Map the components to ensure proper typing and null safety
-      const mappedComponents = hardwareComponents.map((component) => ({
-        id: component.id,
-        type: component.type || "unknown",
-        name: component.name || "Unnamed Component",
-        description: component.description,
-        price: component.price || 0,
-        thumbnail_url: component.images?.[0]?.url || component.model_url,
-        inventory_count: component.inventory_count || 0,
-        wait_time_days: component.wait_time_days || 0,
-        active: component.active !== false,
-      }))
-
-      setComponents(mappedComponents)
-
-      // Extract unique component types
-      const types = Array.from(new Set(mappedComponents.map((c) => c.type).filter(Boolean)))
-      setComponentTypes(types)
+      setLoading(true)
+      const data = await getHardwareComponents()
+      setComponents(data as HardwareComponent[])
     } catch (error) {
       console.error("Error loading components:", error)
-      setComponents([])
+      toast({
+        title: "Error",
+        description: "Failed to load hardware components",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
     }
   }
 
-  // Filter components based on search text and active tab
+  const handleUpdateInventory = async (componentId: string, newCount: number) => {
+    try {
+      const success = await updateInventory(componentId, newCount)
+      if (success) {
+        setComponents((prev) =>
+          prev.map((comp) => (comp.id === componentId ? { ...comp, inventory_count: newCount } : comp)),
+        )
+        toast({
+          title: "Success",
+          description: "Inventory updated successfully",
+        })
+      } else {
+        throw new Error("Update failed")
+      }
+    } catch (error) {
+      console.error("Error updating inventory:", error)
+      toast({
+        title: "Error",
+        description: "Failed to update inventory",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const handleDeleteComponent = async (componentId: string) => {
+    try {
+      const success = await deleteHardwareComponent(componentId)
+      if (success) {
+        setComponents((prev) => prev.filter((comp) => comp.id !== componentId))
+        toast({
+          title: "Success",
+          description: "Component deleted successfully",
+        })
+      } else {
+        throw new Error("Delete failed")
+      }
+    } catch (error) {
+      console.error("Error deleting component:", error)
+      toast({
+        title: "Error",
+        description: "Failed to delete component",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const handleImageError = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
+    const target = e.target as HTMLImageElement
+    target.src = "/placeholder.svg?height=100&width=100&text=No+Image"
+  }
+
   const filteredComponents = components.filter((component) => {
-    // Filter by search text
     const matchesSearch =
-      component.name.toLowerCase().includes(filter.toLowerCase()) ||
-      (component.description || "").toLowerCase().includes(filter.toLowerCase())
-
-    // Filter by component type tab
-    const matchesTab = activeTab === "all" || component.type === activeTab
-
-    return matchesSearch && matchesTab
+      component.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (component.description || "").toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesType = selectedType === "all" || component.type === selectedType
+    return matchesSearch && matchesType
   })
 
-  // Create inventory status data with null safety
-  const lowStockCount = components.filter((c) => (c.inventory_count || 0) < 5 && c.active).length
-  const outOfStockCount = components.filter((c) => (c.inventory_count || 0) === 0 && c.active).length
-  const healthyStockCount = components.filter((c) => (c.inventory_count || 0) >= 5 && c.active).length
+  const getTypeIcon = (type: string) => {
+    switch (type) {
+      case "hinge":
+        return <Wrench className="h-4 w-4" />
+      case "handle":
+        return <Package className="h-4 w-4" />
+      case "drawer_slide":
+        return <Zap className="h-4 w-4" />
+      default:
+        return <Package className="h-4 w-4" />
+    }
+  }
+
+  const getTypeColor = (type: string) => {
+    switch (type) {
+      case "hinge":
+        return "bg-blue-100 text-blue-800"
+      case "handle":
+        return "bg-green-100 text-green-800"
+      case "drawer_slide":
+        return "bg-purple-100 text-purple-800"
+      default:
+        return "bg-gray-100 text-gray-800"
+    }
+  }
+
+  const getInventoryStatus = (count: number | null) => {
+    const inventory = count || 0
+    if (inventory === 0) return { color: "bg-red-100 text-red-800", text: "Out of Stock" }
+    if (inventory < 10) return { color: "bg-yellow-100 text-yellow-800", text: "Low Stock" }
+    return { color: "bg-green-100 text-green-800", text: "In Stock" }
+  }
+
+  const componentsByType = {
+    all: filteredComponents,
+    hinge: filteredComponents.filter((c) => c.type === "hinge"),
+    handle: filteredComponents.filter((c) => c.type === "handle"),
+    drawer_slide: filteredComponents.filter((c) => c.type === "drawer_slide"),
+    other: filteredComponents.filter((c) => c.type === "other"),
+  }
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-xl text-gray-600">Loading...</div>
-      </div>
-    )
-  }
-
-  if (!isAuthorized) {
-    return (
-      <div className="bg-red-50 border-l-4 border-red-500 p-4 my-4">
-        <div className="flex">
-          <div className="flex-shrink-0">
-            <AlertCircle className="h-5 w-5 text-red-500" />
-          </div>
-          <div className="ml-3">
-            <p className="text-sm text-red-700">You do not have permission to access this page.</p>
+      <div className="container mx-auto p-6">
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
+            <p className="mt-2 text-gray-600">Loading components...</p>
           </div>
         </div>
       </div>
@@ -126,224 +177,177 @@ export default function OperatorComponentsPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto p-6">
-      <h1 className="text-3xl font-semibold text-gray-900 mb-6">Operator Components</h1>
-      <p className="text-lg text-gray-700 mb-6">Manage hardware components inventory and status.</p>
-
-      {/* Components Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle>Total Components</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">{components.length}</div>
-            <p className="text-sm text-gray-500 mt-1">Components in catalog</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-green-200">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-green-700">Healthy Stock</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-green-600">{healthyStockCount}</div>
-            <p className="text-sm text-gray-500 mt-1">5+ items in stock</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-yellow-200">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-yellow-700">Low Stock</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-yellow-600">{lowStockCount}</div>
-            <p className="text-sm text-gray-500 mt-1">Less than 5 in stock</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-red-200">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-red-700">Out of Stock</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-red-600">{outOfStockCount}</div>
-            <p className="text-sm text-gray-500 mt-1">Requires immediate restock</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Quick Access Links */}
-      <div className="flex flex-wrap gap-4 mb-8">
-        <Link href="/operator/inventory">
-          <Button variant="outline" className="flex items-center gap-2 bg-transparent">
-            <Package className="h-4 w-4" />
-            Update Inventory
-          </Button>
-        </Link>
-
-        <Link href="/operator/components/settings">
-          <Button variant="outline" className="flex items-center gap-2 bg-transparent">
-            <Settings className="h-4 w-4" />
-            Component Settings
-          </Button>
-        </Link>
-      </div>
-
-      {/* Components List with Tabs */}
-      <div className="bg-white shadow rounded-lg">
-        <div className="p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-gray-200">
-          <div>
-            <h2 className="text-lg font-medium text-gray-900">Hardware Components</h2>
-            <p className="text-sm text-gray-500 mt-1">View and manage hardware components</p>
-          </div>
-          <div className="mt-4 sm:mt-0">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input
-                type="text"
-                placeholder="Search components..."
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                className="pl-10 max-w-xs"
-              />
-            </div>
-          </div>
+    <div className="container mx-auto p-6">
+      <div className="flex justify-between items-center mb-6">
+        <div>
+          <h1 className="text-3xl font-bold">Hardware Components</h1>
+          <p className="text-gray-600">Manage hardware component inventory</p>
         </div>
+        <Button>
+          <Plus className="h-4 w-4 mr-2" />
+          Add Component
+        </Button>
+      </div>
 
-        <Tabs defaultValue="all" value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <div className="border-b px-6">
-            <TabsList className="bg-transparent h-12">
-              <TabsTrigger
-                value="all"
-                className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
-              >
-                All Components ({components.length})
-              </TabsTrigger>
+      <div className="flex gap-4 mb-6">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+          <Input
+            placeholder="Search components..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-10"
+          />
+        </div>
+      </div>
 
-              {componentTypes.map((type) => {
-                const typeCount = components.filter((c) => c.type === type).length
-                return (
-                  <TabsTrigger
-                    key={type}
-                    value={type}
-                    className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12 capitalize"
-                  >
-                    {type} ({typeCount})
-                  </TabsTrigger>
-                )
-              })}
-            </TabsList>
-          </div>
+      <Tabs value={selectedType} onValueChange={setSelectedType} className="w-full">
+        <TabsList className="grid w-full grid-cols-5">
+          <TabsTrigger value="all">All ({componentsByType.all.length})</TabsTrigger>
+          <TabsTrigger value="hinge">Hinges ({componentsByType.hinge.length})</TabsTrigger>
+          <TabsTrigger value="handle">Handles ({componentsByType.handle.length})</TabsTrigger>
+          <TabsTrigger value="drawer_slide">Slides ({componentsByType.drawer_slide.length})</TabsTrigger>
+          <TabsTrigger value="other">Other ({componentsByType.other.length})</TabsTrigger>
+        </TabsList>
 
-          <TabsContent value={activeTab} className="mt-0">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-[80px]">Image</TableHead>
-                    <TableHead className="w-[250px]">Component Name</TableHead>
-                    {activeTab === "all" && <TableHead>Type</TableHead>}
-                    <TableHead>Price</TableHead>
-                    <TableHead className="text-center">Inventory</TableHead>
-                    <TableHead className="text-center">Wait Time</TableHead>
-                    <TableHead className="text-center">Status</TableHead>
-                    <TableHead className="w-[60px]">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredComponents.map((component) => (
-                    <TableRow key={component.id}>
-                      <TableCell>
-                        {component.thumbnail_url ? (
-                          <div className="relative h-10 w-10 rounded overflow-hidden">
-                            <Image
-                              src={component.thumbnail_url || "/placeholder.svg"}
-                              alt={component.name}
-                              fill
-                              className="object-cover"
-                              onError={(e) => {
-                                const target = e.target as HTMLImageElement
-                                target.src = "/placeholder.svg?height=40&width=40"
+        {Object.entries(componentsByType).map(([type, typeComponents]) => (
+          <TabsContent key={type} value={type} className="mt-6">
+            {typeComponents.length === 0 ? (
+              <Card>
+                <CardContent className="flex flex-col items-center justify-center py-12">
+                  <Package className="h-12 w-12 text-gray-400 mb-4" />
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">No components found</h3>
+                  <p className="text-gray-600 text-center">
+                    {searchTerm ? "No components match your search criteria." : "No hardware components available."}
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {typeComponents.map((component) => {
+                  const inventoryStatus = getInventoryStatus(component.inventory_count)
+                  return (
+                    <Card key={component.id} className="overflow-hidden">
+                      <CardHeader className="pb-3">
+                        <div className="flex justify-between items-start">
+                          <div className="flex items-center gap-2">
+                            {getTypeIcon(component.type)}
+                            <CardTitle className="text-lg">{component.name}</CardTitle>
+                          </div>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="sm">
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem>
+                                <Edit className="h-4 w-4 mr-2" />
+                                Edit
+                              </DropdownMenuItem>
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                                    <Trash2 className="h-4 w-4 mr-2" />
+                                    Delete
+                                  </DropdownMenuItem>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>Delete Component</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      Are you sure you want to delete "{component.name}"? This action cannot be undone.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction
+                                      onClick={() => handleDeleteComponent(component.id)}
+                                      className="bg-red-600 hover:bg-red-700"
+                                    >
+                                      Delete
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                        <div className="flex gap-2">
+                          <Badge className={getTypeColor(component.type)}>{component.type.replace("_", " ")}</Badge>
+                          <Badge className={inventoryStatus.color}>{inventoryStatus.text}</Badge>
+                        </div>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-4">
+                          {component.image_url && (
+                            <div className="aspect-square w-full bg-gray-100 rounded-lg overflow-hidden">
+                              <img
+                                src={component.image_url || "/placeholder.svg"}
+                                alt={component.name}
+                                className="w-full h-full object-cover"
+                                onError={handleImageError}
+                              />
+                            </div>
+                          )}
+
+                          {component.description && (
+                            <CardDescription className="text-sm">{component.description}</CardDescription>
+                          )}
+
+                          <div className="flex justify-between items-center">
+                            <div>
+                              <p className="text-sm text-gray-600">Price</p>
+                              <p className="font-semibold">${(component.price || 0).toFixed(2)}</p>
+                            </div>
+                            <div>
+                              <p className="text-sm text-gray-600">Inventory</p>
+                              <p className="font-semibold">{component.inventory_count || 0} units</p>
+                            </div>
+                          </div>
+
+                          <div className="flex gap-2">
+                            <Input
+                              type="number"
+                              placeholder="New count"
+                              className="flex-1"
+                              onKeyPress={(e) => {
+                                if (e.key === "Enter") {
+                                  const target = e.target as HTMLInputElement
+                                  const newCount = Number.parseInt(target.value)
+                                  if (!isNaN(newCount) && newCount >= 0) {
+                                    handleUpdateInventory(component.id, newCount)
+                                    target.value = ""
+                                  }
+                                }
                               }}
                             />
-                          </div>
-                        ) : (
-                          <div className="h-10 w-10 bg-gray-200 rounded flex items-center justify-center text-gray-500 text-xs">
-                            No img
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{component.name}</div>
-                        {component.description && (
-                          <div className="text-sm text-gray-500 truncate max-w-[200px]">{component.description}</div>
-                        )}
-                      </TableCell>
-                      {activeTab === "all" && <TableCell className="capitalize">{component.type}</TableCell>}
-                      <TableCell>${(component.price || 0).toFixed(2)}</TableCell>
-                      <TableCell className="text-center">
-                        <span
-                          className={`font-medium ${
-                            (component.inventory_count || 0) === 0
-                              ? "text-red-600"
-                              : (component.inventory_count || 0) < 5
-                                ? "text-yellow-600"
-                                : "text-green-600"
-                          }`}
-                        >
-                          {component.inventory_count || 0}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-center">{component.wait_time_days || 0} days</TableCell>
-                      <TableCell className="text-center">
-                        <Badge
-                          className={
-                            component.active
-                              ? "bg-green-100 text-green-800 hover:bg-green-100"
-                              : "bg-gray-100 text-gray-800 hover:bg-gray-100"
-                          }
-                        >
-                          {component.active ? "Active" : "Inactive"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                              <MoreVertical className="h-4 w-4" />
-                              <span className="sr-only">Open menu</span>
+                            <Button
+                              size="sm"
+                              onClick={(e) => {
+                                const input = e.currentTarget.parentElement?.querySelector("input") as HTMLInputElement
+                                if (input) {
+                                  const newCount = Number.parseInt(input.value)
+                                  if (!isNaN(newCount) && newCount >= 0) {
+                                    handleUpdateInventory(component.id, newCount)
+                                    input.value = ""
+                                  }
+                                }
+                              }}
+                            >
+                              Update
                             </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem>
-                              <Link href={`/operator/components/${component.id}`} className="flex items-center">
-                                <Eye className="mr-2 h-4 w-4" />
-                                <span>View Details</span>
-                              </Link>
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-
-                  {filteredComponents.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={activeTab === "all" ? 8 : 7} className="text-center py-8 text-gray-500">
-                        {components.length === 0
-                          ? "No components found. Add some components to get started."
-                          : "No components found matching your filter criteria."}
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )
+                })}
+              </div>
+            )}
           </TabsContent>
-        </Tabs>
-      </div>
+        ))}
+      </Tabs>
     </div>
   )
 }

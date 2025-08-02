@@ -1,33 +1,59 @@
-import React from "react"
-import { Package, ListChecks, LayoutDashboard, Boxes } from "lucide-react"
-import { NavLink } from "./nav-link"
+"use client"
 
-export const OperatorNav = () => {
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { cn } from "@/lib/utils"
+import { LayoutDashboard, Package, ShoppingCart, Wrench } from "lucide-react"
+
+const navigation = [
+  {
+    name: "Dashboard",
+    href: "/operator",
+    icon: LayoutDashboard,
+  },
+  {
+    name: "Inventory",
+    href: "/operator/inventory",
+    icon: Package,
+  },
+  {
+    name: "Orders",
+    href: "/operator/orders",
+    icon: ShoppingCart,
+  },
+  {
+    name: "Components",
+    href: "/operator/components",
+    icon: Wrench,
+  },
+]
+
+export function OperatorNav() {
+  const pathname = usePathname()
+
   return (
-    <React.Fragment>
-      <span className="font-bold">Operator</span>
-      <ul className="flex flex-col gap-2">
-        <li>
-          <NavLink href="/operator" icon={LayoutDashboard}>
-            Dashboard
-          </NavLink>
-        </li>
-        <li>
-          <NavLink href="/operator/inventory" icon={Package}>
-            Inventory
-          </NavLink>
-        </li>
-        <li>
-          <NavLink href="/operator/orders" icon={ListChecks}>
-            Orders
-          </NavLink>
-        </li>
-        <li>
-          <NavLink href="/operator/components" icon={Boxes}>
-            Components
-          </NavLink>
-        </li>
-      </ul>
-    </React.Fragment>
+    <nav className="space-y-1">
+      {navigation.map((item) => {
+        const isActive = pathname === item.href
+        return (
+          <Link
+            key={item.name}
+            href={item.href}
+            className={cn(
+              "group flex items-center px-2 py-2 text-sm font-medium rounded-md transition-colors",
+              isActive ? "bg-gray-100 text-gray-900" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900",
+            )}
+          >
+            <item.icon
+              className={cn(
+                "mr-3 h-5 w-5 flex-shrink-0",
+                isActive ? "text-gray-500" : "text-gray-400 group-hover:text-gray-500",
+              )}
+            />
+            {item.name}
+          </Link>
+        )
+      })}
+    </nav>
   )
 }
