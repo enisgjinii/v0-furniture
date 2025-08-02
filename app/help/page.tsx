@@ -108,7 +108,7 @@ export default function HelpPage() {
               </li>
             </ul>
             <div className="mt-6">
-              <Button asChild variant="outline" className="w-full">
+              <Button asChild variant="outline" className="w-full bg-transparent">
                 <Link href="#">Learn More About Our Services</Link>
               </Button>
             </div>
@@ -138,6 +138,12 @@ export default function HelpPage() {
           <Button asChild size="lg" className="bg-black text-white hover:bg-black/90">
             <Link href="/builder">Start Designing Now</Link>
           </Button>
+        </div>
+
+        {/* Help Section */}
+        <div className="bg-gray-50 p-6 rounded-lg">
+          <h1 className="text-xl font-semibold mb-4">Help</h1>
+          <p className="text-gray-600">This is the help page.</p>
         </div>
       </div>
     </div>

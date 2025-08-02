@@ -39,6 +39,11 @@ const nextConfig = {
       type: 'asset/resource',
     })
     
+    // Ensure three.js is treated as an external module on the server
+    if (isServer) {
+      config.externals = [...(config.externals || []), 'three']
+    }
+    
     return config
   },
   // Ensure static export works

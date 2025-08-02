@@ -1,24 +1,15 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Loader2, Trash2, AlertCircle, Search, MoreVertical, CheckCircle, XCircle } from "lucide-react"
+import { Loader2, AlertCircle, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { toast } from "@/components/ui/use-toast"
 import { getAllPatterns, deletePattern, updatePattern } from "@/utils/pattern-service"
-import PatternCreator from "./pattern-creator"
+import PatternCreator from "@/app/admin/patterns/pattern-creator"
 import type { Pattern } from "@/types/pattern-types"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   Dialog,
   DialogContent,
@@ -236,92 +227,30 @@ export default function PatternsAdminPage() {
 
         <div className="overflow-x-auto">
           <Table>
+            <TableCaption>A list of your recent patterns.</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[80px]">Color</TableHead>
-                <TableHead className="w-[250px]">Pattern Name</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Price Factor</TableHead>
-                <TableHead className="text-center">Premium</TableHead>
-                <TableHead className="text-center">Texture</TableHead>
-                <TableHead className="w-[100px]"></TableHead>
+                <TableHead className="w-[100px]">Id</TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredPatterns.map((pattern) => (
                 <TableRow key={pattern.id}>
-                  <TableCell>
-                    <div
-                      className="h-8 w-8 rounded-full border"
-                      style={{ backgroundColor: (pattern.color_hex || pattern.color || "#CCCCCC") as string }}
-                    />
-                  </TableCell>
-                  <TableCell className="font-medium">{pattern.name}</TableCell>
-                  <TableCell className="capitalize">
-                    {(pattern.category || pattern.finishType || "N/A").replace("_", " ")}
-                  </TableCell>
-                  <TableCell>{(pattern.price_factor || 1).toFixed(1)}x</TableCell>
-                  <TableCell className="text-center">
-                    <Badge
-                      className={
-                        pattern.is_premium
-                          ? "bg-amber-100 text-amber-800 hover:bg-amber-100"
-                          : "bg-gray-100 text-gray-800 hover:bg-gray-100"
-                      }
-                    >
-                      {pattern.is_premium ? "Premium" : "Standard"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-center">
-                    {pattern.texture_url ? (
-                      <CheckCircle className="h-5 w-5 text-green-500 mx-auto" />
-                    ) : (
-                      <XCircle className="h-5 w-5 text-gray-300 mx-auto" />
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                          <MoreVertical className="h-4 w-4" />
-                          <span className="sr-only">Open menu</span>
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem
-                          onClick={() => {
-                            setSelectedPattern(pattern)
-                            setIsDeleteDialogOpen(true)
-                          }}
-                          className="text-red-600"
-                        >
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          <span>Delete</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => togglePatternPremium(pattern.id, !!pattern.is_premium)}>
-                          {pattern.is_premium ? (
-                            <>
-                              <XCircle className="mr-2 h-4 w-4 text-gray-500" />
-                              <span>Set as Standard</span>
-                            </>
-                          ) : (
-                            <>
-                              <CheckCircle className="mr-2 h-4 w-4 text-amber-500" />
-                              <span>Set as Premium</span>
-                            </>
-                          )}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                  <TableCell className="font-medium">{pattern.id}</TableCell>
+                  <TableCell>{pattern.name}</TableCell>
+                  <TableCell>{pattern.description}</TableCell>
+                  <TableCell className="text-right">
+                    <Button variant="ghost">Edit</Button>
                   </TableCell>
                 </TableRow>
               ))}
 
               {filteredPatterns.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+                  <TableCell colSpan={4} className="text-center py-8 text-gray-500">
                     No patterns found matching your filter criteria.
                   </TableCell>
                 </TableRow>

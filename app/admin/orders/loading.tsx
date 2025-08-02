@@ -6,7 +6,7 @@ export default function Loading() {
     <div className="container mx-auto p-6 space-y-6">
       {/* Header */}
       <div className="flex justify-between items-center">
-        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-12 w-48" />
         <Skeleton className="h-10 w-32" />
       </div>
 
@@ -63,6 +63,9 @@ export default function Loading() {
           <Skeleton className="h-8 w-8" />
         </div>
       </div>
+
+      {/* Updated Section */}
+      <Skeleton className="h-96" />
     </div>
   )
 }

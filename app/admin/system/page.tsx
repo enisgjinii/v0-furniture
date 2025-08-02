@@ -1479,7 +1479,12 @@ CREATE POLICY "Allow all access to role_assignments" ON role_assignments FOR ALL
                   <Activity className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p>No activity logs found</p>
                   <p className="text-sm">Activity logs will appear here as admin actions are performed</p>
-                  <Button onClick={loadActivityLogs} variant="outline" className="mt-4" disabled={refreshing.activity}>
+                  <Button
+                    onClick={loadActivityLogs}
+                    variant="outline"
+                    className="mt-4 bg-transparent"
+                    disabled={refreshing.activity}
+                  >
                     {refreshing.activity ? (
                       <>
                         <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
@@ -1719,7 +1724,12 @@ CREATE POLICY "Allow all access to role_assignments" ON role_assignments FOR ALL
                   <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p>No change logs found</p>
                   <p className="text-sm">Change logs will appear here as system modifications are made</p>
-                  <Button onClick={loadChangeLogs} variant="outline" className="mt-4" disabled={refreshing.changes}>
+                  <Button
+                    onClick={loadChangeLogs}
+                    variant="outline"
+                    className="mt-4 bg-transparent"
+                    disabled={refreshing.changes}
+                  >
                     {refreshing.changes ? (
                       <>
                         <RefreshCw className="h-4 w-4 mr-2 animate-spin" />

@@ -73,6 +73,16 @@ interface FurnitureModelProps {
     fullExtension?: boolean
   }
   showFasteners?: boolean
+  hardwareComponents?: Array<{
+    id: string
+    hardwareId: string
+    name: string
+    modelUrl?: string
+    position: [number, number, number]
+    rotation?: [number, number, number]
+    scale?: number
+    attachedTo: string // 'door', 'drawer', 'side', etc.
+  }>
 }
 
 export function FurnitureModel({
@@ -114,6 +124,7 @@ export function FurnitureModel({
   doorConfig,
   drawerConfig,
   showFasteners = true,
+  hardwareComponents = [],
 }: FurnitureModelProps) {
   // Get the grid visibility state from the store
   const isGridVisible = useFurnitureStore((state) => state.isGridVisible)
@@ -754,8 +765,7 @@ export function FurnitureModel({
 
         {/* Column fasteners */}
         {columnPositionsFromStore.map((column) => (
-          <group key={`column-fasteners-${column.index}`}>
-            {/* Top dowels */}
+          <group key={`column-fasteners`}>
             <group position={[column.position, height - panelThickness / 2, 0]}>
               <Cylinder args={[0.005, 0.005, 0.03, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, depth / 4]}>
                 <meshStandardMaterial color="#8B4513" />
@@ -807,419 +817,7 @@ export function FurnitureModel({
             <meshStandardMaterial color="#696969" />
           </Cylinder>
         </group>
-
-        {/* Bottom right corner */}
-        <group position={[width / 2 - panelThickness / 2, panelThickness / 2, 0]}>
-          <Cylinder args={[0.006, 0.006, 0.04, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, depth / 4]}>
-            <meshStandardMaterial color="#696969" />
-          </Cylinder>
-          <Cylinder args={[0.006, 0.006, 0.04, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -depth / 4]}>
-            <meshStandardMaterial color="#696969" />
-          </Cylinder>
-        </group>
       </group>
-    )
-  }
-
-  // Render different furniture types
-  const renderFurniture = () => {
-    switch (type) {
-      case "table":
-        return renderTable()
-      case "closet":
-        // For closets, we want them directly on the floor regardless of baseConfig
-        // So we use renderBookshelf but counteract any baseOffset with negative positioning
-        const baseOffset = baseConfig.type !== "standard" ? baseConfig.height / 100 : 0
-        return <group position={[0, -baseOffset, 0]}>{renderBookshelf()}</group>
-      case "cabinet":
-        return renderCabinet()
-      case "desk":
-        return renderDesk()
-      case "sideboard":
-        return renderSideboard()
-      default:
-        return renderBookshelf()
-    }
-  }
-
-  // Extract the bookshelf internals for reuse
-  const renderBookshelfInternals = (applyBaseOffset = true) => {
-    // Check if we have drawers from drawerConfig
-    const hasDrawers = drawerConfig?.hasDrawers || false
-    const drawerCount = drawerConfig?.count || 2
-
-    // Calculate drawer height (if we have drawers)
-    const totalDrawerHeight = hasDrawers ? height / 3 : 0 // Allocate 1/3 of height for drawers
-
-    // Calculate panel dimensions
-    const sideThickness = panelThickness
-
-    // Adjust internal width to account for side panel thickness
-    const internalWidth = width - 2 * sideThickness
-    const backPanelHeight = height // Full height to overlap top and bottom panels
-    const internalDepth = depth - sideThickness // Back panel thickness
-
-    // Calculate back panel dimensions and position
-    const backPanelThickness = backPanelConfig?.inset ? 0.008 : sideThickness // 8mm or default
-    const backPanelInset = backPanelConfig?.inset && !backPanelConfig?.noOffset ? 0.016 : 0 // 16mm or 0
-    const backPanelSideInset = backPanelConfig?.inset ? 0.006 : 0 // 6mm from sides when inset
-    const backPanelSideExtension = backPanelConfig?.inset ? 0.006 : 0 // 6mm extension into side panels
-
-    // For inset back panel, use the full internal width plus the extension into side panels
-    const adjustedInternalWidth = internalWidth + backPanelSideExtension * 2
-
-    // Calculate shelf depth based on back panel configuration
-    const shelfDepth = backPanelConfig?.inset ? internalDepth - backPanelInset : internalDepth
-
-    // Calculate the depth of top and bottom panels
-    const topBottomPanelDepth = backPanelConfig?.inset
-      ? depth - backPanelInset - backPanelThickness
-      : depth - backPanelThickness
-
-    const topBottomPanelWidth = internalWidth
-
-    // Calculate position for top and bottom panels
-    const panelZPosition = depth / 2 - topBottomPanelDepth / 2
-
-    // Calculate compartment widths and positions
-    const compartmentWidths: number[] = []
-    const compartmentPositions: number[] = []
-
-    if (columnCount > 0) {
-      // Calculate column divider positions
-      const columnDividerPositions: number[] = []
-      const dividerSpacing = width / (columnCount + 1)
-
-      for (let i = 1; i <= columnCount; i++) {
-        columnDividerPositions.push(-width / 2 + i * dividerSpacing)
-      }
-
-      // First compartment (from left edge to first divider)
-      if (columnDividerPositions.length > 0) {
-        const firstWidth = columnDividerPositions[0] - (-width / 2 + panelThickness)
-        compartmentWidths.push(firstWidth)
-        compartmentPositions.push(-width / 2 + panelThickness + firstWidth / 2)
-      }
-
-      // Middle compartments (between dividers)
-      for (let i = 0; i < columnDividerPositions.length - 1; i++) {
-        const compartmentWidth = columnDividerPositions[i + 1] - columnDividerPositions[i]
-        compartmentWidths.push(compartmentWidth)
-        compartmentPositions.push(columnDividerPositions[i] + compartmentWidth / 2)
-      }
-
-      // Last compartment (from last divider to right edge)
-      if (columnDividerPositions.length > 0) {
-        const lastWidth = width / 2 - panelThickness - columnDividerPositions[columnDividerPositions.length - 1]
-        compartmentWidths.push(lastWidth)
-        compartmentPositions.push(columnDividerPositions[columnDividerPositions.length - 1] + lastWidth / 2)
-      }
-    } else {
-      // If no columns, just one compartment
-      compartmentWidths.push(width - 2 * panelThickness)
-      compartmentPositions.push(0)
-    }
-
-    return (
-      <>
-        {/* Left side panel - with notch for back panel */}
-        <RoundedBox
-          args={[sideThickness, height, depth]}
-          radius={edgeRadius}
-          position={[-width / 2 + sideThickness / 2, height / 2, 0]}
-          smoothness={4}
-        >
-          <meshStandardMaterial {...materialProps} />
-        </RoundedBox>
-
-        {/* Right side panel - with notch for back panel */}
-        <RoundedBox
-          args={[sideThickness, height, depth]}
-          radius={edgeRadius}
-          position={[width / 2 - sideThickness / 2, height / 2, 0]}
-          smoothness={4}
-        >
-          <meshStandardMaterial {...materialProps} />
-        </RoundedBox>
-
-        {/* Left side panel notch fill */}
-        <RoundedBox
-          args={[backPanelSideExtension, height, depth - backPanelInset]}
-          radius={edgeRadius}
-          position={[-width / 2 + sideThickness - backPanelSideExtension / 2, height / 2, backPanelInset / 2]}
-          smoothness={4}
-        >
-          <meshStandardMaterial {...materialProps} />
-        </RoundedBox>
-
-        {/* Right side panel notch fill */}
-        <RoundedBox
-          args={[backPanelSideExtension, height, depth - backPanelInset]}
-          radius={edgeRadius}
-          position={[width / 2 - sideThickness + backPanelSideExtension / 2, height / 2, backPanelInset / 2]}
-          smoothness={4}
-        >
-          <meshStandardMaterial {...materialProps} />
-        </RoundedBox>
-
-        {/* Top panel - inset between side panels with dynamic depth, aligned to front */}
-        <RoundedBox
-          args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
-          radius={edgeRadius}
-          position={[0, height - sideThickness / 2, panelZPosition]}
-          smoothness={4}
-        >
-          <meshStandardMaterial {...materialProps} />
-        </RoundedBox>
-
-        {/* Bottom panel - inset between side panels with dynamic depth, aligned to front */}
-        <RoundedBox
-          args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
-          radius={edgeRadius}
-          position={[0, sideThickness / 2, panelZPosition]}
-          smoothness={4}
-        >
-          <meshStandardMaterial {...materialProps} />
-        </RoundedBox>
-
-        {/* Back panel - wider to extend into side panels */}
-        <Box
-          args={[adjustedInternalWidth, backPanelHeight, backPanelThickness]}
-          position={[0, height / 2, -depth / 2 + backPanelThickness / 2 + backPanelInset]}
-        >
-          <meshStandardMaterial {...materialProps} />
-        </Box>
-
-        {/* Shelves - inset between side panels - replace with draggable shelves */}
-        {shelfPositionsFromStore.map((shelf) => (
-          <group key={`shelf-group-${shelf.index}`} position={[0, 0, backPanelInset / 2]}>
-            <DraggableShelf
-              key={`draggable-shelf-${shelf.index}`}
-              index={shelf.index}
-              minHeight={hasDrawers ? panelThickness + totalDrawerHeight + panelThickness : panelThickness * 2}
-              maxHeight={height - panelThickness * 2}
-              dimensions={[width - 2 * panelThickness, panelThickness, depth - panelThickness]}
-              materialProps={materialProps}
-            />
-          </group>
-        ))}
-
-        {/* Column Dividers - inset between top and bottom - replace with draggable columns */}
-        {columnPositionsFromStore.map((column) => (
-          <group key={`column-group-${column.index}`} position={[0, height / 2, backPanelInset / 2]}>
-            <DraggableColumn
-              key={`draggable-column-${column.index}`}
-              index={column.index}
-              minX={-width / 2 + sideThickness * 2}
-              maxX={width / 2 - sideThickness * 2}
-              dimensions={[sideThickness, backPanelHeight - 2 * sideThickness, shelfDepth]}
-              materialProps={materialProps}
-            />
-          </group>
-        ))}
-
-        {/* Mounting holes and dowels for adjustable shelves */}
-        {hasMountingStrip && (
-          <>
-            {/* Simplified mounting strip rendering */}
-            {(() => {
-              const stripWidth = 0.01
-              const stripHeight = height - 0.1 // 5cm from top and bottom
-
-              return (
-                <>
-                  {/* Left side mounting strip */}
-                  <Box
-                    args={[stripWidth, stripHeight, depth - 0.05]}
-                    position={[-width / 2 + panelThickness + stripWidth / 2, height / 2, 0]}
-                  >
-                    <meshStandardMaterial color="#444444" />
-                  </Box>
-
-                  {/* Right side mounting strip */}
-                  <Box
-                    args={[stripWidth, stripHeight, depth - 0.05]}
-                    position={[width / 2 - panelThickness - stripWidth / 2, height / 2, 0]}
-                  >
-                    <meshStandardMaterial color="#444444" />
-                  </Box>
-                </>
-              )
-            })()}
-          </>
-        )}
-
-        {/* Doors - only render if explicitly enabled */}
-        {hasDoors && doorConfig?.hasDoors && (
-          <>
-            {columnCount === 0 ? (
-              // Original door logic for no columns
-              segments === 2 ? (
-                // Two doors - each mounted on the side panels
-                <>
-                  {/* Left door - hinged on the left side */}
-                  <group position={[-width / 2, height / 2, depth / 2 + doorOutset]}>
-                    <group ref={(el) => (doorRefs.current[0] = el)} position={[0, 0, 0]}>
-                      <RoundedBox
-                        args={[width / 2, height, doorThickness]}
-                        radius={edgeRadius}
-                        position={[width / 4, 0, 0]}
-                        smoothness={4}
-                      >
-                        <meshStandardMaterial {...doorMaterialProps} />
-                      </RoundedBox>
-                      {/* Door handle */}
-                      {renderDoorHandle([width / 4, 0, doorThickness / 2], false)}
-                    </group>
-                  </group>
-
-                  {/* Right door - hinged on the right side */}
-                  <group position={[width / 2, height / 2, depth / 2 + doorOutset]}>
-                    <group ref={(el) => (doorRefs.current[1] = el)} position={[0, 0, 0]}>
-                      <RoundedBox
-                        args={[width / 2, height, doorThickness]}
-                        radius={edgeRadius}
-                        position={[-width / 4, 0, 0]}
-                        smoothness={4}
-                      >
-                        <meshStandardMaterial {...doorMaterialProps} />
-                      </RoundedBox>
-                      {/* Door handle */}
-                      {renderDoorHandle([-width / 4, 0, doorThickness / 2], true)}
-                    </group>
-                  </group>
-                </>
-              ) : (
-                // Single full-height door
-                <group
-                  position={[
-                    segmentConfig[0].doorDirection === "left" ? -width / 2 : width / 2,
-                    height / 2,
-                    depth / 2 + doorOutset,
-                  ]}
-                >
-                  <group ref={(el) => (doorRefs.current[0] = el)} position={[0, 0, 0]}>
-                    <RoundedBox
-                      args={[width, height, doorThickness]}
-                      radius={edgeRadius}
-                      position={[segmentConfig[0].doorDirection === "left" ? width / 2 : -width / 2, 0, 0]}
-                      smoothness={4}
-                    >
-                      <meshStandardMaterial {...doorMaterialProps} />
-                    </RoundedBox>
-                    {/* Door handle */}
-                    {renderDoorHandle(
-                      [segmentConfig[0].doorDirection === "left" ? width / 2 : -width / 2, 0, doorThickness / 2],
-                      segmentConfig[0].doorDirection === "right",
-                    )}
-                  </group>
-                </group>
-              )
-            ) : (
-              // Compartment doors for when we have columns
-              <>
-                {compartmentDoors.map((door, compartmentIndex) => {
-                  if (door.type === "none") return null
-
-                  const compartmentWidth = compartmentWidths[compartmentIndex] as number
-                  const compartmentPosition = compartmentPositions[compartmentIndex] as number
-
-                  if (door.type === "single-left") {
-                    // Single door with left hinge
-                    return (
-                      <group
-                        key={`door-${compartmentIndex}-left`}
-                        position={[compartmentPosition - compartmentWidth / 2, height / 2, depth / 2 + doorOutset]}
-                      >
-                        <group
-                          ref={(el) => {
-                            if (compartmentDoorRefs.current[compartmentIndex]) {
-                              compartmentDoorRefs.current[compartmentIndex][0] = el
-                            }
-                          }}
-                          position={[0, 0, 0]}
-                        >
-                          <RoundedBox
-                            args={[compartmentWidth, height - 2 * panelThickness, doorThickness]}
-                            radius={edgeRadius}
-                            position={[compartmentWidth / 2, 0, 0]}
-                            smoothness={4}
-                          >
-                            <meshStandardMaterial {...doorMaterialProps} />
-                          </RoundedBox>
-                          {/* Door handle */}
-                          {renderDoorHandle([compartmentWidth / 2, 0, doorThickness / 2], false)}
-                        </group>
-                      </group>
-                    )
-                  } else if (door.type === "single-right") {
-                    // Single door with right hinge
-                    return (
-                      <group
-                        key={`door-${compartmentIndex}-right`}
-                        position={[compartmentPosition + compartmentWidth / 2, height / 2, depth / 2 + doorOutset]}
-                      >
-                        <group
-                          ref={(el) => {
-                            if (compartmentDoorRefs.current[compartmentIndex]) {
-                              compartmentDoorRefs.current[compartmentIndex][0] = el
-                            }
-                          }}
-                          position={[0, 0, 0]}
-                        >
-                          <RoundedBox
-                            args={[compartmentWidth, height - 2 * panelThickness, doorThickness]}
-                            radius={edgeRadius}
-                            position={[-compartmentWidth / 2, 0, 0]}
-                            smoothness={4}
-                          >
-                            <meshStandardMaterial {...doorMaterialProps} />
-                          </RoundedBox>
-                          {/* Door handle */}
-                          {renderDoorHandle([-compartmentWidth / 2, 0, doorThickness / 2], true)}
-                        </group>
-                      </group>
-                    )
-                  }
-                })}
-              </>
-            )}
-          </>
-        )}
-
-        {/* Render base based on baseConfig - only if we should apply a base offset */}
-        {applyBaseOffset && baseConfig.type !== "standard" && renderBase()}
-
-        {/* Drawers */}
-        {hasDrawers && (
-          <>
-            {/* TODO: Implement drawer rendering */}
-            {/* This is a placeholder for drawer implementation */}
-            <group position={[0, totalDrawerHeight / 2, depth / 2 + 0.005]}>
-              {/* Drawer fronts */}
-              {Array.from({ length: drawerCount }).map((_, i) => {
-                const drawerHeight = totalDrawerHeight / drawerCount
-                const drawerPosition = i * drawerHeight
-
-                return (
-                  <RoundedBox
-                    key={`drawer-${i}`}
-                    args={[width - 0.04, drawerHeight - 0.01, 0.02]}
-                    radius={0.005}
-                    position={[0, drawerPosition - totalDrawerHeight / 2 + drawerHeight / 2, 0]}
-                    smoothness={4}
-                  >
-                    <meshStandardMaterial {...getDrawerMaterialProps()} />
-                  </RoundedBox>
-                )
-              })}
-            </group>
-          </>
-        )}
-
-        {/* Fasteners */}
-        {renderFasteners()}
-      </>
     )
   }
 
@@ -1511,23 +1109,6 @@ export function FurnitureModel({
         {/* Render the base separately */}
         {renderBase()}
 
-        {/* Add furniture structure control buttons */}
-        {/* Add shelf button */}
-        <group position={[width / 2 + 0.05, height / 2, 0]} onClick={handleAddShelf}>
-          <sprite scale={[0.05, 0.05, 0.05]}>
-            <spriteMaterial>
-              <meshBasicMaterial color="#4CAF50" />
-            </spriteMaterial>
-          </sprite>
-          {/* Plus sign */}
-          <Box args={[0.01, 0.03, 0.01]} position={[0, 0, 0.01]}>
-            <meshBasicMaterial color="#FFFFFF" />
-          </Box>
-          <Box args={[0.03, 0.01, 0.01]} position={[0, 0, 0.01]}>
-            <meshBasicMaterial color="#FFFFFF" />
-          </Box>
-        </group>
-
         {/* Fasteners */}
         {renderFasteners()}
       </group>
@@ -1732,25 +1313,373 @@ export function FurnitureModel({
         {/* Render the base separately */}
         {renderBase()}
 
-        {/* Add shelf button */}
-        <group position={[width / 2 + 0.05, panelThickness + doorHeight / 2, 0]} onClick={handleAddShelf}>
-          <sprite scale={[0.05, 0.05, 0.05]}>
-            <spriteMaterial>
-              <meshBasicMaterial color="#4CAF50" />
-            </spriteMaterial>
-          </sprite>
-          {/* Plus sign */}
-          <Box args={[0.01, 0.03, 0.01]} position={[0, 0, 0.01]}>
-            <meshBasicMaterial color="#FFFFFF" />
-          </Box>
-          <Box args={[0.03, 0.01, 0.01]} position={[0, 0, 0.01]}>
-            <meshBasicMaterial color="#FFFFFF" />
-          </Box>
-        </group>
-
         {/* Fasteners */}
         {renderFasteners()}
       </group>
+    )
+  }
+
+  // Render different furniture types
+  const renderFurniture = () => {
+    switch (type) {
+      case "table":
+        return renderTable()
+      case "closet":
+        // For closets, we want them directly on the floor regardless of baseConfig
+        // So we use renderBookshelf but counteract any baseOffset with negative positioning
+        const baseOffset = baseConfig.type !== "standard" ? baseConfig.height / 100 : 0
+        return <group position={[0, -baseOffset, 0]}>{renderBookshelfInternals()}</group>
+      case "cabinet":
+        return renderCabinet()
+      case "desk":
+        return renderDesk()
+      case "sideboard":
+        return renderSideboard()
+      default:
+        return renderBookshelf()
+    }
+  }
+
+  // Extract the bookshelf internals for reuse
+  const renderBookshelfInternals = (applyBaseOffset = true) => {
+    // Check if we have drawers from drawerConfig
+    const hasDrawers = drawerConfig?.hasDrawers || false
+    const drawerCount = drawerConfig?.count || 2
+
+    // Calculate drawer height (if we have drawers)
+    const totalDrawerHeight = hasDrawers ? height / 3 : 0 // Allocate 1/3 of height for drawers
+
+    // Calculate panel dimensions
+    const sideThickness = panelThickness
+
+    // Adjust internal width to account for side panel thickness
+    const internalWidth = width - 2 * sideThickness
+    const backPanelHeight = height // Full height to overlap top and bottom panels
+    const internalDepth = depth - sideThickness // Back panel thickness
+
+    // Calculate back panel dimensions and position
+    const backPanelThickness = backPanelConfig?.inset ? 0.008 : sideThickness // 8mm or default
+    const backPanelInset = backPanelConfig?.inset && !backPanelConfig?.noOffset ? 0.016 : 0 // 16mm or 0
+    const backPanelSideInset = backPanelConfig?.inset ? 0.006 : 0 // 6mm from sides when inset
+    const backPanelSideExtension = backPanelConfig?.inset ? 0.006 : 0 // 6mm extension into side panels
+
+    // For inset back panel, use the full internal width plus the extension into side panels
+    const adjustedInternalWidth = internalWidth + backPanelSideExtension * 2
+
+    // Calculate shelf depth based on back panel configuration
+    const shelfDepth = backPanelConfig?.inset ? internalDepth - backPanelInset : internalDepth
+
+    // Calculate the depth of top and bottom panels
+    const topBottomPanelDepth = backPanelConfig?.inset
+      ? depth - backPanelInset - backPanelThickness
+      : depth - backPanelThickness
+
+    const topBottomPanelWidth = internalWidth
+
+    // Calculate position for top and bottom panels
+    const panelZPosition = depth / 2 - topBottomPanelDepth / 2
+
+    return (
+      <>
+        {/* Left side panel - with notch for back panel */}
+        <RoundedBox
+          args={[sideThickness, height, depth]}
+          radius={edgeRadius}
+          position={[-width / 2 + sideThickness / 2, height / 2, 0]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
+
+        {/* Right side panel - with notch for back panel */}
+        <RoundedBox
+          args={[sideThickness, height, depth]}
+          radius={edgeRadius}
+          position={[width / 2 - sideThickness / 2, height / 2, 0]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
+
+        {/* Left side panel notch fill */}
+        <RoundedBox
+          args={[backPanelSideExtension, height, depth - backPanelInset]}
+          radius={edgeRadius}
+          position={[-width / 2 + sideThickness - backPanelSideExtension / 2, height / 2, backPanelInset / 2]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
+
+        {/* Right side panel notch fill */}
+        <RoundedBox
+          args={[backPanelSideExtension, height, depth - backPanelInset]}
+          radius={edgeRadius}
+          position={[width / 2 - sideThickness + backPanelSideExtension / 2, height / 2, backPanelInset / 2]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
+
+        {/* Top panel - inset between side panels with dynamic depth, aligned to front */}
+        <RoundedBox
+          args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
+          radius={edgeRadius}
+          position={[0, height - sideThickness / 2, panelZPosition]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
+
+        {/* Bottom panel - inset between side panels with dynamic depth, aligned to front */}
+        <RoundedBox
+          args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
+          radius={edgeRadius}
+          position={[0, sideThickness / 2, panelZPosition]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
+
+        {/* Back panel - wider to extend into side panels */}
+        <Box
+          args={[adjustedInternalWidth, backPanelHeight, backPanelThickness]}
+          position={[0, height / 2, -depth / 2 + backPanelThickness / 2 + backPanelInset]}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </Box>
+
+        {/* Shelves - inset between side panels - replace with draggable shelves */}
+        {shelfPositionsFromStore.map((shelf) => (
+          <group key={`shelf-group-${shelf.index}`} position={[0, 0, backPanelInset / 2]}>
+            <DraggableShelf
+              key={`draggable-shelf-${shelf.index}`}
+              index={shelf.index}
+              minHeight={hasDrawers ? panelThickness + totalDrawerHeight + panelThickness : panelThickness * 2}
+              maxHeight={height - panelThickness * 2}
+              dimensions={[width - 2 * panelThickness, panelThickness, depth - panelThickness]}
+              materialProps={materialProps}
+            />
+          </group>
+        ))}
+
+        {/* Column Dividers - inset between top and bottom - replace with draggable columns */}
+        {columnPositionsFromStore.map((column) => (
+          <group key={`column-group-${column.index}`} position={[0, height / 2, backPanelInset / 2]}>
+            <DraggableColumn
+              key={`draggable-column-${column.index}`}
+              index={column.index}
+              minX={-width / 2 + sideThickness * 2}
+              maxX={width / 2 - sideThickness * 2}
+              dimensions={[sideThickness, backPanelHeight - 2 * sideThickness, shelfDepth]}
+              materialProps={materialProps}
+            />
+          </group>
+        ))}
+
+        {/* Mounting holes and dowels for adjustable shelves */}
+        {hasMountingStrip && (
+          <>
+            {/* Simplified mounting strip rendering */}
+            {(() => {
+              const stripWidth = 0.01
+              const stripHeight = height - 0.1 // 5cm from top and bottom
+
+              return (
+                <>
+                  {/* Left side mounting strip */}
+                  <Box
+                    args={[stripWidth, stripHeight, depth - 0.05]}
+                    position={[-width / 2 + panelThickness + stripWidth / 2, height / 2, 0]}
+                  >
+                    <meshStandardMaterial color="#444444" />
+                  </Box>
+
+                  {/* Right side mounting strip */}
+                  <Box
+                    args={[stripWidth, stripHeight, depth - 0.05]}
+                    position={[width / 2 - panelThickness - stripWidth / 2, height / 2, 0]}
+                  >
+                    <meshStandardMaterial color="#444444" />
+                  </Box>
+                </>
+              )
+            })()}
+          </>
+        )}
+
+        {/* Doors - only render if explicitly enabled */}
+        {hasDoors && doorConfig?.hasDoors && (
+          <>
+            {columnCount === 0 ? (
+              // Original door logic for no columns
+              segments === 2 ? (
+                // Two doors - each mounted on the side panels
+                <>
+                  {/* Left door - hinged on the left side */}
+                  <group position={[-width / 2, height / 2, depth / 2 + doorOutset]}>
+                    <group ref={(el) => (doorRefs.current[0] = el)} position={[0, 0, 0]}>
+                      <RoundedBox
+                        args={[width / 2, height, doorThickness]}
+                        radius={edgeRadius}
+                        position={[width / 4, 0, 0]}
+                        smoothness={4}
+                      >
+                        <meshStandardMaterial {...doorMaterialProps} />
+                      </RoundedBox>
+                      {/* Door handle */}
+                      {renderDoorHandle([width / 4, 0, doorThickness / 2], false)}
+                    </group>
+                  </group>
+
+                  {/* Right door - hinged on the right side */}
+                  <group position={[width / 2, height / 2, depth / 2 + doorOutset]}>
+                    <group ref={(el) => (doorRefs.current[1] = el)} position={[0, 0, 0]}>
+                      <RoundedBox
+                        args={[width / 2, height, doorThickness]}
+                        radius={edgeRadius}
+                        position={[-width / 4, 0, 0]}
+                        smoothness={4}
+                      >
+                        <meshStandardMaterial {...doorMaterialProps} />
+                      </RoundedBox>
+                      {/* Door handle */}
+                      {renderDoorHandle([-width / 4, 0, doorThickness / 2], true)}
+                    </group>
+                  </group>
+                </>
+              ) : (
+                // Single full-height door
+                <group
+                  position={[
+                    segmentConfig[0].doorDirection === "left" ? -width / 2 : width / 2,
+                    height / 2,
+                    depth / 2 + doorOutset,
+                  ]}
+                >
+                  <group ref={(el) => (doorRefs.current[0] = el)} position={[0, 0, 0]}>
+                    <RoundedBox
+                      args={[width, height, doorThickness]}
+                      radius={edgeRadius}
+                      position={[segmentConfig[0].doorDirection === "left" ? width / 2 : -width / 2, 0, 0]}
+                      smoothness={4}
+                    >
+                      <meshStandardMaterial {...doorMaterialProps} />
+                    </RoundedBox>
+                    {/* Door handle */}
+                    {renderDoorHandle(
+                      [segmentConfig[0].doorDirection === "left" ? width / 2 : -width / 2, 0, doorThickness / 2],
+                      segmentConfig[0].doorDirection === "right",
+                    )}
+                  </group>
+                </group>
+              )
+            ) : (
+              // Compartment doors for when we have columns
+              <>
+                {compartmentDoors.map((door, compartmentIndex) => {
+                  if (door.type === "none") return null
+
+                  const compartmentWidth =
+                    compartmentDoors[compartmentIndex].type === "single-left" ? width / 2 : width / 2
+                  const compartmentPosition = compartmentIndex === 0 ? -width / 2 : width / 2
+
+                  if (door.type === "single-left") {
+                    // Single door with left hinge
+                    return (
+                      <group
+                        key={`door-${compartmentIndex}-left`}
+                        position={[compartmentPosition - compartmentWidth / 2, height / 2, depth / 2 + doorOutset]}
+                      >
+                        <group
+                          ref={(el) => {
+                            if (compartmentDoorRefs.current[compartmentIndex]) {
+                              compartmentDoorRefs.current[compartmentIndex][0] = el
+                            }
+                          }}
+                          position={[0, 0, 0]}
+                        >
+                          <RoundedBox
+                            args={[compartmentWidth, height - 2 * panelThickness, doorThickness]}
+                            radius={edgeRadius}
+                            position={[compartmentWidth / 2, 0, 0]}
+                            smoothness={4}
+                          >
+                            <meshStandardMaterial {...doorMaterialProps} />
+                          </RoundedBox>
+                          {/* Door handle */}
+                          {renderDoorHandle([compartmentWidth / 2, 0, doorThickness / 2], false)}
+                        </group>
+                      </group>
+                    )
+                  } else if (door.type === "single-right") {
+                    // Single door with right hinge
+                    return (
+                      <group
+                        key={`door-${compartmentIndex}-right`}
+                        position={[compartmentPosition + compartmentWidth / 2, height / 2, depth / 2 + doorOutset]}
+                      >
+                        <group
+                          ref={(el) => {
+                            if (compartmentDoorRefs.current[compartmentIndex]) {
+                              compartmentDoorRefs.current[compartmentIndex][0] = el
+                            }
+                          }}
+                          position={[0, 0, 0]}
+                        >
+                          <RoundedBox
+                            args={[compartmentWidth, height - 2 * panelThickness, doorThickness]}
+                            radius={edgeRadius}
+                            position={[-compartmentWidth / 2, 0, 0]}
+                            smoothness={4}
+                          >
+                            <meshStandardMaterial {...doorMaterialProps} />
+                          </RoundedBox>
+                          {/* Door handle */}
+                          {renderDoorHandle([-compartmentWidth / 2, 0, doorThickness / 2], true)}
+                        </group>
+                      </group>
+                    )
+                  }
+                })}
+              </>
+            )}
+          </>
+        )}
+
+        {/* Render base based on baseConfig - only if we should apply a base offset */}
+        {applyBaseOffset && baseConfig.type !== "standard" && renderBase()}
+
+        {/* Drawers */}
+        {hasDrawers && (
+          <>
+            {/* TODO: Implement drawer rendering */}
+            {/* This is a placeholder for drawer implementation */}
+            <group position={[0, totalDrawerHeight / 2, depth / 2 + 0.005]}>
+              {/* Drawer fronts */}
+              {Array.from({ length: drawerCount }).map((_, i) => {
+                const drawerHeight = totalDrawerHeight / drawerCount
+                const drawerPosition = i * drawerHeight
+
+                return (
+                  <RoundedBox
+                    key={`drawer-${i}`}
+                    args={[width - 0.04, drawerHeight - 0.01, 0.02]}
+                    radius={0.005}
+                    position={[0, drawerPosition - totalDrawerHeight / 2 + drawerHeight / 2, 0]}
+                    smoothness={4}
+                  >
+                    <meshStandardMaterial {...getDrawerMaterialProps()} />
+                  </RoundedBox>
+                )
+              })}
+            </group>
+          </>
+        )}
+
+        {/* Fasteners */}
+        {renderFasteners()}
+      </>
     )
   }
 

@@ -2,15 +2,13 @@
 
 import { Loader2 } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 
 export default function ProfileLoading() {
   return (
-    <div className="container mx-auto px-4 py-6 max-w-2xl">
+    <div className="container mx-auto px-4 py-6 max-w-2xl space-y-4">
       {/* Header skeleton */}
-      <div className="mb-6">
-        <div className="h-8 w-48 bg-gray-200 rounded animate-pulse mb-2" />
-        <div className="h-4 w-72 bg-gray-200 rounded animate-pulse" />
-      </div>
+      <Skeleton className="h-12 w-48" />
 
       {/* Profile form skeleton */}
       <Card>
@@ -57,6 +55,9 @@ export default function ProfileLoading() {
         <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
         <span className="ml-2 text-gray-500">Loading profile...</span>
       </div>
+
+      {/* Additional skeleton for the rest of the code */}
+      <Skeleton className="h-96" />
     </div>
   )
 }

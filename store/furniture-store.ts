@@ -21,6 +21,26 @@ interface CompartmentDivision {
   divisions: Array<{ type: "horizontal" | "vertical"; position: number }>
 }
 
+interface HardwareComponent {
+  id: string
+  hardwareId: string
+  name: string
+  modelUrl?: string
+  position: [number, number, number]
+  rotation?: [number, number, number]
+  scale?: number
+  attachedTo: string
+}
+
+interface RoomFurnitureItem {
+  id: string
+  type: string
+  position: [number, number, number]
+  rotation: [number, number, number]
+  dimensions: Dimensions
+  configuration: any // Detailed furniture configuration
+}
+
 interface FurnitureState {
   // Shelf and column positions
   shelfPositions: ShelfPosition[]
@@ -33,6 +53,10 @@ interface FurnitureState {
 
   // Compartment divisions
   compartmentDivisions: CompartmentDivision[]
+
+  // Hardware components
+  hardwareComponents: HardwareComponent[]
+  selectedHardware: string[]
 
   // UI settings
   isGridVisible: boolean
@@ -62,6 +86,14 @@ interface FurnitureState {
   divideCompartment: (compartmentId: number, direction: "horizontal" | "vertical") => void
   getCompartmentDivisions: () => CompartmentDivision[]
 
+  // Actions - Hardware components
+  addHardwareComponent: (component: Omit<HardwareComponent, "id">) => void
+  removeHardwareComponent: (id: string) => void
+  updateHardwarePosition: (id: string, position: [number, number, number]) => void
+  updateHardwareRotation: (id: string, rotation: [number, number, number]) => void
+  selectHardware: (id: string) => void
+  clearHardwareSelection: () => void
+
   // Actions - Room furniture
   addFurniture: (item: RoomFurnitureItem) => void
   updateFurniturePosition: (id: string, position: [number, number, number]) => void
@@ -77,15 +109,6 @@ interface FurnitureState {
   setMagnetization: (enabled: boolean) => void
 }
 
-export interface RoomFurnitureItem {
-  id: string
-  type: string
-  position: [number, number, number]
-  rotation: [number, number, number]
-  dimensions: Dimensions
-  configuration: any // Detailed furniture configuration
-}
-
 export const useFurnitureStore = create<FurnitureState>()(
   subscribeWithSelector((set, get) => ({
     shelfPositions: [],
@@ -94,6 +117,8 @@ export const useFurnitureStore = create<FurnitureState>()(
     selectedCompartment: null,
     selectedCompartments: [], // Initialize as empty array
     compartmentDivisions: [], // Initialize as empty array
+    hardwareComponents: [],
+    selectedHardware: [],
     roomFurniture: [],
     selectedFurnitureId: null,
     isGridVisible: false, // Grid is visible by default
@@ -331,6 +356,43 @@ export const useFurnitureStore = create<FurnitureState>()(
       const state = get()
       return state.compartmentDivisions || []
     },
+
+    // Hardware component actions
+    addHardwareComponent: (component) =>
+      set((state) => ({
+        hardwareComponents: [
+          ...state.hardwareComponents,
+          {
+            id: `hardware-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            ...component,
+          },
+        ],
+      })),
+
+    removeHardwareComponent: (id) =>
+      set((state) => ({
+        hardwareComponents: state.hardwareComponents.filter((h) => h.id !== id),
+        selectedHardware: state.selectedHardware.filter((h) => h !== id),
+      })),
+
+    updateHardwarePosition: (id, position) =>
+      set((state) => ({
+        hardwareComponents: state.hardwareComponents.map((h) => (h.id === id ? { ...h, position } : h)),
+      })),
+
+    updateHardwareRotation: (id, rotation) =>
+      set((state) => ({
+        hardwareComponents: state.hardwareComponents.map((h) => (h.id === id ? { ...h, rotation } : h)),
+      })),
+
+    selectHardware: (id) =>
+      set((state) => ({
+        selectedHardware: state.selectedHardware.includes(id)
+          ? state.selectedHardware.filter((h) => h !== id)
+          : [...state.selectedHardware, id],
+      })),
+
+    clearHardwareSelection: () => set({ selectedHardware: [] }),
 
     // Room furniture actions
     addFurniture: (item) =>

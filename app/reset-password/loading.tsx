@@ -2,22 +2,22 @@
 
 import { Loader2 } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 
 export default function ResetPasswordLoading() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="h-8 w-48 bg-gray-200 rounded animate-pulse mx-auto mb-2" />
-          <div className="h-4 w-64 bg-gray-200 rounded animate-pulse mx-auto" />
+          <Skeleton className="h-12 w-48 mx-auto mb-2" />
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
             <div className="space-y-2">
-              <div className="h-4 w-24 bg-gray-200 rounded animate-pulse" />
-              <div className="h-10 w-full bg-gray-200 rounded animate-pulse" />
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-10 w-full" />
             </div>
-            <div className="h-10 w-full bg-gray-200 rounded animate-pulse" />
+            <Skeleton className="h-10 w-full" />
           </div>
 
           <div className="flex items-center justify-center mt-6">

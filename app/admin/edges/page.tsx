@@ -1,34 +1,167 @@
 "use client"
 
 import { Suspense, useState, useEffect } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import Loading from "./loading"
 import { Button } from "@/components/ui/button"
-import { PlusCircle, AlertCircle } from "lucide-react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { toast } from "@/components/ui/use-toast"
+import { AlertCircle, Edit, Trash2, Package, Hash, ImageIcon } from "lucide-react"
 import EdgeCreator from "./edge-creator"
-import { useSearchParams } from "next/navigation"
+import EdgeEditor from "./edge-editor"
 import { isAdmin } from "@/utils/admin-utils"
+import {
+  getAllEdgeOptions,
+  deleteEdgeOption,
+  toggleEdgeOptionStatus,
+  type EdgeOption,
+} from "@/utils/edge-options-service"
+import { getAllWoodMaterials, type WoodMaterial } from "@/utils/wood-materials-service"
 
 const EdgesContent = () => {
+  const router = useRouter()
   const searchParams = useSearchParams()
-  const [showCreator, setShowCreator] = useState(false)
-  const [edges, setEdges] = useState([
-    { id: 1, name: "Straight Edge", price: 5.99, active: true },
-    { id: 2, name: "Rounded Edge", price: 7.99, active: true },
-    { id: 3, name: "Beveled Edge", price: 9.99, active: false },
-  ])
-
+  const [edges, setEdges] = useState<EdgeOption[]>([])
+  const [materials, setMaterials] = useState<WoodMaterial[]>([])
   const [loading, setLoading] = useState(true)
   const [isAuthorized, setIsAuthorized] = useState(false)
+  const [actionLoading, setActionLoading] = useState<string | null>(null)
+  const [editingEdge, setEditingEdge] = useState<EdgeOption | null>(null)
 
+  // Load edge options and materials
+  const loadData = async () => {
+    try {
+      setLoading(true)
+      console.log("EdgesPage: Loading edge options and materials...")
+
+      const [edgeData, materialData] = await Promise.all([
+        getAllEdgeOptions(true), // Include inactive options
+        getAllWoodMaterials(),
+      ])
+
+      console.log("EdgesPage: Loaded edge options:", edgeData)
+      console.log("EdgesPage: Loaded materials:", materialData)
+
+      setEdges(edgeData)
+      setMaterials(materialData)
+    } catch (error: any) {
+      console.error("EdgesPage: Error loading data:", error)
+      toast({
+        title: "Loading Failed",
+        description: error.message || "Failed to load edge options",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Check admin access
   useEffect(() => {
     async function checkAccess() {
       const adminCheck = await isAdmin()
       setIsAuthorized(adminCheck)
-      setLoading(false)
+      if (adminCheck) {
+        loadData()
+      } else {
+        setLoading(false)
+      }
     }
 
     checkAccess()
   }, [])
+
+  // Toggle edge option status
+  const handleToggleStatus = async (edgeId: string, currentStatus: boolean) => {
+    try {
+      setActionLoading(edgeId)
+      console.log(`EdgesPage: Toggling status for ${edgeId} to ${!currentStatus}`)
+
+      const success = await toggleEdgeOptionStatus(edgeId, !currentStatus)
+
+      if (success) {
+        toast({
+          title: "Status Updated",
+          description: `Edge option ${!currentStatus ? "activated" : "deactivated"} successfully`,
+          variant: "default",
+        })
+        await loadData() // Reload data
+      } else {
+        throw new Error("Failed to update status")
+      }
+    } catch (err: any) {
+      console.error("EdgesPage: Error toggling status:", err)
+      toast({
+        title: "Update Failed",
+        description: err.message || "Failed to update edge option status",
+        variant: "destructive",
+      })
+    } finally {
+      setActionLoading(null)
+    }
+  }
+
+  // Delete edge option
+  const handleDelete = async (edgeId: string, edgeName: string) => {
+    if (!confirm(`Are you sure you want to delete "${edgeName}"? This action cannot be undone.`)) {
+      return
+    }
+
+    try {
+      setActionLoading(edgeId)
+      console.log(`EdgesPage: Deleting edge option ${edgeId}`)
+
+      const success = await deleteEdgeOption(edgeId)
+
+      if (success) {
+        toast({
+          title: "Edge Option Deleted",
+          description: `"${edgeName}" has been deleted successfully`,
+          variant: "default",
+        })
+        await loadData() // Reload data
+      } else {
+        throw new Error("Failed to delete edge option")
+      }
+    } catch (err: any) {
+      console.error("EdgesPage: Error deleting edge option:", err)
+      toast({
+        title: "Deletion Failed",
+        description: err.message || "Failed to delete edge option",
+        variant: "destructive",
+      })
+    } finally {
+      setActionLoading(null)
+    }
+  }
+
+  // Handle filter changes
+  const handleFilterChange = (filter: string) => {
+    const params = new URLSearchParams(searchParams.toString())
+    if (filter === "all") {
+      params.delete("filter")
+    } else {
+      params.set("filter", filter)
+    }
+    router.push(`/admin/edges?${params.toString()}`)
+  }
+
+  // Get material name by ID
+  const getMaterialName = (materialId?: string) => {
+    if (!materialId) return "No material connection"
+    const material = materials.find((m) => m.material_id === materialId)
+    return material ? material.name : `Material ID: ${materialId}`
+  }
+
+  // Format price for display
+  const formatPrice = (price: number) => {
+    return new Intl.NumberFormat("en-EU", {
+      style: "currency",
+      currency: "EUR",
+      minimumFractionDigits: 2,
+    }).format(price)
+  }
 
   if (loading) {
     return (
@@ -65,97 +198,198 @@ const EdgesContent = () => {
   return (
     <div className="container mx-auto px-4 py-8">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Edge Options Management</h1>
-        <Button onClick={() => setShowCreator(true)} className="flex items-center gap-2">
-          <PlusCircle size={18} />
-          Add Edge Option
-        </Button>
+        <div>
+          <h1 className="text-2xl font-bold">Edge Options Management</h1>
+          <p className="text-gray-600 mt-2">Manage edge banding options and connect them to materials</p>
+        </div>
+        <EdgeCreator materials={materials} onEdgeCreated={loadData} />
       </div>
 
-      {showCreator && (
-        <div className="mb-8 bg-white p-6 rounded-lg shadow">
-          <h2 className="text-xl font-semibold mb-4">Create New Edge Option</h2>
-          <EdgeCreator />
-          <div className="mt-4 flex justify-end">
-            <Button variant="outline" onClick={() => setShowCreator(false)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      )}
+      {/* Statistics */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Edge Options</CardTitle>
+            <Package className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{edges.length}</div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Active Options</CardTitle>
+            <Package className="h-4 w-4 text-green-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-green-600">{edges.filter((e) => e.active).length}</div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Connected to Materials</CardTitle>
+            <Hash className="h-4 w-4 text-blue-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-blue-600">{edges.filter((e) => e.material_id).length}</div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Avg Price/Meter</CardTitle>
+            <Package className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {edges.length > 0
+                ? formatPrice(edges.reduce((sum, e) => sum + e.price_per_meter, 0) / edges.length)
+                : "€0.00"}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Filter tabs */}
       <div className="flex gap-4 mb-6">
-        <Button
-          variant={filter === "all" ? "default" : "outline"}
-          onClick={() => {
-            /* Update URL with filter=all */
-          }}
-        >
-          All Edges
+        <Button variant={filter === "all" ? "default" : "outline"} onClick={() => handleFilterChange("all")}>
+          All Edge Options ({edges.length})
         </Button>
-        <Button
-          variant={filter === "active" ? "default" : "outline"}
-          onClick={() => {
-            /* Update URL with filter=active */
-          }}
-        >
-          Active Only
+        <Button variant={filter === "active" ? "default" : "outline"} onClick={() => handleFilterChange("active")}>
+          Active Only ({edges.filter((e) => e.active).length})
         </Button>
-        <Button
-          variant={filter === "inactive" ? "default" : "outline"}
-          onClick={() => {
-            /* Update URL with filter=inactive */
-          }}
-        >
-          Inactive Only
+        <Button variant={filter === "inactive" ? "default" : "outline"} onClick={() => handleFilterChange("inactive")}>
+          Inactive Only ({edges.filter((e) => !e.active).length})
         </Button>
       </div>
 
-      {/* Edges table */}
-      <div className="bg-white shadow rounded-lg overflow-hidden">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
-            {filteredEdges.map((edge) => (
-              <tr key={edge.id}>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="text-sm font-medium text-gray-900">{edge.name}</div>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="text-sm text-gray-500">${edge.price.toFixed(2)}</div>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span
-                    className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                      edge.active ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
-                    }`}
+      {/* Edge Options Grid */}
+      {filteredEdges.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <Package className="h-12 w-12 text-gray-400 mb-4" />
+            <h3 className="text-lg font-semibold text-gray-600 mb-2">
+              {filter === "all" ? "No Edge Options Found" : `No ${filter} Edge Options Found`}
+            </h3>
+            <p className="text-gray-500 text-center mb-4">
+              {filter === "all"
+                ? "Get started by creating your first edge option for materials."
+                : `There are no ${filter} edge options at the moment.`}
+            </p>
+            {filter === "all" && <EdgeCreator materials={materials} onEdgeCreated={loadData} />}
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredEdges.map((edge) => (
+            <Card key={edge.id} className={`relative ${!edge.active ? "opacity-60" : ""}`}>
+              <CardHeader>
+                <div className="flex justify-between items-start">
+                  <div className="flex-1">
+                    <CardTitle className="text-lg">{edge.name}</CardTitle>
+                    <CardDescription>
+                      {edge.material && `${edge.material}`}
+                      {edge.thickness && ` • ${edge.thickness}mm`}
+                    </CardDescription>
+                    {/* Material Connection Display */}
+                    {edge.material_id && (
+                      <div className="flex items-center gap-1 mt-1">
+                        <Hash className="h-3 w-3 text-blue-400" />
+                        <span className="text-xs text-blue-600 font-mono">{edge.material_id}</span>
+                        <span className="text-xs text-gray-500">→ {getMaterialName(edge.material_id)}</span>
+                      </div>
+                    )}
+                  </div>
+                  <Badge variant={edge.active ? "default" : "secondary"}>{edge.active ? "Active" : "Inactive"}</Badge>
+                </div>
+              </CardHeader>
+
+              <CardContent className="space-y-4">
+                {/* Edge Image Preview */}
+                {edge.image_url ? (
+                  <div className="w-full h-32 bg-gray-100 rounded-md overflow-hidden">
+                    <img
+                      src={edge.image_url || "/placeholder.svg"}
+                      alt={`${edge.name} edge`}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement
+                        target.style.display = "none"
+                        const nextElement = target.nextElementSibling as HTMLElement
+                        if (nextElement) {
+                          nextElement.classList.remove("hidden")
+                        }
+                      }}
+                    />
+                    <div className="hidden w-full h-full flex items-center justify-center text-gray-400">
+                      <ImageIcon className="h-8 w-8" />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="w-full h-32 bg-gray-100 rounded-md flex items-center justify-center">
+                    <ImageIcon className="h-8 w-8 text-gray-400" />
+                  </div>
+                )}
+
+                {/* Description */}
+                {edge.description && <p className="text-sm text-gray-600 line-clamp-2">{edge.description}</p>}
+
+                {/* Price */}
+                <div className="text-sm">
+                  <span className="text-gray-500">Price per meter:</span>
+                  <div className="font-semibold text-lg">{formatPrice(edge.price_per_meter)}</div>
+                </div>
+
+                {/* Actions */}
+                <div className="flex gap-2 pt-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1 bg-transparent"
+                    onClick={() => setEditingEdge(edge)}
+                    disabled={actionLoading === edge.id}
                   >
-                    {edge.active ? "Active" : "Inactive"}
-                  </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                  <Button variant="ghost" className="text-indigo-600 hover:text-indigo-900 mr-2">
+                    <Edit className="h-3 w-3 mr-1" />
                     Edit
                   </Button>
-                  <Button variant="ghost" className="text-red-600 hover:text-red-900">
-                    {edge.active ? "Deactivate" : "Activate"}
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleToggleStatus(edge.id, edge.active)}
+                    disabled={actionLoading === edge.id}
+                    className="flex-1"
+                  >
+                    {actionLoading === edge.id ? "Updating..." : edge.active ? "Deactivate" : "Activate"}
                   </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleDelete(edge.id, edge.name)}
+                    disabled={actionLoading === edge.id}
+                    className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Edge Editor Modal */}
+      {editingEdge && (
+        <EdgeEditor
+          edge={editingEdge}
+          materials={materials}
+          onClose={() => setEditingEdge(null)}
+          onEdgeUpdated={loadData}
+        />
+      )}
     </div>
   )
 }

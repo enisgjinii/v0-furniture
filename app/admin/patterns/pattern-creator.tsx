@@ -1,10 +1,13 @@
 "use client"
 
+import type React from "react"
+
 import { useState } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { Plus, Upload } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
@@ -22,6 +25,7 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formState, setFormState] = useState({
     name: "",
+    description: "",
     category: "solid",
     color_hex: "#FFFFFF",
     is_premium: false,
@@ -32,6 +36,7 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
   const resetForm = () => {
     setFormState({
       name: "",
+      description: "",
       category: "solid",
       color_hex: "#FFFFFF",
       is_premium: false,
@@ -40,7 +45,8 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
     })
   }
 
-  const handleAddPattern = async () => {
+  const handleAddPattern = async (e: React.FormEvent) => {
+    e.preventDefault()
     console.log("PatternCreator: Create button clicked, formState:", formState)
 
     // Prevent double submission
@@ -136,7 +142,7 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
             <DialogDescription>Create a new pattern for furniture finishes.</DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
+          <form onSubmit={handleAddPattern} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="pattern-name">
@@ -154,6 +160,18 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
               </div>
 
               <div className="space-y-2">
+                <Label htmlFor="pattern-description">Description</Label>
+                <Textarea
+                  id="pattern-description"
+                  value={formState.description}
+                  onChange={(e) => setFormState({ ...formState, description: e.target.value })}
+                  disabled={isSubmitting}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
                 <Label htmlFor="pattern-category">Category</Label>
                 <Select
                   value={formState.category}
@@ -169,12 +187,11 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
                     <SelectItem value="marble">Marble Patterns</SelectItem>
                     <SelectItem value="fabric">Fabric Textures</SelectItem>
                     <SelectItem value="metal">Metal Finishes</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-            </div>
 
-            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="color-hex">
                   Color (HEX) <span className="text-red-500">*</span>
@@ -197,7 +214,9 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
                   />
                 </div>
               </div>
+            </div>
 
+            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="price-factor">Price Factor</Label>
                 <Input
@@ -211,16 +230,16 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
                   disabled={isSubmitting}
                 />
               </div>
-            </div>
 
-            <div className="flex items-center space-x-2">
-              <Switch
-                id="is-premium"
-                checked={formState.is_premium}
-                onCheckedChange={(checked) => setFormState({ ...formState, is_premium: checked })}
-                disabled={isSubmitting}
-              />
-              <Label htmlFor="is-premium">Premium Pattern</Label>
+              <div className="space-y-2">
+                <Switch
+                  id="is-premium"
+                  checked={formState.is_premium}
+                  onCheckedChange={(checked) => setFormState({ ...formState, is_premium: checked })}
+                  disabled={isSubmitting}
+                />
+                <Label htmlFor="is-premium">Premium Pattern</Label>
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -229,7 +248,7 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
                 <Upload className="h-8 w-8 text-gray-400 mb-2" />
                 <p className="text-sm text-gray-500">Drag and drop or click to upload</p>
                 <p className="text-xs text-gray-400 mt-1">PNG, JPG or SVG (max. 2MB)</p>
-                <Button variant="outline" size="sm" className="mt-4" disabled={isSubmitting}>
+                <Button variant="outline" size="sm" className="mt-4 bg-transparent" disabled={isSubmitting}>
                   Upload Texture
                 </Button>
               </div>
@@ -250,11 +269,11 @@ export default function PatternCreator({ onPatternCreated }: PatternCreatorProps
               >
                 Cancel
               </Button>
-              <Button onClick={handleAddPattern} disabled={!isFormValid() || isSubmitting}>
+              <Button type="submit" disabled={!isFormValid() || isSubmitting}>
                 {isSubmitting ? "Creating..." : "Create Pattern"}
               </Button>
             </div>
-          </div>
+          </form>
         </DialogContent>
       </Dialog>
     </>

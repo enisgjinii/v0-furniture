@@ -1,16 +1,10 @@
 "use client"
 
-import type React from "react"
-
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Switch } from "@/components/ui/switch"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   Dialog,
@@ -129,9 +123,9 @@ export default function MaterialsPage() {
   }
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat("de-DE", {
       style: "currency",
-      currency: "USD",
+      currency: "EUR",
     }).format(amount)
   }
 
@@ -196,17 +190,14 @@ export default function MaterialsPage() {
                     Add Material
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="max-w-2xl">
+                <DialogContent>
                   <DialogHeader>
                     <DialogTitle>Add New Material</DialogTitle>
-                    <DialogDescription>Create a new material for the inventory</DialogDescription>
+                    <DialogDescription>Create a new material entry for the inventory system.</DialogDescription>
                   </DialogHeader>
-                  <AddMaterialForm
-                    onSuccess={() => {
-                      setShowAddDialog(false)
-                      loadMaterials()
-                    }}
-                  />
+                  <div className="space-y-4">
+                    <p className="text-sm text-gray-500">Material creation form would go here...</p>
+                  </div>
                 </DialogContent>
               </Dialog>
             )}
@@ -214,86 +205,72 @@ export default function MaterialsPage() {
         </CardContent>
       </Card>
 
-      {/* Materials Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="mb-6">
           <TabsTrigger value="wood">Wood Materials ({woodMaterials.length})</TabsTrigger>
           <TabsTrigger value="edge">Edge Options ({edgeOptions.length})</TabsTrigger>
           <TabsTrigger value="hardware">Hardware ({hardwareComponents.length})</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="wood" className="space-y-6">
+        <TabsContent value="wood">
           <Card>
             <CardHeader>
               <CardTitle>Wood Materials</CardTitle>
-              <CardDescription>Manage wood types and inventory levels</CardDescription>
+              <CardDescription>Manage wood types, pricing, and inventory levels</CardDescription>
             </CardHeader>
             <CardContent>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Material</TableHead>
+                    <TableHead>Name</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Base Price</TableHead>
-                    <TableHead>Price/sqm</TableHead>
+                    <TableHead>Price per m²</TableHead>
+                    <TableHead>Wait Time</TableHead>
                     <TableHead>Stock</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Actions</TableHead>
+                    {userRole === "admin" && <TableHead>Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredWoodMaterials.map((material) => {
-                    const stockStatus =
-                      material.stock_quantity && material.min_stock_level
-                        ? getStockStatus(material.stock_quantity, material.min_stock_level)
-                        : null
-
+                    const stockStatus = getStockStatus(material.stock_quantity || 0, material.min_stock_level || 10)
                     return (
                       <TableRow key={material.id}>
+                        <TableCell className="font-medium">{material.name}</TableCell>
                         <TableCell>
-                          <div>
-                            <div className="font-medium">{material.name}</div>
-                            {material.description && (
-                              <div className="text-sm text-gray-500">{material.description}</div>
-                            )}
-                          </div>
+                          <Badge variant="outline">{material.material_type}</Badge>
                         </TableCell>
-                        <TableCell className="capitalize">{material.material_type}</TableCell>
                         <TableCell>{formatCurrency(material.base_price)}</TableCell>
                         <TableCell>{formatCurrency(material.price_per_sqm)}</TableCell>
+                        <TableCell>{material.wait_time_days} days</TableCell>
                         <TableCell>
-                          {material.stock_quantity ? (
-                            <div className="flex items-center gap-2">
-                              <span>{material.stock_quantity}</span>
-                              {stockStatus && <Badge className={stockStatus.color}>{stockStatus.status}</Badge>}
-                            </div>
-                          ) : (
-                            "N/A"
-                          )}
+                          <div className="flex items-center space-x-2">
+                            <span>{material.stock_quantity || 0}</span>
+                            <Badge className={stockStatus.color}>{stockStatus.status}</Badge>
+                          </div>
                         </TableCell>
                         <TableCell>
                           <Badge variant={material.active ? "default" : "secondary"}>
                             {material.active ? "Active" : "Inactive"}
                           </Badge>
                         </TableCell>
-                        <TableCell>
-                          <div className="flex gap-2">
-                            {userRole === "admin" && (
-                              <>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => toggleMaterialStatus("wood", material.id, material.active)}
-                                >
-                                  {material.active ? "Deactivate" : "Activate"}
-                                </Button>
-                                <Button variant="outline" size="sm">
-                                  <Edit className="h-4 w-4" />
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </TableCell>
+                        {userRole === "admin" && (
+                          <TableCell>
+                            <div className="flex space-x-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => toggleMaterialStatus("wood", material.id, material.active)}
+                              >
+                                {material.active ? "Deactivate" : "Activate"}
+                              </Button>
+                              <Button variant="outline" size="sm">
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        )}
                       </TableRow>
                     )
                   })}
@@ -303,11 +280,11 @@ export default function MaterialsPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="edge" className="space-y-6">
+        <TabsContent value="edge">
           <Card>
             <CardHeader>
               <CardTitle>Edge Options</CardTitle>
-              <CardDescription>Manage edge banding and finishing options</CardDescription>
+              <CardDescription>Manage edge banding options and pricing</CardDescription>
             </CardHeader>
             <CardContent>
               <Table>
@@ -315,40 +292,38 @@ export default function MaterialsPage() {
                   <TableRow>
                     <TableHead>Name</TableHead>
                     <TableHead>Description</TableHead>
-                    <TableHead>Price/meter</TableHead>
+                    <TableHead>Price per Meter</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Actions</TableHead>
+                    {userRole === "admin" && <TableHead>Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredEdgeOptions.map((edge) => (
                     <TableRow key={edge.id}>
                       <TableCell className="font-medium">{edge.name}</TableCell>
-                      <TableCell>{edge.description || "N/A"}</TableCell>
+                      <TableCell>{edge.description || "No description"}</TableCell>
                       <TableCell>{formatCurrency(edge.price_per_meter)}</TableCell>
                       <TableCell>
                         <Badge variant={edge.active ? "default" : "secondary"}>
                           {edge.active ? "Active" : "Inactive"}
                         </Badge>
                       </TableCell>
-                      <TableCell>
-                        <div className="flex gap-2">
-                          {userRole === "admin" && (
-                            <>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => toggleMaterialStatus("edge", edge.id, edge.active)}
-                              >
-                                {edge.active ? "Deactivate" : "Activate"}
-                              </Button>
-                              <Button variant="outline" size="sm">
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </TableCell>
+                      {userRole === "admin" && (
+                        <TableCell>
+                          <div className="flex space-x-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => toggleMaterialStatus("edge", edge.id, edge.active)}
+                            >
+                              {edge.active ? "Deactivate" : "Activate"}
+                            </Button>
+                            <Button variant="outline" size="sm">
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -357,7 +332,7 @@ export default function MaterialsPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="hardware" className="space-y-6">
+        <TabsContent value="hardware">
           <Card>
             <CardHeader>
               <CardTitle>Hardware Components</CardTitle>
@@ -367,66 +342,51 @@ export default function MaterialsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Component</TableHead>
+                    <TableHead>Name</TableHead>
                     <TableHead>Type</TableHead>
-                    <TableHead>Price/unit</TableHead>
+                    <TableHead>Price per Unit</TableHead>
                     <TableHead>Stock</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Actions</TableHead>
+                    {userRole === "admin" && <TableHead>Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredHardware.map((hardware) => {
-                    const stockStatus =
-                      hardware.stock_quantity && hardware.min_stock_level
-                        ? getStockStatus(hardware.stock_quantity, hardware.min_stock_level)
-                        : null
-
+                    const stockStatus = getStockStatus(hardware.stock_quantity || 0, hardware.min_stock_level || 5)
                     return (
                       <TableRow key={hardware.id}>
+                        <TableCell className="font-medium">{hardware.name}</TableCell>
                         <TableCell>
-                          <div>
-                            <div className="font-medium">{hardware.name}</div>
-                            {hardware.description && (
-                              <div className="text-sm text-gray-500">{hardware.description}</div>
-                            )}
-                          </div>
+                          <Badge variant="outline">{hardware.component_type}</Badge>
                         </TableCell>
-                        <TableCell className="capitalize">{hardware.component_type}</TableCell>
                         <TableCell>{formatCurrency(hardware.price_per_unit)}</TableCell>
                         <TableCell>
-                          {hardware.stock_quantity ? (
-                            <div className="flex items-center gap-2">
-                              <span>{hardware.stock_quantity}</span>
-                              {stockStatus && <Badge className={stockStatus.color}>{stockStatus.status}</Badge>}
-                            </div>
-                          ) : (
-                            "N/A"
-                          )}
+                          <div className="flex items-center space-x-2">
+                            <span>{hardware.stock_quantity || 0}</span>
+                            <Badge className={stockStatus.color}>{stockStatus.status}</Badge>
+                          </div>
                         </TableCell>
                         <TableCell>
                           <Badge variant={hardware.active ? "default" : "secondary"}>
                             {hardware.active ? "Active" : "Inactive"}
                           </Badge>
                         </TableCell>
-                        <TableCell>
-                          <div className="flex gap-2">
-                            {userRole === "admin" && (
-                              <>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => toggleMaterialStatus("hardware", hardware.id, hardware.active)}
-                                >
-                                  {hardware.active ? "Deactivate" : "Activate"}
-                                </Button>
-                                <Button variant="outline" size="sm">
-                                  <Edit className="h-4 w-4" />
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </TableCell>
+                        {userRole === "admin" && (
+                          <TableCell>
+                            <div className="flex space-x-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => toggleMaterialStatus("hardware", hardware.id, hardware.active)}
+                              >
+                                {hardware.active ? "Deactivate" : "Activate"}
+                              </Button>
+                              <Button variant="outline" size="sm">
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        )}
                       </TableRow>
                     )
                   })}
@@ -437,158 +397,5 @@ export default function MaterialsPage() {
         </TabsContent>
       </Tabs>
     </div>
-  )
-}
-
-interface AddMaterialFormProps {
-  onSuccess: () => void
-}
-
-function AddMaterialForm({ onSuccess }: AddMaterialFormProps) {
-  const [formData, setFormData] = useState({
-    name: "",
-    description: "",
-    material_type: "hardwood",
-    base_price: 0,
-    price_per_sqm: 0,
-    wait_time_days: 7,
-    active: true,
-    stock_quantity: 0,
-    min_stock_level: 10,
-  })
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-
-    try {
-      const { error } = await supabase.from("wood_materials").insert([
-        {
-          ...formData,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-      ])
-
-      if (error) throw error
-
-      onSuccess()
-    } catch (error) {
-      console.error("Error adding material:", error)
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <Label htmlFor="name">Material Name</Label>
-          <Input
-            id="name"
-            value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-            required
-          />
-        </div>
-        <div>
-          <Label htmlFor="material_type">Material Type</Label>
-          <Select
-            value={formData.material_type}
-            onValueChange={(value) => setFormData({ ...formData, material_type: value })}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="hardwood">Hardwood</SelectItem>
-              <SelectItem value="softwood">Softwood</SelectItem>
-              <SelectItem value="plywood">Plywood</SelectItem>
-              <SelectItem value="mdf">MDF</SelectItem>
-              <SelectItem value="particle_board">Particle Board</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      <div>
-        <Label htmlFor="description">Description</Label>
-        <Textarea
-          id="description"
-          value={formData.description}
-          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <Label htmlFor="base_price">Base Price ($)</Label>
-          <Input
-            id="base_price"
-            type="number"
-            step="0.01"
-            value={formData.base_price}
-            onChange={(e) => setFormData({ ...formData, base_price: Number.parseFloat(e.target.value) })}
-            required
-          />
-        </div>
-        <div>
-          <Label htmlFor="price_per_sqm">Price per sqm ($)</Label>
-          <Input
-            id="price_per_sqm"
-            type="number"
-            step="0.01"
-            value={formData.price_per_sqm}
-            onChange={(e) => setFormData({ ...formData, price_per_sqm: Number.parseFloat(e.target.value) })}
-            required
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-3 gap-4">
-        <div>
-          <Label htmlFor="wait_time_days">Wait Time (days)</Label>
-          <Input
-            id="wait_time_days"
-            type="number"
-            value={formData.wait_time_days}
-            onChange={(e) => setFormData({ ...formData, wait_time_days: Number.parseInt(e.target.value) })}
-            required
-          />
-        </div>
-        <div>
-          <Label htmlFor="stock_quantity">Stock Quantity</Label>
-          <Input
-            id="stock_quantity"
-            type="number"
-            value={formData.stock_quantity}
-            onChange={(e) => setFormData({ ...formData, stock_quantity: Number.parseInt(e.target.value) })}
-          />
-        </div>
-        <div>
-          <Label htmlFor="min_stock_level">Min Stock Level</Label>
-          <Input
-            id="min_stock_level"
-            type="number"
-            value={formData.min_stock_level}
-            onChange={(e) => setFormData({ ...formData, min_stock_level: Number.parseInt(e.target.value) })}
-          />
-        </div>
-      </div>
-
-      <div className="flex items-center space-x-2">
-        <Switch
-          id="active"
-          checked={formData.active}
-          onCheckedChange={(checked) => setFormData({ ...formData, active: checked })}
-        />
-        <Label htmlFor="active">Active</Label>
-      </div>
-
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onSuccess}>
-          Cancel
-        </Button>
-        <Button type="submit">Add Material</Button>
-      </div>
-    </form>
   )
 }

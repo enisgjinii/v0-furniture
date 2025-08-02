@@ -1,90 +1,123 @@
-# Environment Variables Setup Guide
+# Environment Setup Guide
 
-## Required Supabase Environment Variables
+This document provides a step-by-step guide to setting up the development environment for the Furniture 3D application.
 
-Your application needs these environment variables to connect to Supabase:
+## Prerequisites
 
-### 1. NEXT_PUBLIC_SUPABASE_URL
-- **Description**: Your Supabase project URL
-- **Format**: `https://your-project-id.supabase.co`
-- **Where to find**: Supabase Dashboard → Settings → API
+Before you begin, ensure you have the following installed on your system:
 
-### 2. NEXT_PUBLIC_SUPABASE_ANON_KEY
-- **Description**: Your Supabase anonymous/public key
-- **Format**: Long string starting with `eyJ...`
-- **Where to find**: Supabase Dashboard → Settings → API
+- **Node.js:** Version 16 or higher. You can download it from [nodejs.org](https://nodejs.org/).
+- **npm:** Node Package Manager, which comes with Node.js.
+- **Git:** For version control. You can download it from [git-scm.com](https://git-scm.com/).
+- **Vercel CLI:** For deployment. Install it using npm:
 
-### 3. SUPABASE_SERVICE_ROLE_KEY
-- **Description**: Your Supabase service role key (for admin operations)
-- **Format**: Long string starting with `eyJ...`
-- **Where to find**: Supabase Dashboard → Settings → API
-- **⚠️ Warning**: Keep this secret! Never expose in client-side code.
+  \`\`\`bash
+  npm install -g vercel
+  \`\`\`
 
-## How to Set Up Environment Variables
+- **Supabase CLI:** For managing your Supabase project. Install it following the instructions on [supabase.com](https://supabase.com/docs/cli/getting-started).
 
-### Option 1: Create .env.local file (Recommended for development)
+## Steps
 
-Create a file called `.env.local` in your project root:
+1. **Clone the Repository:**
 
-\`\`\`bash
-# Supabase Configuration
-NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key-here
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key-here
-\`\`\`
+   - Open your terminal and navigate to the directory where you want to store the project.
 
-### Option 2: Set in Vercel (For production deployment)
+   - Clone the repository using Git:
 
-1. Go to your Vercel project dashboard
-2. Navigate to Settings → Environment Variables
-3. Add each variable with its corresponding value
+     \`\`\`bash
+     git clone <repository-url>
+     cd <project-directory>
+     \`\`\`
 
-### Option 3: Set in your deployment platform
+2. **Install Dependencies:**
 
-Follow your platform's documentation for setting environment variables.
+   - Run the following command to install the project dependencies:
 
-## Getting Your Supabase Keys
+     \`\`\`bash
+     npm install
+     \`\`\`
 
-1. **Go to Supabase Dashboard**: https://supabase.com/dashboard
-2. **Select your project** (or create a new one)
-3. **Navigate to Settings → API**
-4. **Copy the values**:
-   - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
-   - anon/public key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - service_role key → `SUPABASE_SERVICE_ROLE_KEY`
+3. **Set Up Environment Variables:**
 
-## Creating a New Supabase Project
+   - Create a `.env.local` file in the root of your project.
 
-If you don't have a Supabase project yet:
+   - Add the following environment variables to the `.env.local` file:
 
-1. Go to https://supabase.com
-2. Sign up/Sign in
-3. Click "New Project"
-4. Choose your organization
-5. Fill in project details:
-   - Name: `furniture-builder`
-   - Database Password: (choose a strong password)
-   - Region: (choose closest to your users)
-6. Click "Create new project"
-7. Wait for setup to complete (2-3 minutes)
-8. Get your API keys from Settings → API
+     \`\`\`
+     POSTGRES_URL=<your-postgres-url>
+     POSTGRES_PRISMA_URL=<your-postgres-prisma-url>
+     POSTGRES_URL_NON_POOLING=<your-postgres-non-pooling-url>
+     POSTGRES_USER=<your-postgres-user>
+     POSTGRES_PASSWORD=<your-postgres-password>
+     POSTGRES_DATABASE=<your-postgres-database>
+     NEXT_PUBLIC_SUPABASE_URL=<your-supabase-url>
+     NEXT_PUBLIC_SUPABASE_ANON_KEY=<your-supabase-anon-key>
+     SUPABASE_JWT_SECRET=<your-supabase-jwt-secret>
+     \`\`\`
 
-## Database Setup
+   - Replace the placeholder values with your actual Supabase project settings.
 
-After setting up environment variables, you'll need to create the database tables:
+4. **Set Up Supabase:**
 
-1. Run the table creation scripts
-2. Set up Row Level Security (RLS)
-3. Insert sample data
+   - If you don't have a Supabase project yet, create one at [supabase.com](https://supabase.com/).
 
-## Verification
+   - Initialize Supabase in your project:
 
-After setting up environment variables, run:
+     \`\`\`bash
+     supabase init
+     \`\`\`
 
-\`\`\`bash
-npm run check-env
-\`\`\`
+   - Link your local project to your Supabase project:
 
-You should see:
-- ✅ All required Supabase environment variables are present!
-- 🚀 Your application should be ready to deploy.
+     \`\`\`bash
+     supabase link --project-id <your-supabase-project-id>
+     \`\`\`
+
+   - Start the Supabase local development environment:
+
+     \`\`\`bash
+     supabase start
+     \`\`\`
+
+5. **Run Database Migrations:**
+
+   - Apply the database migrations to set up the necessary tables and schemas:
+
+     \`\`\`bash
+     npx prisma migrate dev
+     \`\`\`
+
+   - This command will create the database tables based on the Prisma schema defined in `prisma/schema.prisma`.
+
+6. **Seed the Database (Optional):**
+
+   - If you want to seed the database with initial data, you can run a seed script:
+
+     \`\`\`bash
+     npm run seed
+     \`\`\`
+
+   - This command will execute the seed script defined in `prisma/seed.ts`.
+
+7. **Start the Development Server:**
+
+   - Run the following command to start the Next.js development server:
+
+     \`\`\`bash
+     npm run dev
+     \`\`\`
+
+   - This will start the server at `http://localhost:3000`.
+
+8. **Access the Application:**
+
+   - Open your web browser and navigate to `http://localhost:3000` to access the application.
+
+## Additional Tips
+
+- **Environment Variables:** Make sure to keep your environment variables secure and do not commit them to your Git repository.
+- **Supabase CLI:** Use the Supabase CLI to manage your Supabase project, including running migrations, seeding the database, and managing your local development environment.
+- **Prisma:** Use Prisma to interact with your database in a type-safe and efficient manner.
+
+By following these steps, you should be able to successfully set up the development environment for the Furniture 3D application.

@@ -3,12 +3,13 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card"
 
 export default function OrderDetailsLoading() {
   return (
-    <div className="container mx-auto p-4 sm:p-6">
+    <div className="container mx-auto p-4 sm:p-6 space-y-4">
       {/* Header */}
       <div className="mb-6">
-        <Skeleton className="h-8 w-48 mb-2" />
-        <Skeleton className="h-4 w-96" />
+        <Skeleton className="h-12 w-48" />
       </div>
+
+      <Skeleton className="h-96" />
 
       {/* Back button */}
       <Skeleton className="h-10 w-32 mb-6" />

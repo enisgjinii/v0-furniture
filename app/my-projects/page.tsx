@@ -2,18 +2,18 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { ArrowRight, Loader2, Trash2, Edit, AlertCircle } from "lucide-react"
+import { ArrowRight, Loader2, Trash2, Edit } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { 
-  getUserConfigurations, 
-  deleteConfiguration, 
-  getSupabaseClient, 
-  type SavedConfiguration 
+import {
+  getUserConfigurations,
+  deleteConfiguration,
+  getSupabaseClient,
+  type SavedConfiguration,
 } from "@/utils/supabase-client"
 import { useRouter } from "next/navigation"
 import { getPatternById } from "@/utils/pattern-service"
-import { User } from "@supabase/supabase-js"
+import type { User } from "@supabase/supabase-js"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,7 +28,7 @@ import { toast } from "@/components/ui/use-toast"
 
 // Extend the SavedConfiguration type to include furniture_type
 interface ProjectConfiguration extends SavedConfiguration {
-  furniture_type?: string;
+  furniture_type?: string
 }
 
 export default function MyProjectsPage() {
@@ -66,21 +66,23 @@ export default function MyProjectsPage() {
     try {
       setIsLoading(true)
       const configs = await getUserConfigurations()
-      
+
       // Process configurations to add furniture_type if missing
-      const processedConfigs = configs.map(config => {
+      const processedConfigs = configs.map((config) => {
         // Extract furniture type from model_config or use a default
-        const furnitureType = config.furniture_type || 
-                             config.model_config?.type || 
-                             config.name?.toLowerCase().includes('table') ? 'table' : 
-                             config.name?.toLowerCase().includes('chair') ? 'chair' : 'furniture';
-        
+        const furnitureType =
+          config.furniture_type || config.model_config?.type || config.name?.toLowerCase().includes("table")
+            ? "table"
+            : config.name?.toLowerCase().includes("chair")
+              ? "chair"
+              : "furniture"
+
         return {
           ...config,
-          furniture_type: furnitureType
-        } as ProjectConfiguration;
-      });
-      
+          furniture_type: furnitureType,
+        } as ProjectConfiguration
+      })
+
       setConfigurations(processedConfigs)
     } catch (error) {
       console.error("Error loading configurations:", error)
@@ -90,35 +92,35 @@ export default function MyProjectsPage() {
   }
 
   const handleDeleteConfig = async () => {
-    if (!configToDelete) return;
+    if (!configToDelete) return
 
     try {
-      setIsDeleting(true);
-      await deleteConfiguration(configToDelete);
-      
+      setIsDeleting(true)
+      await deleteConfiguration(configToDelete)
+
       // Remove the deleted config from state
-      setConfigurations(prev => prev.filter(config => config.id !== configToDelete));
-      
+      setConfigurations((prev) => prev.filter((config) => config.id !== configToDelete))
+
       toast({
         title: "Design deleted",
-        description: "Your design has been deleted successfully."
-      });
+        description: "Your design has been deleted successfully.",
+      })
     } catch (error) {
-      console.error("Error deleting design:", error);
+      console.error("Error deleting design:", error)
       toast({
         title: "Delete failed",
         description: "There was a problem deleting your design.",
-        variant: "destructive"
-      });
+        variant: "destructive",
+      })
     } finally {
-      setIsDeleting(false);
-      setConfigToDelete(null);
+      setIsDeleting(false)
+      setConfigToDelete(null)
     }
-  };
+  }
 
   const confirmDelete = (id: string) => {
-    setConfigToDelete(id);
-  };
+    setConfigToDelete(id)
+  }
 
   // Get pattern information
   const getPatternInfo = async (patternId: string | null | undefined) => {
@@ -134,44 +136,37 @@ export default function MyProjectsPage() {
 
   // Render each project card
   const renderProjectCard = (config: ProjectConfiguration) => {
-    const furnitureType = config.furniture_type || 'furniture';
-    const firstLetter = (furnitureType.charAt(0) || 'F').toUpperCase();
-    const displayName = furnitureType.charAt(0).toUpperCase() + furnitureType.slice(1);
-    
+    const furnitureType = config.furniture_type || "furniture"
+    const firstLetter = (furnitureType.charAt(0) || "F").toUpperCase()
+    const displayName = furnitureType.charAt(0).toUpperCase() + furnitureType.slice(1)
+
     return (
       <Card key={config.id} className="overflow-hidden hover:shadow-md transition-shadow">
         <div className="aspect-square relative bg-gray-100 flex items-center justify-center">
           {config.preview_url ? (
-            <img 
-              src={config.preview_url} 
-              alt={config.name} 
+            <img
+              src={config.preview_url || "/placeholder.svg"}
+              alt={config.name}
               className="w-full h-full object-cover"
             />
           ) : (
-            <div
-              className="w-full h-full flex items-center justify-center"
-              style={{ backgroundColor: "#F0F0F0" }}
-            >
-              <div className="text-4xl font-bold text-gray-400 opacity-50">
-                {firstLetter}
-              </div>
+            <div className="w-full h-full flex items-center justify-center" style={{ backgroundColor: "#F0F0F0" }}>
+              <div className="text-4xl font-bold text-gray-400 opacity-50">{firstLetter}</div>
             </div>
           )}
         </div>
         <CardContent className="p-4">
           <h3 className="font-semibold text-lg">{config.name}</h3>
           <div className="flex justify-between items-center mt-2">
-            <div className="text-sm text-gray-600">
-              {displayName}
-            </div>
+            <div className="text-sm text-gray-600">{displayName}</div>
             <div className="text-sm text-gray-500">
-              {config.created_at ? new Date(config.created_at).toLocaleDateString() : 'Recently'}
+              {config.created_at ? new Date(config.created_at).toLocaleDateString() : "Recently"}
             </div>
           </div>
           <div className="mt-4 flex justify-between">
-            <Button 
-              variant="outline" 
-              size="sm" 
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => confirmDelete(config.id || "")}
               className="text-red-500 hover:text-red-700 hover:bg-red-50"
               disabled={!config.id}
@@ -179,7 +174,7 @@ export default function MyProjectsPage() {
               <Trash2 className="h-4 w-4 mr-1" />
               Delete
             </Button>
-            
+
             <Button asChild size="sm">
               <Link href={`/builder?config=${config.id}`}>
                 <Edit className="h-4 w-4 mr-1" />
@@ -225,7 +220,7 @@ export default function MyProjectsPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {configurations.map(config => renderProjectCard(config))}
+          {configurations.map((config) => renderProjectCard(config))}
         </div>
       )}
 
@@ -240,7 +235,7 @@ export default function MyProjectsPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
+            <AlertDialogAction
               onClick={handleDeleteConfig}
               disabled={isDeleting}
               className="bg-red-600 hover:bg-red-700 text-white"

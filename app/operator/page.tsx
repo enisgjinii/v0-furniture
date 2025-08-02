@@ -5,7 +5,7 @@ import { hasRole } from "@/utils/role-utils"
 import Link from "next/link"
 import { getSupabaseClient } from "@/utils/supabase-client"
 
-export default function OperatorDashboard() {
+export default function OperatorPage() {
   const [loading, setLoading] = useState(true)
   const [isAuthorized, setIsAuthorized] = useState(false)
   const [pendingOrders, setPendingOrders] = useState(0)

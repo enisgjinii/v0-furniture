@@ -1,26 +1,18 @@
 import { Skeleton } from "@/components/ui/skeleton"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
 
 export default function HardwareLoading() {
   return (
-    <div className="container mx-auto px-4">
+    <div className="container mx-auto px-4 space-y-4">
+      <Skeleton className="h-12 w-48" />
       <div className="flex justify-between items-center mb-6">
         <Skeleton className="h-8 w-72" />
         <Skeleton className="h-10 w-48" />
       </div>
 
       {/* Stats Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        {[...Array(4)].map((_, i) => (
-          <Card key={i}>
-            <CardHeader className="pb-2">
-              <Skeleton className="h-5 w-32" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-8 w-16 mb-2" />
-              <Skeleton className="h-4 w-28" />
-            </CardContent>
-          </Card>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        {[...Array(3)].map((_, i) => (
+          <Skeleton key={i} className="h-32" />
         ))}
       </div>
 
@@ -44,6 +36,7 @@ export default function HardwareLoading() {
           ))}
         </div>
       </div>
+      <Skeleton className="h-96" />
     </div>
   )
 }

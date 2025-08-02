@@ -1,805 +1,440 @@
 "use client"
 
-import type React from "react"
-
 import { useState, useEffect } from "react"
-import {
-  getAllWoodMaterials,
-  updateWoodMaterial,
-  toggleWoodMaterialStatus,
-  uploadWoodMaterialImage,
-  deleteWoodMaterial,
-  type WoodMaterial,
-  type WoodMaterialInput,
-  type Dimension,
-} from "@/utils/wood-materials-service"
-import { isAdmin } from "@/utils/admin-utils"
-import Image from "next/image"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Switch } from "@/components/ui/switch"
-import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu"
+  Trash2,
+  Eye,
+  EyeOff,
+  Package,
+  Euro,
+  Ruler,
+  AlertTriangle,
+  Database,
+  CheckCircle,
+  HardDrive,
+  Hash,
+} from "lucide-react"
 import { toast } from "@/components/ui/use-toast"
-import { AlertCircle, MoreVertical, Search, Plus, Edit, Trash2, Upload, CheckCircle, XCircle } from "lucide-react"
 import MaterialCreator from "./material-creator"
+import MaterialEditor from "./material-editor"
+import {
+  getAllWoodMaterials,
+  toggleWoodMaterialStatus,
+  deleteWoodMaterial,
+  getStorageStatus,
+  type WoodMaterial,
+} from "@/utils/wood-materials-service"
 
-// Material Types Options
-const MATERIAL_TYPES = ["plywood", "mdf", "particleboard", "solid_wood", "melamine", "veneer", "laminate"]
-
-export default function MaterialsManagement() {
-  const [loading, setLoading] = useState(true)
-  const [isAuthorized, setIsAuthorized] = useState(false)
+export default function MaterialsPage() {
   const [materials, setMaterials] = useState<WoodMaterial[]>([])
-  const [filter, setFilter] = useState("")
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
-  const [activeType, setActiveType] = useState<string | null>(null)
-  const [selectedMaterial, setSelectedMaterial] = useState<WoodMaterial | null>(null)
-  const [formState, setFormState] = useState<WoodMaterialInput>({
-    name: "",
-    description: "",
-    material_type: "plywood",
-    available_dimensions: [{ width: 0, height: 0, thickness: 0 }],
-    base_price: 0,
-    price_per_sqm: 0,
-    images: [],
-    wait_time_days: 5,
-    active: true,
-  })
-  const [imageFile, setImageFile] = useState<File | null>(null)
-  const [uploadingImage, setUploadingImage] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [actionLoading, setActionLoading] = useState<string | null>(null)
+  const [storageStatus, setStorageStatus] = useState<any>(null)
 
-  useEffect(() => {
-    async function checkAccess() {
-      const adminCheck = await isAdmin()
-      setIsAuthorized(adminCheck)
-
-      if (adminCheck) {
-        await loadMaterials()
-      }
-
-      setLoading(false)
-    }
-
-    checkAccess()
-  }, [])
-
-  async function loadMaterials() {
+  // Load materials from database
+  const loadMaterials = async () => {
     try {
-      // Load all materials, including inactive ones
-      const woodMaterials = await getAllWoodMaterials(true)
-      setMaterials(woodMaterials)
-    } catch (error) {
-      console.error("Error loading materials:", error)
+      setLoading(true)
+      setError(null)
+      console.log("MaterialsPage: Loading materials...")
+
+      const data = await getAllWoodMaterials(true) // Include inactive materials
+      console.log("MaterialsPage: Loaded materials:", data)
+
+      setMaterials(data)
+    } catch (err: any) {
+      console.error("MaterialsPage: Error loading materials:", err)
+      setError(err.message || "Failed to load materials")
       toast({
-        title: "Error loading materials",
-        description: "Failed to load wood materials. Please try again.",
-        variant: "destructive",
-      })
-    }
-  }
-
-  // Handle input changes for form
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value } = e.target
-
-    // Handle numeric values
-    if (name === "base_price" || name === "price_per_sqm" || name === "wait_time_days") {
-      const numValue = Number.parseFloat(value) || 0
-      setFormState((prev) => ({
-        ...prev,
-        [name]: numValue,
-      }))
-    } else {
-      setFormState((prev) => ({
-        ...prev,
-        [name]: value,
-      }))
-    }
-  }
-
-  // Handle switch toggle for active status
-  const handleActiveToggle = (checked: boolean) => {
-    setFormState((prev) => ({
-      ...prev,
-      active: checked,
-    }))
-  }
-
-  // Handle dimension changes in form
-  const handleDimensionChange = (index: number, field: keyof Dimension, value: string) => {
-    const numValue = Number.parseFloat(value) || 0
-
-    setFormState((prev) => {
-      const newDimensions = [...(prev.available_dimensions || [])]
-
-      if (!newDimensions[index]) {
-        newDimensions[index] = { width: 0, height: 0, thickness: 0 }
-      }
-
-      newDimensions[index] = {
-        ...newDimensions[index],
-        [field]: numValue,
-      }
-
-      return {
-        ...prev,
-        available_dimensions: newDimensions,
-      }
-    })
-  }
-
-  // Add a new dimension row
-  const addDimension = () => {
-    setFormState((prev) => ({
-      ...prev,
-      available_dimensions: [...(prev.available_dimensions || []), { width: 0, height: 0, thickness: 0 }],
-    }))
-  }
-
-  // Remove a dimension row
-  const removeDimension = (index: number) => {
-    setFormState((prev) => {
-      const newDimensions = [...(prev.available_dimensions || [])]
-      newDimensions.splice(index, 1)
-
-      return {
-        ...prev,
-        available_dimensions: newDimensions.length > 0 ? newDimensions : [{ width: 0, height: 0, thickness: 0 }], // Keep at least one
-      }
-    })
-  }
-
-  // Handle file selection for image upload
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      setImageFile(e.target.files[0])
-    }
-  }
-
-  // Upload image for wood material
-  const uploadImage = async () => {
-    if (!imageFile || !selectedMaterial) return
-
-    try {
-      setUploadingImage(true)
-
-      const imageUrl = await uploadWoodMaterialImage(imageFile, selectedMaterial.id)
-
-      if (imageUrl) {
-        // Update material with new image URL
-        const updatedImages = [...(selectedMaterial.images || []), { url: imageUrl, alt: selectedMaterial.name }]
-
-        // Also set as thumbnail if it's the first image
-        const updates: Partial<WoodMaterialInput> = {
-          images: updatedImages,
-        }
-
-        if (!selectedMaterial.thumbnail_url) {
-          updates.thumbnail_url = imageUrl
-        }
-
-        await updateWoodMaterial(selectedMaterial.id, updates)
-
-        toast({
-          title: "Image uploaded",
-          description: "The image was uploaded successfully.",
-          variant: "default",
-        })
-
-        // Reload materials to get updated data
-        await loadMaterials()
-      }
-    } catch (error) {
-      console.error("Error uploading image:", error)
-      toast({
-        title: "Upload failed",
-        description: "Failed to upload the image. Please try again.",
+        title: "Loading Failed",
+        description: err.message || "Failed to load materials",
         variant: "destructive",
       })
     } finally {
-      setUploadingImage(false)
-      setImageFile(null)
+      setLoading(false)
     }
   }
 
-  // Reset form to default values
-  const resetForm = () => {
-    setFormState({
-      name: "",
-      description: "",
-      material_type: "plywood",
-      available_dimensions: [{ width: 0, height: 0, thickness: 0 }],
-      base_price: 0,
-      price_per_sqm: 0,
-      images: [],
-      wait_time_days: 5,
-      active: true,
-    })
-  }
-
-  // Prepare form for editing material
-  const prepareEditForm = (material: WoodMaterial) => {
-    setSelectedMaterial(material)
-    setFormState({
-      name: material.name,
-      description: material.description || "",
-      material_type: material.material_type,
-      available_dimensions:
-        material.available_dimensions.length > 0
-          ? material.available_dimensions
-          : [{ width: 0, height: 0, thickness: 0 }],
-      base_price: material.base_price,
-      price_per_sqm: material.price_per_sqm,
-      images: material.images,
-      thumbnail_url: material.thumbnail_url,
-      wait_time_days: material.wait_time_days,
-      active: material.active,
-    })
-    setIsEditDialogOpen(true)
+  // Load storage status
+  const loadStorageStatus = async () => {
+    try {
+      const status = await getStorageStatus()
+      setStorageStatus(status)
+    } catch (err) {
+      console.error("Failed to load storage status:", err)
+    }
   }
 
   // Toggle material active status
-  const toggleMaterialStatus = async (id: string, currentStatus: boolean) => {
+  const handleToggleStatus = async (materialId: string, currentStatus: boolean) => {
     try {
-      await toggleWoodMaterialStatus(id, !currentStatus)
+      setActionLoading(materialId)
+      console.log(`MaterialsPage: Toggling status for ${materialId} to ${!currentStatus}`)
+
+      await toggleWoodMaterialStatus(materialId, !currentStatus)
+
       toast({
-        title: "Status updated",
-        description: `Material ${!currentStatus ? "activated" : "deactivated"} successfully.`,
+        title: "Status Updated",
+        description: `Material ${!currentStatus ? "activated" : "deactivated"} successfully`,
         variant: "default",
       })
+
+      // Reload materials to reflect changes
       await loadMaterials()
-    } catch (error) {
-      console.error("Error toggling material status:", error)
+    } catch (err: any) {
+      console.error("MaterialsPage: Error toggling status:", err)
       toast({
-        title: "Status update failed",
-        description: "Failed to update material status. Please try again.",
+        title: "Update Failed",
+        description: err.message || "Failed to update material status",
         variant: "destructive",
       })
+    } finally {
+      setActionLoading(null)
     }
   }
 
   // Delete material
-  const deleteSelectedMaterial = async () => {
-    if (!selectedMaterial) return
+  const handleDelete = async (materialId: string, materialName: string) => {
+    if (!confirm(`Are you sure you want to delete "${materialName}"? This action cannot be undone.`)) {
+      return
+    }
 
     try {
-      await deleteWoodMaterial(selectedMaterial.id)
+      setActionLoading(materialId)
+      console.log(`MaterialsPage: Deleting material ${materialId}`)
+
+      await deleteWoodMaterial(materialId)
+
       toast({
-        title: "Material deleted",
-        description: "The material was deleted successfully.",
+        title: "Material Deleted",
+        description: `"${materialName}" has been deleted successfully`,
         variant: "default",
       })
-      setIsDeleteDialogOpen(false)
-      setSelectedMaterial(null)
+
+      // Reload materials to reflect changes
       await loadMaterials()
-    } catch (error) {
-      console.error("Error deleting material:", error)
+    } catch (err: any) {
+      console.error("MaterialsPage: Error deleting material:", err)
       toast({
-        title: "Deletion failed",
-        description: "Failed to delete the material. Please try again.",
+        title: "Deletion Failed",
+        description: err.message || "Failed to delete material",
         variant: "destructive",
       })
+    } finally {
+      setActionLoading(null)
     }
   }
 
-  // Update existing material
-  const updateExistingMaterial = async () => {
-    if (!selectedMaterial) return
-
-    try {
-      await updateWoodMaterial(selectedMaterial.id, formState)
-      toast({
-        title: "Material updated",
-        description: "The material was updated successfully.",
-        variant: "default",
-      })
-      setIsEditDialogOpen(false)
-      await loadMaterials()
-    } catch (error) {
-      console.error("Error updating material:", error)
-      toast({
-        title: "Update failed",
-        description: "Failed to update the material. Please try again.",
-        variant: "destructive",
-      })
-    }
+  // Format price for display
+  const formatPrice = (price: number) => {
+    return new Intl.NumberFormat("en-EU", {
+      style: "currency",
+      currency: "EUR",
+      minimumFractionDigits: 2,
+    }).format(price)
   }
 
-  // Filter materials based on search text and type
-  const filteredMaterials = materials.filter((material) => {
-    // Filter by search text
-    const matchesSearch =
-      material.name.toLowerCase().includes(filter.toLowerCase()) ||
-      (material.description || "").toLowerCase().includes(filter.toLowerCase())
+  // Format dimensions for display
+  const formatDimensions = (dimensions: any[]) => {
+    if (!dimensions || dimensions.length === 0) return "No dimensions"
 
-    // Filter by material type
-    const matchesType = !activeType || material.material_type === activeType
-
-    return matchesSearch && matchesType
-  })
-
-  // Get unique material types for filtering
-  const materialTypes = Array.from(new Set(materials.map((material) => material.material_type)))
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-xl text-gray-600">Loading...</div>
-      </div>
-    )
+    return dimensions
+      .slice(0, 2)
+      .map((dim) => `${dim.width}×${dim.height}×${dim.thickness}mm`)
+      .join(", ")
   }
 
-  if (!isAuthorized) {
-    return (
-      <div className="bg-red-50 border-l-4 border-red-500 p-4 my-4">
-        <div className="flex">
-          <div className="flex-shrink-0">
-            <AlertCircle className="h-5 w-5 text-red-500" />
-          </div>
-          <div className="ml-3">
-            <p className="text-sm text-red-700">You do not have permission to access this page.</p>
-          </div>
-        </div>
-      </div>
-    )
-  }
+  // Load materials and storage status on component mount
+  useEffect(() => {
+    loadMaterials()
+    loadStorageStatus()
+  }, [])
 
   return (
-    <div className="container mx-auto px-4">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-semibold">Wood Materials Management</h1>
-
+    <div className="container mx-auto p-6 space-y-6">
+      {/* Header */}
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold">Materials Management</h1>
+          <p className="text-gray-600 mt-2">
+            Manage wood materials, pricing, and availability for the furniture builder
+          </p>
+        </div>
         <MaterialCreator onMaterialCreated={loadMaterials} />
       </div>
 
-      {/* Stats Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+      <Separator />
+
+      {/* Storage Configuration Status */}
+      {storageStatus && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Alert>
+            <HardDrive className="h-4 w-4" />
+            <AlertDescription>
+              <strong>Storage Status:</strong> {storageStatus.recommendedAction}
+              <div className="mt-2 space-y-1">
+                {storageStatus.buckets.map((bucket: any) => (
+                  <div key={bucket.name} className="flex items-center gap-2 text-sm">
+                    {bucket.accessible ? (
+                      <CheckCircle className="h-3 w-3 text-green-600" />
+                    ) : (
+                      <AlertTriangle className="h-3 w-3 text-red-600" />
+                    )}
+                    <span className="font-mono">{bucket.name}</span>
+                    <span className="text-gray-500">- {bucket.status}</span>
+                  </div>
+                ))}
+              </div>
+            </AlertDescription>
+          </Alert>
+
+          {storageStatus.hasAccessibleBucket ? (
+            <Alert>
+              <CheckCircle className="h-4 w-4" />
+              <AlertDescription>
+                <strong>Upload Ready:</strong> File uploads are working properly. You can upload texture images for
+                materials.
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <Alert>
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>
+                <strong>Upload Issues:</strong> Storage buckets exist but may have permission issues. Materials can
+                still be created without textures.
+              </AlertDescription>
+            </Alert>
+          )}
+        </div>
+      )}
+
+      {/* Statistics */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle>Total Materials</CardTitle>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Materials</CardTitle>
+            <Package className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">{materials.length}</div>
-            <p className="text-sm text-gray-500 mt-1">Materials in catalog</p>
+            <div className="text-2xl font-bold">{materials.length}</div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle>Active Materials</CardTitle>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Active Materials</CardTitle>
+            <CheckCircle className="h-4 w-4 text-green-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-green-600">{materials.filter((m) => m.active).length}</div>
-            <p className="text-sm text-gray-500 mt-1">Available for customers</p>
+            <div className="text-2xl font-bold text-green-600">{materials.filter((m) => m.active).length}</div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle>Material Types</CardTitle>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Avg Base Price</CardTitle>
+            <Euro className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-indigo-600">{materialTypes.length}</div>
-            <p className="text-sm text-gray-500 mt-1">Different material categories</p>
+            <div className="text-2xl font-bold">
+              {materials.length > 0
+                ? formatPrice(materials.reduce((sum, m) => sum + m.base_price, 0) / materials.length)
+                : "€0.00"}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Material Types</CardTitle>
+            <Database className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{new Set(materials.map((m) => m.material_type)).size}</div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Materials Table */}
-      <div className="bg-white shadow rounded-lg">
-        <div className="p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-gray-200">
-          <div>
-            <h2 className="text-lg font-medium text-gray-900">Wood Materials</h2>
-            <p className="text-sm text-gray-500 mt-1">Manage wood materials and their pricing</p>
-          </div>
+      {/* Error State */}
+      {error && (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>
+            <strong>Error:</strong> {error}
+            <Button variant="outline" size="sm" className="ml-4 bg-transparent" onClick={loadMaterials}>
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
 
-          <div className="mt-4 sm:mt-0 flex flex-col sm:flex-row gap-4">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input
-                type="text"
-                placeholder="Search materials..."
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                className="pl-10 max-w-xs"
-              />
-            </div>
-
-            <Select
-              value={activeType || "all"}
-              onValueChange={(value) => setActiveType(value === "all" ? null : value)}
-            >
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Filter by type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All types</SelectItem>
-                {materialTypes.map((type) => (
-                  <SelectItem key={type} value={type} className="capitalize">
-                    {type.replace("_", " ")}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+      {/* Loading State */}
+      {loading && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[...Array(6)].map((_, i) => (
+            <Card key={i}>
+              <CardHeader>
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-3 w-1/2" />
+              </CardHeader>
+              <CardContent>
+                <Skeleton className="h-20 w-full mb-4" />
+                <div className="space-y-2">
+                  <Skeleton className="h-3 w-full" />
+                  <Skeleton className="h-3 w-2/3" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
+      )}
 
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[80px]"></TableHead>
-                <TableHead className="w-[250px]">Material Name</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Base Price</TableHead>
-                <TableHead>Price/m²</TableHead>
-                <TableHead className="text-center">Wait Time</TableHead>
-                <TableHead className="text-center">Dimensions</TableHead>
-                <TableHead className="text-center">Status</TableHead>
-                <TableHead className="w-[100px]"></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredMaterials.map((material) => (
-                <TableRow key={material.id}>
-                  <TableCell>
-                    {material.thumbnail_url ? (
-                      <div className="relative h-10 w-10 rounded overflow-hidden">
-                        <Image
-                          src={material.thumbnail_url || "/placeholder.svg"}
-                          alt={material.name}
-                          width={40}
-                          height={40}
-                          className="object-cover"
+      {/* Materials Grid */}
+      {!loading && !error && (
+        <>
+          {materials.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-12">
+                <Package className="h-12 w-12 text-gray-400 mb-4" />
+                <h3 className="text-lg font-semibold text-gray-600 mb-2">No Materials Found</h3>
+                <p className="text-gray-500 text-center mb-4">
+                  Get started by creating your first wood material for the furniture builder.
+                </p>
+                <MaterialCreator onMaterialCreated={loadMaterials} />
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {materials.map((material) => (
+                <Card key={material.id} className={`relative ${!material.active ? "opacity-60" : ""}`}>
+                  <CardHeader>
+                    <div className="flex justify-between items-start">
+                      <div className="flex-1">
+                        <CardTitle className="text-lg">{material.name}</CardTitle>
+                        <CardDescription className="capitalize">
+                          {material.material_type.replace("_", " ")}
+                        </CardDescription>
+                        {/* Material ID Display */}
+                        {material.material_id && (
+                          <div className="flex items-center gap-1 mt-1">
+                            <Hash className="h-3 w-3 text-gray-400" />
+                            <span className="text-xs text-gray-500 font-mono">{material.material_id}</span>
+                          </div>
+                        )}
+                      </div>
+                      <Badge variant={material.active ? "default" : "secondary"}>
+                        {material.active ? "Active" : "Inactive"}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+
+                  <CardContent className="space-y-4">
+                    {/* Texture Preview */}
+                    {material.texture_url ? (
+                      <div className="w-full h-32 bg-gray-100 rounded-md overflow-hidden">
+                        <img
+                          src={material.texture_url || "/placeholder.svg"}
+                          alt={`${material.name} texture`}
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            const target = e.target as HTMLImageElement
+                            target.style.display = "none"
+                            target.nextElementSibling?.classList.remove("hidden")
+                          }}
                         />
+                        <div className="hidden w-full h-full flex items-center justify-center text-gray-400">
+                          <Package className="h-8 w-8" />
+                        </div>
                       </div>
                     ) : (
-                      <div className="h-10 w-10 bg-gray-200 rounded flex items-center justify-center text-gray-500">
-                        No img
+                      <div className="w-full h-32 bg-gray-100 rounded-md flex items-center justify-center">
+                        <Package className="h-8 w-8 text-gray-400" />
                       </div>
                     )}
-                  </TableCell>
-                  <TableCell className="font-medium">{material.name}</TableCell>
-                  <TableCell className="capitalize">{material.material_type.replace("_", " ")}</TableCell>
-                  <TableCell>${material.base_price.toFixed(2)}</TableCell>
-                  <TableCell>${material.price_per_sqm.toFixed(2)}/m²</TableCell>
-                  <TableCell className="text-center">{material.wait_time_days} days</TableCell>
-                  <TableCell className="text-center">{material.available_dimensions.length}</TableCell>
-                  <TableCell className="text-center">
-                    <Badge
-                      className={
-                        material.active
-                          ? "bg-green-100 text-green-800 hover:bg-green-100"
-                          : "bg-gray-100 text-gray-800 hover:bg-gray-100"
-                      }
-                    >
-                      {material.active ? "Active" : "Inactive"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                          <MoreVertical className="h-4 w-4" />
-                          <span className="sr-only">Open menu</span>
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem onClick={() => prepareEditForm(material)}>
-                          <Edit className="mr-2 h-4 w-4" />
-                          <span>Edit</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => {
-                            setSelectedMaterial(material)
-                            setIsDeleteDialogOpen(true)
-                          }}
-                          className="text-red-600"
-                        >
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          <span>Delete</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => toggleMaterialStatus(material.id, material.active)}>
-                          {material.active ? (
-                            <>
-                              <XCircle className="mr-2 h-4 w-4 text-amber-500" />
-                              <span>Deactivate</span>
-                            </>
-                          ) : (
-                            <>
-                              <CheckCircle className="mr-2 h-4 w-4 text-green-500" />
-                              <span>Activate</span>
-                            </>
-                          )}
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          onClick={() => {
-                            setSelectedMaterial(material)
-                            document.getElementById("image-upload")?.click()
-                          }}
-                        >
-                          <Upload className="mr-2 h-4 w-4" />
-                          <span>Upload Image</span>
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
 
-                    {/* Hidden file input for image upload */}
-                    <input
-                      id="image-upload"
-                      type="file"
-                      accept="image/*"
-                      onChange={handleFileChange}
-                      className="hidden"
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
+                    {/* Description */}
+                    {material.description && (
+                      <p className="text-sm text-gray-600 line-clamp-2">{material.description}</p>
+                    )}
 
-              {filteredMaterials.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={9} className="text-center py-8 text-gray-500">
-                    No materials found matching your filter criteria.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
+                    {/* Pricing */}
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <span className="text-gray-500">Base Price:</span>
+                        <div className="font-semibold">{formatPrice(material.base_price)}</div>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">Per m²:</span>
+                        <div className="font-semibold">{formatPrice(material.price_per_sqm)}</div>
+                      </div>
+                    </div>
 
-      {/* Edit Material Dialog */}
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Edit Material</DialogTitle>
-            <DialogDescription>Update details for {selectedMaterial?.name}</DialogDescription>
-          </DialogHeader>
+                    {/* Dimensions */}
+                    <div className="text-sm">
+                      <span className="text-gray-500 flex items-center gap-1">
+                        <Ruler className="h-3 w-3" />
+                        Dimensions:
+                      </span>
+                      <div className="text-xs text-gray-600 mt-1">
+                        {formatDimensions(material.available_dimensions)}
+                      </div>
+                    </div>
 
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="edit-name">Material Name</Label>
-                <Input id="edit-name" name="name" value={formState.name} onChange={handleInputChange} />
-              </div>
+                    {/* Wait Time */}
+                    <div className="text-sm">
+                      <span className="text-gray-500">Wait Time:</span>
+                      <span className="ml-2">{material.wait_time_days} days</span>
+                    </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="edit-material_type">Material Type</Label>
-                <Select
-                  name="material_type"
-                  value={formState.material_type}
-                  onValueChange={(value) => setFormState((prev) => ({ ...prev, material_type: value }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select material type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {MATERIAL_TYPES.map((type) => (
-                      <SelectItem key={type} value={type} className="capitalize">
-                        {type.replace("_", " ")}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+                    {/* Actions */}
+                    <div className="flex gap-2 pt-2">
+                      <MaterialEditor material={material} onMaterialUpdated={loadMaterials} />
 
-            <div className="space-y-2">
-              <Label htmlFor="edit-description">Description</Label>
-              <Textarea
-                id="edit-description"
-                name="description"
-                value={formState.description}
-                onChange={handleInputChange}
-                className="min-h-[100px]"
-              />
-            </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleToggleStatus(material.id, material.active)}
+                        disabled={actionLoading === material.id}
+                        className="flex-1"
+                      >
+                        {actionLoading === material.id ? (
+                          "Updating..."
+                        ) : material.active ? (
+                          <>
+                            <EyeOff className="h-3 w-3 mr-1" />
+                            Deactivate
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="h-3 w-3 mr-1" />
+                            Activate
+                          </>
+                        )}
+                      </Button>
 
-            <div className="grid grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="edit-base_price">Base Price ($)</Label>
-                <Input
-                  id="edit-base_price"
-                  name="base_price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={formState.base_price}
-                  onChange={handleInputChange}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="edit-price_per_sqm">Price per m² ($)</Label>
-                <Input
-                  id="edit-price_per_sqm"
-                  name="price_per_sqm"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={formState.price_per_sqm}
-                  onChange={handleInputChange}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="edit-wait_time_days">Wait Time (days)</Label>
-                <Input
-                  id="edit-wait_time_days"
-                  name="wait_time_days"
-                  type="number"
-                  min="0"
-                  value={formState.wait_time_days}
-                  onChange={handleInputChange}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <div className="flex justify-between items-center">
-                <Label>Available Dimensions</Label>
-                <Button type="button" size="sm" variant="outline" onClick={addDimension}>
-                  <Plus className="h-3 w-3 mr-2" />
-                  Add Size
-                </Button>
-              </div>
-
-              {formState.available_dimensions.map((dimension, index) => (
-                <div key={index} className="grid grid-cols-4 gap-2 items-end p-2 border rounded-md bg-gray-50">
-                  <div className="space-y-1">
-                    <Label htmlFor={`edit-width-${index}`} className="text-xs">
-                      Width (mm)
-                    </Label>
-                    <Input
-                      id={`edit-width-${index}`}
-                      type="number"
-                      min="0"
-                      value={dimension.width}
-                      onChange={(e) => handleDimensionChange(index, "width", e.target.value)}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor={`edit-height-${index}`} className="text-xs">
-                      Height (mm)
-                    </Label>
-                    <Input
-                      id={`edit-height-${index}`}
-                      type="number"
-                      min="0"
-                      value={dimension.height}
-                      onChange={(e) => handleDimensionChange(index, "height", e.target.value)}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor={`edit-thickness-${index}`} className="text-xs">
-                      Thickness (mm)
-                    </Label>
-                    <Input
-                      id={`edit-thickness-${index}`}
-                      type="number"
-                      min="0"
-                      value={dimension.thickness}
-                      onChange={(e) => handleDimensionChange(index, "thickness", e.target.value)}
-                    />
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="text-red-500 hover:text-red-700"
-                    onClick={() => removeDimension(index)}
-                    disabled={formState.available_dimensions.length <= 1}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleDelete(material.id, material.name)}
+                        disabled={actionLoading === material.id}
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
               ))}
             </div>
-
-            <div className="flex items-center space-x-2">
-              <Switch id="edit-active" checked={formState.active} onCheckedChange={handleActiveToggle} />
-              <Label htmlFor="edit-active">Available for customers</Label>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setIsEditDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={updateExistingMaterial}>Update Material</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Confirm Deletion</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete this material? This action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4">
-            <p className="font-medium">{selectedMaterial?.name}</p>
-            <p className="text-sm text-gray-500 mt-1 capitalize">{selectedMaterial?.material_type.replace("_", " ")}</p>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={deleteSelectedMaterial}>
-              Delete Material
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Image Upload Dialog */}
-      {imageFile && selectedMaterial && (
-        <Dialog open={!!imageFile} onOpenChange={() => setImageFile(null)}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Upload Image</DialogTitle>
-              <DialogDescription>Upload an image for {selectedMaterial.name}</DialogDescription>
-            </DialogHeader>
-            <div className="py-4">
-              <p className="mb-2">Selected file: {imageFile.name}</p>
-              {imageFile.type.startsWith("image/") && (
-                <div className="mt-4">
-                  <img
-                    src={URL.createObjectURL(imageFile) || "/placeholder.svg"}
-                    alt="Preview"
-                    className="max-h-[200px] mx-auto object-contain"
-                  />
-                </div>
-              )}
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setImageFile(null)} disabled={uploadingImage}>
-                Cancel
-              </Button>
-              <Button onClick={uploadImage} disabled={uploadingImage}>
-                {uploadingImage ? (
-                  <>
-                    <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
-                    Uploading...
-                  </>
-                ) : (
-                  "Upload Image"
-                )}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+          )}
+        </>
       )}
     </div>
   )

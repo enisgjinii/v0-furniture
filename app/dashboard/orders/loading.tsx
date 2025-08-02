@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card"
 
 export default function DashboardOrdersLoading() {
   return (
-    <div className="container mx-auto p-6">
+    <div className="container mx-auto p-6 space-y-4">
       {/* Header */}
       <div className="mb-8">
         <Skeleton className="h-8 w-64 mb-2" />
@@ -58,6 +58,10 @@ export default function DashboardOrdersLoading() {
           ))}
         </CardContent>
       </Card>
+
+      {/* New Loading Component */}
+      <Skeleton className="h-12 w-48" />
+      <Skeleton className="h-96" />
     </div>
   )
 }

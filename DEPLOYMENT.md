@@ -1,67 +1,107 @@
 # Deployment Guide
 
-This furniture builder application can be deployed in two modes:
+This document outlines the steps required to deploy the Furniture 3D application to Vercel.
 
-## 1. Demo Mode (No Database Required)
-The application will work out of the box using mock data. Perfect for:
-- Previews and demonstrations
-- Development without database setup
-- Quick deployments
+## Prerequisites
 
-## 2. Full Mode (With Supabase Database)
-For production use with real data persistence.
+- A Vercel account. If you don't have one, sign up at [Vercel](https://vercel.com/).
+- The Vercel CLI installed on your local machine. You can install it using npm:
 
-### Required Environment Variables:
-\`\`\`bash
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-\`\`\`
+  \`\`\`bash
+  npm install -g vercel
+  \`\`\`
 
-### Deployment Platforms:
+- A Git repository for your project (e.g., on GitHub, GitLab, or Bitbucket).
 
-#### Vercel (Recommended)
-1. Connect your GitHub repository
-2. Add environment variables in project settings
-3. Deploy automatically
+## Steps
 
-#### Netlify
-1. Connect your repository
-2. Set build command: `npm run build`
-3. Set publish directory: `.next`
-4. Add environment variables
+1. **Prepare Your Project:**
 
-#### Other Platforms
-- Build command: `npm run build`
-- Start command: `npm start`
-- Node.js version: 18+
+   - Ensure that all dependencies are installed:
 
-### Features Available:
+     \`\`\`bash
+     npm install
+     \`\`\`
 
-#### Demo Mode:
-- ✅ 3D Furniture Builder
-- ✅ Material Selection
-- ✅ Pattern Customization
-- ✅ Local Storage (temporary)
-- ❌ User Authentication
-- ❌ Persistent Data Storage
-- ❌ Admin Dashboard
+   - Build the project:
 
-#### Full Mode:
-- ✅ All Demo Mode features
-- ✅ User Authentication (Google OAuth)
-- ✅ Persistent Data Storage
-- ✅ Admin Dashboard
-- ✅ Order Management
-- ✅ User Projects
+     \`\`\`bash
+     npm run build
+     \`\`\`
 
-### Database Setup (Optional):
-If you want full functionality, set up Supabase:
-1. Create a Supabase project
-2. Run the SQL scripts in the `/scripts` folder
-3. Add environment variables
-4. Redeploy
+   - Commit all changes to your Git repository:
 
-The application will automatically detect if Supabase is configured and switch modes accordingly.
-\`\`\`
+     \`\`\`bash
+     git add .
+     git commit -m "Ready for deployment"
+     git push origin main
+     \`\`\`
 
-Finally, let's create a simple build verification script:
+2. **Deploy to Vercel:**
+
+   - Open your terminal and navigate to your project directory.
+
+   - Run the Vercel CLI:
+
+     \`\`\`bash
+     vercel
+     \`\`\`
+
+   - If you're not already logged in, the CLI will prompt you to log in to your Vercel account.
+
+   - The CLI will ask you a series of questions:
+
+     - **Set up and deploy "\<project-directory>"?** Answer `Y` (Yes).
+     - **Which scope do you want to deploy to?** Select your Vercel account.
+     - **Link to existing project?** Answer `N` (No) if this is a new project, otherwise select the existing project.
+     - **What's your project's name?** Enter a name for your project.
+     - **Which directory contains your code?** Accept the default (`.`) or specify the correct directory.
+     - **Override the Build Command?** Answer `N` (No) unless you have a custom build command.
+     - **Override the Install Command?** Answer `N` (No) unless you have a custom install command.
+     - **Override the Development Command?** Answer `N` (No) unless you have a custom development command.
+
+   - Vercel will then build and deploy your project. You'll see the deployment URL in the terminal output.
+
+3. **Configure Environment Variables:**
+
+   - In your Vercel project dashboard, navigate to the "Settings" tab, then "Environment Variables".
+
+   - Add the necessary environment variables for your application. This typically includes:
+
+     - `POSTGRES_URL`
+     - `POSTGRES_PRISMA_URL`
+     - `POSTGRES_URL_NON_POOLING`
+     - `POSTGRES_USER`
+     - `POSTGRES_PASSWORD`
+     - `POSTGRES_DATABASE`
+     - `SUPABASE_URL`
+     - `SUPABASE_ANON_KEY`
+     - `SUPABASE_JWT_SECRET`
+
+   - Make sure to set the correct values for these variables based on your Supabase project settings.
+
+4. **Set Up a Production Database:**
+
+   - Ensure your Supabase project has a production-ready database set up.
+
+   - Configure any necessary database migrations or seed scripts to run during deployment.
+
+5. **Verify Deployment:**
+
+   - Visit the deployment URL provided by Vercel.
+
+   - Test the application thoroughly to ensure that all features are working as expected.
+
+## Additional Tips
+
+- **Continuous Deployment:** Vercel automatically deploys your application whenever you push changes to your Git repository.
+- **Preview Deployments:** Vercel creates preview deployments for each pull request, allowing you to test changes before merging them into the main branch.
+- **Custom Domains:** You can configure a custom domain for your Vercel project in the project dashboard.
+
+## Troubleshooting
+
+- **Deployment Failed:** Check the Vercel deployment logs for any errors during the build or deployment process.
+- **Application Not Working:** Ensure that all environment variables are correctly configured and that your database is properly set up.
+- **Assets Not Loading:** Verify that your assets are correctly referenced in your code and that they are being served properly by Vercel.
+
+By following these steps, you should be able to successfully deploy the Furniture 3D application to Vercel.

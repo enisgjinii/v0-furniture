@@ -1,30 +1,41 @@
-# furniture
+# Furniture 3D
 
-*Automatically synced with your [v0.dev](https://v0.dev) deployments*
+Furniture 3D is a web application that allows users to design and customize furniture in 3D. It provides a user-friendly interface for creating and configuring furniture, managing materials, and placing orders.
 
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?style=for-the-badge&logo=vercel)](https://vercel.com/setles-projects-5d6a4448/v0-furniture)
-[![Built with v0](https://img.shields.io/badge/Built%20with-v0.dev-black?style=for-the-badge)](https://v0.dev/chat/projects/e9N5K3EUXt6)
+## Features
 
-## Overview
+- **3D Furniture Design:** Design and customize furniture in a 3D environment.
+- **Material Management:** Manage and select from a variety of materials for furniture construction.
+- **Order Placement:** Place orders for customized furniture designs.
+- **User Authentication:** Secure user authentication and role-based access control.
+- **Admin Panel:** Manage users, roles, materials, and orders through an admin panel.
 
-This repository will stay in sync with your deployed chats on [v0.dev](https://v0.dev).
-Any changes you make to your deployed app will be automatically pushed to this repository from [v0.dev](https://v0.dev).
+## Technologies Used
+
+- **Next.js:** A React framework for building server-rendered web applications.
+- **Prisma:** A modern database toolkit for type-safe database access.
+- **Supabase:** A Firebase alternative for backend services, including authentication, database, and storage.
+- **Tailwind CSS:** A utility-first CSS framework for styling the application.
+- **Zustand:** A small, fast, and scalable bearbones state-management solution.
+- **Three.js:** A JavaScript 3D library used for rendering furniture models.
+
+## Getting Started
+
+Follow the steps in the [Environment Setup Guide](ENVIRONMENT_SETUP.md) to set up your development environment.
 
 ## Deployment
 
-Your project is live at:
+Follow the steps in the [Deployment Guide](DEPLOYMENT.md) to deploy the application to Vercel.
 
-**[https://vercel.com/setles-projects-5d6a4448/v0-furniture](https://vercel.com/setles-projects-5d6a4448/v0-furniture)**
+## Contributing
 
-## Build your app
+Contributions are welcome! Please follow these steps:
 
-Continue building your app on:
+1. Fork the repository.
+2. Create a new branch for your feature or bug fix.
+3. Implement your changes.
+4. Submit a pull request.
 
-**[https://v0.dev/chat/projects/e9N5K3EUXt6](https://v0.dev/chat/projects/e9N5K3EUXt6)**
+## License
 
-## How It Works
-
-1. Create and modify your project using [v0.dev](https://v0.dev)
-2. Deploy your chats from the v0 interface
-3. Changes are automatically pushed to this repository
-4. Vercel deploys the latest version from this repository
+This project is licensed under the [MIT License](LICENSE).

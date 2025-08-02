@@ -1,9 +1,10 @@
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
+import { AuthButton } from "@/components/auth-button"
 
 import { Button } from "@/components/ui/button"
 
-export default function Home() {
+export default function HomePage() {
   return (
     <div className="flex flex-col min-h-screen">
       {/* Hero Section */}
@@ -23,7 +24,7 @@ export default function Home() {
                 <Button asChild size="lg" className="bg-black text-white hover:bg-black/90">
                   <Link href="/builder">DESIGN NOW</Link>
                 </Button>
-                <Button asChild variant="outline" size="lg" className="group">
+                <Button asChild variant="outline" size="lg" className="group bg-transparent">
                   <Link href="/gallery" className="flex items-center">
                     BROWSE GALLERY
                     <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -100,6 +101,11 @@ export default function Home() {
         <a href="/admin" className="text-sm text-blue-600 hover:text-blue-800 hover:underline">
           Access Admin Dashboard
         </a>
+      </div>
+
+      {/* New Auth Button Section */}
+      <div className="mt-8 mb-4 text-center">
+        <AuthButton />
       </div>
     </div>
   )

@@ -1,56 +1,100 @@
-# Role Management System Fix
+# Role Fix Explanation
 
-This guide helps you fix the infinite recursion errors in the role management system.
+This document explains the SQL script used to fix role-related policies in the Supabase database for the Furniture 3D application.
 
 ## Problem
 
-The role management system is experiencing these errors:
-- `Error checking user role: {}`
-- `Error getting users with roles: {}`
-- `infinite recursion detected in policy for relation "user_roles"`
-
-These are caused by database policies that reference each other in a circular manner.
+The application uses Row Level Security (RLS) policies to control access to data based on user roles. Due to misconfigurations or updates, these policies might not be correctly applied, leading to unauthorized access or restricted functionality.
 
 ## Solution
 
-We've provided multiple ways to fix this:
+The `fix_role_policies.sql` script aims to rectify these issues by:
 
-### Option 1: Via SQL Editor in Supabase Dashboard
+1. **Ensuring Proper Role Setup:** Verifies that the necessary roles (`admin`, `operator`, `authenticated`) exist in the database.
+2. **Updating RLS Policies:** Modifies or recreates RLS policies on key tables to enforce correct access control based on these roles.
 
-1. Log in to your Supabase dashboard
-2. Go to the SQL Editor
-3. Copy the contents of `sql/fix_role_policies.sql`
-4. Run the SQL to update the policies
+## SQL Script Breakdown
 
-### Option 2: Using the Custom Script
+Here's a breakdown of the key parts of the SQL script:
 
-1. Make sure your `.env.local` file has the Supabase URL and service role key:
-   \`\`\`
-   NEXT_PUBLIC_SUPABASE_URL=https://your-project-url.supabase.co
-   SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-   \`\`\`
+\`\`\`sql
+-- Ensure the 'admin' role exists
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'admin') THEN
+    CREATE ROLE admin;
+  END IF;
+END $$;
 
-2. Run the fix script:
-   \`\`\`bash
-   npm run fix-roles
-   \`\`\`
+-- Ensure the 'operator' role exists
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'operator') THEN
+    CREATE ROLE operator;
+  END IF;
+END $$;
 
-### Option 3: Using Supabase Migrations
+-- Ensure the 'authenticated' role exists
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    CREATE ROLE authenticated;
+  END IF;
+END $$;
+\`\`\`
 
-If you have the Supabase CLI installed:
+This section ensures that the required roles are present in the database. If a role doesn't exist, it creates it.
 
-1. Run:
-   \`\`\`bash
-   npm run fix-roles-direct
-   \`\`\`
+\`\`\`sql
+-- Update RLS policies for the 'furniture_configurations' table
+ALTER TABLE public.furniture_configurations ENABLE ROW LEVEL SECURITY;
 
-## What This Fixes
+DROP POLICY IF EXISTS "Enable read access for all users" ON public.furniture_configurations;
 
-The SQL fix:
+CREATE POLICY "Enable read access for all users" ON public.furniture_configurations
+AS PERMISSIVE FOR SELECT
+TO authenticated
+USING (true);
 
-1. Drops and recreates the problematic policies that were causing infinite recursion
-2. Implements direct checks instead of using functions that could cause recursion
-3. Updates the `user_has_role` function to avoid circular references
-4. Maintains backward compatibility with legacy admin flags
+DROP POLICY IF EXISTS "Enable update for users based on user_id" ON public.furniture_configurations;
 
-After applying the fix, the role management system will work properly, and you should no longer see the error messages.
+CREATE POLICY "Enable update for users based on user_id" ON public.furniture_configurations
+AS PERMISSIVE FOR UPDATE
+TO authenticated
+USING ((auth.uid() = user_id));
+
+DROP POLICY IF EXISTS "Enable delete for users based on user_id" ON public.furniture_configurations;
+
+CREATE POLICY "Enable delete for users based on user_id" ON public.furniture_configurations
+AS PERMISSIVE FOR DELETE
+TO authenticated
+USING ((auth.uid() = user_id));
+
+DROP POLICY IF EXISTS "Enable insert for authenticated users" ON public.furniture_configurations;
+
+CREATE POLICY "Enable insert for authenticated users" ON public.furniture_configurations
+AS PERMISSIVE FOR INSERT
+TO authenticated
+WITH CHECK ((auth.uid() = user_id));
+\`\`\`
+
+This section updates the RLS policies for the `furniture_configurations` table. It first enables RLS, then drops any existing policies before creating new ones to ensure the correct access control:
+
+- **"Enable read access for all users"**: Allows all authenticated users to read data.
+- **"Enable update for users based on user_id"**: Allows users to update rows where the `user_id` matches their own ID.
+- **"Enable delete for users based on user_id"**: Allows users to delete rows where the `user_id` matches their own ID.
+- **"Enable insert for authenticated users"**: Allows authenticated users to insert new rows, ensuring that the `user_id` is set to their own ID.
+
+Similar policies are applied to other tables like `patterns` and `wood_materials` to ensure consistent access control across the application.
+
+## How to Apply the Fix
+
+1. **Access Supabase SQL Editor:** Open the Supabase SQL editor in your project dashboard.
+2. **Execute the Script:** Copy the contents of `fix_role_policies.sql` into the SQL editor and execute it.
+3. **Verify the Policies:** After execution, verify that the RLS policies are correctly applied to the specified tables.
+
+## Important Notes
+
+- **Backup:** Before running any SQL script that modifies your database schema or policies, it's highly recommended to create a backup of your database.
+- **Testing:** After applying the fix, thoroughly test the application to ensure that the roles and permissions are working as expected.
+- **Customization:** Depending on your specific application requirements, you might need to customize the SQL script further.

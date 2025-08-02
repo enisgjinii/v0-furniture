@@ -5,83 +5,58 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { createClient } from "@supabase/supabase-js"
-import { Search, Filter, Eye, Edit, Clock, CheckCircle, XCircle, AlertCircle } from "lucide-react"
-import { Package } from "lucide-react" // Import Package icon
+import { Search, Eye, Download, Package, Clock, CheckCircle, XCircle, TruckIcon } from "lucide-react"
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
 
 interface Order {
   id: string
-  customer_name: string
-  email: string
+  customer_name?: string
+  email?: string
   phone?: string
+  furniture_type?: string
+  dimensions?: Record<string, any>
+  materials?: Record<string, any>
+  total?: number
   status: string
-  total: number
-  furniture_type: string
   created_at: string
   updated_at: string
-  assigned_to?: string
-  priority?: string
-  estimated_completion_date?: string
+  notes?: string
 }
 
-interface OrderTimeline {
-  id: string
-  status: string
-  details: string
-  created_at: string
-  created_by: string
-}
-
-const statusColors = {
+const STATUS_COLORS = {
   pending: "bg-yellow-100 text-yellow-800",
   processing: "bg-blue-100 text-blue-800",
-  in_progress: "bg-purple-100 text-purple-800",
+  in_progress: "bg-blue-100 text-blue-800",
   ready: "bg-green-100 text-green-800",
-  shipped: "bg-indigo-100 text-indigo-800",
-  delivered: "bg-emerald-100 text-emerald-800",
+  shipped: "bg-purple-100 text-purple-800",
+  delivered: "bg-purple-100 text-purple-800",
   cancelled: "bg-red-100 text-red-800",
 }
 
-const statusIcons = {
-  pending: Clock,
-  processing: AlertCircle,
-  in_progress: AlertCircle,
-  ready: CheckCircle,
-  shipped: CheckCircle,
-  delivered: CheckCircle,
-  cancelled: XCircle,
+const STATUS_ICONS = {
+  pending: <Clock className="h-4 w-4 mr-1" />,
+  processing: <Package className="h-4 w-4 mr-1" />,
+  in_progress: <Package className="h-4 w-4 mr-1" />,
+  ready: <CheckCircle className="h-4 w-4 mr-1" />,
+  shipped: <TruckIcon className="h-4 w-4 mr-1" />,
+  delivered: <Package className="h-4 w-4 mr-1" />,
+  cancelled: <XCircle className="h-4 w-4 mr-1" />,
 }
 
 export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([])
-  const [filteredOrders, setFilteredOrders] = useState<Order[]>([])
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
-  const [orderTimeline, setOrderTimeline] = useState<OrderTimeline[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
-  const [statusFilter, setStatusFilter] = useState("all")
+  const [activeTab, setActiveTab] = useState("all")
   const [userRole, setUserRole] = useState<string>("user")
 
   useEffect(() => {
     loadOrders()
   }, [])
-
-  useEffect(() => {
-    filterOrders()
-  }, [orders, searchTerm, statusFilter])
 
   const loadOrders = async () => {
     try {
@@ -91,23 +66,32 @@ export default function OrdersPage() {
       const {
         data: { session },
       } = await supabase.auth.getSession()
-      if (session?.user?.app_metadata?.is_admin) {
-        setUserRole("admin")
+
+      if (session?.user) {
+        // Check if user is admin
+        if (session.user.app_metadata?.is_admin) {
+          setUserRole("admin")
+          // Load all orders for admin
+          const { data: allOrders, error } = await supabase
+            .from("orders")
+            .select("*")
+            .order("created_at", { ascending: false })
+
+          if (error) throw error
+          setOrders(allOrders || [])
+        } else {
+          setUserRole("user")
+          // Load only user's orders
+          const { data: userOrders, error } = await supabase
+            .from("orders")
+            .select("*")
+            .eq("user_id", session.user.id)
+            .order("created_at", { ascending: false })
+
+          if (error) throw error
+          setOrders(userOrders || [])
+        }
       }
-
-      // Load orders based on user role
-      let query = supabase.from("orders").select("*").order("created_at", { ascending: false })
-
-      // If not admin, only show user's own orders
-      if (userRole !== "admin") {
-        query = query.eq("user_id", session?.user?.id)
-      }
-
-      const { data, error } = await query
-
-      if (error) throw error
-
-      setOrders(data || [])
     } catch (error) {
       console.error("Error loading orders:", error)
     } finally {
@@ -115,96 +99,58 @@ export default function OrdersPage() {
     }
   }
 
-  const filterOrders = () => {
-    let filtered = orders
+  const filteredOrders = orders.filter((order) => {
+    // Filter by status tab
+    if (activeTab !== "all" && order.status !== activeTab) {
+      return false
+    }
 
     // Filter by search term
     if (searchTerm) {
-      filtered = filtered.filter(
-        (order) =>
-          order.customer_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          order.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          order.id.toLowerCase().includes(searchTerm.toLowerCase()),
+      const query = searchTerm.toLowerCase()
+      return (
+        order.id.toLowerCase().includes(query) ||
+        (order.customer_name && order.customer_name.toLowerCase().includes(query)) ||
+        (order.email && order.email.toLowerCase().includes(query)) ||
+        (order.furniture_type && order.furniture_type.toLowerCase().includes(query))
       )
     }
 
-    // Filter by status
-    if (statusFilter !== "all") {
-      filtered = filtered.filter((order) => order.status === statusFilter)
-    }
-
-    setFilteredOrders(filtered)
-  }
-
-  const loadOrderTimeline = async (orderId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from("order_timeline")
-        .select("*")
-        .eq("order_id", orderId)
-        .order("created_at", { ascending: false })
-
-      if (error) throw error
-
-      setOrderTimeline(data || [])
-    } catch (error) {
-      console.error("Error loading order timeline:", error)
-    }
-  }
-
-  const updateOrderStatus = async (orderId: string, newStatus: string) => {
-    try {
-      const { error } = await supabase
-        .from("orders")
-        .update({
-          status: newStatus,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", orderId)
-
-      if (error) throw error
-
-      // Add timeline entry
-      await supabase.from("order_timeline").insert([
-        {
-          order_id: orderId,
-          status: newStatus,
-          details: `Order status updated to ${newStatus}`,
-          created_by: (await supabase.auth.getSession()).data.session?.user?.id,
-        },
-      ])
-
-      // Reload orders
-      loadOrders()
-      if (selectedOrder) {
-        loadOrderTimeline(orderId)
-      }
-    } catch (error) {
-      console.error("Error updating order status:", error)
-    }
-  }
+    return true
+  })
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat("de-DE", {
       style: "currency",
-      currency: "USD",
+      currency: "EUR",
     }).format(amount)
   }
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    })
+  const formatDimensions = (dimensions: Record<string, any> | undefined) => {
+    if (!dimensions || typeof dimensions !== "object") {
+      return "Dimensions unavailable"
+    }
+
+    const width = dimensions.width || 0
+    const height = dimensions.height || 0
+    const depth = dimensions.depth || 0
+
+    return `${width}W × ${height}H × ${depth}D cm`
   }
 
-  const getStatusIcon = (status: string) => {
-    const Icon = statusIcons[status as keyof typeof statusIcons] || AlertCircle
-    return <Icon className="h-4 w-4" />
+  const getOrderCounts = () => {
+    return {
+      all: orders.length,
+      pending: orders.filter((o) => o.status === "pending").length,
+      processing: orders.filter((o) => o.status === "processing" || o.status === "in_progress").length,
+      ready: orders.filter((o) => o.status === "ready").length,
+      shipped: orders.filter((o) => o.status === "shipped").length,
+      delivered: orders.filter((o) => o.status === "delivered").length,
+      cancelled: orders.filter((o) => o.status === "cancelled").length,
+    }
   }
+
+  const orderCounts = getOrderCounts()
 
   if (loading) {
     return (
@@ -220,340 +166,166 @@ export default function OrdersPage() {
   return (
     <div className="container mx-auto p-6">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Order Management</h1>
-        <p className="text-gray-600 mt-2">Track and manage furniture orders</p>
+        <h1 className="text-3xl font-bold text-gray-900">{userRole === "admin" ? "All Orders" : "My Orders"}</h1>
+        <p className="text-gray-600 mt-2">
+          {userRole === "admin" ? "Manage all customer orders" : "Track your furniture orders"}
+        </p>
       </div>
 
-      {/* Filters */}
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{orderCounts.all}</div>
+            <p className="text-xs text-muted-foreground">All time</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Pending</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-yellow-600">{orderCounts.pending}</div>
+            <p className="text-xs text-muted-foreground">Awaiting processing</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">In Progress</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-blue-600">{orderCounts.processing}</div>
+            <p className="text-xs text-muted-foreground">Being manufactured</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Completed</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-green-600">{orderCounts.delivered + orderCounts.shipped}</div>
+            <p className="text-xs text-muted-foreground">Shipped or delivered</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Search */}
       <Card className="mb-6">
         <CardContent className="pt-6">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-                <Input
-                  placeholder="Search orders by customer, email, or order ID..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
-            </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-48">
-                <Filter className="h-4 w-4 mr-2" />
-                <SelectValue placeholder="Filter by status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="processing">Processing</SelectItem>
-                <SelectItem value="in_progress">In Progress</SelectItem>
-                <SelectItem value="ready">Ready</SelectItem>
-                <SelectItem value="shipped">Shipped</SelectItem>
-                <SelectItem value="delivered">Delivered</SelectItem>
-                <SelectItem value="cancelled">Cancelled</SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+            <Input
+              placeholder="Search orders by ID, customer, or furniture type..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10"
+            />
           </div>
         </CardContent>
       </Card>
 
       {/* Orders Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Orders ({filteredOrders.length})</CardTitle>
-          <CardDescription>{userRole === "admin" ? "All orders in the system" : "Your orders"}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Order ID</TableHead>
-                <TableHead>Customer</TableHead>
-                <TableHead>Furniture Type</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Total</TableHead>
-                <TableHead>Created</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredOrders.map((order) => (
-                <TableRow key={order.id}>
-                  <TableCell className="font-mono text-sm">{order.id.slice(0, 8)}...</TableCell>
-                  <TableCell>
-                    <div>
-                      <div className="font-medium">{order.customer_name}</div>
-                      <div className="text-sm text-gray-500">{order.email}</div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="capitalize">{order.furniture_type}</TableCell>
-                  <TableCell>
-                    <Badge className={statusColors[order.status as keyof typeof statusColors]}>
-                      <span className="flex items-center gap-1">
-                        {getStatusIcon(order.status)}
-                        {order.status}
-                      </span>
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{formatCurrency(order.total)}</TableCell>
-                  <TableCell>{formatDate(order.created_at)}</TableCell>
-                  <TableCell>
-                    <div className="flex gap-2">
-                      <Dialog>
-                        <DialogTrigger asChild>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setSelectedOrder(order)
-                              loadOrderTimeline(order.id)
-                            }}
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="mb-6">
+          <TabsTrigger value="all">All ({orderCounts.all})</TabsTrigger>
+          <TabsTrigger value="pending">Pending ({orderCounts.pending})</TabsTrigger>
+          <TabsTrigger value="processing">Processing ({orderCounts.processing})</TabsTrigger>
+          <TabsTrigger value="ready">Ready ({orderCounts.ready})</TabsTrigger>
+          <TabsTrigger value="shipped">Shipped ({orderCounts.shipped})</TabsTrigger>
+          <TabsTrigger value="delivered">Delivered ({orderCounts.delivered})</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value={activeTab}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Orders</CardTitle>
+              <CardDescription>
+                {filteredOrders.length} order{filteredOrders.length !== 1 ? "s" : ""} found
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Order ID</TableHead>
+                    {userRole === "admin" && <TableHead>Customer</TableHead>}
+                    <TableHead>Date</TableHead>
+                    <TableHead>Furniture</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Total</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredOrders.length > 0 ? (
+                    filteredOrders.map((order) => (
+                      <TableRow key={order.id}>
+                        <TableCell className="font-medium">{order.id.substring(0, 8)}</TableCell>
+                        {userRole === "admin" && (
+                          <TableCell>
+                            <div>
+                              <div>{order.customer_name || "Unknown"}</div>
+                              <div className="text-sm text-gray-500">{order.email || "No email"}</div>
+                            </div>
+                          </TableCell>
+                        )}
+                        <TableCell>{new Date(order.created_at).toLocaleDateString()}</TableCell>
+                        <TableCell>
+                          <div>
+                            <div>{order.furniture_type || "Custom Furniture"}</div>
+                            <div className="text-sm text-gray-500">{formatDimensions(order.dimensions)}</div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            className={
+                              STATUS_COLORS[order.status as keyof typeof STATUS_COLORS] || "bg-gray-100 text-gray-800"
+                            }
                           >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent className="max-w-4xl">
-                          <DialogHeader>
-                            <DialogTitle>Order Details</DialogTitle>
-                            <DialogDescription>Order #{selectedOrder?.id.slice(0, 8)}</DialogDescription>
-                          </DialogHeader>
-                          {selectedOrder && (
-                            <OrderDetailsModal
-                              order={selectedOrder}
-                              timeline={orderTimeline}
-                              onStatusUpdate={updateOrderStatus}
-                              userRole={userRole}
-                            />
-                          )}
-                        </DialogContent>
-                      </Dialog>
-                      {userRole === "admin" && (
-                        <Button variant="outline" size="sm">
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
-
-interface OrderDetailsModalProps {
-  order: Order
-  timeline: OrderTimeline[]
-  onStatusUpdate: (orderId: string, status: string) => void
-  userRole: string
-}
-
-function OrderDetailsModal({ order, timeline, onStatusUpdate, userRole }: OrderDetailsModalProps) {
-  return (
-    <Tabs defaultValue="details" className="w-full">
-      <TabsList className="grid w-full grid-cols-3">
-        <TabsTrigger value="details">Order Details</TabsTrigger>
-        <TabsTrigger value="timeline">Timeline</TabsTrigger>
-        <TabsTrigger value="items">Items</TabsTrigger>
-      </TabsList>
-
-      <TabsContent value="details" className="space-y-4">
-        <div className="grid grid-cols-2 gap-6">
-          <div>
-            <h3 className="font-semibold mb-3">Customer Information</h3>
-            <div className="space-y-2">
-              <div>
-                <strong>Name:</strong> {order.customer_name}
-              </div>
-              <div>
-                <strong>Email:</strong> {order.email}
-              </div>
-              {order.phone && (
-                <div>
-                  <strong>Phone:</strong> {order.phone}
-                </div>
-              )}
-            </div>
-          </div>
-          <div>
-            <h3 className="font-semibold mb-3">Order Information</h3>
-            <div className="space-y-2">
-              <div>
-                <strong>Furniture Type:</strong> {order.furniture_type}
-              </div>
-              <div>
-                <strong>Total:</strong>{" "}
-                {new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(order.total)}
-              </div>
-              <div>
-                <strong>Priority:</strong> {order.priority || "Normal"}
-              </div>
-              {order.estimated_completion_date && (
-                <div>
-                  <strong>Est. Completion:</strong> {new Date(order.estimated_completion_date).toLocaleDateString()}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {userRole === "admin" && (
-          <div className="pt-4 border-t">
-            <h3 className="font-semibold mb-3">Update Status</h3>
-            <Select onValueChange={(value) => onStatusUpdate(order.id, value)}>
-              <SelectTrigger className="w-48">
-                <SelectValue placeholder="Change status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="processing">Processing</SelectItem>
-                <SelectItem value="in_progress">In Progress</SelectItem>
-                <SelectItem value="ready">Ready</SelectItem>
-                <SelectItem value="shipped">Shipped</SelectItem>
-                <SelectItem value="delivered">Delivered</SelectItem>
-                <SelectItem value="cancelled">Cancelled</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-      </TabsContent>
-
-      <TabsContent value="timeline" className="space-y-4">
-        <div className="space-y-4">
-          {timeline.map((event) => (
-            <div key={event.id} className="flex gap-4 p-4 border rounded-lg">
-              <div className="flex-shrink-0">{getStatusIcon(event.status)}</div>
-              <div className="flex-1">
-                <div className="font-medium capitalize">{event.status}</div>
-                <div className="text-sm text-gray-600">{event.details}</div>
-                <div className="text-xs text-gray-400 mt-1">{new Date(event.created_at).toLocaleString()}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </TabsContent>
-
-      <TabsContent value="items" className="space-y-4">
-        <OrderItemsTab orderId={order.id} userRole={userRole} />
-      </TabsContent>
-    </Tabs>
-  )
-}
-
-function getStatusIcon(status: string) {
-  const Icon = statusIcons[status as keyof typeof statusIcons] || AlertCircle
-  return <Icon className="h-4 w-4" />
-}
-
-interface OrderItem {
-  id: string
-  order_id: string
-  description: string
-  quantity: number
-  unit_price: number
-  total_price: number
-  material_type?: string
-  dimensions?: string
-  notes?: string
-  created_at: string
-}
-
-interface OrderItemsTabProps {
-  orderId: string
-  userRole: string
-}
-
-function OrderItemsTab({ orderId, userRole }: OrderItemsTabProps) {
-  const [items, setItems] = useState<OrderItem[]>([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    loadOrderItems()
-  }, [orderId])
-
-  const loadOrderItems = async () => {
-    try {
-      setLoading(true)
-      const { data, error } = await supabase
-        .from("order_items")
-        .select("*")
-        .eq("order_id", orderId)
-        .order("created_at", { ascending: true })
-
-      if (error) throw error
-      setItems(data || [])
-    } catch (error) {
-      console.error("Error loading order items:", error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(amount)
-  }
-
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="animate-pulse">
-            <div className="h-16 bg-gray-200 rounded"></div>
-          </div>
-        ))}
-      </div>
-    )
-  }
-
-  if (items.length === 0) {
-    return (
-      <div className="text-center py-8 text-gray-500">
-        <Package className="h-12 w-12 mx-auto mb-4 opacity-50" />
-        <p>No items found for this order</p>
-        <p className="text-sm">Items may not have been added yet</p>
-      </div>
-    )
-  }
-
-  const totalAmount = items.reduce((sum, item) => sum + (item.total_price || item.unit_price * item.quantity), 0)
-
-  return (
-    <div className="space-y-4">
-      <div className="grid gap-4">
-        {items.map((item) => (
-          <Card key={item.id} className="p-4">
-            <div className="flex justify-between items-start">
-              <div className="flex-1">
-                <h4 className="font-medium">{item.description}</h4>
-                {item.material_type && <p className="text-sm text-gray-600 mt-1">Material: {item.material_type}</p>}
-                {item.dimensions && <p className="text-sm text-gray-600">Dimensions: {item.dimensions}</p>}
-                {item.notes && <p className="text-sm text-gray-500 mt-2">{item.notes}</p>}
-              </div>
-              <div className="text-right ml-4">
-                <div className="font-medium">{formatCurrency(item.total_price || item.unit_price * item.quantity)}</div>
-                <div className="text-sm text-gray-600">
-                  {item.quantity} × {formatCurrency(item.unit_price)}
-                </div>
-              </div>
-            </div>
+                            {STATUS_ICONS[order.status as keyof typeof STATUS_ICONS] || (
+                              <Clock className="h-4 w-4 mr-1" />
+                            )}
+                            {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>{formatCurrency(Number(order.total || 0))}</TableCell>
+                        <TableCell>
+                          <div className="flex space-x-2">
+                            <Button variant="outline" size="sm">
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            <Button variant="outline" size="sm">
+                              <Download className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={userRole === "admin" ? 7 : 6} className="text-center py-8">
+                        <div className="flex flex-col items-center">
+                          <Package className="h-8 w-8 text-gray-400 mb-2" />
+                          <h3 className="text-lg font-medium">No orders found</h3>
+                          <p className="text-gray-500">
+                            {searchTerm ? `No orders matching "${searchTerm}"` : "No orders with the selected status"}
+                          </p>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
           </Card>
-        ))}
-      </div>
-
-      <div className="border-t pt-4">
-        <div className="flex justify-between items-center font-semibold text-lg">
-          <span>Total Items: {items.length}</span>
-          <span>Total Amount: {formatCurrency(totalAmount)}</span>
-        </div>
-      </div>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

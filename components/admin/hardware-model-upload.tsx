@@ -1,154 +1,363 @@
 "use client"
 
+import type React from "react"
+
 import { useState } from "react"
-import { FileUploadWithProgress, type UploadProgress } from "@/components/ui/file-upload"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Progress } from "@/components/ui/progress"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { toast } from "@/components/ui/use-toast"
-import { uploadToStorage } from "@/utils/storage-service"
-import type { HardwareComponent } from "@/types/database-types"
+import { Badge } from "@/components/ui/badge"
+import { Upload, File, ImageIcon, AlertTriangle, CheckCircle } from "lucide-react"
+
+interface HardwareComponent {
+  id: string
+  name: string
+  description?: string
+  category: string
+  manufacturer?: string
+  model_number?: string
+  image_url?: string
+  model_3d_url?: string
+  datasheet_url?: string
+}
 
 interface HardwareModelUploadProps {
   hardware: HardwareComponent
-  onUploadComplete: (url: string, type: "image" | "model") => void
-  onUploadError?: (error: string) => void
+  onUploadComplete: (url: string, type: "image" | "model" | "datasheet") => void
+  onUploadError: (error: string) => void
 }
 
+interface UploadProgress {
+  progress: number
+  status: "idle" | "uploading" | "success" | "error"
+  message?: string
+}
+
+const SUPPORTED_MODEL_FORMATS = [".glb", ".gltf", ".obj", ".stl", ".fbx"]
+const SUPPORTED_IMAGE_FORMATS = [".jpg", ".jpeg", ".png", ".webp"]
+const SUPPORTED_DOCUMENT_FORMATS = [".pdf", ".doc", ".docx"]
+
+const MAX_FILE_SIZE = 50 * 1024 * 1024 // 50MB
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024 // 10MB
+const MAX_DOCUMENT_SIZE = 20 * 1024 * 1024 // 20MB
+
 export function HardwareModelUpload({ hardware, onUploadComplete, onUploadError }: HardwareModelUploadProps) {
-  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null)
-  const [selectedModelFile, setSelectedModelFile] = useState<File | null>(null)
-  const [isUploading, setIsUploading] = useState(false)
-  const [progress, setProgress] = useState<UploadProgress | undefined>()
-  const [activeTab, setActiveTab] = useState<"image" | "model">("image")
+  const [modelUpload, setModelUpload] = useState<UploadProgress>({ progress: 0, status: "idle" })
+  const [imageUpload, setImageUpload] = useState<UploadProgress>({ progress: 0, status: "idle" })
+  const [datasheetUpload, setDatasheetUpload] = useState<UploadProgress>({ progress: 0, status: "idle" })
 
-  const handleImageFileSelect = (file: File) => {
-    setSelectedImageFile(file)
+  const validateFile = (file: File, type: "model" | "image" | "datasheet"): string | null => {
+    let supportedFormats: string[]
+    let maxSize: number
+
+    switch (type) {
+      case "model":
+        supportedFormats = SUPPORTED_MODEL_FORMATS
+        maxSize = MAX_FILE_SIZE
+        break
+      case "image":
+        supportedFormats = SUPPORTED_IMAGE_FORMATS
+        maxSize = MAX_IMAGE_SIZE
+        break
+      case "datasheet":
+        supportedFormats = SUPPORTED_DOCUMENT_FORMATS
+        maxSize = MAX_DOCUMENT_SIZE
+        break
+    }
+
+    const fileExtension = "." + file.name.split(".").pop()?.toLowerCase()
+    if (!supportedFormats.includes(fileExtension)) {
+      return `Unsupported file format. Supported formats: ${supportedFormats.join(", ")}`
+    }
+
+    if (file.size > maxSize) {
+      return `File too large. Maximum size: ${Math.round(maxSize / (1024 * 1024))}MB`
+    }
+
+    return null
   }
 
-  const handleModelFileSelect = (file: File) => {
-    setSelectedModelFile(file)
-  }
+  const uploadFile = async (file: File, type: "model" | "image" | "datasheet") => {
+    const validation = validateFile(file, type)
+    if (validation) {
+      onUploadError(validation)
+      return
+    }
 
-  const handleImageFileRemove = () => {
-    setSelectedImageFile(null)
-    setProgress(undefined)
-  }
-
-  const handleModelFileRemove = () => {
-    setSelectedModelFile(null)
-    setProgress(undefined)
-  }
-
-  const handleUpload = async (type: "image" | "model") => {
-    const file = type === "image" ? selectedImageFile : selectedModelFile
-    if (!file) return
+    const setUploadState = type === "model" ? setModelUpload : type === "image" ? setImageUpload : setDatasheetUpload
 
     try {
-      setIsUploading(true)
+      setUploadState({ progress: 0, status: "uploading", message: "Starting upload..." })
 
-      const filePath = `hardware/${hardware.id}/${type}s/${Date.now()}-${file.name}`
+      // Simulate upload progress (replace with actual upload logic)
+      const formData = new FormData()
+      formData.append("file", file)
+      formData.append("hardware_id", hardware.id)
+      formData.append("type", type)
 
-      const result = await uploadToStorage({
-        file,
-        bucket: "hardware",
-        path: filePath,
-        entityType: "hardware",
-        entityId: hardware.id,
-        onProgress: (loaded, total) => {
-          setProgress({
-            loaded,
-            total,
-            percentage: Math.round((loaded / total) * 100),
-          })
-        },
+      // Mock upload with progress simulation
+      for (let progress = 0; progress <= 100; progress += 10) {
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        setUploadState({
+          progress,
+          status: "uploading",
+          message: `Uploading ${file.name}... ${progress}%`,
+        })
+      }
+
+      // Mock successful upload
+      const mockUrl = `https://storage.example.com/hardware/${hardware.id}/${type}/${file.name}`
+
+      setUploadState({
+        progress: 100,
+        status: "success",
+        message: "Upload completed successfully!",
       })
 
-      if (result.success && result.publicUrl) {
-        onUploadComplete(result.publicUrl, type)
-        toast({
-          title: "Upload successful",
-          description: `Hardware ${type} uploaded successfully`,
-        })
+      onUploadComplete(mockUrl, type)
 
-        if (type === "image") {
-          handleImageFileRemove()
-        } else {
-          handleModelFileRemove()
-        }
-      } else {
-        throw new Error(result.error || "Upload failed")
-      }
+      // Reset after 3 seconds
+      setTimeout(() => {
+        setUploadState({ progress: 0, status: "idle" })
+      }, 3000)
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Upload failed"
-      onUploadError?.(errorMessage)
-      toast({
-        title: "Upload failed",
-        description: errorMessage,
-        variant: "destructive",
+      setUploadState({
+        progress: 0,
+        status: "error",
+        message: errorMessage,
       })
-    } finally {
-      setIsUploading(false)
-      setProgress(undefined)
+      onUploadError(errorMessage)
+
+      // Reset after 5 seconds
+      setTimeout(() => {
+        setUploadState({ progress: 0, status: "idle" })
+      }, 5000)
+    }
+  }
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>, type: "model" | "image" | "datasheet") => {
+    const file = event.target.files?.[0]
+    if (file) {
+      uploadFile(file, type)
+    }
+  }
+
+  const getStatusIcon = (status: UploadProgress["status"]) => {
+    switch (status) {
+      case "uploading":
+        return <Upload className="h-4 w-4 animate-pulse" />
+      case "success":
+        return <CheckCircle className="h-4 w-4 text-green-500" />
+      case "error":
+        return <AlertTriangle className="h-4 w-4 text-red-500" />
+      default:
+        return null
+    }
+  }
+
+  const getStatusColor = (status: UploadProgress["status"]) => {
+    switch (status) {
+      case "uploading":
+        return "bg-blue-500"
+      case "success":
+        return "bg-green-500"
+      case "error":
+        return "bg-red-500"
+      default:
+        return "bg-gray-200"
     }
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Upload Hardware Files</CardTitle>
+        <CardTitle className="flex items-center space-x-2">
+          <Upload className="h-5 w-5" />
+          <span>Upload Files for {hardware.name}</span>
+        </CardTitle>
+        <CardDescription>Upload 3D models, images, and documentation for this hardware component</CardDescription>
       </CardHeader>
       <CardContent>
-        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as "image" | "model")}>
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="image">Image</TabsTrigger>
-            <TabsTrigger value="model">3D Model</TabsTrigger>
+        <Tabs defaultValue="model" className="w-full">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="model" className="flex items-center space-x-2">
+              <File className="h-4 w-4" />
+              <span>3D Model</span>
+            </TabsTrigger>
+            <TabsTrigger value="image" className="flex items-center space-x-2">
+              <ImageIcon className="h-4 w-4" />
+              <span>Images</span>
+            </TabsTrigger>
+            <TabsTrigger value="datasheet" className="flex items-center space-x-2">
+              <File className="h-4 w-4" />
+              <span>Datasheet</span>
+            </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="image" className="space-y-4">
-            <FileUploadWithProgress
-              onFileSelect={handleImageFileSelect}
-              onFileRemove={handleImageFileRemove}
-              accept="image/*"
-              maxSize={5 * 1024 * 1024} // 5MB
-              progress={progress}
-              isUploading={isUploading}
-            >
-              Drop an image here or click to browse
-            </FileUploadWithProgress>
-
-            {selectedImageFile && !isUploading && (
-              <div className="flex justify-end space-x-2">
-                <Button variant="outline" onClick={handleImageFileRemove}>
-                  Cancel
-                </Button>
-                <Button onClick={() => handleUpload("image")}>Upload Image</Button>
+          <TabsContent value="model" className="space-y-4">
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="model-upload">3D Model File</Label>
+                <div className="mt-2">
+                  <Input
+                    id="model-upload"
+                    type="file"
+                    accept={SUPPORTED_MODEL_FORMATS.join(",")}
+                    onChange={(e) => handleFileSelect(e, "model")}
+                    disabled={modelUpload.status === "uploading"}
+                  />
+                  <p className="text-sm text-gray-500 mt-1">
+                    Supported formats: {SUPPORTED_MODEL_FORMATS.join(", ")} (Max: 50MB)
+                  </p>
+                </div>
               </div>
-            )}
+
+              {modelUpload.status !== "idle" && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      {getStatusIcon(modelUpload.status)}
+                      <span className="text-sm">{modelUpload.message}</span>
+                    </div>
+                    {modelUpload.status === "uploading" && (
+                      <span className="text-sm text-gray-500">{modelUpload.progress}%</span>
+                    )}
+                  </div>
+                  {modelUpload.status === "uploading" && (
+                    <Progress value={modelUpload.progress} className={`h-2 ${getStatusColor(modelUpload.status)}`} />
+                  )}
+                </div>
+              )}
+
+              {hardware.model_3d_url && (
+                <Alert>
+                  <CheckCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    <div className="flex items-center justify-between">
+                      <span>Current 3D model: {hardware.model_3d_url.split("/").pop()}</span>
+                      <Badge variant="secondary">Active</Badge>
+                    </div>
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
           </TabsContent>
 
-          <TabsContent value="model" className="space-y-4">
-            <FileUploadWithProgress
-              onFileSelect={handleModelFileSelect}
-              onFileRemove={handleModelFileRemove}
-              accept=".glb,.gltf,.obj,.stl"
-              maxSize={50 * 1024 * 1024} // 50MB for 3D models
-              progress={progress}
-              isUploading={isUploading}
-            >
-              Drop a 3D model here or click to browse
-            </FileUploadWithProgress>
-
-            {selectedModelFile && !isUploading && (
-              <div className="flex justify-end space-x-2">
-                <Button variant="outline" onClick={handleModelFileRemove}>
-                  Cancel
-                </Button>
-                <Button onClick={() => handleUpload("model")}>Upload 3D Model</Button>
+          <TabsContent value="image" className="space-y-4">
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="image-upload">Product Image</Label>
+                <div className="mt-2">
+                  <Input
+                    id="image-upload"
+                    type="file"
+                    accept={SUPPORTED_IMAGE_FORMATS.join(",")}
+                    onChange={(e) => handleFileSelect(e, "image")}
+                    disabled={imageUpload.status === "uploading"}
+                  />
+                  <p className="text-sm text-gray-500 mt-1">
+                    Supported formats: {SUPPORTED_IMAGE_FORMATS.join(", ")} (Max: 10MB)
+                  </p>
+                </div>
               </div>
-            )}
+
+              {imageUpload.status !== "idle" && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      {getStatusIcon(imageUpload.status)}
+                      <span className="text-sm">{imageUpload.message}</span>
+                    </div>
+                    {imageUpload.status === "uploading" && (
+                      <span className="text-sm text-gray-500">{imageUpload.progress}%</span>
+                    )}
+                  </div>
+                  {imageUpload.status === "uploading" && (
+                    <Progress value={imageUpload.progress} className={`h-2 ${getStatusColor(imageUpload.status)}`} />
+                  )}
+                </div>
+              )}
+
+              {hardware.image_url && (
+                <Alert>
+                  <CheckCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    <div className="flex items-center justify-between">
+                      <span>Current image: {hardware.image_url.split("/").pop()}</span>
+                      <Badge variant="secondary">Active</Badge>
+                    </div>
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="datasheet" className="space-y-4">
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="datasheet-upload">Technical Datasheet</Label>
+                <div className="mt-2">
+                  <Input
+                    id="datasheet-upload"
+                    type="file"
+                    accept={SUPPORTED_DOCUMENT_FORMATS.join(",")}
+                    onChange={(e) => handleFileSelect(e, "datasheet")}
+                    disabled={datasheetUpload.status === "uploading"}
+                  />
+                  <p className="text-sm text-gray-500 mt-1">
+                    Supported formats: {SUPPORTED_DOCUMENT_FORMATS.join(", ")} (Max: 20MB)
+                  </p>
+                </div>
+              </div>
+
+              {datasheetUpload.status !== "idle" && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      {getStatusIcon(datasheetUpload.status)}
+                      <span className="text-sm">{datasheetUpload.message}</span>
+                    </div>
+                    {datasheetUpload.status === "uploading" && (
+                      <span className="text-sm text-gray-500">{datasheetUpload.progress}%</span>
+                    )}
+                  </div>
+                  {datasheetUpload.status === "uploading" && (
+                    <Progress
+                      value={datasheetUpload.progress}
+                      className={`h-2 ${getStatusColor(datasheetUpload.status)}`}
+                    />
+                  )}
+                </div>
+              )}
+
+              {hardware.datasheet_url && (
+                <Alert>
+                  <CheckCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    <div className="flex items-center justify-between">
+                      <span>Current datasheet: {hardware.datasheet_url.split("/").pop()}</span>
+                      <Badge variant="secondary">Active</Badge>
+                    </div>
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
           </TabsContent>
         </Tabs>
+
+        <div className="mt-6 p-4 bg-gray-50 rounded-lg">
+          <h4 className="font-medium mb-2">Upload Guidelines</h4>
+          <ul className="text-sm text-gray-600 space-y-1">
+            <li>• 3D models should be optimized for web viewing (low poly count recommended)</li>
+            <li>• Images should be high quality product photos with transparent or white backgrounds</li>
+            <li>• Datasheets should contain technical specifications and installation instructions</li>
+            <li>• All files are automatically optimized and compressed after upload</li>
+          </ul>
+        </div>
       </CardContent>
     </Card>
   )

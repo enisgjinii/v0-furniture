@@ -2,11 +2,13 @@
 
 import { Loader2 } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 
 export default function DashboardLoading() {
   return (
-    <div className="container mx-auto px-4 py-6">
+    <div className="container mx-auto px-4 py-6 space-y-4">
       {/* Header skeleton */}
+      <Skeleton className="h-12 w-48" />
       <div className="flex justify-between items-center mb-6">
         <div>
           <div className="h-8 w-64 bg-gray-200 rounded animate-pulse mb-2" />
@@ -63,6 +65,14 @@ export default function DashboardLoading() {
         <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
         <span className="ml-2 text-gray-500">Loading dashboard...</span>
       </div>
+
+      {/* Additional skeleton for main content */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Skeleton className="h-32" />
+        <Skeleton className="h-32" />
+        <Skeleton className="h-32" />
+      </div>
+      <Skeleton className="h-64" />
     </div>
   )
 }

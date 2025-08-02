@@ -4,32 +4,23 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { 
-  Table, 
-  TableBody, 
-  TableCell, 
-  TableHead, 
-  TableHeader, 
-  TableRow 
-} from "@/components/ui/table"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
-import { 
-  CheckCircle, 
-  XCircle, 
-  Clock, 
-  Package, 
-  TruckIcon, 
-  FileIcon, 
-  Download, 
-  UserIcon, 
-  MapPin, 
-  Phone, 
-  Mail, 
+import {
+  CheckCircle,
+  XCircle,
+  Clock,
+  Package,
+  TruckIcon,
+  FileIcon,
+  Download,
+  UserIcon,
+  MapPin,
   ArrowLeft,
-  Loader2
+  Loader2,
 } from "lucide-react"
 import { Separator } from "@/components/ui/separator"
-import { getOrderWithDetails, updateOrderStatus, OrderWithDetails, OrderStatus } from "@/utils/orders-service"
+import { getOrderWithDetails, updateOrderStatus, type OrderWithDetails, type OrderStatus } from "@/utils/orders-service"
 import { hasRole } from "@/utils/role-utils"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/use-toast"
@@ -42,7 +33,7 @@ const STATUS_COLORS = {
   ready: "bg-green-100 text-green-800",
   shipped: "bg-purple-100 text-purple-800",
   delivered: "bg-purple-100 text-purple-800",
-  cancelled: "bg-red-100 text-red-800"
+  cancelled: "bg-red-100 text-red-800",
 }
 
 // Order status icons
@@ -53,7 +44,7 @@ const STATUS_ICONS = {
   ready: <CheckCircle className="h-4 w-4 mr-1" />,
   shipped: <TruckIcon className="h-4 w-4 mr-1" />,
   delivered: <Package className="h-4 w-4 mr-1" />,
-  cancelled: <XCircle className="h-4 w-4 mr-1" />
+  cancelled: <XCircle className="h-4 w-4 mr-1" />,
 }
 
 export default function OrderDetailPage({ params }: { params: { orderId: string } }) {
@@ -69,9 +60,9 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
     async function checkAccessAndLoadOrder() {
       console.log(`OrderDetail: Loading details for order ${orderId}`)
       setLoading(true)
-      
+
       // Check if user is admin
-      const isAdmin = await hasRole('admin')
+      const isAdmin = await hasRole("admin")
       console.log("Admin check result:", isAdmin)
       setIsAuthorized(isAdmin)
 
@@ -79,7 +70,7 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
         console.log("User is admin - loading order details")
         await loadOrderDetails()
       }
-      
+
       setLoading(false)
     }
 
@@ -97,7 +88,7 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
       toast({
         title: "Error loading order",
         description: "Could not load order details. Please try again.",
-        variant: "destructive"
+        variant: "destructive",
       })
     }
   }
@@ -108,11 +99,11 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
     try {
       setProcessingAction(true)
       console.log(`Updating order ${orderId} status to ${newStatus}`)
-      
+
       const success = await updateOrderStatus(
-        orderId, 
-        newStatus, 
-        statusNote || `Status updated to ${newStatus} by admin`
+        orderId,
+        newStatus,
+        statusNote || `Status updated to ${newStatus} by admin`,
       )
 
       if (success) {
@@ -120,9 +111,9 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
         toast({
           title: "Status updated",
           description: `Order status changed to ${newStatus}`,
-          variant: "default"
+          variant: "default",
         })
-        
+
         // Reload order to get the latest data
         await loadOrderDetails()
         setStatusNote("")
@@ -131,15 +122,15 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
         toast({
           title: "Update failed",
           description: "Failed to update order status",
-          variant: "destructive"
+          variant: "destructive",
         })
       }
     } catch (error) {
-      console.error('Error updating order status:', error)
+      console.error("Error updating order status:", error)
       toast({
         title: "Update failed",
         description: "An error occurred while updating the order status",
-        variant: "destructive"
+        variant: "destructive",
       })
     } finally {
       setProcessingAction(false)
@@ -148,27 +139,34 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
 
   // Helper function to format dimensions safely
   const formatDimensions = (dimensions: Record<string, any> | undefined) => {
-    if (!dimensions || typeof dimensions !== 'object') {
-      return 'Dimensions unavailable'
+    if (!dimensions || typeof dimensions !== "object") {
+      return "Dimensions unavailable"
     }
-    
+
     const width = dimensions.width || 0
     const height = dimensions.height || 0
     const depth = dimensions.depth || 0
-    
+
     return `${width}W × ${height}H × ${depth}D cm`
   }
 
   // Helper function to format date
   const formatDate = (dateString: string) => {
     const date = new Date(dateString)
-    return new Intl.DateTimeFormat('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
+    return new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     }).format(date)
+  }
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat("de-DE", {
+      style: "currency",
+      currency: "EUR",
+    }).format(amount)
   }
 
   if (loading) {
@@ -191,9 +189,7 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
               <XCircle className="h-5 w-5 text-red-500" />
             </div>
             <div className="ml-3">
-              <p className="text-sm text-red-700">
-                You do not have permission to access this page.
-              </p>
+              <p className="text-sm text-red-700">You do not have permission to access this page.</p>
             </div>
           </div>
         </div>
@@ -205,26 +201,20 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
     return (
       <div className="container mx-auto p-4 sm:p-6">
         <div className="flex items-center mb-6">
-          <Button 
-            variant="ghost" 
-            onClick={() => router.push('/admin/orders')} 
-            className="mr-4"
-          >
+          <Button variant="ghost" onClick={() => router.push("/admin/orders")} className="mr-4">
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Orders
           </Button>
           <h1 className="text-2xl font-bold">Order Not Found</h1>
         </div>
-        
+
         <div className="bg-yellow-50 border-l-4 border-yellow-500 p-4 my-4">
           <div className="flex">
             <div className="flex-shrink-0">
               <XCircle className="h-5 w-5 text-yellow-500" />
             </div>
             <div className="ml-3">
-              <p className="text-sm text-yellow-700">
-                The order with ID {orderId} could not be found.
-              </p>
+              <p className="text-sm text-yellow-700">The order with ID {orderId} could not be found.</p>
             </div>
           </div>
         </div>
@@ -235,11 +225,7 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
   return (
     <div className="container mx-auto p-4 sm:p-6">
       <div className="flex items-center mb-6">
-        <Button 
-          variant="ghost" 
-          onClick={() => router.push('/admin/orders')} 
-          className="mr-4"
-        >
+        <Button variant="ghost" onClick={() => router.push("/admin/orders")} className="mr-4">
           <ArrowLeft className="h-4 w-4 mr-2" />
           Back to Orders
         </Button>
@@ -264,15 +250,15 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
             <dl className="space-y-2">
               <div>
                 <dt className="text-sm text-gray-500">Name</dt>
-                <dd className="font-medium">{order.customer_name || 'N/A'}</dd>
+                <dd className="font-medium">{order.customer_name || "N/A"}</dd>
               </div>
               <div>
                 <dt className="text-sm text-gray-500">Email</dt>
-                <dd className="font-medium">{order.email || 'N/A'}</dd>
+                <dd className="font-medium">{order.email || "N/A"}</dd>
               </div>
               <div>
                 <dt className="text-sm text-gray-500">Phone</dt>
-                <dd className="font-medium">{order.phone || 'N/A'}</dd>
+                <dd className="font-medium">{order.phone || "N/A"}</dd>
               </div>
             </dl>
           </CardContent>
@@ -289,7 +275,7 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
             <dl className="space-y-2">
               <div>
                 <dt className="text-sm text-gray-500">Address</dt>
-                <dd className="font-medium">{order.address || 'N/A'}</dd>
+                <dd className="font-medium">{order.address || "N/A"}</dd>
               </div>
               <div>
                 <dt className="text-sm text-gray-500">City</dt>
@@ -318,14 +304,12 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
               </div>
               <div>
                 <dt className="text-sm text-gray-500">Total</dt>
-                <dd className="font-medium text-xl">${Number(order.total || 0).toFixed(2)}</dd>
+                <dd className="font-medium text-xl">{formatCurrency(Number(order.total || 0))}</dd>
               </div>
               <div>
                 <dt className="text-sm text-gray-500">Payment Status</dt>
                 <dd className="font-medium">
-                  <Badge variant="outline">
-                    Unknown
-                  </Badge>
+                  <Badge variant="outline">Unknown</Badge>
                 </dd>
               </div>
             </dl>
@@ -350,17 +334,15 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
             </TableHeader>
             <TableBody>
               <TableRow>
-                <TableCell className="font-medium">
-                  {order.furniture_type || 'Custom Furniture'}
-                </TableCell>
-                <TableCell>{order.notes || 'No description available'}</TableCell>
+                <TableCell className="font-medium">{order.furniture_type || "Custom Furniture"}</TableCell>
+                <TableCell>{order.notes || "No description available"}</TableCell>
                 <TableCell>{formatDimensions(order.dimensions)}</TableCell>
-                <TableCell>{
-                  typeof order.materials === 'object' 
-                    ? JSON.stringify(order.materials) 
-                    : order.materials || 'Standard materials'
-                }</TableCell>
-                <TableCell className="text-right">${Number(order.total || 0).toFixed(2)}</TableCell>
+                <TableCell>
+                  {typeof order.materials === "object"
+                    ? JSON.stringify(order.materials)
+                    : order.materials || "Standard materials"}
+                </TableCell>
+                <TableCell className="text-right">{formatCurrency(Number(order.total || 0))}</TableCell>
               </TableRow>
             </TableBody>
           </Table>
@@ -376,25 +358,27 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <h3 className="text-sm font-medium mb-2">Current Status</h3>
-                <Badge className={STATUS_COLORS[order.status as keyof typeof STATUS_COLORS] || "bg-gray-100 text-gray-800"}>
+                <Badge
+                  className={STATUS_COLORS[order.status as keyof typeof STATUS_COLORS] || "bg-gray-100 text-gray-800"}
+                >
                   {STATUS_ICONS[order.status as keyof typeof STATUS_ICONS] || <Clock className="h-4 w-4 mr-1" />}
                   {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
                 </Badge>
               </div>
-              
+
               <div>
                 <h3 className="text-sm font-medium mb-2">Add Note (Optional)</h3>
-                <Textarea 
-                  placeholder="Add notes about this status change..." 
+                <Textarea
+                  placeholder="Add notes about this status change..."
                   value={statusNote}
                   onChange={(e) => setStatusNote(e.target.value)}
                   className="resize-none h-20"
                 />
               </div>
             </div>
-            
+
             <Separator />
-            
+
             <div>
               <h3 className="text-sm font-medium mb-4">Update Status</h3>
               <div className="flex flex-wrap gap-2">
@@ -446,7 +430,7 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
                 <Button
                   variant="outline"
                   size="sm"
-                  className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                  className="text-red-500 hover:text-red-700 hover:bg-red-50 bg-transparent"
                   onClick={() => handleUpdateStatus("cancelled")}
                   disabled={processingAction || order.status === "cancelled"}
                 >
@@ -460,11 +444,11 @@ export default function OrderDetailPage({ params }: { params: { orderId: string 
       </Card>
 
       <div className="flex justify-between items-center">
-        <Button variant="outline" onClick={() => router.push('/admin/orders')}>
+        <Button variant="outline" onClick={() => router.push("/admin/orders")}>
           <ArrowLeft className="h-4 w-4 mr-2" />
           Back to Orders
         </Button>
-        
+
         <Button onClick={() => console.log("Download invoice (not implemented)")}>
           <Download className="h-4 w-4 mr-2" />
           Download Invoice

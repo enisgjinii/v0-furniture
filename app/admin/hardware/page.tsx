@@ -20,6 +20,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Loader2, Plus, Edit, Trash2, AlertTriangle, CheckCircle, XCircle } from "lucide-react"
+import { HardwareModelUpload } from "@/components/admin/hardware-model-upload"
 
 // Types for hardware components
 interface HardwareComponent {
@@ -169,6 +170,7 @@ export default function HardwarePage() {
           installation_notes: "Requires 35mm hole. Use with Blum mounting plates.",
           compatibility_notes: "Compatible with 16-20mm thick doors",
           image_url: "/placeholder.svg?height=200&width=200",
+          model_3d_url: "/placeholder.svg?height=200&width=200",
           active: true,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
@@ -195,6 +197,7 @@ export default function HardwarePage() {
           installation_notes: "Center-to-center distance: 128mm",
           compatibility_notes: "Suitable for doors and drawers",
           image_url: "/placeholder.svg?height=200&width=200",
+          model_3d_url: null,
           active: true,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
@@ -221,6 +224,7 @@ export default function HardwarePage() {
           installation_notes: "Requires 12.7mm clearance on each side",
           compatibility_notes: "Maximum drawer weight: 45kg",
           image_url: "/placeholder.svg?height=200&width=200",
+          model_3d_url: null,
           active: true,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
@@ -442,6 +446,7 @@ export default function HardwarePage() {
                     <TableHead>Category</TableHead>
                     <TableHead>Manufacturer</TableHead>
                     <TableHead>Model</TableHead>
+                    <TableHead>3D Model</TableHead>
                     <TableHead>Price</TableHead>
                     <TableHead>Stock</TableHead>
                     <TableHead>Status</TableHead>
@@ -461,6 +466,13 @@ export default function HardwarePage() {
                         </TableCell>
                         <TableCell>{component.manufacturer || "N/A"}</TableCell>
                         <TableCell>{component.model_number || "N/A"}</TableCell>
+                        <TableCell>
+                          {component.model_3d_url ? (
+                            <Badge variant="default">Available</Badge>
+                          ) : (
+                            <Badge variant="secondary">None</Badge>
+                          )}
+                        </TableCell>
                         <TableCell>${component.price?.toFixed(2) || "0.00"}</TableCell>
                         <TableCell>
                           <div className="flex items-center space-x-2">
@@ -588,6 +600,7 @@ export default function HardwarePage() {
             submitting={submitting}
             error={error}
             isEditing={true}
+            editingComponent={editingComponent}
           />
         </DialogContent>
       </Dialog>
@@ -603,9 +616,18 @@ interface HardwareFormProps {
   submitting: boolean
   error: string | null
   isEditing?: boolean
+  editingComponent?: HardwareComponent | null
 }
 
-function HardwareForm({ formData, setFormData, onSubmit, submitting, error, isEditing = false }: HardwareFormProps) {
+function HardwareForm({
+  formData,
+  setFormData,
+  onSubmit,
+  submitting,
+  error,
+  isEditing = false,
+  editingComponent,
+}: HardwareFormProps) {
   const updateFormData = (field: keyof HardwareFormData, value: any) => {
     setFormData({ ...formData, [field]: value })
   }
@@ -888,6 +910,26 @@ function HardwareForm({ formData, setFormData, onSubmit, submitting, error, isEd
           />
         </div>
       </div>
+
+      {/* File Upload Section - only show for existing components */}
+      {isEditing && editingComponent && (
+        <div className="space-y-4">
+          <Label>File Uploads</Label>
+          <HardwareModelUpload
+            hardware={editingComponent}
+            onUploadComplete={(url, type) => {
+              if (type === "image") {
+                updateFormData("image_url", url)
+              } else if (type === "model") {
+                updateFormData("model_3d_url", url)
+              }
+            }}
+            onUploadError={(err) => {
+              console.error("Upload error:", err)
+            }}
+          />
+        </div>
+      )}
 
       <div className="flex items-center space-x-2">
         <input

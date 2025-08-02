@@ -1,24 +1,30 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { FurnitureBuilder } from "@/components/furniture-builder"
+import HybridFurnitureBuilder from "@/components/hybrid-furniture-builder"
 import { getConfigurationById, updateConfiguration } from "@/utils/config-service"
 import type { FurnitureConfig } from "@/types/config-types"
 import { useToast } from "@/hooks/use-toast"
 import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
 
-export default function EditBuilderPage({ params }: { params: { id: string } }) {
+interface Props {
+  params: { id: string }
+  searchParams: { [key: string]: string | string[] | undefined }
+}
+
+export default function EditBuilderPage({ params, searchParams }: Props) {
   const [config, setConfig] = useState<FurnitureConfig | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const { toast } = useToast()
   const router = useRouter()
+  const { id } = params
 
   useEffect(() => {
     async function loadConfiguration() {
       try {
-        const loadedConfig = await getConfigurationById(params.id)
+        const loadedConfig = await getConfigurationById(id)
         setConfig(loadedConfig)
       } catch (error) {
         console.error("Error loading configuration:", error)
@@ -33,13 +39,13 @@ export default function EditBuilderPage({ params }: { params: { id: string } }) 
     }
 
     loadConfiguration()
-  }, [params.id, toast])
+  }, [id, toast])
 
   const handleSave = async (updatedConfig: FurnitureConfig) => {
     try {
       setSaving(true)
 
-      const savedConfig = await updateConfiguration(params.id, updatedConfig)
+      const savedConfig = await updateConfiguration(id, updatedConfig)
 
       if (savedConfig) {
         toast({
@@ -87,7 +93,7 @@ export default function EditBuilderPage({ params }: { params: { id: string } }) 
   return (
     <div className="container mx-auto py-8">
       <h1 className="text-3xl font-bold mb-6">Edit Furniture Configuration</h1>
-      <FurnitureBuilder initialConfig={config} onSave={handleSave} />
+      <HybridFurnitureBuilder initialTemplate={{ id: id }} onSave={handleSave} />
     </div>
   )
 }

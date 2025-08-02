@@ -153,6 +153,13 @@ export default function OrdersManagement() {
     }
   }
 
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat("de-DE", {
+      style: "currency",
+      currency: "EUR",
+    }).format(amount)
+  }
+
   if (loading) {
     return (
       <div className="container mx-auto p-4 sm:p-6 flex items-center justify-center min-h-[60vh]">
@@ -304,7 +311,7 @@ export default function OrdersManagement() {
                           {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
                         </Badge>
                       </TableCell>
-                      <TableCell>${Number(order.total || 0).toFixed(2)}</TableCell>
+                      <TableCell>{formatCurrency(Number(order.total || 0))}</TableCell>
                       <TableCell>
                         <div className="flex gap-2">
                           <Button

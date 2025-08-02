@@ -3,7 +3,8 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card"
 
 export default function MaterialsLoading() {
   return (
-    <div className="container mx-auto px-4">
+    <div className="container mx-auto px-4 space-y-4">
+      <Skeleton className="h-12 w-48" />
       <div className="flex justify-between items-center mb-6">
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-10 w-40" />
@@ -43,6 +44,7 @@ export default function MaterialsLoading() {
           ))}
         </div>
       </div>
+      <Skeleton className="h-96" />
     </div>
   )
 }

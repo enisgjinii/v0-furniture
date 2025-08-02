@@ -4,337 +4,165 @@ import type React from "react"
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { Plus } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toast } from "@/components/ui/use-toast"
 import { createHardwareComponent, type HardwareComponentInput } from "@/utils/hardware-components-service"
-import { hasRole } from "@/utils/role-utils"
+import { useRouter } from "next/navigation"
 
-// Hardware Component Types
-const COMPONENT_TYPES = ["handle", "hinge", "slider", "leg", "drawer", "hanging_rod", "knob", "shelf_support", "other"]
+const HardwareComponentCreator = () => {
+  const router = useRouter()
+  const [name, setName] = useState("")
+  const [description, setDescription] = useState("")
+  const [type, setType] = useState("")
+  const [manufacturer, setManufacturer] = useState("")
+  const [modelNumber, setModelNumber] = useState("")
+  const [price, setPrice] = useState(0)
+  const [inventoryCount, setInventoryCount] = useState(0)
+  const [minStockLevel, setMinStockLevel] = useState(0)
+  const [wait_time_days, setWaitTimeDays] = useState(7)
+  const [loading, setLoading] = useState(false)
 
-interface ComponentCreatorProps {
-  onComponentCreated: () => void
-}
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
 
-export default function ComponentCreator({ onComponentCreated }: ComponentCreatorProps) {
-  const [isOpen, setIsOpen] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [formState, setFormState] = useState<HardwareComponentInput>({
-    name: "",
-    description: "",
-    type: "handle",
-    specifications: {},
-    price: 0,
-    inventory_count: 0,
-    wait_time_days: 5,
-    active: true,
-    images: [],
-  })
-
-  // Handle input changes for form
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value } = e.target
-
-    // Handle numeric values
-    if (name === "price" || name === "inventory_count" || name === "wait_time_days") {
-      const numValue = Number.parseFloat(value) || 0
-      setFormState((prev) => ({
-        ...prev,
-        [name]: numValue,
-      }))
-    } else {
-      setFormState((prev) => ({
-        ...prev,
-        [name]: value,
-      }))
-    }
-  }
-
-  // Handle switch toggle for active status
-  const handleActiveToggle = (checked: boolean) => {
-    setFormState((prev) => ({
-      ...prev,
-      active: checked,
-    }))
-  }
-
-  // Handle specification changes
-  const handleSpecChange = (key: string, value: string) => {
-    setFormState((prev) => ({
-      ...prev,
-      specifications: {
-        ...prev.specifications,
-        [key]: value,
-      },
-    }))
-  }
-
-  // Add a new specification field
-  const addSpecification = () => {
-    const newKey = `spec_${Object.keys(formState.specifications || {}).length + 1}`
-
-    setFormState((prev) => ({
-      ...prev,
-      specifications: {
-        ...prev.specifications,
-        [newKey]: "",
-      },
-    }))
-  }
-
-  // Remove a specification field
-  const removeSpecification = (key: string) => {
-    setFormState((prev) => {
-      const newSpecs = { ...prev.specifications }
-      delete newSpecs[key]
-
-      return {
-        ...prev,
-        specifications: newSpecs,
-      }
-    })
-  }
-
-  // Reset form to default values
-  const resetForm = () => {
-    setFormState({
-      name: "",
-      description: "",
-      type: "handle",
-      specifications: {},
-      price: 0,
-      inventory_count: 0,
-      wait_time_days: 5,
+    const input: HardwareComponentInput = {
+      name,
+      description,
+      type,
+      manufacturer,
+      model_number: modelNumber,
+      price,
+      inventory_count: inventoryCount,
+      min_stock_level: minStockLevel,
+      wait_time_days,
       active: true,
-      images: [],
-    })
-  }
-
-  // Create new hardware component
-  const createNewComponent = async () => {
-    console.log("ComponentCreator: Create button clicked, formState:", formState)
-
-    // Prevent double submission
-    if (isSubmitting) {
-      console.log("ComponentCreator: Already submitting, ignoring click")
-      return
     }
-
-    setIsSubmitting(true)
 
     try {
-      // Validate form
-      if (!formState.name.trim()) {
-        throw new Error("Component name is required")
+      const newComponent = await createHardwareComponent(input)
+      if (newComponent) {
+        toast({
+          title: "Hardware Component Created",
+          description: `${newComponent.name} has been created successfully.`,
+        })
+        router.refresh()
+        clearForm()
+      } else {
+        toast({
+          title: "Error",
+          description: "Failed to create hardware component.",
+          variant: "destructive",
+        })
       }
-
-      if (formState.price <= 0) {
-        throw new Error("Price must be greater than 0")
-      }
-
-      // Check if user is admin before attempting to create component
-      console.log("ComponentCreator: Checking admin role...")
-      const isAdmin = await hasRole("admin")
-      console.log("ComponentCreator: Current user is admin:", isAdmin)
-
-      if (!isAdmin) {
-        throw new Error("You need admin privileges to create components")
-      }
-
-      console.log("ComponentCreator: About to call createHardwareComponent with:", formState)
-      const result = await createHardwareComponent(formState)
-      console.log("ComponentCreator: Component creation result:", result)
-
-      if (!result) {
-        throw new Error("Component creation failed - no result returned")
-      }
-
+    } catch (error) {
+      console.error("Error creating hardware component:", error)
       toast({
-        title: "Success!",
-        description: "Component created successfully.",
-        variant: "default",
-      })
-
-      resetForm()
-      setIsOpen(false)
-      onComponentCreated() // Notify parent to reload components
-    } catch (error: any) {
-      console.error("ComponentCreator: Error creating component:", error)
-      toast({
-        title: "Creation Failed",
-        description: error.message || "Failed to create component. Please try again.",
+        title: "Error",
+        description: "Failed to create hardware component.",
         variant: "destructive",
       })
     } finally {
-      setIsSubmitting(false)
+      setLoading(false)
     }
   }
 
+  const clearForm = () => {
+    setName("")
+    setDescription("")
+    setType("")
+    setManufacturer("")
+    setModelNumber("")
+    setPrice(0)
+    setInventoryCount(0)
+    setMinStockLevel(0)
+    setWaitTimeDays(7)
+  }
+
   return (
-    <>
-      <Button
-        className="bg-green-600 hover:bg-green-700"
-        onClick={() => {
-          console.log("ComponentCreator: Add Component button clicked")
-          resetForm()
-          setIsOpen(true)
-        }}
-      >
-        <Plus className="h-4 w-4 mr-2" />
-        Add Component
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <Label htmlFor="name">Name</Label>
+        <Input type="text" id="name" value={name} onChange={(e) => setName(e.target.value)} required />
+      </div>
+      <div>
+        <Label htmlFor="description">Description</Label>
+        <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} />
+      </div>
+      <div>
+        <Label htmlFor="type">Type</Label>
+        <Select value={type} onValueChange={setType}>
+          <SelectTrigger>
+            <SelectValue placeholder="Select a type" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="hinge">Hinge</SelectItem>
+            <SelectItem value="handle">Handle</SelectItem>
+            <SelectItem value="screw">Screw</SelectItem>
+            <SelectItem value="connector">Connector</SelectItem>
+            <SelectItem value="other">Other</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div>
+        <Label htmlFor="manufacturer">Manufacturer</Label>
+        <Input type="text" id="manufacturer" value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} />
+      </div>
+      <div>
+        <Label htmlFor="modelNumber">Model Number</Label>
+        <Input type="text" id="modelNumber" value={modelNumber} onChange={(e) => setModelNumber(e.target.value)} />
+      </div>
+      <div className="grid grid-cols-3 gap-4">
+        <div>
+          <Label htmlFor="price">Price</Label>
+          <Input
+            type="number"
+            id="price"
+            value={price}
+            onChange={(e) => setPrice(Number(e.target.value))}
+            min="0"
+            step="0.01"
+          />
+        </div>
+        <div>
+          <Label htmlFor="inventoryCount">Inventory Count</Label>
+          <Input
+            type="number"
+            id="inventoryCount"
+            value={inventoryCount}
+            onChange={(e) => setInventoryCount(Number(e.target.value))}
+            min="0"
+          />
+        </div>
+        <div>
+          <Label htmlFor="minStockLevel">Min Stock Level</Label>
+          <Input
+            type="number"
+            id="minStockLevel"
+            value={minStockLevel}
+            onChange={(e) => setMinStockLevel(Number(e.target.value))}
+            min="0"
+          />
+        </div>
+      </div>
+      <div>
+        <Label htmlFor="wait_time_days">Wait Time (Days)</Label>
+        <Input
+          type="number"
+          id="wait_time_days"
+          value={wait_time_days}
+          onChange={(e) => setWaitTimeDays(Number(e.target.value))}
+          min="0"
+        />
+      </div>
+      <Button type="submit" disabled={loading}>
+        {loading ? "Creating..." : "Create Hardware Component"}
       </Button>
-
-      <Dialog
-        open={isOpen}
-        onOpenChange={(open) => {
-          if (!isSubmitting) {
-            setIsOpen(open)
-            if (!open) resetForm()
-          }
-        }}
-      >
-        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Add New Hardware Component</DialogTitle>
-            <DialogDescription>Create a new hardware component option for customers.</DialogDescription>
-          </DialogHeader>
-
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Component Name *</Label>
-                <Input
-                  id="name"
-                  name="name"
-                  value={formState.name}
-                  onChange={handleInputChange}
-                  placeholder="e.g., Modern Cabinet Handle"
-                  disabled={isSubmitting}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="type">Component Type</Label>
-                <Select
-                  name="type"
-                  value={formState.type}
-                  onValueChange={(value) => setFormState((prev) => ({ ...prev, type: value }))}
-                  disabled={isSubmitting}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select component type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {COMPONENT_TYPES.map((type) => (
-                      <SelectItem key={type} value={type} className="capitalize">
-                        {type.replace("_", " ")}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea
-                id="description"
-                name="description"
-                value={formState.description}
-                onChange={handleInputChange}
-                placeholder="Describe the component..."
-                className="min-h-[100px]"
-                disabled={isSubmitting}
-              />
-            </div>
-
-            <div className="grid grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="price">Price ($) *</Label>
-                <Input
-                  id="price"
-                  name="price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={formState.price}
-                  onChange={handleInputChange}
-                  disabled={isSubmitting}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="inventory_count">Initial Inventory</Label>
-                <Input
-                  id="inventory_count"
-                  name="inventory_count"
-                  type="number"
-                  min="0"
-                  value={formState.inventory_count}
-                  onChange={handleInputChange}
-                  disabled={isSubmitting}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="wait_time_days">Wait Time (days)</Label>
-                <Input
-                  id="wait_time_days"
-                  name="wait_time_days"
-                  type="number"
-                  min="0"
-                  value={formState.wait_time_days}
-                  onChange={handleInputChange}
-                  disabled={isSubmitting}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <Switch
-                id="active"
-                checked={formState.active}
-                onCheckedChange={handleActiveToggle}
-                disabled={isSubmitting}
-              />
-              <Label htmlFor="active">Available for customers</Label>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                resetForm()
-                setIsOpen(false)
-              }}
-              disabled={isSubmitting}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={createNewComponent}
-              disabled={isSubmitting || !formState.name.trim() || formState.price <= 0}
-            >
-              {isSubmitting ? "Creating..." : "Create Component"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+    </form>
   )
 }
+
+export default HardwareComponentCreator

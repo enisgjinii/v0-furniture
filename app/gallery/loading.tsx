@@ -3,9 +3,10 @@ import { Card, CardContent } from "@/components/ui/card"
 
 export default function GalleryLoading() {
   return (
-    <div className="container mx-auto p-4 sm:p-6">
+    <div className="container mx-auto p-4 sm:p-6 space-y-4">
       {/* Header */}
       <div className="text-center mb-8">
+        <Skeleton className="h-12 w-48 mx-auto" />
         <Skeleton className="h-10 w-64 mx-auto mb-4" />
         <Skeleton className="h-6 w-96 mx-auto" />
       </div>
@@ -45,6 +46,9 @@ export default function GalleryLoading() {
       <div className="text-center mt-8">
         <Skeleton className="h-10 w-32 mx-auto" />
       </div>
+
+      {/* Additional loading element */}
+      <Skeleton className="h-96" />
     </div>
   )
 }

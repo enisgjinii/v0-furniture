@@ -1,12 +1,18 @@
 "use client"
 
 import type React from "react"
-import { useRef, useState, Component, useCallback } from "react"
-import { Canvas } from "@react-three/fiber"
-import { OrbitControls, Grid, Environment, PerspectiveCamera } from "@react-three/drei"
+import { useRef, useState, Component, useCallback, useEffect } from "react"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { Suspense } from "react"
 import { cn } from "@/lib/utils"
+
+import dynamic from "next/dynamic"
+
+const Canvas = dynamic(async () => (await import("@react-three/fiber")).Canvas, { ssr: false })
+const OrbitControls = dynamic(async () => (await import("@react-three/drei")).OrbitControls, { ssr: false })
+const Grid = dynamic(async () => (await import("@react-three/drei")).Grid, { ssr: false })
+const Environment = dynamic(async () => (await import("@react-three/drei")).Environment, { ssr: false })
+const PerspectiveCamera = dynamic(async () => (await import("@react-three/drei")).PerspectiveCamera, { ssr: false })
 
 interface MaterialProps {
   material: string
@@ -214,15 +220,21 @@ function calculateCompartmentBounds(
   furnitureDepth: number,
   panelThickness: number,
 ) {
-  const interiorWidth = furnitureWidth - panelThickness * 2
-  const interiorHeight = furnitureHeight - panelThickness * 2
-  const interiorDepth = furnitureDepth - panelThickness
+  // Convert to meters for 3D calculations
+  const width = furnitureWidth / 100
+  const height = furnitureHeight / 100
+  const depth = furnitureDepth / 100
+  const thickness = panelThickness
 
-  // Base bounds for root compartment
+  const interiorWidth = width - thickness * 2
+  const interiorHeight = height - thickness * 2
+  const interiorDepth = depth - thickness
+
+  // Base bounds for root compartment in 3D space
   let bounds = {
-    x: -furnitureWidth / 2 + panelThickness,
-    y: -furnitureHeight / 2 + panelThickness,
-    z: -furnitureDepth / 2 + panelThickness,
+    x: -width / 2 + thickness,
+    y: -height / 2 + thickness,
+    z: -depth / 2 + thickness,
     width: interiorWidth,
     height: interiorHeight,
     depth: interiorDepth,
@@ -251,24 +263,27 @@ function calculateCompartmentBounds(
     }
 
     if (parentDivider.type === "horizontal") {
-      // Horizontal split - child 1 is top, child 2 is bottom
+      // Horizontal split in 2D becomes horizontal split in 3D
+      // In 2D: position 0 = top, position 1 = bottom
+      // In 3D: we need to match this with Y coordinates
       if (childIndex === 1) {
-        // Top compartment
+        // Top compartment (higher Y in 3D)
         const newHeight = bounds.height * parentDivider.position
+        const newCenterY = bounds.y + bounds.height - newHeight / 2
         bounds = {
           ...bounds,
           height: newHeight,
-          centerY: bounds.y + newHeight / 2,
+          centerY: newCenterY,
+          y: bounds.y + bounds.height - newHeight,
         }
       } else {
-        // Bottom compartment
+        // Bottom compartment (lower Y in 3D)
         const topHeight = bounds.height * parentDivider.position
         const newHeight = bounds.height * (1 - parentDivider.position)
         bounds = {
           ...bounds,
-          y: bounds.y + topHeight,
           height: newHeight,
-          centerY: bounds.y + topHeight + newHeight / 2,
+          centerY: bounds.y + newHeight / 2,
         }
       }
     } else {
@@ -415,18 +430,24 @@ function DetailedFurnitureModel({
           const compartmentBounds = calculateCompartmentBounds(
             divider.compartmentId,
             filteredDividers,
-            width,
-            height,
-            depth,
+            dimensions.width,
+            dimensions.height,
+            dimensions.depth,
             panelThickness,
           )
 
           if (divider.type === "horizontal") {
             // Horizontal divider within the specific compartment
-            const dividerY = compartmentBounds.y + compartmentBounds.height * divider.position
+            // In 2D: position 0 = top, position 1 = bottom
+            // In 3D: we need to place the divider correctly within the compartment bounds
+            const dividerY = compartmentBounds.y + compartmentBounds.height * (1 - divider.position)
 
             return (
-              <mesh key={divider.id} position={[compartmentBounds.centerX, dividerY, 0]} castShadow>
+              <mesh
+                key={divider.id}
+                position={[compartmentBounds.centerX, dividerY, compartmentBounds.centerZ]}
+                castShadow
+              >
                 <boxGeometry args={[compartmentBounds.width, panelThickness, compartmentBounds.depth]} />
                 <meshStandardMaterial color={materialColor} />
               </mesh>
@@ -436,7 +457,11 @@ function DetailedFurnitureModel({
             const dividerX = compartmentBounds.x + compartmentBounds.width * divider.position
 
             return (
-              <mesh key={divider.id} position={[dividerX, compartmentBounds.centerY, 0]} castShadow>
+              <mesh
+                key={divider.id}
+                position={[dividerX, compartmentBounds.centerY, compartmentBounds.centerZ]}
+                castShadow
+              >
                 <boxGeometry args={[panelThickness, compartmentBounds.height, compartmentBounds.depth]} />
                 <meshStandardMaterial color={materialColor} />
               </mesh>
@@ -474,6 +499,7 @@ export function FurnitureBuilderCanvas({
   const [isDraggingFurniture, setIsDraggingFurniture] = useState(false)
   const [showGrid] = useState(true)
   const [isOver, setIsOver] = useState(false)
+  const [isClient, setIsClient] = useState(false)
 
   // Get furniture data from store
   const roomFurniture = useFurnitureStore((state) => state.roomFurniture || [])
@@ -482,6 +508,11 @@ export function FurnitureBuilderCanvas({
   const updateFurnitureRotation = useFurnitureStore((state) => state.updateFurnitureRotation)
   const selectFurniture = useFurnitureStore((state) => state.selectFurniture)
   const addFurniture = useFurnitureStore((state) => state.addFurniture)
+
+  // Set client-side flag
+  useEffect(() => {
+    setIsClient(true)
+  }, [])
 
   console.log("🎨 FurnitureBuilderCanvas received custom dividers:", customDividers)
 

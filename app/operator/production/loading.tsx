@@ -2,10 +2,11 @@
 
 import { Loader2 } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 
 export default function ProductionLoading() {
   return (
-    <div className="container mx-auto px-4 py-6">
+    <div className="container mx-auto px-4 py-6 space-y-4">
       {/* Header skeleton */}
       <div className="flex justify-between items-center mb-6">
         <div>
@@ -70,6 +71,10 @@ export default function ProductionLoading() {
         <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
         <span className="ml-2 text-gray-500">Loading production data...</span>
       </div>
+
+      {/* New Skeleton elements */}
+      <Skeleton className="h-12 w-48" />
+      <Skeleton className="h-96" />
     </div>
   )
 }

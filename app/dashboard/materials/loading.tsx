@@ -1,3 +1,10 @@
+import { Skeleton } from "@/components/ui/skeleton"
+
 export default function Loading() {
-  return null
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-12 w-48" />
+      <Skeleton className="h-96" />
+    </div>
+  )
 }

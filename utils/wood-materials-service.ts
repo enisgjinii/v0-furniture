@@ -1,6 +1,11 @@
-import { getSupabaseClient } from "./supabase-client"
+import { createClient } from "@supabase/supabase-js"
 
-// Types based on your actual patterns table structure
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
+// Types
 export interface Dimension {
   width: number
   height: number
@@ -14,20 +19,12 @@ export interface WoodMaterialImage {
 
 export interface WoodMaterial {
   id: string
+  material_id: string // New field for connecting with edge options
   name: string
   description?: string
-  category: string
-  finish_type: string
-  color_hex?: string
-  thumbnail_url?: string
+  material_type: string
   texture_url?: string
-  price_factor: number
-  length?: number
-  width?: number
-  thickness?: number
-  texture_repeat_x?: number
-  texture_repeat_y?: number
-  is_premium: boolean
+  thumbnail_url?: string
   base_price: number
   price_per_sqm: number
   images: WoodMaterialImage[]
@@ -37,39 +34,30 @@ export interface WoodMaterial {
   created_at?: string
   updated_at?: string
   created_by?: string
-  // Additional fields for compatibility
-  material_type: string
 }
 
 export interface WoodMaterialInput {
+  material_id: string // New required field
   name: string
   description?: string
-  category: string
-  finish_type?: string
-  color_hex?: string
-  thumbnail_url?: string
+  material_type: string
   texture_url?: string
-  price_factor?: number
-  length?: number
-  width?: number
-  thickness?: number
-  texture_repeat_x?: number
-  texture_repeat_y?: number
-  is_premium?: boolean
+  texture_upload?: File | null
+  thumbnail_url?: string
   base_price: number
   price_per_sqm: number
   images?: WoodMaterialImage[]
   available_dimensions?: Dimension[]
   wait_time_days?: number
   active?: boolean
-  material_type?: string // For backward compatibility
 }
+
+// Available storage buckets in order of preference (these already exist)
+const STORAGE_BUCKETS = ["materials", "public", "images", "gallery", "hardware"]
 
 // Helper function to check if user has a specific role
 async function userHasRole(roleName: string): Promise<boolean> {
   try {
-    const supabase = getSupabaseClient()
-
     const { data: user } = await supabase.auth.getUser()
     if (!user.user) return false
 
@@ -98,8 +86,6 @@ async function userHasRole(roleName: string): Promise<boolean> {
 // Helper function to get available columns in patterns table
 async function getAvailableColumns(): Promise<string[]> {
   try {
-    const supabase = getSupabaseClient()
-
     // Try to get table schema information
     const { data, error } = await supabase.from("patterns").select("*").limit(1)
 
@@ -129,12 +115,153 @@ function safeGet(obj: any, ...keys: string[]): any {
   return null
 }
 
+// Check if a bucket is accessible for uploads
+async function checkBucketAccess(bucketId: string): Promise<boolean> {
+  try {
+    console.log(`🔍 Checking access to bucket: ${bucketId}`)
+
+    // Try to list files in the bucket (this will fail if bucket doesn't exist or no access)
+    const { data, error } = await supabase.storage.from(bucketId).list("", { limit: 1 })
+
+    if (error) {
+      console.log(`❌ Cannot access bucket '${bucketId}':`, error.message)
+      return false
+    }
+
+    console.log(`✅ Bucket '${bucketId}' is accessible`)
+    return true
+  } catch (error) {
+    console.log(`❌ Exception checking bucket '${bucketId}':`, error)
+    return false
+  }
+}
+
+// Find the first available bucket for uploads
+async function findAvailableBucket(): Promise<string | null> {
+  console.log("🔍 Looking for available storage bucket...")
+
+  for (const bucket of STORAGE_BUCKETS) {
+    const isAccessible = await checkBucketAccess(bucket)
+    if (isAccessible) {
+      console.log(`✅ Using bucket: ${bucket}`)
+      return bucket
+    }
+  }
+
+  console.error("❌ No accessible storage buckets found")
+  return null
+}
+
+// Upload texture file for wood material with comprehensive error handling
+async function uploadTextureFile(file: File, materialId: string): Promise<string> {
+  try {
+    console.log(`📸 Starting texture upload for material ${materialId}`)
+
+    // Check if user is authenticated
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser()
+
+    if (userError || !user) {
+      throw new Error("Authentication required for file upload")
+    }
+
+    console.log(`👤 User authenticated: ${user.id}`)
+
+    // Validate file
+    if (!file) {
+      throw new Error("No file provided")
+    }
+
+    if (file.size > 5242880) {
+      // 5MB
+      throw new Error("File size exceeds 5MB limit")
+    }
+
+    const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"]
+    if (!allowedTypes.includes(file.type)) {
+      throw new Error(`File type ${file.type} not allowed. Supported types: ${allowedTypes.join(", ")}`)
+    }
+
+    // Find an available bucket
+    const bucketId = await findAvailableBucket()
+    if (!bucketId) {
+      throw new Error(
+        "Storage buckets are not accessible. Please check your Supabase storage configuration and permissions.",
+      )
+    }
+
+    // Generate unique filename
+    const fileExt = file.name.split(".").pop()?.toLowerCase() || "jpg"
+    const fileName = `material-${materialId}-texture-${Date.now()}.${fileExt}`
+    const filePath = `textures/${fileName}`
+
+    console.log(`📁 Upload path: ${filePath} to bucket: ${bucketId}`)
+
+    // Upload file
+    const { data, error } = await supabase.storage.from(bucketId).upload(filePath, file, {
+      cacheControl: "3600",
+      upsert: false,
+    })
+
+    if (error) {
+      console.error("❌ Upload error:", error)
+      throw new Error(`Upload failed: ${error.message}`)
+    }
+
+    console.log("✅ Upload successful:", data)
+
+    // Get public URL
+    const { data: urlData } = supabase.storage.from(bucketId).getPublicUrl(filePath)
+
+    if (!urlData?.publicUrl) {
+      throw new Error("Failed to get public URL for uploaded file")
+    }
+
+    console.log("✅ File uploaded successfully:", urlData.publicUrl)
+    return urlData.publicUrl
+  } catch (error) {
+    console.error("❌ Texture upload failed:", error)
+    throw error
+  }
+}
+
+// Generate a unique material ID
+function generateMaterialId(): string {
+  const timestamp = Date.now().toString(36)
+  const randomStr = Math.random().toString(36).substring(2, 8)
+  return `MAT_${timestamp}_${randomStr}`.toUpperCase()
+}
+
+// Check if material ID already exists
+async function checkMaterialIdExists(materialId: string): Promise<boolean> {
+  try {
+    // First check if the material_id column exists
+    const availableColumns = await getAvailableColumns()
+    if (!availableColumns.includes("material_id")) {
+      console.log("material_id column doesn't exist, skipping check")
+      return false
+    }
+
+    const { data, error } = await supabase.from("patterns").select("id").eq("material_id", materialId).maybeSingle()
+
+    if (error && error.code !== "PGRST116") {
+      console.error("Error checking material ID:", error)
+      return false
+    }
+
+    return !!data
+  } catch (error) {
+    console.error("Exception checking material ID:", error)
+    return false
+  }
+}
+
 // Get all wood materials from patterns table
 export async function getAllWoodMaterials(includeInactive = false): Promise<WoodMaterial[]> {
   try {
     console.log("🔍 Fetching wood materials from patterns table...")
-
-    const supabase = getSupabaseClient()
 
     // First, try a simple query to see what works
     let { data, error } = await supabase.from("patterns").select("*").order("name", { ascending: true })
@@ -172,14 +299,12 @@ export async function getAllWoodMaterials(includeInactive = false): Promise<Wood
 function transformPatternsToMaterials(data: any[]): WoodMaterial[] {
   return data.map((pattern: any) => {
     // Safely extract values with fallbacks
-    const category = safeGet(pattern, "category", "pattern_category") || "wood"
-    const finishType = safeGet(pattern, "finish_type") || "natural"
-    const thumbnailUrl = safeGet(pattern, "thumbnail_url", "image_url")
+    const materialId = safeGet(pattern, "material_id") || `PATTERN_${pattern.id}` // Use pattern ID as fallback
+    const materialType = safeGet(pattern, "material_type", "category") || "wood"
     const textureUrl = safeGet(pattern, "texture_url")
-    const priceFactor = safeGet(pattern, "price_factor") || 1.0
-    const isPremium = safeGet(pattern, "is_premium") || false
-    const basePrice = safeGet(pattern, "base_price") || 0
-    const pricePerSqm = safeGet(pattern, "price_per_sqm") || 0
+    const thumbnailUrl = safeGet(pattern, "thumbnail_url", "image_url")
+    const basePrice = safeGet(pattern, "base_price") || 50
+    const pricePerSqm = safeGet(pattern, "price_per_sqm") || 25
     const images = safeGet(pattern, "images") || []
     const availableDimensions = safeGet(pattern, "available_dimensions") || [
       { width: 2440, height: 1220, thickness: 18 },
@@ -189,20 +314,12 @@ function transformPatternsToMaterials(data: any[]): WoodMaterial[] {
 
     return {
       id: pattern.id,
+      material_id: materialId,
       name: pattern.name || "Unnamed Material",
       description: pattern.description || "",
-      category,
-      finish_type: finishType,
-      color_hex: safeGet(pattern, "color_hex"),
-      thumbnail_url: thumbnailUrl,
+      material_type: materialType,
       texture_url: textureUrl,
-      price_factor: Number(priceFactor),
-      length: safeGet(pattern, "length") ? Number(pattern.length) : undefined,
-      width: safeGet(pattern, "width") ? Number(pattern.width) : undefined,
-      thickness: safeGet(pattern, "thickness") ? Number(pattern.thickness) : undefined,
-      texture_repeat_x: safeGet(pattern, "texture_repeat_x") ? Number(pattern.texture_repeat_x) : undefined,
-      texture_repeat_y: safeGet(pattern, "texture_repeat_y") ? Number(pattern.texture_repeat_y) : undefined,
-      is_premium: Boolean(isPremium),
+      thumbnail_url: thumbnailUrl,
       base_price: Number(basePrice),
       price_per_sqm: Number(pricePerSqm),
       images: Array.isArray(images) ? images : [],
@@ -214,7 +331,6 @@ function transformPatternsToMaterials(data: any[]): WoodMaterial[] {
       created_at: pattern.created_at,
       updated_at: pattern.updated_at,
       created_by: pattern.created_by,
-      material_type: category, // For compatibility
     }
   })
 }
@@ -223,8 +339,6 @@ function transformPatternsToMaterials(data: any[]): WoodMaterial[] {
 export async function getWoodMaterialById(id: string): Promise<WoodMaterial | null> {
   try {
     console.log(`🔍 Fetching material with ID: ${id}`)
-
-    const supabase = getSupabaseClient()
 
     const { data, error } = await supabase.from("patterns").select("*").eq("id", id).single()
 
@@ -249,12 +363,38 @@ export async function getWoodMaterialById(id: string): Promise<WoodMaterial | nu
   }
 }
 
+// Get material by material_id
+export async function getWoodMaterialByMaterialId(materialId: string): Promise<WoodMaterial | null> {
+  try {
+    console.log(`🔍 Fetching material with material_id: ${materialId}`)
+
+    const { data, error } = await supabase.from("patterns").select("*").eq("material_id", materialId).single()
+
+    if (error) {
+      console.error("❌ Error fetching material by material_id:", error)
+      if (error.code === "PGRST116") {
+        return null // Not found
+      }
+      throw new Error(`Failed to fetch material: ${error.message}`)
+    }
+
+    if (!data) {
+      return null
+    }
+
+    // Transform to WoodMaterial format
+    const materials = transformPatternsToMaterials([data])
+    return materials[0] || null
+  } catch (error) {
+    console.error("❌ Error in getWoodMaterialByMaterialId:", error)
+    throw error
+  }
+}
+
 // Create a new wood material
 export async function createWoodMaterial(materialData: WoodMaterialInput): Promise<WoodMaterial> {
   try {
     console.log("➕ Creating new material:", materialData.name)
-
-    const supabase = getSupabaseClient()
 
     // Get current user
     const {
@@ -275,6 +415,17 @@ export async function createWoodMaterial(materialData: WoodMaterialInput): Promi
     const isAdmin = await userHasRole("admin")
     if (!isAdmin && process.env.NODE_ENV !== "development") {
       throw new Error("Admin privileges required to create materials")
+    }
+
+    // Validate material_id
+    if (!materialData.material_id || materialData.material_id.trim() === "") {
+      throw new Error("Material ID is required")
+    }
+
+    // Check if material_id already exists (only if column exists)
+    const materialIdExists = await checkMaterialIdExists(materialData.material_id)
+    if (materialIdExists) {
+      throw new Error(`A material with ID "${materialData.material_id}" already exists`)
     }
 
     // Check for duplicate names
@@ -304,45 +455,20 @@ export async function createWoodMaterial(materialData: WoodMaterialInput): Promi
       updated_at: new Date().toISOString(),
     }
 
+    // Add material_id if column exists
+    if (availableColumns.includes("material_id")) {
+      patternData.material_id = materialData.material_id
+    }
+
     // Add optional columns only if they exist in the table
+    if (availableColumns.includes("material_type")) {
+      patternData.material_type = materialData.material_type || "wood"
+    }
     if (availableColumns.includes("category")) {
-      patternData.category = materialData.category || materialData.material_type || "wood"
-    }
-    if (availableColumns.includes("pattern_category")) {
-      patternData.pattern_category = materialData.category || materialData.material_type || "wood"
-    }
-    if (availableColumns.includes("finish_type")) {
-      patternData.finish_type = materialData.finish_type || "natural"
-    }
-    if (availableColumns.includes("color_hex")) {
-      patternData.color_hex = materialData.color_hex
+      patternData.category = materialData.material_type || "wood"
     }
     if (availableColumns.includes("thumbnail_url")) {
       patternData.thumbnail_url = materialData.thumbnail_url
-    }
-    if (availableColumns.includes("texture_url")) {
-      patternData.texture_url = materialData.texture_url
-    }
-    if (availableColumns.includes("price_factor")) {
-      patternData.price_factor = materialData.price_factor || 1.0
-    }
-    if (availableColumns.includes("length")) {
-      patternData.length = materialData.length
-    }
-    if (availableColumns.includes("width")) {
-      patternData.width = materialData.width
-    }
-    if (availableColumns.includes("thickness")) {
-      patternData.thickness = materialData.thickness
-    }
-    if (availableColumns.includes("texture_repeat_x")) {
-      patternData.texture_repeat_x = materialData.texture_repeat_x
-    }
-    if (availableColumns.includes("texture_repeat_y")) {
-      patternData.texture_repeat_y = materialData.texture_repeat_y
-    }
-    if (availableColumns.includes("is_premium")) {
-      patternData.is_premium = materialData.is_premium || false
     }
     if (availableColumns.includes("base_price")) {
       patternData.base_price = materialData.base_price
@@ -371,28 +497,55 @@ export async function createWoodMaterial(materialData: WoodMaterialInput): Promi
       patternData.created_by = user.id
     }
 
-    const { data, error } = await supabase.from("patterns").insert([patternData]).select("*").single()
+    console.log("📝 Inserting pattern data:", patternData)
+
+    // Insert the new material
+    const { data, error } = await supabase.from("patterns").insert([patternData]).select().single()
 
     if (error) {
       console.error("❌ Error creating material:", error)
-
-      // Provide more specific error messages
-      if (error.code === "23505") {
-        throw new Error(`A material with the name "${materialData.name}" already exists`)
-      } else if (error.code === "42501") {
-        throw new Error("Insufficient permissions to create materials. Admin access required.")
-      } else {
-        throw new Error(`Failed to create material: ${error.message}`)
-      }
+      throw new Error(`Failed to create material: ${error.message}`)
     }
 
     if (!data) {
       throw new Error("No data returned after creating material")
     }
 
-    console.log("✅ Material created successfully with ID:", data.id)
+    console.log("✅ Material created successfully:", data.id)
 
-    // Transform response to WoodMaterial format
+    // Handle texture upload if provided
+    if (materialData.texture_upload) {
+      try {
+        console.log("📸 Uploading texture file...")
+        const textureUrl = await uploadTextureFile(materialData.texture_upload, data.id)
+
+        // Update the material with texture URL
+        const { error: updateError } = await supabase
+          .from("patterns")
+          .update({ texture_url: textureUrl })
+          .eq("id", data.id)
+
+        if (updateError) {
+          console.error("❌ Error updating material with texture URL:", updateError)
+          console.log("⚠️ Material created but texture URL not saved to database")
+        } else {
+          console.log("✅ Texture uploaded and linked successfully")
+          data.texture_url = textureUrl
+        }
+      } catch (textureError: any) {
+        console.error("❌ Error uploading texture:", textureError)
+
+        // If it's a storage configuration issue, provide helpful message
+        if (textureError.message.includes("storage bucket")) {
+          throw new Error(`Material created successfully, but texture upload failed: ${textureError.message}`)
+        }
+
+        console.log("⚠️ Material created but texture upload failed:", textureError.message)
+        // Don't throw here - material was created successfully
+      }
+    }
+
+    // Transform to WoodMaterial format
     const materials = transformPatternsToMaterials([data])
     return materials[0]
   } catch (error) {
@@ -406,108 +559,108 @@ export async function updateWoodMaterial(id: string, updates: Partial<WoodMateri
   try {
     console.log(`📝 Updating material ${id}`)
 
-    const supabase = getSupabaseClient()
-
-    // Check if user has admin or operator role (allow in development)
+    // Check if user has admin role (allow in development)
     const isAdmin = await userHasRole("admin")
-    const isOperator = await userHasRole("operator")
+    if (!isAdmin && process.env.NODE_ENV !== "development") {
+      throw new Error("Admin privileges required to update materials")
+    }
 
-    if (!isAdmin && !isOperator && process.env.NODE_ENV !== "development") {
-      throw new Error("Admin or operator privileges required to update materials")
+    // If updating material_id, check if it already exists (only if column exists)
+    if (updates.material_id) {
+      const materialIdExists = await checkMaterialIdExists(updates.material_id)
+      if (materialIdExists) {
+        // Check if it's the same material being updated
+        const { data: currentMaterial } = await supabase.from("patterns").select("material_id").eq("id", id).single()
+
+        if (!currentMaterial || currentMaterial.material_id !== updates.material_id) {
+          throw new Error(`A material with ID "${updates.material_id}" already exists`)
+        }
+      }
     }
 
     // Get available columns to build update data dynamically
     const availableColumns = await getAvailableColumns()
 
-    // Prepare updates for patterns table
-    const patternUpdates: any = {
+    // Prepare update data with only available columns
+    const updateData: any = {
       updated_at: new Date().toISOString(),
     }
 
-    // Add updates only for columns that exist
-    if (updates.name !== undefined) patternUpdates.name = updates.name
-    if (updates.description !== undefined) patternUpdates.description = updates.description
-
-    if (updates.category !== undefined && availableColumns.includes("category")) {
-      patternUpdates.category = updates.category
+    // Map updates to available columns
+    if (updates.material_id && availableColumns.includes("material_id")) {
+      updateData.material_id = updates.material_id
     }
-    if (updates.category !== undefined && availableColumns.includes("pattern_category")) {
-      patternUpdates.pattern_category = updates.category
+    if (updates.name && availableColumns.includes("name")) {
+      updateData.name = updates.name
     }
-    if (updates.material_type !== undefined && availableColumns.includes("category")) {
-      patternUpdates.category = updates.material_type
+    if (updates.description !== undefined && availableColumns.includes("description")) {
+      updateData.description = updates.description
     }
-    if (updates.material_type !== undefined && availableColumns.includes("pattern_category")) {
-      patternUpdates.pattern_category = updates.material_type
+    if (updates.material_type && availableColumns.includes("material_type")) {
+      updateData.material_type = updates.material_type
     }
-
-    if (updates.finish_type !== undefined && availableColumns.includes("finish_type")) {
-      patternUpdates.finish_type = updates.finish_type
-    }
-    if (updates.color_hex !== undefined && availableColumns.includes("color_hex")) {
-      patternUpdates.color_hex = updates.color_hex
-    }
-    if (updates.thumbnail_url !== undefined && availableColumns.includes("thumbnail_url")) {
-      patternUpdates.thumbnail_url = updates.thumbnail_url
+    if (updates.material_type && availableColumns.includes("category")) {
+      updateData.category = updates.material_type
     }
     if (updates.texture_url !== undefined && availableColumns.includes("texture_url")) {
-      patternUpdates.texture_url = updates.texture_url
+      updateData.texture_url = updates.texture_url
     }
-    if (updates.price_factor !== undefined && availableColumns.includes("price_factor")) {
-      patternUpdates.price_factor = updates.price_factor
-    }
-    if (updates.length !== undefined && availableColumns.includes("length")) {
-      patternUpdates.length = updates.length
-    }
-    if (updates.width !== undefined && availableColumns.includes("width")) {
-      patternUpdates.width = updates.width
-    }
-    if (updates.thickness !== undefined && availableColumns.includes("thickness")) {
-      patternUpdates.thickness = updates.thickness
-    }
-    if (updates.texture_repeat_x !== undefined && availableColumns.includes("texture_repeat_x")) {
-      patternUpdates.texture_repeat_x = updates.texture_repeat_x
-    }
-    if (updates.texture_repeat_y !== undefined && availableColumns.includes("texture_repeat_y")) {
-      patternUpdates.texture_repeat_y = updates.texture_repeat_y
-    }
-    if (updates.is_premium !== undefined && availableColumns.includes("is_premium")) {
-      patternUpdates.is_premium = updates.is_premium
+    if (updates.thumbnail_url !== undefined && availableColumns.includes("thumbnail_url")) {
+      updateData.thumbnail_url = updates.thumbnail_url
     }
     if (updates.base_price !== undefined && availableColumns.includes("base_price")) {
-      patternUpdates.base_price = updates.base_price
+      updateData.base_price = updates.base_price
     }
     if (updates.price_per_sqm !== undefined && availableColumns.includes("price_per_sqm")) {
-      patternUpdates.price_per_sqm = updates.price_per_sqm
+      updateData.price_per_sqm = updates.price_per_sqm
     }
     if (updates.images !== undefined && availableColumns.includes("images")) {
-      patternUpdates.images = updates.images
+      updateData.images = updates.images
     }
     if (updates.available_dimensions !== undefined && availableColumns.includes("available_dimensions")) {
-      patternUpdates.available_dimensions = updates.available_dimensions
+      updateData.available_dimensions = updates.available_dimensions
     }
     if (updates.wait_time_days !== undefined && availableColumns.includes("wait_time_days")) {
-      patternUpdates.wait_time_days = updates.wait_time_days
+      updateData.wait_time_days = updates.wait_time_days
     }
-    if (updates.active !== undefined) {
-      if (availableColumns.includes("active")) {
-        patternUpdates.active = updates.active
-      }
-      if (availableColumns.includes("is_active")) {
-        patternUpdates.is_active = updates.active
+    if (updates.active !== undefined && availableColumns.includes("active")) {
+      updateData.active = updates.active
+    }
+    if (updates.active !== undefined && availableColumns.includes("is_active")) {
+      updateData.is_active = updates.active
+    }
+
+    // Handle texture upload if provided
+    if (updates.texture_upload) {
+      try {
+        console.log("📸 Uploading new texture file...")
+        const textureUrl = await uploadTextureFile(updates.texture_upload, id)
+        updateData.texture_url = textureUrl
+      } catch (textureError: any) {
+        console.error("❌ Error uploading texture:", textureError)
+        if (textureError.message.includes("storage bucket")) {
+          throw new Error(`Texture upload failed: ${textureError.message}`)
+        }
+        throw new Error("Failed to upload texture file")
       }
     }
 
-    const { data, error } = await supabase.from("patterns").update(patternUpdates).eq("id", id).select().single()
+    console.log("📝 Update data:", updateData)
+
+    const { data, error } = await supabase.from("patterns").update(updateData).eq("id", id).select().single()
 
     if (error) {
       console.error("❌ Error updating material:", error)
       throw new Error(`Failed to update material: ${error.message}`)
     }
 
+    if (!data) {
+      throw new Error("No data returned after updating material")
+    }
+
     console.log("✅ Material updated successfully")
 
-    // Transform response to WoodMaterial format
+    // Transform to WoodMaterial format
     const materials = transformPatternsToMaterials([data])
     return materials[0]
   } catch (error) {
@@ -521,14 +674,10 @@ export async function toggleWoodMaterialStatus(id: string, active: boolean): Pro
   try {
     console.log(`🔄 Toggling material ${id} status to ${active}`)
 
-    const supabase = getSupabaseClient()
-
-    // Check if user has admin or operator role (allow in development)
+    // Check if user has admin role (allow in development)
     const isAdmin = await userHasRole("admin")
-    const isOperator = await userHasRole("operator")
-
-    if (!isAdmin && !isOperator && process.env.NODE_ENV !== "development") {
-      throw new Error("Admin or operator privileges required to toggle material status")
+    if (!isAdmin && process.env.NODE_ENV !== "development") {
+      throw new Error("Admin privileges required to toggle material status")
     }
 
     // Get available columns
@@ -538,10 +687,10 @@ export async function toggleWoodMaterialStatus(id: string, active: boolean): Pro
       updated_at: new Date().toISOString(),
     }
 
+    // Use the correct column name
     if (availableColumns.includes("active")) {
       updateData.active = active
-    }
-    if (availableColumns.includes("is_active")) {
+    } else if (availableColumns.includes("is_active")) {
       updateData.is_active = active
     }
 
@@ -552,7 +701,7 @@ export async function toggleWoodMaterialStatus(id: string, active: boolean): Pro
       throw new Error(`Failed to toggle material status: ${error.message}`)
     }
 
-    console.log("✅ Material status updated successfully")
+    console.log("✅ Material status toggled successfully")
   } catch (error) {
     console.error("❌ Error in toggleWoodMaterialStatus:", error)
     throw error
@@ -563,8 +712,6 @@ export async function toggleWoodMaterialStatus(id: string, active: boolean): Pro
 export async function deleteWoodMaterial(id: string): Promise<void> {
   try {
     console.log(`🗑️ Deleting material ${id}`)
-
-    const supabase = getSupabaseClient()
 
     // Check if user has admin role (allow in development)
     const isAdmin = await userHasRole("admin")
@@ -590,29 +737,94 @@ export async function deleteWoodMaterial(id: string): Promise<void> {
 export async function uploadWoodMaterialImage(file: File, materialId: string): Promise<string> {
   try {
     console.log(`📸 Uploading image for material ${materialId}`)
-
-    const supabase = getSupabaseClient()
-
-    // Generate unique filename
-    const fileExt = file.name.split(".").pop()
-    const fileName = `${materialId}-${Date.now()}.${fileExt}`
-    const filePath = `materials/${fileName}`
-
-    // Upload to Supabase Storage
-    const { data: uploadData, error: uploadError } = await supabase.storage.from("materials").upload(filePath, file)
-
-    if (uploadError) {
-      console.error("❌ Error uploading image:", uploadError)
-      throw new Error(`Failed to upload image: ${uploadError.message}`)
-    }
-
-    // Get public URL
-    const { data: urlData } = supabase.storage.from("materials").getPublicUrl(filePath)
-
-    console.log("✅ Image uploaded successfully")
-    return urlData.publicUrl
+    return await uploadTextureFile(file, materialId)
   } catch (error) {
     console.error("❌ Error in uploadWoodMaterialImage:", error)
     throw error
   }
+}
+
+// Get materials by type
+export async function getWoodMaterialsByType(materialType: string): Promise<WoodMaterial[]> {
+  try {
+    console.log(`🔍 Fetching materials of type: ${materialType}`)
+
+    // Try both column names
+    let { data, error } = await supabase
+      .from("patterns")
+      .select("*")
+      .eq("material_type", materialType)
+      .order("name", { ascending: true })
+
+    if (error || !data || data.length === 0) {
+      // Try with category column
+      const { data: categoryData, error: categoryError } = await supabase
+        .from("patterns")
+        .select("*")
+        .eq("category", materialType)
+        .order("name", { ascending: true })
+
+      if (categoryError) {
+        console.error("❌ Error fetching materials by type:", categoryError)
+        throw new Error(`Failed to fetch materials: ${categoryError.message}`)
+      }
+
+      data = categoryData
+    }
+
+    if (!data) {
+      return []
+    }
+
+    console.log(`✅ Found ${data.length} materials of type ${materialType}`)
+
+    return transformPatternsToMaterials(data)
+  } catch (error) {
+    console.error("❌ Error in getWoodMaterialsByType:", error)
+    throw error
+  }
+}
+
+// Get storage configuration status
+export async function getStorageStatus() {
+  console.log("🔍 Checking storage configuration...")
+
+  const bucketStatus = []
+
+  for (const bucket of STORAGE_BUCKETS) {
+    const isAccessible = await checkBucketAccess(bucket)
+    bucketStatus.push({
+      name: bucket,
+      accessible: isAccessible,
+      status: isAccessible ? "Ready" : "Not accessible",
+    })
+  }
+
+  const hasAccessibleBucket = bucketStatus.some((b) => b.accessible)
+
+  return {
+    buckets: bucketStatus,
+    hasAccessibleBucket,
+    recommendedAction: hasAccessibleBucket
+      ? "Storage is configured correctly"
+      : "Storage buckets exist but may have permission issues. Check RLS policies.",
+  }
+}
+
+// Generate a new unique material ID
+export async function generateUniqueMaterialId(): Promise<string> {
+  let materialId: string
+  let attempts = 0
+  const maxAttempts = 10
+
+  do {
+    materialId = generateMaterialId()
+    attempts++
+
+    if (attempts > maxAttempts) {
+      throw new Error("Failed to generate unique material ID after multiple attempts")
+    }
+  } while (await checkMaterialIdExists(materialId))
+
+  return materialId
 }

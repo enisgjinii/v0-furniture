@@ -1,100 +1,84 @@
-'use client'
+"use client"
 
-import { useState, useEffect } from 'react'
-import { hasRole } from '@/utils/role-utils'
-import Link from 'next/link'
-import { 
-  getAllWoodMaterials, 
-} from '@/utils/wood-materials-service'
-import { 
-  Table, 
-  TableBody, 
-  TableCell, 
-  TableHead, 
-  TableHeader, 
-  TableRow 
-} from '@/components/ui/table'
-import { 
-  Card, 
-  CardContent, 
-  CardDescription, 
-  CardHeader, 
-  CardTitle 
-} from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { 
+import { useState, useEffect } from "react"
+import { hasRole } from "@/utils/role-utils"
+import Link from "next/link"
+import { getAllWoodMaterials } from "@/utils/wood-materials-service"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { AlertCircle, MoreVertical, Search, Eye, ChevronDown } from 'lucide-react'
-import Image from 'next/image'
+} from "@/components/ui/dropdown-menu"
+import { AlertCircle, MoreVertical, Search, Eye, ChevronDown } from "lucide-react"
+import Image from "next/image"
 
 interface WoodMaterial {
-  id: string;
-  name: string;
-  description?: string;
-  material_type: string;
-  base_price: number;
-  price_per_sqm: number;
-  thumbnail_url?: string;
-  wait_time_days: number;
-  active: boolean;
+  id: string
+  name: string
+  description?: string
+  material_type: string
+  base_price: number
+  price_per_sqm: number
+  thumbnail_url?: string
+  wait_time_days: number
+  active: boolean
 }
 
-export default function MaterialsManagement() {
+export default function OperatorMaterialsPage() {
   const [loading, setLoading] = useState(true)
   const [isAuthorized, setIsAuthorized] = useState(false)
   const [materials, setMaterials] = useState<WoodMaterial[]>([])
-  const [filter, setFilter] = useState('')
+  const [filter, setFilter] = useState("")
   const [activeType, setActiveType] = useState<string | null>(null)
-  
+
   useEffect(() => {
     async function checkAccess() {
-      const canAccess = await hasRole('operator') || await hasRole('admin')
+      const canAccess = (await hasRole("operator")) || (await hasRole("admin"))
       setIsAuthorized(canAccess)
-      
+
       if (canAccess) {
         await loadMaterials()
       }
-      
+
       setLoading(false)
     }
-    
+
     checkAccess()
   }, [])
-  
+
   async function loadMaterials() {
     try {
       // Load all materials, including inactive ones
       const woodMaterials = await getAllWoodMaterials(true)
       setMaterials(woodMaterials)
     } catch (error) {
-      console.error('Error loading materials:', error)
+      console.error("Error loading materials:", error)
     }
   }
-  
+
   // Get unique material types for filtering
-  const materialTypes = Array.from(new Set(materials.map(material => material.material_type)))
-  
-  const filteredMaterials = materials.filter(material => {
+  const materialTypes = Array.from(new Set(materials.map((material) => material.material_type)))
+
+  const filteredMaterials = materials.filter((material) => {
     // Filter by search text
-    const matchesSearch = 
+    const matchesSearch =
       material.name.toLowerCase().includes(filter.toLowerCase()) ||
-      (material.description || '').toLowerCase().includes(filter.toLowerCase())
-    
+      (material.description || "").toLowerCase().includes(filter.toLowerCase())
+
     // Filter by material type
     const matchesType = !activeType || material.material_type === activeType
-    
+
     return matchesSearch && matchesType
   })
-  
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -102,7 +86,7 @@ export default function MaterialsManagement() {
       </div>
     )
   }
-  
+
   if (!isAuthorized) {
     return (
       <div className="bg-red-50 border-l-4 border-red-500 p-4 my-4">
@@ -111,9 +95,7 @@ export default function MaterialsManagement() {
             <AlertCircle className="h-5 w-5 text-red-500" />
           </div>
           <div className="ml-3">
-            <p className="text-sm text-red-700">
-              You do not have permission to access this page.
-            </p>
+            <p className="text-sm text-red-700">You do not have permission to access this page.</p>
           </div>
         </div>
       </div>
@@ -122,8 +104,9 @@ export default function MaterialsManagement() {
 
   return (
     <div className="max-w-7xl mx-auto">
-      <h1 className="text-3xl font-semibold text-gray-900 mb-6">Wood Materials Management</h1>
-      
+      <h1 className="text-3xl font-semibold text-gray-900 mb-6">Operator Materials</h1>
+      <p className="text-lg text-gray-600 mb-6">This is the operator materials page.</p>
+
       {/* Materials Overview */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <Card>
@@ -135,32 +118,28 @@ export default function MaterialsManagement() {
             <p className="text-sm text-gray-500 mt-1">Materials in catalog</p>
           </CardContent>
         </Card>
-        
+
         <Card>
           <CardHeader className="pb-2">
             <CardTitle>Active Materials</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-green-600">
-              {materials.filter(m => m.active).length}
-            </div>
+            <div className="text-3xl font-bold text-green-600">{materials.filter((m) => m.active).length}</div>
             <p className="text-sm text-gray-500 mt-1">Available for customers</p>
           </CardContent>
         </Card>
-        
+
         <Card>
           <CardHeader className="pb-2">
             <CardTitle>Inactive Materials</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-gray-500">
-              {materials.filter(m => !m.active).length}
-            </div>
+            <div className="text-3xl font-bold text-gray-500">{materials.filter((m) => !m.active).length}</div>
             <p className="text-sm text-gray-500 mt-1">Hidden from customers</p>
           </CardContent>
         </Card>
       </div>
-      
+
       {/* Materials List */}
       <div className="bg-white shadow rounded-lg">
         <div className="p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-gray-200">
@@ -179,26 +158,23 @@ export default function MaterialsManagement() {
                 className="pl-10 max-w-xs"
               />
             </div>
-            
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="flex items-center gap-2">
+                <Button variant="outline" className="flex items-center gap-2 bg-transparent">
                   <span>Filter by Type</span>
                   <ChevronDown className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                <DropdownMenuItem 
-                  className={!activeType ? 'bg-gray-100' : ''} 
-                  onClick={() => setActiveType(null)}
-                >
+                <DropdownMenuItem className={!activeType ? "bg-gray-100" : ""} onClick={() => setActiveType(null)}>
                   All Types
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                {materialTypes.map(type => (
-                  <DropdownMenuItem 
+                {materialTypes.map((type) => (
+                  <DropdownMenuItem
                     key={type}
-                    className={activeType === type ? 'bg-gray-100' : ''}
+                    className={activeType === type ? "bg-gray-100" : ""}
                     onClick={() => setActiveType(type)}
                   >
                     <span className="capitalize">{type}</span>
@@ -208,7 +184,7 @@ export default function MaterialsManagement() {
             </DropdownMenu>
           </div>
         </div>
-        
+
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -224,13 +200,13 @@ export default function MaterialsManagement() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredMaterials.map(material => (
+              {filteredMaterials.map((material) => (
                 <TableRow key={material.id}>
                   <TableCell>
                     {material.thumbnail_url ? (
                       <div className="relative h-10 w-10 rounded overflow-hidden">
-                        <Image 
-                          src={material.thumbnail_url} 
+                        <Image
+                          src={material.thumbnail_url || "/placeholder.svg"}
                           alt={material.name}
                           fill
                           className="object-cover"
@@ -248,8 +224,14 @@ export default function MaterialsManagement() {
                   <TableCell>${material.price_per_sqm.toFixed(2)}/m²</TableCell>
                   <TableCell className="text-center">{material.wait_time_days} days</TableCell>
                   <TableCell className="text-center">
-                    <Badge className={material.active ? 'bg-green-100 text-green-800 hover:bg-green-100' : 'bg-gray-100 text-gray-800 hover:bg-gray-100'}>
-                      {material.active ? 'Active' : 'Inactive'}
+                    <Badge
+                      className={
+                        material.active
+                          ? "bg-green-100 text-green-800 hover:bg-green-100"
+                          : "bg-gray-100 text-gray-800 hover:bg-gray-100"
+                      }
+                    >
+                      {material.active ? "Active" : "Inactive"}
                     </Badge>
                   </TableCell>
                   <TableCell>
@@ -273,7 +255,7 @@ export default function MaterialsManagement() {
                   </TableCell>
                 </TableRow>
               ))}
-              
+
               {filteredMaterials.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-8 text-gray-500">

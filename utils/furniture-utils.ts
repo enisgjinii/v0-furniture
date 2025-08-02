@@ -82,3 +82,11 @@ export const calculatePrice = (
 export const calculateMaxColumns = (width: number): number => {
   return Math.max(Math.floor(width / 30) - 1, 0)
 }
+
+// Format currency in EUR
+export const formatCurrency = (amount: number): string => {
+  return new Intl.NumberFormat("de-DE", {
+    style: "currency",
+    currency: "EUR",
+  }).format(amount)
+}

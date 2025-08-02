@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { createClient } from "@supabase/supabase-js"
 import { Package, Users, ShoppingCart, Settings, Activity } from "lucide-react"
+import OrderStatusChart from "@/components/dashboard/order-status-chart"
+import MaterialInventoryWidget from "@/components/dashboard/material-inventory-widget"
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
 
@@ -163,10 +165,13 @@ export default function FurnitureDashboard() {
   }
 
   return (
-    <div className="container mx-auto p-6">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Furniture Management Dashboard</h1>
-        <p className="text-gray-600 mt-2">Monitor your furniture business operations</p>
+    <div className="container mx-auto p-6 space-y-4">
+      <h1 className="text-3xl font-bold text-gray-900">Furniture Management Dashboard</h1>
+      <p className="text-gray-600 mt-2">Monitor your furniture business operations</p>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <MaterialInventoryWidget materials={materials} />
+        <OrderStatusChart orders={orders} />
       </div>
 
       {/* Stats Cards */}

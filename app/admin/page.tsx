@@ -1,501 +1,410 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
-import Link from "next/link"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import {
-  Loader2,
-  XCircle,
-  Package,
-  Scissors,
-  SwatchBook,
-  Grid3X3,
-  Settings,
-  ChevronRight,
-  AlertTriangle,
-} from "lucide-react"
-import { getAllOrders } from "@/utils/orders-service"
-import { getAllPatterns } from "@/utils/pattern-service"
-import { getAllWoodMaterials } from "@/utils/wood-materials-service"
-import { getAllEdgeOptions } from "@/utils/edge-options-service"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Separator } from "@/components/ui/separator"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { toast } from "@/components/ui/use-toast"
+import { hasRole } from "@/utils/role-utils"
 import { getSupabaseClient } from "@/utils/supabase-client"
+import {
+  Users,
+  Package,
+  ShoppingCart,
+  Settings,
+  Database,
+  HardDrive,
+  AlertCircle,
+  CheckCircle,
+  Loader2,
+  ExternalLink,
+} from "lucide-react"
+import Link from "next/link"
+
+interface SystemStatus {
+  database: boolean
+  storage: boolean
+  auth: boolean
+  patterns: number
+  users: number
+  orders: number
+}
+
+interface StorageBucket {
+  name: string
+  public: boolean
+  file_size_limit: number
+}
 
 export default function AdminDashboard() {
+  const [isAdmin, setIsAdmin] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [isAuthorized, setIsAuthorized] = useState(false)
-  const [authError, setAuthError] = useState<string | null>(null)
-  const [dbErrors, setDbErrors] = useState<string[]>([])
-  const [authMethod, setAuthMethod] = useState<string>("")
-  const [stats, setStats] = useState({
-    orders: {
-      total: 0,
-      pending: 0,
-      processing: 0,
-      completed: 0,
-    },
+  const [systemStatus, setSystemStatus] = useState<SystemStatus>({
+    database: false,
+    storage: false,
+    auth: false,
     patterns: 0,
-    materials: 0,
-    edges: 0,
+    users: 0,
+    orders: 0,
   })
-  const router = useRouter()
+  const [storageBuckets, setStorageBuckets] = useState<StorageBucket[]>([])
+  const [checkingSystem, setCheckingSystem] = useState(false)
 
+  // Check if user is admin
   useEffect(() => {
-    let mounted = true
-
-    async function checkAccessAndLoadStats() {
-      console.log("Admin dashboard: Starting admin check")
-      setLoading(true)
-      setAuthError(null)
-      setDbErrors([])
-
+    const checkAdminRole = async () => {
       try {
-        // First, do a quick session check
-        const supabase = getSupabaseClient()
-        const {
-          data: { session },
-          error: sessionError,
-        } = await supabase.auth.getSession()
-
-        if (sessionError) {
-          console.error("Session error:", sessionError)
-          if (mounted) {
-            setAuthError("Authentication error. Please try logging in again.")
-            setLoading(false)
-          }
-          return
-        }
-
-        if (!session) {
-          console.log("No session found")
-          if (mounted) {
-            setAuthError("Please log in to access the admin dashboard.")
-            setLoading(false)
-          }
-          return
-        }
-
-        console.log("Session found for user:", session.user.email)
-
-        // Quick admin check with multiple fallback methods
-        let isAdmin = false
-        let method = ""
-
-        try {
-          // Method 1: Check app_metadata (fastest)
-          if (session.user.app_metadata?.is_admin === true) {
-            isAdmin = true
-            method = "app_metadata"
-            console.log("Admin access granted via app_metadata")
-          }
-          // Method 2: Check email domain (development fallback)
-          else if (session.user.email?.includes("setles.si")) {
-            isAdmin = true
-            method = "email_domain"
-            console.log("Admin access granted via email domain")
-          }
-          // Method 3: Try database role check with shorter timeout
-          else {
-            console.log("Attempting database role check...")
-            const roleCheckPromise = isAdmin()
-            const timeoutPromise = new Promise((_, reject) =>
-              setTimeout(() => reject(new Error("Role check timeout")), 3000),
-            )
-
-            try {
-              const adminCheck = (await Promise.race([roleCheckPromise, timeoutPromise])) as boolean
-              isAdmin = adminCheck
-              method = "database"
-              console.log("Admin access checked via database:", isAdmin)
-            } catch (roleError) {
-              console.warn("Database role check failed:", roleError.message)
-              // Final fallback: if we can't check the database, allow access for development
-              if (process.env.NODE_ENV === "development") {
-                isAdmin = true
-                method = "development_fallback"
-                console.log("Admin access granted via development fallback")
-              }
-            }
-          }
-        } catch (error) {
-          console.error("Error in admin check:", error)
-          // Development fallback
-          if (process.env.NODE_ENV === "development") {
-            isAdmin = true
-            method = "error_fallback"
-            console.log("Admin access granted via error fallback")
-          }
-        }
-
-        if (!mounted) return
-
-        setAuthMethod(method)
-
-        if (!isAdmin) {
-          setAuthError("You do not have permission to access this page.")
-          setLoading(false)
-          return
-        }
-
-        setIsAuthorized(isAdmin)
-        console.log(`User is admin (via ${method}) - loading dashboard stats`)
-        await loadDashboardStats()
+        const adminRole = await hasRole("admin")
+        setIsAdmin(adminRole)
       } catch (error) {
-        console.error("Error in admin access check:", error)
-        if (mounted) {
-          setAuthError("Error checking permissions. Please try refreshing the page.")
-        }
+        console.error("Error checking admin role:", error)
+        setIsAdmin(false)
       } finally {
-        if (mounted) {
-          setLoading(false)
-        }
+        setLoading(false)
       }
     }
 
-    checkAccessAndLoadStats()
-
-    return () => {
-      mounted = false
-    }
+    checkAdminRole()
   }, [])
 
-  const loadDashboardStats = async () => {
+  // Check system status
+  const checkSystemStatus = async () => {
     try {
-      console.log("Loading dashboard statistics")
-      const errors: string[] = []
+      setCheckingSystem(true)
+      console.log("🔍 Checking system status...")
 
-      // Load all data with individual error handling
-      const dataPromises = [
-        getAllOrders().catch((error) => {
-          console.error("Error loading orders:", error)
-          errors.push("Failed to load orders data")
-          return []
-        }),
-        getAllPatterns().catch((error) => {
-          console.error("Error loading patterns:", error)
-          errors.push("Failed to load patterns data")
-          return []
-        }),
-        getAllWoodMaterials().catch((error) => {
-          console.error("Error loading materials:", error)
-          errors.push("Failed to load materials data")
-          return []
-        }),
-        getAllEdgeOptions().catch((error) => {
-          console.error("Error loading edge options:", error)
-          errors.push("Failed to load edge options data")
-          return []
-        }),
-      ]
-
-      const [orders, patterns, materials, edges] = await Promise.all(dataPromises)
-
-      // Check if edge options are mock data
-      if (edges.length > 0 && edges.every((edge) => edge.id.startsWith("mock-"))) {
-        errors.push("Using mock edge options data due to database access issues")
+      const supabase = getSupabaseClient()
+      const status: SystemStatus = {
+        database: false,
+        storage: false,
+        auth: false,
+        patterns: 0,
+        users: 0,
+        orders: 0,
       }
 
-      setDbErrors(errors)
+      // Check database connection
+      try {
+        const { data, error } = await supabase.from("patterns").select("id", { count: "exact" })
+        if (!error) {
+          status.database = true
+          status.patterns = data?.length || 0
+        }
+      } catch (dbError) {
+        console.error("Database check failed:", dbError)
+      }
 
-      setStats({
-        orders: {
-          total: orders.length,
-          pending: orders.filter((o) => o.status === "pending").length,
-          processing: orders.filter((o) => ["processing", "in_progress"].includes(o.status)).length,
-          completed: orders.filter((o) => ["delivered", "shipped"].includes(o.status)).length,
-        },
-        patterns: patterns.length,
-        materials: materials.length,
-        edges: edges.length,
+      // Check storage
+      try {
+        const { data: buckets, error: storageError } = await supabase.storage.listBuckets()
+        if (!storageError && buckets) {
+          status.storage = true
+          setStorageBuckets(buckets)
+        }
+      } catch (storageError) {
+        console.error("Storage check failed:", storageError)
+      }
+
+      // Check auth
+      try {
+        const { data: user, error: authError } = await supabase.auth.getUser()
+        if (!authError && user.user) {
+          status.auth = true
+        }
+      } catch (authError) {
+        console.error("Auth check failed:", authError)
+      }
+
+      // Check users count (if we have access)
+      try {
+        const { data: profiles, error: profilesError } = await supabase
+          .from("profiles")
+          .select("id", { count: "exact" })
+        if (!profilesError) {
+          status.users = profiles?.length || 0
+        }
+      } catch (profilesError) {
+        console.log("Profiles check skipped:", profilesError)
+      }
+
+      // Check orders count (if we have access)
+      try {
+        const { data: orders, error: ordersError } = await supabase.from("orders").select("id", { count: "exact" })
+        if (!ordersError) {
+          status.orders = orders?.length || 0
+        }
+      } catch (ordersError) {
+        console.log("Orders check skipped:", ordersError)
+      }
+
+      setSystemStatus(status)
+
+      toast({
+        title: "System Check Complete",
+        description: "System status has been updated",
       })
 
-      console.log("Dashboard statistics loaded successfully")
-    } catch (error) {
-      console.error("Error loading dashboard statistics:", error)
-      setDbErrors((prev) => [...prev, "Failed to load dashboard statistics"])
+      console.log("✅ System status:", status)
+    } catch (error: any) {
+      console.error("❌ Error checking system status:", error)
+      toast({
+        title: "System Check Failed",
+        description: error.message || "Failed to check system status",
+        variant: "destructive",
+      })
+    } finally {
+      setCheckingSystem(false)
     }
   }
 
-  const retryAuth = async () => {
-    setLoading(true)
-    setAuthError(null)
-    // Trigger a re-check by updating a state that will cause useEffect to run
-    window.location.reload()
-  }
+  // Run system check on component mount
+  useEffect(() => {
+    if (isAdmin) {
+      checkSystemStatus()
+    }
+  }, [isAdmin])
 
   if (loading) {
     return (
-      <div className="container mx-auto p-4 sm:p-6 flex items-center justify-center min-h-[60vh]">
-        <div className="text-center">
-          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-gray-500" />
-          <p>Checking authentication status...</p>
-          <p className="text-sm text-gray-400 mt-2">This may take a few seconds</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (authError || !isAuthorized) {
-    return (
-      <div className="container mx-auto p-4 sm:p-6">
-        <div className="bg-red-50 border-l-4 border-red-500 p-4 my-4">
-          <div className="flex">
-            <div className="flex-shrink-0">
-              <XCircle className="h-5 w-5 text-red-500" />
-            </div>
-            <div className="ml-3">
-              <p className="text-sm text-red-700">{authError || "You do not have permission to access this page."}</p>
-              <div className="mt-2 space-x-2">
-                <Button variant="outline" size="sm" onClick={() => router.push("/")}>
-                  Go Home
-                </Button>
-                <Button variant="outline" size="sm" onClick={retryAuth}>
-                  Retry
-                </Button>
-              </div>
-            </div>
+      <div className="container mx-auto p-6">
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
+            <p className="text-muted-foreground">Loading admin dashboard...</p>
           </div>
         </div>
       </div>
     )
   }
 
+  if (!isAdmin) {
+    return (
+      <div className="container mx-auto p-6">
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>Access denied. You need administrator privileges to view this page.</AlertDescription>
+        </Alert>
+      </div>
+    )
+  }
+
   return (
-    <div className="container mx-auto p-4 sm:p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Admin Dashboard</h1>
-        <p className="text-gray-500 mt-1">
-          Welcome to the Furniture Builder admin dashboard. Manage your products, orders, and more.
-        </p>
-        {authMethod && <p className="text-xs text-gray-400 mt-1">Access granted via: {authMethod}</p>}
+    <div className="container mx-auto p-6">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-3xl font-bold">Admin Dashboard</h1>
+          <p className="text-muted-foreground mt-2">Manage your furniture application</p>
+        </div>
+        <Button onClick={checkSystemStatus} disabled={checkingSystem}>
+          {checkingSystem ? (
+            <>
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              Checking...
+            </>
+          ) : (
+            "Check System Status"
+          )}
+        </Button>
       </div>
 
-      {dbErrors.length > 0 && (
-        <Alert variant="warning" className="mb-6">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>Database Issues Detected</AlertTitle>
-          <AlertDescription>
-            <ul className="list-disc pl-5 mt-2">
-              {dbErrors.map((error, index) => (
-                <li key={index}>{error}</li>
+      {/* System Status */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Database</CardTitle>
+            <Database className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-2">
+              {systemStatus.database ? (
+                <CheckCircle className="h-4 w-4 text-green-600" />
+              ) : (
+                <AlertCircle className="h-4 w-4 text-red-600" />
+              )}
+              <span className={systemStatus.database ? "text-green-600" : "text-red-600"}>
+                {systemStatus.database ? "Connected" : "Disconnected"}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">{systemStatus.patterns} patterns loaded</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Storage</CardTitle>
+            <HardDrive className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-2">
+              {systemStatus.storage ? (
+                <CheckCircle className="h-4 w-4 text-green-600" />
+              ) : (
+                <AlertCircle className="h-4 w-4 text-red-600" />
+              )}
+              <span className={systemStatus.storage ? "text-green-600" : "text-red-600"}>
+                {systemStatus.storage ? "Available" : "Unavailable"}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">{storageBuckets.length} buckets configured</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Authentication</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-2">
+              {systemStatus.auth ? (
+                <CheckCircle className="h-4 w-4 text-green-600" />
+              ) : (
+                <AlertCircle className="h-4 w-4 text-red-600" />
+              )}
+              <span className={systemStatus.auth ? "text-green-600" : "text-red-600"}>
+                {systemStatus.auth ? "Active" : "Inactive"}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">{systemStatus.users} users registered</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Storage Buckets Status */}
+      {storageBuckets.length > 0 && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>Storage Buckets</CardTitle>
+            <CardDescription>Current storage bucket configuration</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {storageBuckets.map((bucket) => (
+                <div key={bucket.name} className="border rounded-lg p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <h4 className="font-medium">{bucket.name}</h4>
+                    <Badge variant={bucket.public ? "default" : "secondary"}>
+                      {bucket.public ? "Public" : "Private"}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Size limit: {Math.round((bucket.file_size_limit || 0) / 1048576)}MB
+                  </p>
+                </div>
               ))}
-            </ul>
-            <div className="mt-2">
-              <p className="text-sm">
-                To fix database issues, run the{" "}
-                <code className="bg-gray-100 px-1 py-0.5 rounded">comprehensive-rls-fix.sql</code> script in your
-                Supabase SQL editor.
-              </p>
-              <Button variant="outline" size="sm" className="mt-2" onClick={() => loadDashboardStats()}>
-                Retry Loading Data
+            </div>
+            <Separator className="my-4" />
+            <div className="flex gap-2">
+              <Button asChild size="sm" variant="outline">
+                <Link href="/test-storage">
+                  <ExternalLink className="h-3 w-3 mr-1" />
+                  Test Storage
+                </Link>
               </Button>
             </div>
-          </AlertDescription>
-        </Alert>
+          </CardContent>
+        </Card>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center">
-              <Package className="h-5 w-5 mr-2 text-blue-500" />
-              Orders
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-end justify-between">
-              <div>
-                <div className="text-3xl font-bold">{stats.orders.total}</div>
-                <p className="text-sm text-gray-500">Total orders</p>
-              </div>
-              <div className="flex space-x-2">
-                <Badge variant="outline" className="bg-yellow-50 text-yellow-700 hover:bg-yellow-50">
-                  {stats.orders.pending} Pending
-                </Badge>
-                <Badge variant="outline" className="bg-blue-50 text-blue-700 hover:bg-blue-50">
-                  {stats.orders.processing} Processing
-                </Badge>
-              </div>
-            </div>
-          </CardContent>
-          <CardFooter className="pt-0">
-            <Button variant="ghost" size="sm" className="w-full" asChild>
-              <Link href="/admin/orders">
-                Manage Orders
-                <ChevronRight className="h-4 w-4 ml-2" />
-              </Link>
-            </Button>
-          </CardFooter>
+      {/* Quick Actions */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <Card className="hover:shadow-md transition-shadow cursor-pointer">
+          <Link href="/admin/materials">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Materials</CardTitle>
+              <Package className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{systemStatus.patterns}</div>
+              <p className="text-xs text-muted-foreground">Manage wood materials</p>
+            </CardContent>
+          </Link>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center">
-              <Grid3X3 className="h-5 w-5 mr-2 text-purple-500" />
-              Materials
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">{stats.materials}</div>
-            <p className="text-sm text-gray-500">Wood materials in catalog</p>
-          </CardContent>
-          <CardFooter className="pt-0">
-            <Button variant="ghost" size="sm" className="w-full" asChild>
-              <Link href="/admin/materials">
-                Manage Materials
-                <ChevronRight className="h-4 w-4 ml-2" />
-              </Link>
-            </Button>
-          </CardFooter>
+        <Card className="hover:shadow-md transition-shadow cursor-pointer">
+          <Link href="/admin/users">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Users</CardTitle>
+              <Users className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{systemStatus.users}</div>
+              <p className="text-xs text-muted-foreground">Manage user accounts</p>
+            </CardContent>
+          </Link>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center">
-              <Scissors className="h-5 w-5 mr-2 text-green-500" />
-              Edge Options
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">{stats.edges}</div>
-            <p className="text-sm text-gray-500">Edge finishes available</p>
-          </CardContent>
-          <CardFooter className="pt-0">
-            <Button variant="ghost" size="sm" className="w-full" asChild>
-              <Link href="/admin/edges">
-                Manage Edges
-                <ChevronRight className="h-4 w-4 ml-2" />
-              </Link>
-            </Button>
-          </CardFooter>
+        <Card className="hover:shadow-md transition-shadow cursor-pointer">
+          <Link href="/admin/orders">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Orders</CardTitle>
+              <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{systemStatus.orders}</div>
+              <p className="text-xs text-muted-foreground">View and manage orders</p>
+            </CardContent>
+          </Link>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center">
-              <SwatchBook className="h-5 w-5 mr-2 text-amber-500" />
-              Patterns
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">{stats.patterns}</div>
-            <p className="text-sm text-gray-500">Patterns and finishes</p>
-          </CardContent>
-          <CardFooter className="pt-0">
-            <Button variant="ghost" size="sm" className="w-full" asChild>
-              <Link href="/admin/patterns">
-                Manage Patterns
-                <ChevronRight className="h-4 w-4 ml-2" />
-              </Link>
-            </Button>
-          </CardFooter>
+        <Card className="hover:shadow-md transition-shadow cursor-pointer">
+          <Link href="/admin/system">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">System</CardTitle>
+              <Settings className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">Settings</div>
+              <p className="text-xs text-muted-foreground">System configuration</p>
+            </CardContent>
+          </Link>
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-        <Card>
-          <CardHeader>
-            <CardTitle>Quick Actions</CardTitle>
-            <CardDescription>Common tasks and actions</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              <Button variant="outline" className="w-full justify-start" asChild>
-                <Link href="/admin/orders?tab=pending">
-                  <Package className="h-4 w-4 mr-2" />
-                  View Pending Orders
-                </Link>
-              </Button>
-              <Button variant="outline" className="w-full justify-start" asChild>
-                <Link href="/admin/materials">
-                  <Grid3X3 className="h-4 w-4 mr-2" />
-                  Add New Material
-                </Link>
-              </Button>
-              <Button variant="outline" className="w-full justify-start" asChild>
-                <Link href="/admin/edges">
-                  <Scissors className="h-4 w-4 mr-2" />
-                  Manage Edge Options
-                </Link>
-              </Button>
-              <Button variant="outline" className="w-full justify-start" asChild>
-                <Link href="/admin/patterns">
-                  <SwatchBook className="h-4 w-4 mr-2" />
-                  Manage Patterns
-                </Link>
-              </Button>
+      {/* Recent Activity */}
+      <Card>
+        <CardHeader>
+          <CardTitle>System Information</CardTitle>
+          <CardDescription>Current system status and configuration</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            <div className="flex justify-between items-center">
+              <span className="text-sm font-medium">Database Connection</span>
+              <Badge variant={systemStatus.database ? "default" : "destructive"}>
+                {systemStatus.database ? "Connected" : "Disconnected"}
+              </Badge>
             </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>System Information</CardTitle>
-            <CardDescription>System stats and settings</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="flex justify-between items-center pb-2 border-b">
-                <span className="text-sm font-medium">Application Version</span>
-                <span className="text-sm">1.0.0</span>
-              </div>
-              <div className="flex justify-between items-center pb-2 border-b">
-                <span className="text-sm font-medium">Auth Method</span>
-                <span className="text-sm">{authMethod || "unknown"}</span>
-              </div>
-              <div className="flex justify-between items-center pb-2 border-b">
-                <span className="text-sm font-medium">Database Status</span>
-                <Badge
-                  variant="outline"
-                  className={dbErrors.length > 0 ? "bg-yellow-50 text-yellow-700" : "bg-green-50 text-green-700"}
-                >
-                  {dbErrors.length > 0 ? "Issues Detected" : "Operational"}
-                </Badge>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium">API Status</span>
-                <Badge variant="outline" className="bg-green-50 text-green-700">
-                  Operational
-                </Badge>
-              </div>
+            <div className="flex justify-between items-center">
+              <span className="text-sm font-medium">Storage System</span>
+              <Badge variant={systemStatus.storage ? "default" : "destructive"}>
+                {systemStatus.storage ? "Available" : "Unavailable"}
+              </Badge>
             </div>
-          </CardContent>
-          <CardFooter>
-            <Button variant="outline" className="w-full" asChild>
-              <Link href="/admin/system">
-                <Settings className="h-4 w-4 mr-2" />
-                System Settings
-              </Link>
-            </Button>
-          </CardFooter>
-        </Card>
-      </div>
+            <div className="flex justify-between items-center">
+              <span className="text-sm font-medium">Authentication</span>
+              <Badge variant={systemStatus.auth ? "default" : "destructive"}>
+                {systemStatus.auth ? "Active" : "Inactive"}
+              </Badge>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-sm font-medium">Storage Buckets</span>
+              <Badge variant="outline">{storageBuckets.length} configured</Badge>
+            </div>
+          </div>
 
-      <div className="mb-8">
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Orders</CardTitle>
-            <CardDescription>View the most recent orders</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {stats.orders.total > 0 ? (
-              <div className="text-center py-6">
-                <Button asChild>
-                  <Link href="/admin/orders">View All Orders</Link>
-                </Button>
-              </div>
-            ) : (
-              <div className="text-center py-6 text-gray-500">
-                <Package className="h-12 w-12 mx-auto mb-2 text-gray-400" />
-                <p>No orders have been placed yet.</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+          {(!systemStatus.database || !systemStatus.storage || !systemStatus.auth) && (
+            <Alert variant="destructive" className="mt-4">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                Some system components are not working properly. Please check your configuration.
+              </AlertDescription>
+            </Alert>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

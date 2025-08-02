@@ -557,6 +557,7 @@ export function Furniture2DStructureVisualizer({
 
       // Find the compartment containing this divider
       const compartment = Object.values(compartments).find((comp) => comp.dividers.some((d) => d.id === dividerId))
+
       if (!compartment) {
         console.log("❌ No compartment found for divider:", dividerId)
         return
@@ -664,11 +665,15 @@ export function Furniture2DStructureVisualizer({
         setDraggedDivider(null)
         setDragMeasurements(null)
 
+        // Immediately notify parent of final changes
+        setCompartments((currentCompartments) => {
+          notifyParentOfChanges(currentCompartments)
+          return currentCompartments
+        })
+
         // Small delay to ensure state is updated before clearing isDragging
         setTimeout(() => {
           setIsDragging(false)
-          // Mark that we need to notify parent after drag ends
-          pendingNotificationRef.current = true
         }, 50)
 
         document.removeEventListener("mousemove", handleMouseMove)
@@ -678,7 +683,7 @@ export function Furniture2DStructureVisualizer({
       document.addEventListener("mousemove", handleMouseMove)
       document.addEventListener("mouseup", handleMouseUp)
     },
-    [compartments, scale, updateAllCompartments],
+    [compartments, scale, updateAllCompartments, notifyParentOfChanges],
   )
 
   const handleDividerClick = useCallback(
@@ -882,7 +887,7 @@ export function Furniture2DStructureVisualizer({
           >
             {/* Main furniture container */}
             <div
-              className="absolute bg-white border-2 border-black"
+              className="absolute bg-white"
               style={{
                 left: 0,
                 top: 0,
@@ -890,6 +895,54 @@ export function Furniture2DStructureVisualizer({
                 height: displayHeight,
               }}
             >
+              {/* Complete border outline - all borders with consistent thickness */}
+              {/* Top border */}
+              <div
+                className="absolute bg-black pointer-events-none"
+                style={{
+                  left: 0,
+                  top: 0,
+                  width: displayWidth,
+                  height: 1,
+                  zIndex: 1,
+                }}
+              />
+
+              {/* Right border */}
+              <div
+                className="absolute bg-black pointer-events-none"
+                style={{
+                  left: displayWidth - 1,
+                  top: 0,
+                  width: 1,
+                  height: displayHeight,
+                  zIndex: 1,
+                }}
+              />
+
+              {/* Bottom border */}
+              <div
+                className="absolute bg-black pointer-events-none"
+                style={{
+                  left: 0,
+                  top: displayHeight - 1,
+                  width: displayWidth,
+                  height: 1,
+                  zIndex: 1,
+                }}
+              />
+
+              {/* Left border */}
+              <div
+                className="absolute bg-black pointer-events-none"
+                style={{
+                  left: 0,
+                  top: 0,
+                  width: 1,
+                  height: displayHeight,
+                  zIndex: 1,
+                }}
+              />
               {/* Render compartments */}
               {Object.values(compartments).map((compartment) => {
                 const isSelected = selectedCompartment === compartment.id

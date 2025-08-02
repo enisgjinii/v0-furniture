@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 export default function OperatorComponentsLoading() {
   return (
-    <div className="container mx-auto p-4 sm:p-6">
+    <div className="container mx-auto p-4 sm:p-6 space-y-4">
       {/* Header */}
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center">
@@ -80,6 +80,10 @@ export default function OperatorComponentsLoading() {
           <Skeleton className="h-10 w-20" />
         </div>
       </div>
+
+      {/* New Loading Elements */}
+      <Skeleton className="h-12 w-48" />
+      <Skeleton className="h-96" />
     </div>
   )
 }

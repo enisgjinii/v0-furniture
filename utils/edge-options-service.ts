@@ -1,116 +1,91 @@
 import { getSupabaseClient } from "@/utils/supabase-client"
-import { hasRole } from "@/utils/role-utils"
+import { requireAdminAccess } from "@/utils/admin-utils"
 
 export interface EdgeOption {
   id: string
   name: string
-  description?: string
+  material?: string
+  thickness?: number
   price_per_meter: number
+  description?: string
+  image_url?: string
+  material_id?: string
   active: boolean
   created_at: string
   updated_at: string
   created_by?: string
 }
 
-export interface EdgeOptionInput {
+export interface CreateEdgeOptionData {
   name: string
-  description?: string
+  material?: string
+  thickness?: number
   price_per_meter: number
+  description?: string
+  image_url?: string
+  material_id?: string
   active?: boolean
 }
 
-// Mock data to use when database access fails
-const MOCK_EDGE_OPTIONS: EdgeOption[] = [
-  {
-    id: "mock-1",
-    name: "PVC Edge Banding",
-    description: "Standard PVC edge banding",
-    price_per_meter: 2.5,
-    active: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: "mock-2",
-    name: "Wood Veneer Edge",
-    description: "Real wood veneer edge banding",
-    price_per_meter: 5.0,
-    active: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: "mock-3",
-    name: "ABS Edge Banding",
-    description: "High-quality ABS edge banding",
-    price_per_meter: 3.75,
-    active: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-]
+export interface UpdateEdgeOptionData extends Partial<CreateEdgeOptionData> {
+  id: string
+}
 
-/**
- * Get all edge options
- */
-export async function getAllEdgeOptions(): Promise<EdgeOption[]> {
+// Available storage buckets in order of preference
+const STORAGE_BUCKETS = ["materials", "public", "images", "gallery", "hardware"]
+
+async function checkBucketAccess(bucketId: string): Promise<boolean> {
   try {
-    console.log("🔍 Fetching all edge options from database...")
     const supabase = getSupabaseClient()
-
-    // First check if edge_options table exists
-    try {
-      const { data: tableCheck, error: tableError } = await supabase.from("edge_options").select("count").limit(1)
-
-      if (tableError) {
-        // Check if this is the infinite recursion error
-        if (tableError.message && tableError.message.includes("infinite recursion")) {
-          console.error("❌ Edge options table not accessible due to RLS policy infinite recursion")
-          console.warn("⚠️ Using mock edge options data. To fix this issue, run the fix-rls-policies.sql script")
-          return MOCK_EDGE_OPTIONS
-        }
-
-        console.error("❌ Edge options table not accessible:", tableError)
-        // Return mock data for now
-        return MOCK_EDGE_OPTIONS
-      }
-    } catch (checkError: any) {
-      // Handle any other errors during the check
-      console.error("❌ Error checking edge_options table:", checkError)
-      return MOCK_EDGE_OPTIONS
+    const { data, error } = await supabase.storage.from(bucketId).list("", { limit: 1 })
+    if (error) {
+      console.error(`Error accessing bucket ${bucketId}:`, error)
+      return false
     }
-
-    // If we get here, the table exists and is accessible
-    try {
-      const { data, error } = await supabase
-        .from("edge_options")
-        .select("*")
-        .eq("active", true)
-        .order("name", { ascending: true })
-
-      if (error) {
-        console.error("❌ Error fetching edge options:", error)
-        return MOCK_EDGE_OPTIONS
-      }
-
-      console.log(`✅ Found ${data?.length || 0} edge options`)
-      return data || []
-    } catch (fetchError: any) {
-      console.error("❌ Error in edge options fetch:", fetchError)
-      return MOCK_EDGE_OPTIONS
-    }
-  } catch (error: any) {
-    console.error("❌ Error in getAllEdgeOptions:", error)
-    // Return mock data instead of throwing to prevent dashboard crash
-    return MOCK_EDGE_OPTIONS
+    return true
+  } catch (error) {
+    console.error(`Exception when accessing bucket ${bucketId}:`, error)
+    return false
   }
 }
 
 /**
- * Get an edge option by ID
+ * Get all edge options
+ */
+export async function getAllEdgeOptions(includeInactive = false): Promise<EdgeOption[]> {
+  try {
+    console.log("EdgeOptionsService: Fetching all edge options, includeInactive:", includeInactive)
+
+    const supabase = getSupabaseClient()
+
+    let query = supabase.from("edge_options").select("*").order("name")
+
+    if (!includeInactive) {
+      query = query.eq("active", true)
+    }
+
+    const { data, error } = await query
+
+    if (error) {
+      console.error("EdgeOptionsService: Error fetching edge options:", error)
+      throw new Error(`Failed to fetch edge options: ${error.message}`)
+    }
+
+    console.log("EdgeOptionsService: Fetched edge options:", data?.length || 0)
+    return data || []
+  } catch (error) {
+    console.error("EdgeOptionsService: Error in getAllEdgeOptions:", error)
+    throw error
+  }
+}
+
+/**
+ * Get edge option by ID
  */
 export async function getEdgeOptionById(id: string): Promise<EdgeOption | null> {
   try {
+    console.log("EdgeOptionsService: Fetching edge option by ID:", id)
+
     const supabase = getSupabaseClient()
 
     const { data, error } = await supabase.from("edge_options").select("*").eq("id", id).single()
@@ -119,75 +94,73 @@ export async function getEdgeOptionById(id: string): Promise<EdgeOption | null> 
       if (error.code === "PGRST116") {
         return null // Not found
       }
-      throw error
+      console.error("EdgeOptionsService: Error fetching edge option:", error)
+      throw new Error(`Failed to fetch edge option: ${error.message}`)
     }
 
     return data
   } catch (error) {
-    console.error(`Error fetching edge option with ID ${id}:`, error)
-    return null
+    console.error("EdgeOptionsService: Error in getEdgeOptionById:", error)
+    throw error
   }
 }
 
 /**
- * Create a new edge option (admin only)
+ * Create new edge option
  */
-export async function createEdgeOption(edgeOption: EdgeOptionInput): Promise<EdgeOption | null> {
+export async function createEdgeOption(edgeData: CreateEdgeOptionData): Promise<EdgeOption> {
   try {
-    // Verify the user has admin rights
-    const isAdmin = await hasRole("admin")
-    if (!isAdmin) {
-      throw new Error("Only administrators can create edge options")
-    }
+    await requireAdminAccess()
+
+    console.log("EdgeOptionsService: Creating edge option:", edgeData)
 
     const supabase = getSupabaseClient()
 
-    // Get the current user
+    // Get current user
     const {
-      data: { session },
-    } = await supabase.auth.getSession()
-    if (!session) {
-      throw new Error("User not authenticated")
-    }
+      data: { user },
+    } = await supabase.auth.getUser()
 
-    const edgeOptionToInsert = {
-      ...edgeOption,
-      active: edgeOption.active !== false,
-      created_by: session.user.id,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }
-
-    const { data, error } = await supabase.from("edge_options").insert([edgeOptionToInsert]).select().single()
+    const { data, error } = await supabase
+      .from("edge_options")
+      .insert({
+        ...edgeData,
+        active: edgeData.active ?? true,
+        created_by: user?.id,
+      })
+      .select()
+      .single()
 
     if (error) {
-      throw error
+      console.error("EdgeOptionsService: Error creating edge option:", error)
+      throw new Error(`Failed to create edge option: ${error.message}`)
     }
 
+    console.log("EdgeOptionsService: Created edge option:", data.id)
     return data
   } catch (error) {
-    console.error("Error creating edge option:", error)
-    return null
+    console.error("EdgeOptionsService: Error in createEdgeOption:", error)
+    throw error
   }
 }
 
 /**
- * Update an existing edge option (admin only)
+ * Update edge option
  */
-export async function updateEdgeOption(id: string, updates: Partial<EdgeOptionInput>): Promise<EdgeOption | null> {
+export async function updateEdgeOption(updateData: UpdateEdgeOptionData): Promise<EdgeOption> {
   try {
-    // Verify the user has admin rights
-    const isAdmin = await hasRole("admin")
-    if (!isAdmin) {
-      throw new Error("Only administrators can update edge options")
-    }
+    await requireAdminAccess()
+
+    console.log("EdgeOptionsService: Updating edge option:", updateData.id)
 
     const supabase = getSupabaseClient()
+
+    const { id, ...updateFields } = updateData
 
     const { data, error } = await supabase
       .from("edge_options")
       .update({
-        ...updates,
+        ...updateFields,
         updated_at: new Date().toISOString(),
       })
       .eq("id", id)
@@ -195,26 +168,66 @@ export async function updateEdgeOption(id: string, updates: Partial<EdgeOptionIn
       .single()
 
     if (error) {
-      throw error
+      console.error("EdgeOptionsService: Error updating edge option:", error)
+      throw new Error(`Failed to update edge option: ${error.message}`)
     }
 
+    console.log("EdgeOptionsService: Updated edge option:", data.id)
     return data
   } catch (error) {
-    console.error(`Error updating edge option with ID ${id}:`, error)
-    return null
+    console.error("EdgeOptionsService: Error in updateEdgeOption:", error)
+    throw error
   }
 }
 
 /**
- * Toggle the active status of an edge option (admin only)
+ * Delete edge option
+ */
+export async function deleteEdgeOption(id: string): Promise<boolean> {
+  try {
+    await requireAdminAccess()
+
+    console.log("EdgeOptionsService: Deleting edge option:", id)
+
+    const supabase = getSupabaseClient()
+
+    // Get the edge option first to check for image
+    const edgeOption = await getEdgeOptionById(id)
+
+    // Delete the record
+    const { error } = await supabase.from("edge_options").delete().eq("id", id)
+
+    if (error) {
+      console.error("EdgeOptionsService: Error deleting edge option:", error)
+      throw new Error(`Failed to delete edge option: ${error.message}`)
+    }
+
+    // Delete associated image if exists
+    if (edgeOption?.image_url) {
+      try {
+        await deleteEdgeImage(edgeOption.image_url)
+      } catch (imageError) {
+        console.warn("EdgeOptionsService: Failed to delete image:", imageError)
+        // Don't throw - the main record is deleted
+      }
+    }
+
+    console.log("EdgeOptionsService: Deleted edge option:", id)
+    return true
+  } catch (error) {
+    console.error("EdgeOptionsService: Error in deleteEdgeOption:", error)
+    throw error
+  }
+}
+
+/**
+ * Toggle edge option active status
  */
 export async function toggleEdgeOptionStatus(id: string, active: boolean): Promise<boolean> {
   try {
-    // Verify the user has admin rights
-    const isAdmin = await hasRole("admin")
-    if (!isAdmin) {
-      throw new Error("Only administrators can update edge option status")
-    }
+    await requireAdminAccess()
+
+    console.log("EdgeOptionsService: Toggling edge option status:", id, "to", active)
 
     const supabase = getSupabaseClient()
 
@@ -227,76 +240,171 @@ export async function toggleEdgeOptionStatus(id: string, active: boolean): Promi
       .eq("id", id)
 
     if (error) {
-      throw error
+      console.error("EdgeOptionsService: Error toggling edge option status:", error)
+      throw new Error(`Failed to toggle edge option status: ${error.message}`)
     }
 
+    console.log("EdgeOptionsService: Toggled edge option status:", id)
     return true
   } catch (error) {
-    console.error(`Error toggling edge option status for ID ${id}:`, error)
-    return false
+    console.error("EdgeOptionsService: Error in toggleEdgeOptionStatus:", error)
+    throw error
   }
 }
 
 /**
- * Delete an edge option (admin only)
+ * Upload edge option image
  */
-export async function deleteEdgeOption(id: string): Promise<boolean> {
+export async function uploadEdgeImage(file: File, edgeId?: string): Promise<string> {
   try {
-    // Verify the user has admin rights
-    const isAdmin = await hasRole("admin")
-    if (!isAdmin) {
-      throw new Error("Only administrators can delete edge options")
-    }
+    await requireAdminAccess()
 
+    console.log(`📸 Starting edge image upload for edge ${edgeId}`)
+
+    // Check if user is authenticated
     const supabase = getSupabaseClient()
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser()
 
-    const { error } = await supabase.from("edge_options").delete().eq("id", id)
-
-    if (error) {
-      throw error
+    if (userError || !user) {
+      throw new Error("Authentication required for file upload")
     }
 
-    return true
-  } catch (error) {
-    console.error(`Error deleting edge option with ID ${id}:`, error)
-    return false
-  }
-}
+    console.log(`👤 User authenticated: ${user.id}`)
 
-/**
- * Upload an image for an edge option (admin only)
- */
-export async function uploadEdgeOptionImage(file: File, optionId: string): Promise<string | null> {
-  try {
-    // Verify the user has admin rights
-    const isAdmin = await hasRole("admin")
-    if (!isAdmin) {
-      throw new Error("Only administrators can upload edge option images")
+    // Validate file
+    if (!file) {
+      throw new Error("No file provided")
     }
 
-    const supabase = getSupabaseClient()
+    if (file.size > 5242880) {
+      // 5MB
+      throw new Error("File size exceeds 5MB limit")
+    }
 
-    // Generate a unique file path
-    const filePath = `edge-options/${optionId}/${Date.now()}-${file.name}`
+    const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"]
+    if (!allowedTypes.includes(file.type)) {
+      throw new Error(`File type ${file.type} not allowed. Supported types: ${allowedTypes.join(", ")}`)
+    }
 
-    // Upload the file to storage
-    const { data, error } = await supabase.storage.from("product-images").upload(filePath, file, {
+    // Use materials bucket for edge images
+    const bucketId = "materials"
+
+    // Check if bucket is accessible
+    const isAccessible = await checkBucketAccess(bucketId)
+    if (!isAccessible) {
+      throw new Error("Materials storage bucket is not accessible. Please check your Supabase storage configuration.")
+    }
+
+    // Generate unique filename with proper path structure
+    const fileExt = file.name.split(".").pop()?.toLowerCase() || "jpg"
+    const fileName = `edge-${edgeId || Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`
+    const filePath = `edges/${fileName}` // Store under materials/edges/
+
+    console.log(`📁 Upload path: ${filePath} to bucket: ${bucketId}`)
+
+    // Upload file
+    const { data, error } = await supabase.storage.from(bucketId).upload(filePath, file, {
+      cacheControl: "3600",
       upsert: false,
-      contentType: file.type,
     })
 
     if (error) {
-      throw error
+      console.error("❌ Upload error:", error)
+      throw new Error(`Upload failed: ${error.message}`)
     }
 
-    // Get public URL
-    const {
-      data: { publicUrl },
-    } = supabase.storage.from("product-images").getPublicUrl(data.path)
+    console.log("✅ Upload successful:", data)
 
-    return publicUrl
+    // Get public URL
+    const { data: urlData } = supabase.storage.from(bucketId).getPublicUrl(filePath)
+
+    if (!urlData?.publicUrl) {
+      throw new Error("Failed to get public URL for uploaded file")
+    }
+
+    console.log("✅ Edge image uploaded successfully:", urlData.publicUrl)
+    return urlData.publicUrl
   } catch (error) {
-    console.error("Error uploading edge option image:", error)
-    return null
+    console.error("❌ Edge image upload failed:", error)
+    throw error
+  }
+}
+
+/**
+ * Delete edge option image
+ */
+export async function deleteEdgeImage(imageUrl: string): Promise<boolean> {
+  try {
+    await requireAdminAccess()
+
+    if (!imageUrl) return true
+
+    console.log(`🗑️ Deleting edge image: ${imageUrl}`)
+
+    const supabase = getSupabaseClient()
+
+    // Extract file path from URL
+    const urlParts = imageUrl.split("/")
+    const bucketId = "materials"
+
+    // Find the path after the bucket name in the URL
+    const bucketIndex = urlParts.findIndex((part) => part === bucketId)
+    if (bucketIndex === -1) {
+      console.log("Could not determine file path from URL")
+      return true
+    }
+
+    const filePath = urlParts.slice(bucketIndex + 1).join("/")
+
+    if (!filePath.startsWith("edges/")) {
+      console.log("Image is not in edges folder, skipping deletion")
+      return true
+    }
+
+    console.log(`📁 Delete path: ${filePath} from bucket: ${bucketId}`)
+
+    const { error } = await supabase.storage.from(bucketId).remove([filePath])
+
+    if (error) {
+      console.error("❌ Error deleting edge image:", error)
+      throw new Error(`Failed to delete image: ${error.message}`)
+    }
+
+    console.log("✅ Edge image deleted successfully")
+    return true
+  } catch (error) {
+    console.error("❌ Exception deleting edge image:", error)
+    throw error
+  }
+}
+
+/**
+ * Get edge options by material ID
+ */
+export async function getEdgeOptionsByMaterial(materialId: string): Promise<EdgeOption[]> {
+  try {
+    console.log("EdgeOptionsService: Fetching edge options for material:", materialId)
+
+    const supabase = getSupabaseClient()
+
+    const { data, error } = await supabase
+      .from("edge_options")
+      .select("*")
+      .eq("material_id", materialId)
+      .eq("active", true)
+      .order("name")
+
+    if (error) {
+      console.error("EdgeOptionsService: Error fetching edge options by material:", error)
+      throw new Error(`Failed to fetch edge options: ${error.message}`)
+    }
+
+    return data || []
+  } catch (error) {
+    console.error("EdgeOptionsService: Error in getEdgeOptionsByMaterial:", error)
+    throw error
   }
 }

@@ -1,44 +1,17 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js"
-import { ENV_CONFIG, isSupabaseConfigured } from "@/lib/env-check"
+import { createClient } from "@supabase/supabase-js"
 
-// Define a type for our client
-type SupabaseClientType = SupabaseClient<any, any, any>
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 
-// Create a function to get the Supabase client
-let supabaseInstance: SupabaseClientType | null = null
-
-export function getSupabaseClient(): SupabaseClientType {
-  if (supabaseInstance) return supabaseInstance
-
-  // Require environment variables - no fallback to mock
-  if (!isSupabaseConfigured()) {
-    throw new Error(
-      "Supabase configuration is missing. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY environment variables.",
-    )
-  }
-
-  try {
-    // Create and cache the client
-    supabaseInstance = createClient(ENV_CONFIG.SUPABASE_URL, ENV_CONFIG.SUPABASE_ANON_KEY)
-    return supabaseInstance
-  } catch (error) {
-    console.error("❌ Error creating Supabase client:", error)
-    throw new Error(`Failed to create Supabase client: ${error instanceof Error ? error.message : "Unknown error"}`)
-  }
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error("Missing Supabase environment variables")
 }
 
-// Export the supabase client - only create on client side
-export const supabase =
-  typeof window !== "undefined"
-    ? (() => {
-        try {
-          return getSupabaseClient()
-        } catch (error) {
-          console.error("Supabase client initialization failed:", error)
-          return null
-        }
-      })()
-    : null
+export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
+export function getSupabaseClient() {
+  return supabase
+}
 
 // Interface for saved configuration
 export interface SavedConfiguration {
@@ -62,35 +35,30 @@ export interface SavedConfiguration {
   configuration?: any
 }
 
-// Check if user is authenticated
-export async function isAuthenticated(): Promise<boolean> {
-  try {
-    if (!isSupabaseConfigured()) {
-      return false
-    }
-
-    const client = getSupabaseClient()
-    const { data, error } = await client.auth.getSession()
-    if (error) throw error
-    return !!data.session
-  } catch (error) {
-    console.error("Error checking authentication:", error)
-    return false
+// Helper function to get current user
+export async function getCurrentUser() {
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser()
+  if (error) {
+    console.error("Error getting current user:", error)
+    return null
   }
+  return user
+}
+
+// Helper function to check if user is authenticated
+export async function isAuthenticated(): Promise<boolean> {
+  const user = await getCurrentUser()
+  return !!user
 }
 
 // Get current user ID
 export async function getCurrentUserId(): Promise<string | null> {
   try {
-    if (!isSupabaseConfigured()) {
-      return null
-    }
-
-    const client = getSupabaseClient()
-    const { data, error } = await client.auth.getSession()
-    if (error) throw error
-
-    return data.session?.user?.id || null
+    const user = await getCurrentUser()
+    return user?.id || null
   } catch (error) {
     console.error("Error getting current user ID:", error)
     return null
@@ -99,10 +67,6 @@ export async function getCurrentUserId(): Promise<string | null> {
 
 // Save a furniture configuration
 export async function saveConfiguration(config: SavedConfiguration): Promise<SavedConfiguration> {
-  if (!isSupabaseConfigured()) {
-    throw new Error("Database not configured. Cannot save configuration.")
-  }
-
   try {
     const client = getSupabaseClient()
     const userId = await getCurrentUserId()
@@ -168,10 +132,7 @@ export async function saveConfiguration(config: SavedConfiguration): Promise<Sav
         .select()
         .single()
 
-      if (error) {
-        console.error("Error inserting configuration:", error)
-        throw error
-      }
+      if (error) throw error
 
       return data as SavedConfiguration
     }
@@ -183,10 +144,6 @@ export async function saveConfiguration(config: SavedConfiguration): Promise<Sav
 
 // Get all configurations for the current user
 export async function getUserConfigurations(): Promise<SavedConfiguration[]> {
-  if (!isSupabaseConfigured()) {
-    return []
-  }
-
   try {
     const client = getSupabaseClient()
     const userId = await getCurrentUserId()
@@ -212,10 +169,6 @@ export async function getUserConfigurations(): Promise<SavedConfiguration[]> {
 
 // Get a specific configuration by ID
 export async function getConfigurationById(id: string): Promise<SavedConfiguration | null> {
-  if (!isSupabaseConfigured()) {
-    return null
-  }
-
   try {
     const client = getSupabaseClient()
     const { data, error } = await client.from("furniture_configurations").select("*").eq("id", id).single()
@@ -234,10 +187,6 @@ export async function getConfigurationById(id: string): Promise<SavedConfigurati
 
 // Delete a configuration
 export async function deleteConfiguration(id: string): Promise<void> {
-  if (!isSupabaseConfigured()) {
-    throw new Error("Database not configured. Cannot delete configuration.")
-  }
-
   try {
     const client = getSupabaseClient()
     const { error } = await client.from("furniture_configurations").delete().eq("id", id)
@@ -251,17 +200,6 @@ export async function deleteConfiguration(id: string): Promise<void> {
 
 // Test connection function
 export async function testSupabaseConnection(): Promise<{ success: boolean; message: string; details?: any }> {
-  if (!isSupabaseConfigured()) {
-    return {
-      success: false,
-      message: "Supabase environment variables are not configured",
-      details: {
-        NEXT_PUBLIC_SUPABASE_URL: !!ENV_CONFIG.SUPABASE_URL,
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: !!ENV_CONFIG.SUPABASE_ANON_KEY,
-      },
-    }
-  }
-
   try {
     const client = getSupabaseClient()
 
@@ -292,10 +230,6 @@ export async function testSupabaseConnection(): Promise<{ success: boolean; mess
 
 // Get patterns from database
 export async function getPatterns() {
-  if (!isSupabaseConfigured()) {
-    return []
-  }
-
   try {
     const client = getSupabaseClient()
     const { data, error } = await client.from("patterns").select("*").eq("active", true).order("name")
@@ -314,10 +248,6 @@ export async function getPatterns() {
 
 // Get edge options from database
 export async function getEdgeOptions() {
-  if (!isSupabaseConfigured()) {
-    return []
-  }
-
   try {
     const client = getSupabaseClient()
     const { data, error } = await client.from("edge_options").select("*").eq("active", true).order("name")

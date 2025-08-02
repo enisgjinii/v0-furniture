@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 export default function OperatorOrdersLoading() {
   return (
-    <div className="container mx-auto p-4 sm:p-6">
+    <div className="container mx-auto p-4 sm:p-6 space-y-4">
       {/* Header */}
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center">
@@ -115,6 +115,10 @@ export default function OperatorOrdersLoading() {
           </Table>
         </CardContent>
       </Card>
+
+      {/* New loading elements */}
+      <Skeleton className="h-12 w-48" />
+      <Skeleton className="h-96" />
     </div>
   )
 }

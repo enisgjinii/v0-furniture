@@ -701,7 +701,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         },
         configuration: {
           material: initialTemplate.material || "premium-decor",
-          materialColor: initialTemplate.materialColor || "#FFFFFF",
+          materialColor: "#FFFFFF",
           finish: "natural",
           backPanelConfig: initialTemplate.configuration?.backPanelConfig,
           baseConfig: initialTemplate.configuration?.baseConfig,
@@ -1082,7 +1082,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           <div className="p-4 border-t border-gray-200 bg-gray-50">
             <div className="flex items-center justify-between">
               <span className="text-lg font-medium">Total Price:</span>
-              <span className="text-2xl font-bold text-green-600">${calculatePrice()}</span>
+              <span className="text-2xl font-bold text-green-600">€{calculatePrice()}</span>
             </div>
             <Button className="w-full mt-3" onClick={handleOrderNow}>
               Order Now

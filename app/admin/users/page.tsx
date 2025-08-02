@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import {
   Loader2,
@@ -313,6 +313,9 @@ export default function AdminUsers() {
             <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </Button>
+          <Button variant="outline" onClick={() => router.push("/admin/users/add")}>
+            <Plus className="h-4 w-4 mr-1" /> Add User
+          </Button>
         </div>
       </div>
 
@@ -344,14 +347,15 @@ export default function AdminUsers() {
         </CardHeader>
         <CardContent>
           <Table>
+            <TableCaption>A list of your users.</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>User ID</TableHead>
+                <TableHead className="w-[100px]">User ID</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Assigned Roles</TableHead>
                 <TableHead>Admin Status</TableHead>
-                <TableHead>Actions</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

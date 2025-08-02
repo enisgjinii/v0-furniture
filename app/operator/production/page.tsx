@@ -69,7 +69,7 @@ const statusColors = {
   blocked: "bg-red-100 text-red-800",
 }
 
-export default function ProductionPage() {
+export default function OperatorProductionPage() {
   const [assignedOrders, setAssignedOrders] = useState<Order[]>([])
   const [orderProcessing, setOrderProcessing] = useState<OrderProcessing[]>([])
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
@@ -235,7 +235,7 @@ export default function ProductionPage() {
   return (
     <div className="container mx-auto p-6">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Production Management</h1>
+        <h1 className="text-3xl font-bold text-gray-900">Operator Production</h1>
         <p className="text-gray-600 mt-2">Manage your assigned orders and production stages</p>
       </div>
 
