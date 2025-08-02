@@ -120,6 +120,13 @@ export async function getAllHardwareComponents(includeInactive = false): Promise
 }
 
 /**
+ * Get hardware components (alias for getAllHardwareComponents)
+ */
+export async function getHardwareComponents(includeInactive = false): Promise<HardwareComponent[]> {
+  return getAllHardwareComponents(includeInactive)
+}
+
+/**
  * Get hardware components by type
  */
 export async function getHardwareComponentsByType(type: string): Promise<HardwareComponent[]> {

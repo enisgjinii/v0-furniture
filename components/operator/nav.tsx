@@ -28,7 +28,7 @@ const navigation = [
   },
 ]
 
-export function OperatorNav() {
+export default function OperatorNav() {
   const pathname = usePathname()
 
   return (

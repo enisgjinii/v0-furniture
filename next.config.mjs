@@ -1,25 +1,26 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   experimental: {
-    // Removed deprecated serverComponentsExternalPackages
+    // Updated for Next.js 15
   },
-  // Updated for Next.js 15
   serverExternalPackages: ['@react-three/fiber', '@react-three/drei'],
   images: {
-    domains: ['localhost'],
+    domains: ['localhost', 'supabase.com'],
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: '**',
+        hostname: '*.supabase.co',
+        port: '',
+        pathname: '/storage/v1/object/public/**',
       },
     ],
-    unoptimized: true, // Added from updates
+    unoptimized: true,
   },
   eslint: {
-    ignoreDuringBuilds: true, // Added from updates
+    ignoreDuringBuilds: true,
   },
   typescript: {
-    ignoreBuildErrors: true, // Added from updates
+    ignoreBuildErrors: true,
   },
   webpack: (config) => {
     config.externals.push({

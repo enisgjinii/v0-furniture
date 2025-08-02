@@ -14,7 +14,7 @@ interface NavLinkProps {
   className?: string
 }
 
-export function NavLink({ href, icon: Icon, children, className }: NavLinkProps) {
+export default function NavLink({ href, icon: Icon, children, className }: NavLinkProps) {
   const pathname = usePathname()
   const isActive = pathname === href
 

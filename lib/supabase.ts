@@ -1,19 +1,15 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js"
+import type { Database } from "@/types/supabase"
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 
-export const supabase = createSupabaseClient(supabaseUrl, supabaseAnonKey)
-
-export function getSupabaseClient() {
-  return supabase
+export const createClient = () => {
+  return createSupabaseClient<Database>(supabaseUrl, supabaseAnonKey)
 }
 
-// Named export for createClient
-export function createClient() {
-  return createSupabaseClient(supabaseUrl, supabaseAnonKey)
-}
+// Default export for backward compatibility
+export default createClient
 
-// Also export createClient as named export for compatibility
-
-export default supabase
+// Re-export for named import compatibility
+export { createClient as createSupabaseClient }
