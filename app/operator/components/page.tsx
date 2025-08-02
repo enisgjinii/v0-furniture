@@ -25,7 +25,7 @@ interface HardwareComponent {
   type: string
   name: string
   description?: string
-  price: number
+  price: number | null
   thumbnail_url?: string
   inventory_count: number
   wait_time_days: number
@@ -59,13 +59,28 @@ export default function OperatorComponentsPage() {
     try {
       // Load all components, including inactive ones
       const hardwareComponents = await getAllHardwareComponents(true)
-      setComponents(hardwareComponents)
+
+      // Map the components to ensure proper typing and null safety
+      const mappedComponents = hardwareComponents.map((component) => ({
+        id: component.id,
+        type: component.type || "unknown",
+        name: component.name || "Unnamed Component",
+        description: component.description,
+        price: component.price || 0,
+        thumbnail_url: component.images?.[0]?.url || component.model_url,
+        inventory_count: component.inventory_count || 0,
+        wait_time_days: component.wait_time_days || 0,
+        active: component.active !== false,
+      }))
+
+      setComponents(mappedComponents)
 
       // Extract unique component types
-      const types = Array.from(new Set(hardwareComponents.map((c) => c.type)))
+      const types = Array.from(new Set(mappedComponents.map((c) => c.type).filter(Boolean)))
       setComponentTypes(types)
     } catch (error) {
       console.error("Error loading components:", error)
+      setComponents([])
     }
   }
 
@@ -82,10 +97,10 @@ export default function OperatorComponentsPage() {
     return matchesSearch && matchesTab
   })
 
-  // Create inventory status data
-  const lowStockCount = components.filter((c) => c.inventory_count < 5 && c.active).length
-  const outOfStockCount = components.filter((c) => c.inventory_count === 0 && c.active).length
-  const healthyStockCount = components.filter((c) => c.inventory_count >= 5 && c.active).length
+  // Create inventory status data with null safety
+  const lowStockCount = components.filter((c) => (c.inventory_count || 0) < 5 && c.active).length
+  const outOfStockCount = components.filter((c) => (c.inventory_count || 0) === 0 && c.active).length
+  const healthyStockCount = components.filter((c) => (c.inventory_count || 0) >= 5 && c.active).length
 
   if (loading) {
     return (
@@ -111,9 +126,9 @@ export default function OperatorComponentsPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto">
+    <div className="max-w-7xl mx-auto p-6">
       <h1 className="text-3xl font-semibold text-gray-900 mb-6">Operator Components</h1>
-      <p className="text-lg text-gray-700 mb-6">This is the operator components page.</p>
+      <p className="text-lg text-gray-700 mb-6">Manage hardware components inventory and status.</p>
 
       {/* Components Overview */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
@@ -203,18 +218,21 @@ export default function OperatorComponentsPage() {
                 value="all"
                 className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
               >
-                All Components
+                All Components ({components.length})
               </TabsTrigger>
 
-              {componentTypes.map((type) => (
-                <TabsTrigger
-                  key={type}
-                  value={type}
-                  className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12 capitalize"
-                >
-                  {type}
-                </TabsTrigger>
-              ))}
+              {componentTypes.map((type) => {
+                const typeCount = components.filter((c) => c.type === type).length
+                return (
+                  <TabsTrigger
+                    key={type}
+                    value={type}
+                    className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12 capitalize"
+                  >
+                    {type} ({typeCount})
+                  </TabsTrigger>
+                )
+              })}
             </TabsList>
           </div>
 
@@ -223,14 +241,14 @@ export default function OperatorComponentsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[80px]"></TableHead>
+                    <TableHead className="w-[80px]">Image</TableHead>
                     <TableHead className="w-[250px]">Component Name</TableHead>
                     {activeTab === "all" && <TableHead>Type</TableHead>}
                     <TableHead>Price</TableHead>
                     <TableHead className="text-center">Inventory</TableHead>
                     <TableHead className="text-center">Wait Time</TableHead>
                     <TableHead className="text-center">Status</TableHead>
-                    <TableHead className="w-[60px]"></TableHead>
+                    <TableHead className="w-[60px]">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -244,31 +262,40 @@ export default function OperatorComponentsPage() {
                               alt={component.name}
                               fill
                               className="object-cover"
+                              onError={(e) => {
+                                const target = e.target as HTMLImageElement
+                                target.src = "/placeholder.svg?height=40&width=40"
+                              }}
                             />
                           </div>
                         ) : (
-                          <div className="h-10 w-10 bg-gray-200 rounded flex items-center justify-center text-gray-500">
+                          <div className="h-10 w-10 bg-gray-200 rounded flex items-center justify-center text-gray-500 text-xs">
                             No img
                           </div>
                         )}
                       </TableCell>
-                      <TableCell className="font-medium">{component.name}</TableCell>
+                      <TableCell>
+                        <div className="font-medium">{component.name}</div>
+                        {component.description && (
+                          <div className="text-sm text-gray-500 truncate max-w-[200px]">{component.description}</div>
+                        )}
+                      </TableCell>
                       {activeTab === "all" && <TableCell className="capitalize">{component.type}</TableCell>}
-                      <TableCell>${component.price.toFixed(2)}</TableCell>
+                      <TableCell>${(component.price || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-center">
                         <span
                           className={`font-medium ${
-                            component.inventory_count === 0
+                            (component.inventory_count || 0) === 0
                               ? "text-red-600"
-                              : component.inventory_count < 5
+                              : (component.inventory_count || 0) < 5
                                 ? "text-yellow-600"
                                 : "text-green-600"
                           }`}
                         >
-                          {component.inventory_count}
+                          {component.inventory_count || 0}
                         </span>
                       </TableCell>
-                      <TableCell className="text-center">{component.wait_time_days} days</TableCell>
+                      <TableCell className="text-center">{component.wait_time_days || 0} days</TableCell>
                       <TableCell className="text-center">
                         <Badge
                           className={
@@ -305,7 +332,9 @@ export default function OperatorComponentsPage() {
                   {filteredComponents.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={activeTab === "all" ? 8 : 7} className="text-center py-8 text-gray-500">
-                        No components found matching your filter criteria.
+                        {components.length === 0
+                          ? "No components found. Add some components to get started."
+                          : "No components found matching your filter criteria."}
                       </TableCell>
                     </TableRow>
                   )}

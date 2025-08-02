@@ -43,6 +43,40 @@ export interface HardwareComponent {
   updated_at: string
 }
 
+export interface HardwareComponentInput {
+  name: string
+  description?: string
+  type: string
+  manufacturer?: string
+  model_number?: string
+  price: number
+  inventory_count: number
+  min_stock_level: number
+  dimensions?: {
+    width?: number
+    height?: number
+    depth?: number
+    diameter?: number
+  }
+  weight?: number
+  material?: string
+  finish?: string
+  color?: string
+  installation_notes?: string
+  compatibility_notes?: string
+  model_url?: string
+  model_format?: string
+  default_scale?: number
+  bounding_box?: {
+    width: number
+    height: number
+    depth: number
+  }
+  datasheet_url?: string
+  wait_time_days: number
+  active?: boolean
+}
+
 /**
  * Get all hardware components
  */
@@ -86,16 +120,16 @@ export async function getAllHardwareComponents(includeInactive = false): Promise
 }
 
 /**
- * Get hardware components by category
+ * Get hardware components by type
  */
-export async function getHardwareComponentsByCategory(category: string): Promise<HardwareComponent[]> {
+export async function getHardwareComponentsByType(type: string): Promise<HardwareComponent[]> {
   try {
     const supabase = getSupabaseClient()
 
     const { data, error } = await supabase
       .from("hardware_components")
       .select("*")
-      .eq("type", category)
+      .eq("type", type)
       .eq("active", true)
       .order("name", { ascending: true })
 
@@ -121,7 +155,7 @@ export async function getHardwareComponentsByCategory(category: string): Promise
       })) || []
     )
   } catch (error) {
-    console.error("Error fetching hardware components by category:", error)
+    console.error("Error fetching hardware components by type:", error)
     return []
   }
 }
@@ -129,7 +163,7 @@ export async function getHardwareComponentsByCategory(category: string): Promise
 /**
  * Get a single hardware component by ID
  */
-export async function getHardwareComponent(id: string): Promise<HardwareComponent | null> {
+export async function getHardwareComponentById(id: string): Promise<HardwareComponent | null> {
   try {
     const supabase = getSupabaseClient()
 
@@ -161,107 +195,215 @@ export async function getHardwareComponent(id: string): Promise<HardwareComponen
 }
 
 /**
- * Search hardware components
+ * Create a new hardware component
  */
-export async function searchHardwareComponents(query: string): Promise<HardwareComponent[]> {
+export async function createHardwareComponent(input: HardwareComponentInput): Promise<HardwareComponent | null> {
   try {
     const supabase = getSupabaseClient()
 
     const { data, error } = await supabase
       .from("hardware_components")
-      .select("*")
-      .or(`name.ilike.%${query}%,description.ilike.%${query}%,manufacturer.ilike.%${query}%`)
-      .eq("active", true)
-      .order("name", { ascending: true })
+      .insert({
+        ...input,
+        model_3d_url: input.model_url,
+        dimensions: input.dimensions ? JSON.stringify(input.dimensions) : null,
+        bounding_box: input.bounding_box ? JSON.stringify(input.bounding_box) : null,
+        active: input.active !== undefined ? input.active : true,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .select()
+      .single()
 
     if (error) {
       throw error
     }
 
-    return (
-      data?.map((component) => ({
-        ...component,
-        images: [], // Empty array for now since hardware_images table doesn't exist
-        model_url: component.model_3d_url || null,
-        bounding_box: component.bounding_box
-          ? typeof component.bounding_box === "string"
-            ? JSON.parse(component.bounding_box)
-            : component.bounding_box
-          : undefined,
-        dimensions: component.dimensions
-          ? typeof component.dimensions === "string"
-            ? JSON.parse(component.dimensions)
-            : component.dimensions
-          : undefined,
-      })) || []
-    )
+    return {
+      ...data,
+      images: [],
+      model_url: data.model_3d_url || null,
+      bounding_box: data.bounding_box
+        ? typeof data.bounding_box === "string"
+          ? JSON.parse(data.bounding_box)
+          : data.bounding_box
+        : undefined,
+      dimensions: data.dimensions
+        ? typeof data.dimensions === "string"
+          ? JSON.parse(data.dimensions)
+          : data.dimensions
+        : undefined,
+    }
   } catch (error) {
-    console.error("Error searching hardware components:", error)
-    return []
+    console.error("Error creating hardware component:", error)
+    return null
   }
 }
 
 /**
- * Get hardware components with 3D models
+ * Update a hardware component
  */
-export async function getHardwareComponentsWith3D(): Promise<HardwareComponent[]> {
+export async function updateHardwareComponent(
+  id: string,
+  input: Partial<HardwareComponentInput>,
+): Promise<HardwareComponent | null> {
   try {
     const supabase = getSupabaseClient()
 
-    const { data, error } = await supabase
-      .from("hardware_components")
-      .select("*")
-      .not("model_3d_url", "is", null)
-      .eq("active", true)
-      .order("name", { ascending: true })
+    const updateData: any = {
+      ...input,
+      updated_at: new Date().toISOString(),
+    }
+
+    if (input.model_url !== undefined) {
+      updateData.model_3d_url = input.model_url
+    }
+
+    if (input.dimensions !== undefined) {
+      updateData.dimensions = input.dimensions ? JSON.stringify(input.dimensions) : null
+    }
+
+    if (input.bounding_box !== undefined) {
+      updateData.bounding_box = input.bounding_box ? JSON.stringify(input.bounding_box) : null
+    }
+
+    const { data, error } = await supabase.from("hardware_components").update(updateData).eq("id", id).select().single()
 
     if (error) {
       throw error
     }
 
-    return (
-      data?.map((component) => ({
-        ...component,
-        images: [], // Empty array for now since hardware_images table doesn't exist
-        model_url: component.model_3d_url || null,
-        bounding_box: component.bounding_box
-          ? typeof component.bounding_box === "string"
-            ? JSON.parse(component.bounding_box)
-            : component.bounding_box
-          : undefined,
-        dimensions: component.dimensions
-          ? typeof component.dimensions === "string"
-            ? JSON.parse(component.dimensions)
-            : component.dimensions
-          : undefined,
-      })) || []
-    )
+    return {
+      ...data,
+      images: [],
+      model_url: data.model_3d_url || null,
+      bounding_box: data.bounding_box
+        ? typeof data.bounding_box === "string"
+          ? JSON.parse(data.bounding_box)
+          : data.bounding_box
+        : undefined,
+      dimensions: data.dimensions
+        ? typeof data.dimensions === "string"
+          ? JSON.parse(data.dimensions)
+          : data.dimensions
+        : undefined,
+    }
   } catch (error) {
-    console.error("Error fetching 3D hardware components:", error)
-    return []
+    console.error("Error updating hardware component:", error)
+    return null
   }
 }
 
 /**
  * Update inventory count for a hardware component
  */
-export async function updateInventory(componentId: string, newCount: number): Promise<void> {
+export async function updateInventory(id: string, inventoryCount: number): Promise<boolean> {
   try {
     const supabase = getSupabaseClient()
 
     const { error } = await supabase
       .from("hardware_components")
       .update({
-        inventory_count: newCount,
+        inventory_count: inventoryCount,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", componentId)
+      .eq("id", id)
 
     if (error) {
       throw error
     }
+
+    return true
   } catch (error) {
     console.error("Error updating inventory:", error)
-    throw error
+    return false
+  }
+}
+
+/**
+ * Toggle hardware component active status
+ */
+export async function toggleHardwareComponentStatus(id: string): Promise<boolean> {
+  try {
+    const supabase = getSupabaseClient()
+
+    // First get the current status
+    const { data: current, error: fetchError } = await supabase
+      .from("hardware_components")
+      .select("active")
+      .eq("id", id)
+      .single()
+
+    if (fetchError) {
+      throw fetchError
+    }
+
+    // Toggle the status
+    const { error: updateError } = await supabase
+      .from("hardware_components")
+      .update({
+        active: !current.active,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id)
+
+    if (updateError) {
+      throw updateError
+    }
+
+    return !current.active
+  } catch (error) {
+    console.error("Error toggling hardware component status:", error)
+    return false
+  }
+}
+
+/**
+ * Delete a hardware component
+ */
+export async function deleteHardwareComponent(id: string): Promise<boolean> {
+  try {
+    const supabase = getSupabaseClient()
+
+    const { error } = await supabase.from("hardware_components").delete().eq("id", id)
+
+    if (error) {
+      throw error
+    }
+
+    return true
+  } catch (error) {
+    console.error("Error deleting hardware component:", error)
+    return false
+  }
+}
+
+/**
+ * Upload hardware component image (placeholder)
+ */
+export async function uploadHardwareComponentImage(componentId: string, file: File): Promise<string | null> {
+  try {
+    // This is a placeholder implementation
+    // In a real implementation, you would upload to Supabase Storage
+    console.log("Uploading image for component:", componentId, file.name)
+    return null
+  } catch (error) {
+    console.error("Error uploading hardware component image:", error)
+    return null
+  }
+}
+
+/**
+ * Upload hardware component 3D model (placeholder)
+ */
+export async function uploadHardwareComponentModel(componentId: string, file: File): Promise<string | null> {
+  try {
+    // This is a placeholder implementation
+    // In a real implementation, you would upload to Supabase Storage
+    console.log("Uploading 3D model for component:", componentId, file.name)
+    return null
+  } catch (error) {
+    console.error("Error uploading hardware component model:", error)
+    return null
   }
 }

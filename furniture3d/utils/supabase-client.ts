@@ -32,3 +32,8 @@ export const isAuthenticated = async () => {
   const user = await getCurrentUser()
   return !!user
 }
+
+// Export getSupabaseClient function
+export const getSupabaseClient = () => {
+  return supabase
+}

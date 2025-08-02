@@ -1093,3 +1093,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     </div>
   )
 }
+
+// Named export for compatibility
+export { HybridFurnitureBuilder }

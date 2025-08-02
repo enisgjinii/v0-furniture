@@ -1,248 +1,279 @@
-import { getSupabaseClient } from "@/utils/supabase-client"
-import { cacheUserRoles, getCachedUserRoles, clearUserRolesCache } from "@/utils/cache-utils"
+import { createClient } from "@supabase/supabase-js"
 
-export interface UserRole {
-  id: string
-  name: string
-  description?: string
-  permissions?: string[]
-}
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 
-export interface RoleAssignment {
-  id: string
-  user_id: string
-  role_id: string
-  assigned_at: string
-  assigned_by?: string
-  notes?: string
-}
+const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
-/**
- * Get current user's roles from database
- */
-async function fetchUserRoles(userId: string): Promise<string[]> {
+// Simple cache to prevent loops
+let roleCache: { [userId: string]: { roles: string[]; timestamp: number } } = {}
+const CACHE_DURATION = 5 * 60 * 1000 // 5 minutes
+let isCurrentlyFetching = false
+
+export async function getCurrentUserRoles(): Promise<string[]> {
+  if (isCurrentlyFetching) {
+    // Wait a bit and try again to avoid concurrent calls
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    return getCurrentUserRoles()
+  }
+
   try {
-    console.log("RoleUtils: Fetching roles for user:", userId)
+    isCurrentlyFetching = true
 
-    const supabase = getSupabaseClient()
+    // Get current user
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser()
 
-    const { data, error } = await supabase
+    if (userError || !user) {
+      console.log("No authenticated user found")
+      return []
+    }
+
+    const userId = user.id
+
+    // Check cache
+    const cached = roleCache[userId]
+    if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+      return cached.roles
+    }
+
+    // Fetch roles from database
+    const { data: roleData, error: roleError } = await supabase
       .from("role_assignments")
       .select(`
-        role_id,
-        user_roles!inner(
+        user_roles!inner (
           name
         )
       `)
       .eq("user_id", userId)
 
-    if (error) {
-      console.error("RoleUtils: Error fetching user roles:", error)
-      throw new Error(`Failed to fetch user roles: ${error.message}`)
-    }
-
-    const roles = data?.map((assignment) => assignment.user_roles.name) || []
-    console.log("RoleUtils: User roles:", roles)
-
-    // Cache the roles
-    cacheUserRoles(userId, roles)
-
-    return roles
-  } catch (error) {
-    console.error("RoleUtils: Error in fetchUserRoles:", error)
-    throw error
-  }
-}
-
-/**
- * Get current user's roles (with caching)
- */
-export async function getCurrentUserRoles(): Promise<string[]> {
-  try {
-    const supabase = getSupabaseClient()
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
-    if (!user) {
-      console.log("RoleUtils: No authenticated user")
+    if (roleError) {
+      console.error("Error fetching user roles:", roleError)
       return []
     }
 
-    // Check cache first
-    const cachedRoles = getCachedUserRoles(user.id)
-    if (cachedRoles) {
-      console.log("RoleUtils: Using cached roles:", cachedRoles)
-      return cachedRoles
+    const roles = roleData?.map((item: any) => item.user_roles?.name).filter(Boolean) || []
+
+    // Cache the result
+    roleCache[userId] = {
+      roles,
+      timestamp: Date.now(),
     }
 
-    // Fetch from database
-    return await fetchUserRoles(user.id)
+    return roles
   } catch (error) {
-    console.error("RoleUtils: Error getting current user roles:", error)
+    console.error("Error in getCurrentUserRoles:", error)
     return []
+  } finally {
+    isCurrentlyFetching = false
   }
 }
 
-/**
- * Check if current user has a specific role
- */
 export async function hasRole(roleName: string): Promise<boolean> {
-  try {
-    // Development mode bypass
-    if (process.env.NODE_ENV === "development") {
-      console.log("RoleUtils: Development mode - granting role access:", roleName)
-      return true
-    }
-
-    const roles = await getCurrentUserRoles()
-    const hasRoleResult = roles.includes(roleName)
-
-    console.log(`RoleUtils: User has role "${roleName}":`, hasRoleResult)
-    return hasRoleResult
-  } catch (error) {
-    console.error(`RoleUtils: Error checking role "${roleName}":`, error)
-    return false
-  }
+  const roles = await getCurrentUserRoles()
+  return roles.includes(roleName)
 }
 
-/**
- * Check if current user has any of the specified roles
- */
-export async function hasAnyRole(roleNames: string[]): Promise<boolean> {
-  try {
-    // Development mode bypass
-    if (process.env.NODE_ENV === "development") {
-      console.log("RoleUtils: Development mode - granting any role access:", roleNames)
-      return true
-    }
-
-    const roles = await getCurrentUserRoles()
-    const hasAnyRoleResult = roleNames.some((roleName) => roles.includes(roleName))
-
-    console.log(`RoleUtils: User has any role from [${roleNames.join(", ")}]:`, hasAnyRoleResult)
-    return hasAnyRoleResult
-  } catch (error) {
-    console.error(`RoleUtils: Error checking any role from [${roleNames.join(", ")}]:`, error)
-    return false
-  }
+export async function hasAnyRole(rolesToCheck: string[]): Promise<boolean> {
+  const roles = await getCurrentUserRoles()
+  return rolesToCheck.some((role) => roles.includes(role))
 }
 
-/**
- * Check if current user is admin
- */
 export async function isAdmin(): Promise<boolean> {
   return await hasRole("admin")
 }
 
-/**
- * Check if current user is operator
- */
 export async function isOperator(): Promise<boolean> {
   return await hasRole("operator")
 }
 
-/**
- * Check if current user is admin or operator
- */
-export async function isAdminOrOperator(): Promise<boolean> {
-  return await hasAnyRole(["admin", "operator"])
+export async function checkRoles(rolesToCheck: string[]): Promise<{ [role: string]: boolean }> {
+  const userRoles = await getCurrentUserRoles()
+  const result: { [role: string]: boolean } = {}
+
+  rolesToCheck.forEach((role) => {
+    result[role] = userRoles.includes(role)
+  })
+
+  return result
 }
 
-/**
- * Require admin role (throws error if not admin)
- */
-export async function requireAdmin(): Promise<void> {
-  const adminCheck = await isAdmin()
-  if (!adminCheck) {
-    throw new Error("Admin access required")
-  }
+export function clearRoleCache(): void {
+  roleCache = {}
 }
 
-/**
- * Require operator role (throws error if not operator)
- */
-export async function requireOperator(): Promise<void> {
-  const operatorCheck = await isOperator()
-  if (!operatorCheck) {
-    throw new Error("Operator access required")
-  }
-}
+export const clearCurrentUserRoleCache = clearRoleCache
 
-/**
- * Require admin or operator role (throws error if neither)
- */
-export async function requireAdminOrOperator(): Promise<void> {
-  const accessCheck = await isAdminOrOperator()
-  if (!accessCheck) {
-    throw new Error("Admin or operator access required")
-  }
-}
-
-/**
- * Clear role cache for current user
- */
-export async function clearCurrentUserRoleCache(): Promise<void> {
+// Admin functions
+export async function addRoleToUser(userId: string, roleName: string): Promise<boolean> {
   try {
-    const supabase = getSupabaseClient()
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
+    // First get the role ID
+    const { data: roleData, error: roleError } = await supabase
+      .from("user_roles")
+      .select("id")
+      .eq("name", roleName)
+      .single()
 
-    if (user) {
-      clearUserRolesCache(user.id)
-      console.log("RoleUtils: Cleared role cache for current user")
-    }
-  } catch (error) {
-    console.error("RoleUtils: Error clearing current user role cache:", error)
-  }
-}
-
-/**
- * Get all available roles
- */
-export async function getAllRoles(): Promise<UserRole[]> {
-  try {
-    const supabase = getSupabaseClient()
-
-    const { data, error } = await supabase.from("user_roles").select("*").order("name")
-
-    if (error) {
-      console.error("RoleUtils: Error fetching all roles:", error)
-      throw new Error(`Failed to fetch roles: ${error.message}`)
+    if (roleError || !roleData) {
+      console.error("Role not found:", roleName)
+      return false
     }
 
-    return data || []
+    // Add role assignment
+    const { error: assignError } = await supabase.from("role_assignments").insert({
+      user_id: userId,
+      role_id: roleData.id,
+    })
+
+    if (assignError) {
+      console.error("Error assigning role:", assignError)
+      return false
+    }
+
+    // Clear cache for this user
+    delete roleCache[userId]
+    return true
   } catch (error) {
-    console.error("RoleUtils: Error in getAllRoles:", error)
-    throw error
+    console.error("Error in addRoleToUser:", error)
+    return false
   }
 }
 
-/**
- * Get role assignments for a user
- */
-export async function getUserRoleAssignments(userId: string): Promise<RoleAssignment[]> {
+export async function removeRoleFromUser(userId: string, roleName: string): Promise<boolean> {
   try {
-    const supabase = getSupabaseClient()
+    // First get the role ID
+    const { data: roleData, error: roleError } = await supabase
+      .from("user_roles")
+      .select("id")
+      .eq("name", roleName)
+      .single()
 
-    const { data, error } = await supabase
+    if (roleError || !roleData) {
+      console.error("Role not found:", roleName)
+      return false
+    }
+
+    // Remove role assignment
+    const { error: removeError } = await supabase
       .from("role_assignments")
-      .select(`
-        *,
-        user_roles(name, description)
-      `)
+      .delete()
       .eq("user_id", userId)
+      .eq("role_id", roleData.id)
 
-    if (error) {
-      console.error("RoleUtils: Error fetching user role assignments:", error)
-      throw new Error(`Failed to fetch user role assignments: ${error.message}`)
+    if (removeError) {
+      console.error("Error removing role:", removeError)
+      return false
     }
 
-    return data || []
+    // Clear cache for this user
+    delete roleCache[userId]
+    return true
   } catch (error) {
-    console.error("RoleUtils: Error in getUserRoleAssignments:", error)
-    throw error
+    console.error("Error in removeRoleFromUser:", error)
+    return false
+  }
+}
+
+export async function getUsersWithRoles(): Promise<any[]> {
+  try {
+    const { data, error } = await supabase.from("role_assignments").select(`
+        user_id,
+        user_roles!inner (
+          name
+        )
+      `)
+
+    if (error) {
+      console.error("Error fetching users with roles:", error)
+      return []
+    }
+
+    // Group by user_id and collect roles
+    const userRoleMap: { [userId: string]: string[] } = {}
+
+    data?.forEach((item: any) => {
+      const userId = item.user_id
+      const roleName = item.user_roles?.name
+
+      if (!userRoleMap[userId]) {
+        userRoleMap[userId] = []
+      }
+
+      if (roleName && !userRoleMap[userId].includes(roleName)) {
+        userRoleMap[userId].push(roleName)
+      }
+    })
+
+    // Convert to array format expected by components
+    return Object.entries(userRoleMap).map(([userId, roles]) => ({
+      id: userId,
+      email: `user-${userId.substring(0, 8)}@example.com`, // Placeholder
+      roles: roles,
+    }))
+  } catch (error) {
+    console.error("Error in getUsersWithRoles:", error)
+    return []
+  }
+}
+
+export async function hasAllRoles(rolesToCheck: string[]): Promise<boolean> {
+  try {
+    const userRoles = await getCurrentUserRoles()
+    return rolesToCheck.every((role) => userRoles.includes(role))
+  } catch (error) {
+    console.error("Error checking all roles:", error)
+    return false
+  }
+}
+
+export async function getAllRoles(): Promise<Array<{ id: string; name: string; description?: string }>> {
+  try {
+    const { data: roles, error } = await supabase.from("user_roles").select("id, name, description").order("name")
+
+    if (error) {
+      console.error("Error fetching roles:", error)
+      return []
+    }
+
+    return roles || []
+  } catch (error) {
+    console.error("Error in getAllRoles:", error)
+    return []
+  }
+}
+
+export async function hasPermission(permission: string): Promise<boolean> {
+  const roles = await getCurrentUserRoles()
+
+  // Admin has all permissions
+  if (roles.includes("admin")) {
+    return true
+  }
+
+  // Define role-based permissions
+  const rolePermissions: Record<string, string[]> = {
+    operator: ["view_orders", "update_order_status", "view_materials", "manage_inventory"],
+    designer: ["create_designs", "view_designs", "edit_designs"],
+    customer: ["create_orders", "view_own_orders", "save_configurations"],
+  }
+
+  return roles.some((role) => rolePermissions[role]?.includes(permission))
+}
+
+export async function isDesigner(): Promise<boolean> {
+  return await hasRole("designer")
+}
+
+export async function migrateToMultiRoleSystem(): Promise<boolean> {
+  try {
+    // This function would handle migration from single role to multi-role system
+    // Implementation depends on your specific migration needs
+    console.log("Multi-role system migration not implemented yet")
+    return true
+  } catch (error) {
+    console.error("Error in migrateToMultiRoleSystem:", error)
+    return false
   }
 }

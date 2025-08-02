@@ -1,5 +1,7 @@
 "use client"
 
+import type React from "react"
+
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -19,17 +21,17 @@ export function PasswordResetRequest({ onSuccess }: PasswordResetRequestProps) {
 
   const handleResetRequest = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     try {
       setLoading(true)
       const supabase = getSupabaseClient()
-      
+
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`,
       })
-      
+
       if (error) throw error
-      
+
       setSent(true)
       toast({
         title: "Reset link sent",
@@ -51,7 +53,7 @@ export function PasswordResetRequest({ onSuccess }: PasswordResetRequestProps) {
       setLoading(false)
     }
   }
-  
+
   if (sent) {
     return (
       <div className="text-center py-4">
@@ -61,17 +63,14 @@ export function PasswordResetRequest({ onSuccess }: PasswordResetRequestProps) {
         </p>
         <p className="text-sm text-muted-foreground mt-2">
           Don't see it? Check your spam folder or{" "}
-          <button 
-            className="text-blue-600 hover:underline" 
-            onClick={() => setSent(false)}
-          >
+          <button className="text-blue-600 hover:underline" onClick={() => setSent(false)}>
             try again
           </button>
         </p>
       </div>
     )
   }
-  
+
   return (
     <div className="space-y-4">
       <div className="text-center mb-4">
@@ -80,7 +79,7 @@ export function PasswordResetRequest({ onSuccess }: PasswordResetRequestProps) {
           Enter your email address and we'll send you a link to reset your password.
         </p>
       </div>
-      
+
       <form onSubmit={handleResetRequest} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="reset-email">Email</Label>
@@ -93,7 +92,7 @@ export function PasswordResetRequest({ onSuccess }: PasswordResetRequestProps) {
             required
           />
         </div>
-        
+
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? "Sending..." : "Send Reset Link"}
         </Button>
@@ -101,3 +100,5 @@ export function PasswordResetRequest({ onSuccess }: PasswordResetRequestProps) {
     </div>
   )
 }
+
+export default PasswordResetRequest

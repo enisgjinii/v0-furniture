@@ -54,3 +54,5 @@ export function OrderStatusChart({ data }: OrderStatusChartProps) {
     </Card>
   )
 }
+
+export default OrderStatusChart

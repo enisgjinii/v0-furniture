@@ -32,7 +32,7 @@ interface HardwareComponent {
   attachedTo: string
 }
 
-interface RoomFurnitureItem {
+export interface RoomFurnitureItem {
   id: string
   type: string
   position: [number, number, number]

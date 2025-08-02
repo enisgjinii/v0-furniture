@@ -65,7 +65,7 @@ export function MaterialInventoryWidget({ materials }: MaterialInventoryWidgetPr
                 </div>
               ))}
               {lowStockMaterials.length > 3 && (
-                <Button variant="outline" size="sm" className="w-full">
+                <Button variant="outline" size="sm" className="w-full bg-transparent">
                   View All ({lowStockMaterials.length - 3} more)
                 </Button>
               )}
@@ -76,3 +76,5 @@ export function MaterialInventoryWidget({ materials }: MaterialInventoryWidgetPr
     </Card>
   )
 }
+
+export default MaterialInventoryWidget

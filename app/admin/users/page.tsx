@@ -1,506 +1,348 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { Suspense, useState, useEffect } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import Loading from "./loading"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
-import {
-  Loader2,
-  UserCheck,
-  UserX,
-  ChevronLeft,
-  Check,
-  X,
-  Search,
-  User,
-  Wrench,
-  Plus,
-  Minus,
-  RefreshCw,
-} from "lucide-react"
-import { isAdmin } from "@/utils/admin-utils"
-import { getSupabaseClient } from "@/utils/supabase-client"
-import { Input } from "@/components/ui/input"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { addRoleToUser, removeRoleFromUser, getUsersWithRoles } from "@/utils/role-utils"
 import { toast } from "@/components/ui/use-toast"
+import { AlertCircle, Trash2, Users, UserCheck, UserX, Shield } from "lucide-react"
+import { isAdmin } from "@/utils/admin-utils"
+import { getUsersWithRoles, addRoleToUser, removeRoleFromUser } from "@/utils/role-utils"
 
-interface UserWithRoles {
+interface User {
   id: string
   email: string
-  full_name?: string
-  confirmed_at?: string
-  is_admin?: boolean
-  roles: { id: string; name: string }[]
+  roles: string[]
 }
 
-export default function AdminUsers() {
-  const [users, setUsers] = useState<UserWithRoles[]>([])
-  const [filteredUsers, setFilteredUsers] = useState<UserWithRoles[]>([])
-  const [loading, setLoading] = useState(true)
-  const [isAdminUser, setIsAdminUser] = useState(false)
-  const [searchQuery, setSearchQuery] = useState("")
-  const [processingUser, setProcessingUser] = useState<string | null>(null)
-  const [migrationInProgress, setMigrationInProgress] = useState(false)
+const UsersContent = () => {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const [users, setUsers] = useState<User[]>([])
+  const [loading, setLoading] = useState(true)
+  const [isAuthorized, setIsAuthorized] = useState(false)
+  const [actionLoading, setActionLoading] = useState<string | null>(null)
 
-  useEffect(() => {
-    const checkAdminAndLoadUsers = async () => {
+  // Load users
+  const loadUsers = async () => {
+    try {
       setLoading(true)
-      try {
-        // Check if user is admin using the role system
-        const adminCheck = await isAdmin()
-        console.log("Admin check result:", adminCheck)
-        setIsAdminUser(adminCheck)
+      console.log("UsersPage: Loading users...")
 
-        if (!adminCheck) {
-          console.log("User is not admin, redirecting to home")
-          router.push("/")
-          return
-        }
+      const userData = await getUsersWithRoles()
+      console.log("UsersPage: Loaded users:", userData)
 
-        // Load users
-        await loadUsers()
-      } catch (error) {
-        console.error("Error in admin check:", error)
-        setIsAdminUser(false)
-        router.push("/")
-      } finally {
+      setUsers(userData)
+    } catch (error: any) {
+      console.error("UsersPage: Error loading users:", error)
+      toast({
+        title: "Loading Failed",
+        description: error.message || "Failed to load users",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Check admin access
+  useEffect(() => {
+    async function checkAccess() {
+      const adminCheck = await isAdmin()
+      setIsAuthorized(adminCheck)
+      if (adminCheck) {
+        loadUsers()
+      } else {
         setLoading(false)
       }
     }
 
-    checkAdminAndLoadUsers()
-  }, [router])
+    checkAccess()
+  }, [])
 
-  // Filter users when search query changes
-  useEffect(() => {
-    if (searchQuery.trim() === "") {
-      setFilteredUsers(users)
-    } else {
-      const query = searchQuery.toLowerCase()
-      const filtered = users.filter(
-        (user) =>
-          (user.email && user.email.toLowerCase().includes(query)) ||
-          (user.full_name && user.full_name.toLowerCase().includes(query)) ||
-          user.id.toLowerCase().includes(query) ||
-          user.roles.some((role) => role.name.toLowerCase().includes(query)),
-      )
-      setFilteredUsers(filtered)
-    }
-  }, [searchQuery, users])
-
-  const loadUsers = async () => {
-    try {
-      // Get users with their roles using our new utility function
-      const usersWithRoles = await getUsersWithRoles()
-      console.log("Loaded users with roles:", usersWithRoles)
-
-      const supabase = getSupabaseClient()
-
-      // Get current user info
-      const {
-        data: { user: currentUser },
-        error: currentUserError,
-      } = await supabase.auth.getUser()
-
-      if (currentUserError) {
-        console.error("Error getting current user:", currentUserError)
-      }
-
-      // Build the user list with better role checking
-      const usersList: UserWithRoles[] = usersWithRoles.map((user) => {
-        const isCurrentUser = user.id === currentUser?.id
-        const hasAdminRole = user.roles?.some((role) => role.name === "admin") || false
-
-        return {
-          id: user.id,
-          // For email, we can only see our own for security
-          email: isCurrentUser && currentUser ? currentUser.email || "" : "(protected)",
-          full_name: user.full_name || "",
-          // Use role-based admin check instead of metadata
-          is_admin: hasAdminRole,
-          roles: user.roles || [],
-        }
-      })
-
-      console.log("Final user list:", usersList)
-      setUsers(usersList)
-      setFilteredUsers(usersList)
-    } catch (error) {
-      console.error("Error in loadUsers:", error)
-      toast({
-        title: "Error",
-        description: "Failed to load users. Please try again.",
-        variant: "destructive",
-      })
-    }
-  }
-
-  const handleToggleAdmin = async (userId: string, isCurrentlyAdmin: boolean) => {
-    try {
-      setProcessingUser(userId)
-
-      if (isCurrentlyAdmin) {
-        // Remove admin role
-        const success = await removeRoleFromUser(userId, "admin")
-        if (success) {
-          await loadUsers()
-          toast({
-            title: "Success",
-            description: "Admin role successfully removed",
-            variant: "default",
-          })
-        }
-      } else {
-        // Add admin role
-        const success = await addRoleToUser(userId, "admin")
-        if (success) {
-          await loadUsers()
-          toast({
-            title: "Success",
-            description: "Admin role successfully granted",
-            variant: "default",
-          })
-        }
-      }
-    } catch (error) {
-      console.error("Error updating admin status:", error)
-      toast({
-        title: "Error",
-        description: "An error occurred while updating admin status",
-        variant: "destructive",
-      })
-    } finally {
-      setProcessingUser(null)
-    }
-  }
-
+  // Add role to user
   const handleAddRole = async (userId: string, roleName: string) => {
     try {
-      setProcessingUser(userId)
+      setActionLoading(userId)
+      console.log(`UsersPage: Adding role ${roleName} to user ${userId}`)
+
       const success = await addRoleToUser(userId, roleName)
 
       if (success) {
-        // Refresh user list
-        await loadUsers()
         toast({
-          title: "Success",
-          description: `${roleName} role successfully added`,
+          title: "Role Added",
+          description: `${roleName} role added successfully`,
           variant: "default",
         })
+        await loadUsers() // Reload data
       } else {
-        toast({
-          title: "Note",
-          description: `User already has the ${roleName} role`,
-          variant: "default",
-        })
+        throw new Error("Failed to add role")
       }
-    } catch (error) {
-      console.error(`Error adding ${roleName} role:`, error)
+    } catch (err: any) {
+      console.error("UsersPage: Error adding role:", err)
       toast({
-        title: "Error",
-        description: `An error occurred while adding ${roleName} role`,
+        title: "Add Role Failed",
+        description: err.message || "Failed to add role to user",
         variant: "destructive",
       })
     } finally {
-      setProcessingUser(null)
+      setActionLoading(null)
     }
   }
 
+  // Remove role from user
   const handleRemoveRole = async (userId: string, roleName: string) => {
+    if (!confirm(`Are you sure you want to remove the "${roleName}" role from this user?`)) {
+      return
+    }
+
     try {
-      setProcessingUser(userId)
+      setActionLoading(userId)
+      console.log(`UsersPage: Removing role ${roleName} from user ${userId}`)
+
       const success = await removeRoleFromUser(userId, roleName)
 
       if (success) {
-        // Refresh user list
-        await loadUsers()
         toast({
-          title: "Success",
-          description: `${roleName} role successfully removed`,
+          title: "Role Removed",
+          description: `${roleName} role removed successfully`,
           variant: "default",
         })
+        await loadUsers() // Reload data
       } else {
-        toast({
-          title: "Note",
-          description: `User doesn't have the ${roleName} role`,
-          variant: "default",
-        })
+        throw new Error("Failed to remove role")
       }
-    } catch (error) {
-      console.error(`Error removing ${roleName} role:`, error)
+    } catch (err: any) {
+      console.error("UsersPage: Error removing role:", err)
       toast({
-        title: "Error",
-        description: `An error occurred while removing ${roleName} role`,
+        title: "Remove Role Failed",
+        description: err.message || "Failed to remove role from user",
         variant: "destructive",
       })
     } finally {
-      setProcessingUser(null)
+      setActionLoading(null)
     }
   }
 
-  // Helper to get role badge styling
-  const getRoleBadgeStyle = (roleName: string) => {
-    switch (roleName) {
-      case "admin":
-        return "bg-red-100 text-red-800 hover:bg-red-200"
-      case "operator":
-        return "bg-blue-100 text-blue-800 hover:bg-blue-200"
-      default:
-        return "bg-gray-100 text-gray-800 hover:bg-gray-200"
+  // Handle filter changes
+  const handleFilterChange = (filter: string) => {
+    const params = new URLSearchParams(searchParams.toString())
+    if (filter === "all") {
+      params.delete("filter")
+    } else {
+      params.set("filter", filter)
     }
-  }
-
-  // Helper to get role icon
-  const getRoleIcon = (roleName: string) => {
-    switch (roleName) {
-      case "admin":
-        return <UserCheck className="h-3 w-3 mr-1" />
-      case "operator":
-        return <Wrench className="h-3 w-3 mr-1" />
-      default:
-        return <User className="h-3 w-3 mr-1" />
-    }
+    router.push(`/admin/users?${params.toString()}`)
   }
 
   if (loading) {
     return (
-      <div className="container mx-auto p-4 sm:p-6 flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-gray-500" />
-          <p>Loading users...</p>
+      <div className="flex items-center justify-center h-64">
+        <div className="text-xl text-gray-600">Loading...</div>
+      </div>
+    )
+  }
+
+  if (!isAuthorized) {
+    return (
+      <div className="bg-red-50 border-l-4 border-red-500 p-4 my-4">
+        <div className="flex">
+          <div className="flex-shrink-0">
+            <AlertCircle className="h-5 w-5 text-red-500" />
+          </div>
+          <div className="ml-3">
+            <p className="text-sm text-red-700">You do not have permission to access this page.</p>
+          </div>
         </div>
       </div>
     )
   }
 
-  if (!isAdminUser) {
-    return (
-      <div className="container mx-auto p-4 sm:p-6">
-        <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
-          <X className="h-12 w-12 text-red-500 mx-auto mb-4" />
-          <h1 className="text-2xl font-bold mb-2">Access Denied</h1>
-          <p className="mb-4">You do not have permission to access the admin area.</p>
-          <Button onClick={() => router.push("/")}>Return to Home</Button>
-        </div>
-      </div>
-    )
-  }
+  // Filter logic using searchParams
+  const filter = searchParams.get("filter") || "all"
+  const filteredUsers =
+    filter === "all"
+      ? users
+      : filter === "admin"
+        ? users.filter((user) => user.roles?.includes("admin"))
+        : filter === "operator"
+          ? users.filter((user) => user.roles?.includes("operator"))
+          : users.filter((user) => !user.roles || user.roles.length === 0)
 
   return (
-    <div className="container mx-auto p-4 sm:p-6">
+    <div className="container mx-auto px-4 py-8">
       <div className="flex justify-between items-center mb-6">
-        <div className="flex items-center">
-          <Button variant="outline" onClick={() => router.push("/admin")} className="mr-4">
-            <ChevronLeft className="h-4 w-4 mr-2" />
-            Back to Admin
-          </Button>
+        <div>
           <h1 className="text-2xl font-bold">User Management</h1>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={loadUsers} disabled={loading}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-          <Button variant="outline" onClick={() => router.push("/admin/users/add")}>
-            <Plus className="h-4 w-4 mr-1" /> Add User
-          </Button>
+          <p className="text-gray-600 mt-2">Manage user roles and permissions</p>
         </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>All Users</CardTitle>
-          <CardDescription>Manage user roles and permissions. Users can have multiple roles assigned.</CardDescription>
+      {/* Statistics */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Users</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{users.length}</div>
+          </CardContent>
+        </Card>
 
-          {/* Search bar */}
-          <div className="relative mt-4">
-            <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <Input
-              placeholder="Search by name, email, ID or role..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8"
-            />
-            {searchQuery && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="absolute right-0 top-0 h-full"
-                onClick={() => setSearchQuery("")}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableCaption>A list of your users.</TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[100px]">User ID</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Assigned Roles</TableHead>
-                <TableHead>Admin Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredUsers.length > 0 ? (
-                filteredUsers.map((user) => (
-                  <TableRow key={user.id}>
-                    <TableCell className="font-mono text-xs">{user.id.substring(0, 8)}...</TableCell>
-                    <TableCell>{user.email}</TableCell>
-                    <TableCell>{user.full_name || "N/A"}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {user.roles.length > 0 ? (
-                          user.roles.map((role) => (
-                            <Badge key={role.id} variant="outline" className={getRoleBadgeStyle(role.name)}>
-                              {getRoleIcon(role.name)}
-                              {role.name.charAt(0).toUpperCase() + role.name.slice(1)}
-                            </Badge>
-                          ))
-                        ) : (
-                          <Badge variant="outline" className="bg-gray-100 text-gray-800">
-                            <User className="h-3 w-3 mr-1" /> User
-                          </Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={user.is_admin ? "default" : "outline"}>
-                        {user.is_admin ? (
-                          <>
-                            <UserCheck className="h-3 w-3 mr-1" /> Admin
-                          </>
-                        ) : (
-                          <>
-                            <UserX className="h-3 w-3 mr-1" /> Regular
-                          </>
-                        )}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        {/* Add role dropdown */}
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="sm" disabled={processingUser === user.id}>
-                              <Plus className="h-4 w-4 mr-1" /> Add Role
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Add Role to User</DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className="text-destructive font-medium"
-                              onClick={() => handleAddRole(user.id, "admin")}
-                              disabled={processingUser === user.id || user.roles.some((r) => r.name === "admin")}
-                            >
-                              <UserCheck className="h-4 w-4 mr-2" />
-                              Admin Role
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="text-blue-600 font-medium hover:bg-blue-50"
-                              onClick={() => handleAddRole(user.id, "operator")}
-                              disabled={processingUser === user.id || user.roles.some((r) => r.name === "operator")}
-                            >
-                              <Wrench className="h-4 w-4 mr-2 text-blue-600" />
-                              Operator Role
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => handleAddRole(user.id, "user")}
-                              disabled={processingUser === user.id || user.roles.some((r) => r.name === "user")}
-                            >
-                              <User className="h-4 w-4 mr-2" />
-                              User Role
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Admins</CardTitle>
+            <Shield className="h-4 w-4 text-red-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-red-600">
+              {users.filter((u) => u.roles?.includes("admin")).length}
+            </div>
+          </CardContent>
+        </Card>
 
-                        {/* Remove role dropdown */}
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              disabled={processingUser === user.id || user.roles.length === 0}
-                            >
-                              <Minus className="h-4 w-4 mr-1" /> Remove Role
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Remove Role from User</DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                            {user.roles.map((role) => (
-                              <DropdownMenuItem
-                                key={role.id}
-                                className={role.name === "admin" ? "text-destructive font-medium" : ""}
-                                onClick={() => handleRemoveRole(user.id, role.name)}
-                                disabled={processingUser === user.id}
-                              >
-                                {getRoleIcon(role.name)}
-                                {role.name.charAt(0).toUpperCase() + role.name.slice(1)} Role
-                              </DropdownMenuItem>
-                            ))}
-                            {user.roles.length === 0 && (
-                              <DropdownMenuItem disabled>No roles to remove</DropdownMenuItem>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Operators</CardTitle>
+            <UserCheck className="h-4 w-4 text-blue-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-blue-600">
+              {users.filter((u) => u.roles?.includes("operator")).length}
+            </div>
+          </CardContent>
+        </Card>
 
-                        {/* Legacy admin toggle button */}
-                        <Button
-                          variant={user.is_admin ? "destructive" : "default"}
-                          size="sm"
-                          onClick={() => handleToggleAdmin(user.id, !!user.is_admin)}
-                          disabled={processingUser === user.id}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">No Roles</CardTitle>
+            <UserX className="h-4 w-4 text-gray-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-gray-600">
+              {users.filter((u) => !u.roles || u.roles.length === 0).length}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Filter tabs */}
+      <div className="flex gap-4 mb-6">
+        <Button variant={filter === "all" ? "default" : "outline"} onClick={() => handleFilterChange("all")}>
+          All Users ({users.length})
+        </Button>
+        <Button variant={filter === "admin" ? "default" : "outline"} onClick={() => handleFilterChange("admin")}>
+          Admins ({users.filter((u) => u.roles?.includes("admin")).length})
+        </Button>
+        <Button variant={filter === "operator" ? "default" : "outline"} onClick={() => handleFilterChange("operator")}>
+          Operators ({users.filter((u) => u.roles?.includes("operator")).length})
+        </Button>
+        <Button variant={filter === "noroles" ? "default" : "outline"} onClick={() => handleFilterChange("noroles")}>
+          No Roles ({users.filter((u) => !u.roles || u.roles.length === 0).length})
+        </Button>
+      </div>
+
+      {/* Users Grid */}
+      {filteredUsers.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <Users className="h-12 w-12 text-gray-400 mb-4" />
+            <h3 className="text-lg font-semibold text-gray-600 mb-2">
+              {filter === "all" ? "No Users Found" : `No ${filter} Users Found`}
+            </h3>
+            <p className="text-gray-500 text-center mb-4">
+              {filter === "all"
+                ? "No users are currently registered in the system."
+                : `There are no users with ${filter} roles at the moment.`}
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredUsers.map((user) => (
+            <Card key={user.id} className="relative">
+              <CardHeader>
+                <div className="flex justify-between items-start">
+                  <div className="flex-1">
+                    <CardTitle className="text-lg">{user.email || "Unknown User"}</CardTitle>
+                    <CardDescription>User ID: {user.id ? user.id.substring(0, 8) + "..." : "N/A"}</CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+
+              <CardContent className="space-y-4">
+                {/* Current Roles */}
+                <div>
+                  <h4 className="text-sm font-medium text-gray-700 mb-2">Current Roles:</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {user.roles && user.roles.length > 0 ? (
+                      user.roles.map((role) => (
+                        <Badge
+                          key={role}
+                          variant={role === "admin" ? "destructive" : role === "operator" ? "default" : "secondary"}
+                          className="cursor-pointer"
+                          onClick={() => handleRemoveRole(user.id, role)}
                         >
-                          {processingUser === user.id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : user.is_admin ? (
-                            <>
-                              <X className="h-4 w-4 mr-1" /> Remove Admin
-                            </>
-                          ) : (
-                            <>
-                              <Check className="h-4 w-4 mr-1" /> Make Admin
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8">
-                    <div className="flex flex-col items-center">
-                      <p className="text-gray-500">
-                        {searchQuery ? `No users matching "${searchQuery}"` : "No users found"}
-                      </p>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+                          {role}
+                          <Trash2 className="h-3 w-3 ml-1" />
+                        </Badge>
+                      ))
+                    ) : (
+                      <span className="text-sm text-gray-500">No roles assigned</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Add Role Actions */}
+                <div className="flex gap-2 pt-2">
+                  {!user.roles?.includes("admin") && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1 text-red-600 hover:text-red-700 hover:bg-red-50 bg-transparent"
+                      onClick={() => handleAddRole(user.id, "admin")}
+                      disabled={actionLoading === user.id}
+                    >
+                      <Shield className="h-3 w-3 mr-1" />
+                      Add Admin
+                    </Button>
+                  )}
+
+                  {!user.roles?.includes("operator") && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1 text-blue-600 hover:text-blue-700 hover:bg-blue-50 bg-transparent"
+                      onClick={() => handleAddRole(user.id, "operator")}
+                      disabled={actionLoading === user.id}
+                    >
+                      <UserCheck className="h-3 w-3 mr-1" />
+                      Add Operator
+                    </Button>
+                  )}
+                </div>
+
+                {actionLoading === user.id && (
+                  <div className="text-center text-sm text-gray-500">Updating roles...</div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
+
+const AdminUsers = () => {
+  return (
+    <Suspense fallback={<Loading />}>
+      <UsersContent />
+    </Suspense>
+  )
+}
+
+export default AdminUsers
