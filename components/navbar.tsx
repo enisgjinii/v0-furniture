@@ -10,6 +10,7 @@ import { AuthModal } from "@/components/auth-modal"
 import { getSupabaseClient } from "@/utils/supabase-client"
 import { hasRole } from "@/utils/role-utils"
 import { isSupabaseConfigured } from "@/lib/env-check"
+import { useCart } from "@/contexts/cart-context"
 import type { User as SupabaseUser } from "@supabase/supabase-js"
 import {
   DropdownMenu,
@@ -32,9 +33,12 @@ export function Navbar() {
   const [isOperator, setIsOperator] = useState(false)
   const [roleCheckLoading, setRoleCheckLoading] = useState(false)
   const [supabaseAvailable, setSupabaseAvailable] = useState(false)
-  const [cartItemCount, setCartItemCount] = useState(0)
   const router = useRouter()
   const pathname = usePathname()
+
+  // Use cart context
+  const { getCartItemCount } = useCart()
+  const cartItemCount = getCartItemCount()
 
   // Check for user authentication status on component mount
   useEffect(() => {
@@ -47,7 +51,6 @@ export function Navbar() {
           console.log("[Navbar] Supabase not configured")
           setSupabaseAvailable(false)
           setLoading(false)
-          loadCartCountFromLocalStorage()
           return
         }
 
@@ -65,9 +68,6 @@ export function Navbar() {
         setLoading(false) // Set loading to false immediately after getting user
 
         if (user) {
-          // Load cart count immediately (non-blocking)
-          loadCartCountFromDatabase(user.id).catch(() => loadCartCountFromLocalStorage())
-
           // Load avatar (non-blocking)
           supabase
             .from("profiles")
@@ -113,7 +113,6 @@ export function Navbar() {
           setIsAdmin(false)
           setIsOperator(false)
           setRoleCheckLoading(false)
-          loadCartCountFromLocalStorage()
         }
       } catch (error) {
         console.error("Error checking auth state:", error)
@@ -123,7 +122,6 @@ export function Navbar() {
           setIsAdmin(false)
           setIsOperator(false)
           setRoleCheckLoading(false)
-          loadCartCountFromLocalStorage()
         }
       }
     }
@@ -165,14 +163,11 @@ export function Navbar() {
                   setRoleCheckLoading(false)
                 }
               })
-
-            loadCartCountFromDatabase(session.user.id).catch(() => loadCartCountFromLocalStorage())
           } else if (!session?.user) {
             setIsAdmin(false)
             setIsOperator(false)
             setAvatarUrl(null)
             setRoleCheckLoading(false)
-            loadCartCountFromLocalStorage()
           }
         })
         authListener = data
@@ -188,37 +183,6 @@ export function Navbar() {
       }
     }
   }, [])
-
-  // Load cart count from database
-  const loadCartCountFromDatabase = async (userId: string) => {
-    try {
-      const supabase = getSupabaseClient()
-      const { data, error } = await supabase.from("plate_orders").select("quantity").eq("user_id", userId)
-
-      if (error) throw error
-
-      const totalItems = data?.reduce((sum, order) => sum + order.quantity, 0) || 0
-      setCartItemCount(totalItems)
-    } catch (error) {
-      console.error("Error loading cart count:", error)
-      loadCartCountFromLocalStorage()
-    }
-  }
-
-  // Load cart count from localStorage
-  const loadCartCountFromLocalStorage = () => {
-    try {
-      const savedOrders = localStorage.getItem("plate_orders")
-      if (savedOrders) {
-        const orders = JSON.parse(savedOrders)
-        const totalItems = orders.reduce((sum: number, order: any) => sum + order.quantity, 0)
-        setCartItemCount(totalItems)
-      }
-    } catch (error) {
-      console.error("Error loading cart count from localStorage:", error)
-      setCartItemCount(0)
-    }
-  }
 
   // Function to handle sign out
   const handleSignOut = async () => {
@@ -354,7 +318,7 @@ export function Navbar() {
         </div>
         <div className="flex items-center ml-auto">
           {/* Cart Icon with Badge */}
-          <Button variant="ghost" size="icon" className="mr-2 relative" onClick={() => router.push("/order-plates")}>
+          <Button variant="ghost" size="icon" className="mr-2 relative" onClick={() => router.push("/cart")}>
             <ShoppingCart className="h-5 w-5" />
             {cartItemCount > 0 && (
               <Badge
@@ -369,11 +333,11 @@ export function Navbar() {
 
           {/* Conditional rendering based on authentication state */}
           {!supabaseAvailable ? (
-            <Button variant="outline" size="sm" className="hidden md:inline-flex mr-2" disabled>
+            <Button variant="outline" size="sm" className="hidden md:inline-flex mr-2 bg-transparent" disabled>
               Auth Unavailable
             </Button>
           ) : loading ? (
-            <Button variant="outline" size="sm" className="hidden md:inline-flex mr-2" disabled>
+            <Button variant="outline" size="sm" className="hidden md:inline-flex mr-2 bg-transparent" disabled>
               <span className="h-4 w-4 mr-2 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
               Loading...
             </Button>
@@ -463,10 +427,10 @@ export function Navbar() {
                       <span>My Projects</span>
                     </DropdownMenuItem>
                   </Link>
-                  <Link href="/order-plates">
+                  <Link href="/cart">
                     <DropdownMenuItem>
                       <ShoppingCart className="mr-2 h-4 w-4" />
-                      <span>Order Plates</span>
+                      <span>Shopping Cart</span>
                       {cartItemCount > 0 && (
                         <Badge variant="secondary" className="ml-auto">
                           {cartItemCount}
@@ -516,7 +480,7 @@ export function Navbar() {
             <Button
               variant="outline"
               size="sm"
-              className="hidden md:inline-flex mr-2"
+              className="hidden md:inline-flex mr-2 bg-transparent"
               onClick={() => setIsAuthModalOpen(true)}
             >
               <User className="h-4 w-4 mr-2" />
@@ -592,6 +556,16 @@ export function Navbar() {
               {cartItemCount > 0 && <Badge variant="secondary">{cartItemCount}</Badge>}
             </Link>
             <Link
+              href="/cart"
+              className={`flex items-center justify-between p-3 rounded-md hover:bg-muted transition-colors ${
+                isActiveLink("/cart") ? "bg-muted font-medium" : ""
+              }`}
+              onClick={() => setIsMenuOpen(false)}
+            >
+              <span>Shopping Cart</span>
+              {cartItemCount > 0 && <Badge variant="secondary">{cartItemCount}</Badge>}
+            </Link>
+            <Link
               href="/help"
               className={`flex items-center p-3 rounded-md hover:bg-muted transition-colors ${
                 isActiveLink("/help") ? "bg-muted font-medium" : ""
@@ -660,7 +634,7 @@ export function Navbar() {
                 <div className="h-px bg-border my-2"></div>
                 <Button
                   variant="outline"
-                  className="mt-2 w-full justify-start"
+                  className="mt-2 w-full justify-start bg-transparent"
                   onClick={() => {
                     handleSignOut()
                     setIsMenuOpen(false)
@@ -675,7 +649,7 @@ export function Navbar() {
                 <div className="h-px bg-border my-2"></div>
                 <Button
                   variant="outline"
-                  className="w-full justify-start mt-2"
+                  className="w-full justify-start mt-2 bg-transparent"
                   onClick={() => {
                     setIsMenuOpen(false)
                     setIsAuthModalOpen(true)

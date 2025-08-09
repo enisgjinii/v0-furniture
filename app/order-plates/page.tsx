@@ -11,6 +11,7 @@ import { Trash2, Plus, ChevronDown, ChevronRight, Check } from "lucide-react"
 import { toast } from "@/hooks/use-toast"
 import { getAllWoodMaterials, type WoodMaterial } from "@/utils/wood-materials-service"
 import { getAllEdgeOptions, type EdgeOption } from "@/utils/edge-options-service"
+import { useCart } from "@/contexts/cart-context"
 
 interface PlateOrder {
   id: string
@@ -610,14 +611,6 @@ const calculateTotalPrice = (
   }, 0)
 }
 
-const formatPrice = (price: number) => {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "EUR",
-    minimumFractionDigits: 2,
-  }).format(price)
-}
-
 export default function OrderPlatesPage() {
   const [plates, setPlates] = useState<PlateOrder[]>([
     {
@@ -647,7 +640,9 @@ export default function OrderPlatesPage() {
   const [thicknessOpen, setThicknessOpen] = useState(false)
   const [edgeOpen, setEdgeOpen] = useState(false)
   const [dimensionsOpen, setDimensionsOpen] = useState(false)
-  const [summaryOpen, setSummaryOpen] = useState(false)
+
+  // Use cart context
+  const { addItem, formatPrice } = useCart()
 
   // Load materials and edge options
   useEffect(() => {
@@ -732,17 +727,6 @@ export default function OrderPlatesPage() {
       setDimensionsOpen(true)
     }
   }, [selectedEdgeOption, selectedThickness, selectedMaterial])
-
-  useEffect(() => {
-    // When plates are configured, open summary section
-    if (plates.length > 0 && selectedEdgeOption && selectedThickness && selectedMaterial) {
-      // Check if at least one plate has valid dimensions
-      const hasValidPlate = plates.some((plate) => plate.length > 0 && plate.width > 0)
-      if (hasValidPlate) {
-        setSummaryOpen(true)
-      }
-    }
-  }, [plates, selectedEdgeOption, selectedThickness, selectedMaterial])
 
   // Update edge option when material changes
   useEffect(() => {
@@ -846,13 +830,21 @@ export default function OrderPlatesPage() {
     }, 0)
   }
 
-  const addToCart = () => {
+  const handleAddToCart = () => {
     const selectedMaterialData = materials.find((m) => m.id === selectedMaterial)
     const selectedEdgeData = edgeOptions.find((e) => e.id === selectedEdgeOption)
 
+    if (!selectedMaterialData || !selectedEdgeData) {
+      toast({
+        title: "Error",
+        description: "Please select material and edge options",
+        variant: "destructive",
+      })
+      return
+    }
+
     const cartItem = {
-      id: Date.now().toString(),
-      type: "plate-order",
+      type: "plate-order" as const,
       material: selectedMaterialData,
       thickness: selectedThickness,
       edgeOption: selectedEdgeData,
@@ -862,16 +854,11 @@ export default function OrderPlatesPage() {
         totalArea: calculateTotalArea(),
         totalPrice: calculateTotalPrice(plates, selectedMaterialData, selectedEdgeData),
         orderDate: new Date().toISOString(),
+        description: `${selectedMaterialData.name} - ${selectedThickness}mm - ${selectedEdgeData.name}`,
       },
     }
 
-    // Here you would typically add to a cart context or send to backend
-    console.log("Adding to cart:", cartItem)
-
-    toast({
-      title: "Added to Cart",
-      description: `${calculateTotalPlates()} plates added to cart for ${formatPrice(calculateTotalPrice(plates, selectedMaterialData, selectedEdgeData))}`,
-    })
+    addItem(cartItem)
   }
 
   const selectedMaterialData = materials.find((m) => m.id === selectedMaterial)
@@ -923,35 +910,128 @@ export default function OrderPlatesPage() {
   return (
     <div className="container mx-auto p-6 space-y-6">
       {/* Main Content - Two Column Layout with Equal Width */}
-      <div className="grid grid-cols-2 gap-6">
-        {/* Left Column - Current Selection Display */}
-        <div className="col-span-1">
-          <Card className="sticky top-6 min-h-[60vh]">
-            <CardHeader>
-              <CardTitle>Current Selection</CardTitle>
-            </CardHeader>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Left Column - Current Selection Display + Order Summary */}
+        <div className="col-span-1 order-2 lg:order-1">
+          <div className="lg:sticky lg:top-6 space-y-6">
+            {/* Current Selection Card */}
+            <Card className="min-h-[60vh]">
+              <CardHeader>
+                <CardTitle>Current Selection</CardTitle>
+              </CardHeader>
 
-            <CardContent>
-              <div className="space-y-4 h-full flex flex-col justify-center">
-                {/* Plate Preview Only */}
-                {selectedPlate && selectedMaterialData && (
-                  <div className="text-center">
-                    <PlateVisualization
-                      plate={selectedPlate}
-                      materialData={selectedMaterialData}
-                      edgeData={selectedEdgeData}
-                    />
+              <CardContent>
+                <div className="space-y-4 h-full flex flex-col justify-center">
+                  {/* Plate Preview Only */}
+                  {selectedPlate && selectedMaterialData && (
+                    <div className="text-center">
+                      <PlateVisualization
+                        plate={selectedPlate}
+                        materialData={selectedMaterialData}
+                        edgeData={selectedEdgeData}
+                      />
+                    </div>
+                  )}
+
+                  {!selectedPlate && (
+                    <div className="text-center text-gray-500 py-8">Select a plate to see preview</div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Order Summary Card - Responsive */}
+            {selectedMaterial && selectedThickness && plates.some((p) => p.length > 0 && p.width > 0) && (
+              <Card className="border-green-200 bg-green-50">
+                <CardContent className="p-4">
+                  <div className="space-y-3">
+                    {/* Desktop Layout - 4 columns */}
+                    <div className="hidden md:block">
+                      {/* Category Headers */}
+                      <div className="grid grid-cols-4 gap-2 text-xs text-gray-500 font-medium">
+                        <div className="text-center">Material</div>
+                        <div className="text-center">Edge</div>
+                        <div className="text-center">Thickness</div>
+                        <div className="text-center">Plates</div>
+                      </div>
+
+                      {/* Summary Values */}
+                      <div className="grid grid-cols-4 gap-2 text-sm text-gray-700 font-medium">
+                        <div className="text-center truncate" title={selectedMaterialData?.name}>
+                          {selectedMaterialData?.name && selectedMaterialData.name.length > 8
+                            ? selectedMaterialData.name.substring(0, 8) + "..."
+                            : selectedMaterialData?.name}
+                        </div>
+                        <div className="text-center truncate" title={selectedEdgeData?.name}>
+                          {selectedEdgeData?.name && selectedEdgeData.name.length > 8
+                            ? selectedEdgeData.name.substring(0, 8) + "..."
+                            : selectedEdgeData?.name}
+                        </div>
+                        <div className="text-center">{selectedThickness}mm</div>
+                        <div className="text-center">{calculateTotalPlates()}</div>
+                      </div>
+                    </div>
+
+                    {/* Mobile Layout - 2x2 grid */}
+                    <div className="block md:hidden">
+                      {/* Top Row - Material and Edge */}
+                      <div className="grid grid-cols-2 gap-3 mb-3">
+                        <div className="text-center">
+                          <div className="text-xs text-gray-500 font-medium mb-1">Material</div>
+                          <div
+                            className="text-sm text-gray-700 font-medium truncate"
+                            title={selectedMaterialData?.name}
+                          >
+                            {selectedMaterialData?.name && selectedMaterialData.name.length > 12
+                              ? selectedMaterialData.name.substring(0, 12) + "..."
+                              : selectedMaterialData?.name}
+                          </div>
+                        </div>
+                        <div className="text-center">
+                          <div className="text-xs text-gray-500 font-medium mb-1">Edge</div>
+                          <div className="text-sm text-gray-700 font-medium truncate" title={selectedEdgeData?.name}>
+                            {selectedEdgeData?.name && selectedEdgeData.name.length > 12
+                              ? selectedEdgeData.name.substring(0, 12) + "..."
+                              : selectedEdgeData?.name}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Bottom Row - Thickness and Plates */}
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="text-center">
+                          <div className="text-xs text-gray-500 font-medium mb-1">Thickness</div>
+                          <div className="text-sm text-gray-700 font-medium">{selectedThickness}mm</div>
+                        </div>
+                        <div className="text-center">
+                          <div className="text-xs text-gray-500 font-medium mb-1">Plates</div>
+                          <div className="text-sm text-gray-700 font-medium">{calculateTotalPlates()}</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Price and Action - Same for both layouts */}
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-green-200">
+                      <div className="text-lg font-bold text-green-600">
+                        {formatPrice(calculateTotalPrice(plates, selectedMaterialData, selectedEdgeData))}
+                      </div>
+                      <Button
+                        onClick={handleAddToCart}
+                        disabled={!selectedMaterial || !selectedEdgeOption || plates.length === 0}
+                        className="bg-green-600 hover:bg-green-700 text-white w-full sm:w-auto"
+                      >
+                        Add to Cart
+                      </Button>
+                    </div>
                   </div>
-                )}
-
-                {!selectedPlate && <div className="text-center text-gray-500 py-8">Select a plate to see preview</div>}
-              </div>
-            </CardContent>
-          </Card>
+                </CardContent>
+              </Card>
+            )}
+          </div>
         </div>
 
         {/* Right Column - Configuration Sections */}
-        <div className="col-span-1 space-y-4">
+        <div className="col-span-1 order-1 lg:order-2 space-y-4">
           {/* Material Selection Section */}
           <Card className={selectedMaterial ? "border-green-200 bg-green-50" : ""}>
             <Collapsible open={materialOpen} onOpenChange={setMaterialOpen}>
@@ -1320,146 +1400,6 @@ export default function OrderPlatesPage() {
                       <Plus className="w-4 h-4 mr-1" />
                       Add Plate
                     </Button>
-                  </div>
-                </CardContent>
-              </CollapsibleContent>
-            </Collapsible>
-          </Card>
-
-          {/* Order Summary Section */}
-          <Card className={summaryOpen ? "border-green-200 bg-green-50" : ""}>
-            <Collapsible open={summaryOpen} onOpenChange={setSummaryOpen}>
-              <CollapsibleTrigger asChild>
-                <CardHeader className="cursor-pointer hover:bg-gray-50 transition-colors">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <div className={`w-3 h-3 rounded-full ${summaryOpen ? "bg-green-500" : "bg-gray-300"}`}></div>
-                      <CardTitle className="text-lg">5. Order Summary</CardTitle>
-                    </div>
-                    {summaryOpen ? <ChevronDown className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
-                  </div>
-                </CardHeader>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <CardContent>
-                  <div className="space-y-6">
-                    {/* Line Items */}
-                    <div className="space-y-4">
-                      <h4 className="font-medium text-gray-900">Order Details</h4>
-
-                      {/* Material Line */}
-                      <div className="flex justify-between items-start py-2 border-b border-gray-100">
-                        <div className="flex-1">
-                          <div className="font-medium text-sm">
-                            {selectedMaterialData?.name || "No material selected"}
-                          </div>
-                          <div className="text-xs text-gray-600">
-                            Thickness: {selectedThickness}mm • {calculateTotalArea().toFixed(2)} m²
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="font-medium text-sm">
-                            {formatPrice(
-                              plates.reduce((total, plate) => {
-                                if (!selectedMaterialData) return total
-                                const areaM2 = (plate.length * plate.width) / 1000000
-                                const basePricePerM2 = selectedMaterialData.price_per_m2 || 50
-                                return total + areaM2 * basePricePerM2 * plate.quantity
-                              }, 0),
-                            )}
-                          </div>
-                          <div className="text-xs text-gray-600">Material cost</div>
-                        </div>
-                      </div>
-
-                      {/* Edge Line */}
-                      {selectedEdgeData && (
-                        <div className="flex justify-between items-start py-2 border-b border-gray-100">
-                          <div className="flex-1">
-                            <div className="font-medium text-sm">{selectedEdgeData.name}</div>
-                            <div className="text-xs text-gray-600">
-                              Edge banding •{" "}
-                              {plates
-                                .reduce((total, plate) => {
-                                  const lengthM = plate.length / 1000
-                                  const widthM = plate.width / 1000
-                                  return (
-                                    total + (lengthM * plate.lengthEdges + widthM * plate.widthEdges) * plate.quantity
-                                  )
-                                }, 0)
-                                .toFixed(1)}{" "}
-                              m
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <div className="font-medium text-sm">
-                              {formatPrice(
-                                plates.reduce((total, plate) => {
-                                  if (!selectedEdgeData?.price_per_meter) return total
-                                  const lengthM = plate.length / 1000
-                                  const widthM = plate.width / 1000
-                                  const totalEdgeLength = lengthM * plate.lengthEdges + widthM * plate.widthEdges
-                                  return total + totalEdgeLength * selectedEdgeData.price_per_meter * plate.quantity
-                                }, 0),
-                              )}
-                            </div>
-                            <div className="text-xs text-gray-600">Edge cost</div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Plates Summary */}
-                      <div className="flex justify-between items-start py-2 border-b border-gray-100">
-                        <div className="flex-1">
-                          <div className="font-medium text-sm">Plates</div>
-                          <div className="text-xs text-gray-600">
-                            {calculateTotalPlates()} plates • {plates.length} unique dimension
-                            {plates.length !== 1 ? "s" : ""}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="font-medium text-sm">Included</div>
-                          <div className="text-xs text-gray-600">No extra cost</div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Order Summary Totals */}
-                    <div className="space-y-3 pt-4 border-t border-gray-200">
-                      <div className="flex justify-between">
-                        <span className="text-sm text-gray-600">Total Plates:</span>
-                        <span className="font-semibold">{calculateTotalPlates()}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-sm text-gray-600">Total Area:</span>
-                        <span className="font-semibold">{calculateTotalArea().toFixed(2)} m²</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-sm text-gray-600">Material:</span>
-                        <span className="font-semibold text-sm">{selectedMaterialData?.name || "None selected"}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-sm text-gray-600">Edge Option:</span>
-                        <span className="font-semibold text-sm">{selectedEdgeData?.name || "None selected"}</span>
-                      </div>
-                      <div className="flex justify-between pt-3 border-t border-gray-200">
-                        <span className="text-lg font-semibold">Total Price:</span>
-                        <span className="text-lg font-bold text-green-600">
-                          {formatPrice(calculateTotalPrice(plates, selectedMaterialData, selectedEdgeData))}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Action Button */}
-                    <div className="flex justify-end pt-4">
-                      <Button
-                        onClick={addToCart}
-                        disabled={!selectedMaterial || !selectedEdgeOption || plates.length === 0}
-                        className="bg-green-600 hover:bg-green-700 text-white px-8 py-2"
-                      >
-                        Add to Cart • {formatPrice(calculateTotalPrice(plates, selectedMaterialData, selectedEdgeData))}
-                      </Button>
-                    </div>
                   </div>
                 </CardContent>
               </CollapsibleContent>
