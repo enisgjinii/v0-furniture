@@ -2,52 +2,99 @@
 
 import { useState, useEffect } from "react"
 import Link from "next/link"
-import { ArrowRight, Eye, Settings, Loader2 } from "lucide-react"
+import { ArrowRight, Eye, Settings, Loader2, Filter } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Canvas } from "@react-three/fiber"
 import { OrbitControls, Environment } from "@react-three/drei"
 import { FurnitureModel } from "@/components/furniture-model"
-import { getAllPublicConfigurations } from "@/utils/config-service"
-import type { FurnitureConfig } from "@/types/config-types"
+import { getSupabaseClient } from "@/utils/supabase-client"
 
-// Gallery item interface based on saved configurations
-interface GalleryItem extends FurnitureConfig {
+// Gallery item interface based on furniture configurations
+interface GalleryItem {
+  id: string
+  name: string
+  furniture_type?: string
+  category: string
+  width: number
+  height: number
+  depth: number
+  material: string
+  finish: string
+  hasDoors: boolean
+  hasBackPanel: boolean
+  shelfCount: number
+  preview_url?: string
+  created_at: string
   description?: string
   price?: number
-  images?: string[]
-  isPublic?: boolean
-  createdBy?: string
   tags?: string[]
 }
 
+const CATEGORIES = [
+  { value: "all", label: "All Categories" },
+  { value: "kitchen", label: "Kitchen" },
+  { value: "bedroom", label: "Bedroom" },
+  { value: "bathroom", label: "Bathroom" },
+  { value: "living room", label: "Living Room" },
+]
+
 export default function GalleryPage() {
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([])
+  const [filteredItems, setFilteredItems] = useState<GalleryItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [hoveredItem, setHoveredItem] = useState<string | null>(null)
+  const [selectedCategory, setSelectedCategory] = useState("all")
 
-  // Load gallery items from saved configurations
+  // Load gallery items from furniture configurations
   useEffect(() => {
     async function loadGalleryItems() {
       try {
         setLoading(true)
         setError(null)
 
-        // Get all public configurations (created by admins)
-        const configs = await getAllPublicConfigurations()
+        const supabase = getSupabaseClient()
+
+        const { data: configs, error: fetchError } = await supabase
+          .from("furniture_configurations")
+          .select("*")
+          .eq("active", true)
+          .order("created_at", { ascending: false })
+
+        if (fetchError) {
+          throw fetchError
+        }
 
         // Transform configurations to gallery items
-        const items: GalleryItem[] = configs.map((config) => ({
-          ...config,
-          description: `Custom ${config.material} furniture with ${config.finish} finish`,
+        const items: GalleryItem[] = (configs || []).map((config) => ({
+          id: config.id,
+          name: config.name || "Untitled Design",
+          furniture_type: config.furniture_type,
+          category: config.furniture_type || "living room",
+          width: config.dimensions?.width || config.model_config?.width || 800,
+          height: config.dimensions?.height || config.model_config?.height || 2000,
+          depth: config.dimensions?.depth || config.model_config?.depth || 600,
+          material: config.materials?.type || config.model_config?.material || "oak",
+          finish: config.materials?.finish || config.model_config?.finish || "natural",
+          hasDoors: config.configuration?.hasDoors || config.model_config?.hasDoors || false,
+          hasBackPanel: config.configuration?.hasBackPanel || config.model_config?.hasBackPanel || true,
+          shelfCount: config.configuration?.shelfCount || config.model_config?.shelfCount || 3,
+          preview_url: config.preview_url,
+          created_at: config.created_at,
+          description: `Custom ${config.materials?.type || "wood"} furniture with ${config.materials?.finish || "natural"} finish`,
           price: calculatePrice(config),
-          isPublic: true,
-          tags: [config.material, config.finish, config.hasDoors ? "doors" : "open"],
+          tags: [
+            config.materials?.type || "wood",
+            config.materials?.finish || "natural",
+            config.configuration?.hasDoors ? "doors" : "open",
+          ],
         }))
 
         setGalleryItems(items)
+        setFilteredItems(items)
       } catch (err) {
         console.error("Error loading gallery items:", err)
         setError("Failed to load gallery items")
@@ -59,12 +106,27 @@ export default function GalleryPage() {
     loadGalleryItems()
   }, [])
 
+  useEffect(() => {
+    if (selectedCategory === "all") {
+      setFilteredItems(galleryItems)
+    } else {
+      setFilteredItems(galleryItems.filter((item) => item.category === selectedCategory))
+    }
+  }, [selectedCategory, galleryItems])
+
   // Simple price calculation based on dimensions and features
-  const calculatePrice = (config: FurnitureConfig): number => {
+  const calculatePrice = (config: any): number => {
     const basePrice = 200
-    const sizeMultiplier = (config.width * config.height * config.depth) / 1000000 // Convert to m³
-    const materialMultiplier = config.material === "walnut" ? 1.5 : config.material === "oak" ? 1.3 : 1.0
-    const featurePrice = (config.hasDoors ? 50 : 0) + config.shelfCount * 20
+    const width = config.dimensions?.width || config.model_config?.width || 800
+    const height = config.dimensions?.height || config.model_config?.height || 2000
+    const depth = config.dimensions?.depth || config.model_config?.depth || 600
+
+    const sizeMultiplier = (width * height * depth) / 1000000 // Convert to m³
+    const material = config.materials?.type || config.model_config?.material || "oak"
+    const materialMultiplier = material === "walnut" ? 1.5 : material === "oak" ? 1.3 : 1.0
+    const hasDoors = config.configuration?.hasDoors || config.model_config?.hasDoors || false
+    const shelfCount = config.configuration?.shelfCount || config.model_config?.shelfCount || 3
+    const featurePrice = (hasDoors ? 50 : 0) + shelfCount * 20
 
     return Math.round(basePrice + sizeMultiplier * 300 * materialMultiplier + featurePrice)
   }
@@ -124,14 +186,40 @@ export default function GalleryPage() {
         </Button>
       </div>
 
-      {galleryItems.length === 0 ? (
+      <div className="flex items-center gap-4 mb-6">
+        <div className="flex items-center gap-2">
+          <Filter className="h-4 w-4 text-gray-500" />
+          <span className="text-sm font-medium">Filter by category:</span>
+        </div>
+        <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+          <SelectTrigger className="w-48">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {CATEGORIES.map((category) => (
+              <SelectItem key={category.value} value={category.value}>
+                {category.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Badge variant="secondary" className="ml-2">
+          {filteredItems.length} {filteredItems.length === 1 ? "design" : "designs"}
+        </Badge>
+      </div>
+
+      {filteredItems.length === 0 ? (
         <div className="text-center py-12">
-          <p className="text-gray-500 mb-4">No gallery items available yet.</p>
+          <p className="text-gray-500 mb-4">
+            {selectedCategory === "all"
+              ? "No gallery items available yet."
+              : `No designs found in ${CATEGORIES.find((c) => c.value === selectedCategory)?.label} category.`}
+          </p>
           <p className="text-sm text-gray-400">Admins can create and publish furniture designs to appear here.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {galleryItems.map((item) => (
+          {filteredItems.map((item) => (
             <GalleryItemCard
               key={item.id}
               item={item}
@@ -164,8 +252,13 @@ function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor }: G
       onMouseLeave={onLeave}
     >
       <div className="aspect-square relative overflow-hidden bg-gray-50">
+        <div className="absolute top-2 left-2 z-10">
+          <Badge variant="secondary" className="text-xs bg-white/90 text-gray-700">
+            {item.category}
+          </Badge>
+        </div>
+
         {isHovered ? (
-          // 3D Model View
           <div className="w-full h-full">
             <Canvas camera={{ position: [2, 2, 2], fov: 50 }}>
               <ambientLight intensity={0.4} />
@@ -173,7 +266,7 @@ function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor }: G
               <Environment preset="studio" />
 
               <FurnitureModel
-                type="closet" // Default type, you might want to add this to your config
+                type="closet"
                 dimensions={{
                   width: item.width,
                   height: item.height,
@@ -202,7 +295,6 @@ function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor }: G
               />
             </Canvas>
 
-            {/* Overlay controls */}
             <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
               <div className="flex gap-2">
                 <Button size="sm" variant="secondary" asChild>
@@ -221,7 +313,6 @@ function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor }: G
             </div>
           </div>
         ) : (
-          // Static preview image or simple 3D render
           <div className="w-full h-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
             <div className="text-center">
               <div className="w-16 h-16 bg-gray-300 rounded-lg mb-2 mx-auto flex items-center justify-center">

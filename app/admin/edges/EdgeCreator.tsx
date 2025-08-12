@@ -12,12 +12,16 @@ import { Switch } from "@/components/ui/switch"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { toast } from "@/components/ui/use-toast"
 import { CheckCircle, AlertTriangle, Hash } from "lucide-react"
-import { createEdgeOption, type EdgeOptionInput } from "@/utils/edge-options-service"
+import { createEdgeOption, type CreateEdgeOptionData } from "@/utils/edge-options-service"
 import type { WoodMaterial } from "@/utils/wood-materials-service"
 import { hasRole } from "@/utils/role-utils"
 
 // Edge material options
 const EDGE_MATERIALS = ["ABS", "PVC", "Wood Veneer", "Melamine", "Acrylic", "Metal"]
+
+interface EdgeOptionFormData extends CreateEdgeOptionData {
+  image_upload: File | null
+}
 
 interface EdgeCreatorProps {
   materials: WoodMaterial[]
@@ -27,7 +31,7 @@ interface EdgeCreatorProps {
 export default function EdgeCreator({ materials = [], onEdgeCreated }: EdgeCreatorProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [storageWarning, setStorageWarning] = useState<string | null>(null)
-  const [formState, setFormState] = useState<EdgeOptionInput>({
+  const [formState, setFormState] = useState<EdgeOptionFormData>({
     material_id: "",
     name: "",
     description: "",

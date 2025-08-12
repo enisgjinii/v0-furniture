@@ -22,6 +22,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
+import { useI18n } from "@/contexts/i18n-context"
+import { LanguageSwitcher } from "@/components/language-switcher"
 
 export function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -35,6 +37,7 @@ export function Navbar() {
   const [supabaseAvailable, setSupabaseAvailable] = useState(false)
   const router = useRouter()
   const pathname = usePathname()
+  const { t } = useI18n()
 
   // Use cart context
   const { getCartItemCount } = useCart()
@@ -63,16 +66,16 @@ export function Navbar() {
 
         if (!mounted) return
 
-        const user = data.session?.user || null
-        setUser(user)
+        const currentUser = data.session?.user || null
+        setUser(currentUser)
         setLoading(false) // Set loading to false immediately after getting user
 
-        if (user) {
+        if (currentUser) {
           // Load avatar (non-blocking)
           supabase
             .from("profiles")
             .select("avatar_url")
-            .eq("id", user.id)
+            .eq("id", currentUser.id)
             .single()
             .then(({ data: profileData }) => {
               if (mounted && profileData?.avatar_url) {
@@ -231,26 +234,37 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background shadow-sm">
-      {/* Top banner */}
-      <div className="bg-amber-100 py-2 px-4 text-center text-sm">
-        <div className="flex justify-center items-center gap-6">
-          <div className="flex items-center gap-2">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span>Bespoke Furniture</span>
+      {/* Top banner with Language Switcher on the right */}
+      <div className="bg-amber-100 py-2 px-4 text-sm">
+        <div className="container mx-auto flex items-center justify-between gap-3">
+          {/* Left spacer (keeps center content centered when switcher present) */}
+          <div className="hidden md:block w-6" />
+
+          {/* Center banner items - single line */}
+          <div className="flex flex-nowrap items-center gap-6 mx-auto overflow-hidden">
+            <div className="flex items-center gap-2">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="whitespace-nowrap">{t("banner.bespokeFurniture")}</span>
+            </div>
+            <div className="hidden sm:flex items-center gap-2">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="whitespace-nowrap">{t("banner.sustainableMaterials")}</span>
+            </div>
+            <div className="hidden md:flex items-center gap-2">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="whitespace-nowrap">{t("banner.freeDelivery")}</span>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span>Sustainable Materials</span>
-          </div>
-          <div className="hidden md:flex items-center gap-2">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span>Free Delivery</span>
+
+          {/* Right - Language Switcher */}
+          <div className="flex-shrink-0">
+            <LanguageSwitcher />
           </div>
         </div>
       </div>
@@ -259,7 +273,7 @@ export function Navbar() {
       <div className="container flex h-16 items-center">
         <div className="mr-4 flex">
           <Link href="/" className="flex items-center space-x-2">
-            <span className="font-bold text-xl">FurniConfig</span>
+            <span className="font-bold text-xl">{t("brand")}</span>
           </Link>
         </div>
         <div className="hidden md:flex items-center space-x-6 text-sm font-medium">
@@ -269,7 +283,7 @@ export function Navbar() {
               isActiveLink("/gallery") ? "text-foreground" : "text-foreground/60"
             }`}
           >
-            Shop for furniture
+            {t("nav.shop")}
             <span
               className={`absolute inset-x-0 -bottom-1 h-0.5 bg-foreground transition-transform origin-left ${
                 isActiveLink("/gallery") ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
@@ -282,7 +296,7 @@ export function Navbar() {
               isActiveLink("/builder") ? "text-foreground" : "text-foreground/60"
             }`}
           >
-            Design your own
+            {t("nav.design")}
             <span
               className={`absolute inset-x-0 -bottom-1 h-0.5 bg-foreground transition-transform origin-left ${
                 isActiveLink("/builder") ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
@@ -295,7 +309,7 @@ export function Navbar() {
               isActiveLink("/order-plates") ? "text-foreground" : "text-foreground/60"
             }`}
           >
-            Order Plates
+            {t("nav.orderPlates")}
             <span
               className={`absolute inset-x-0 -bottom-1 h-0.5 bg-foreground transition-transform origin-left ${
                 isActiveLink("/order-plates") ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
@@ -308,7 +322,7 @@ export function Navbar() {
               isActiveLink("/help") ? "text-foreground" : "text-foreground/60"
             }`}
           >
-            Services & Help
+            {t("nav.help")}
             <span
               className={`absolute inset-x-0 -bottom-1 h-0.5 bg-foreground transition-transform origin-left ${
                 isActiveLink("/help") ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
@@ -316,7 +330,7 @@ export function Navbar() {
             ></span>
           </Link>
         </div>
-        <div className="flex items-center ml-auto">
+        <div className="flex items-center ml-auto gap-2">
           {/* Cart Icon with Badge */}
           <Button variant="ghost" size="icon" className="mr-2 relative" onClick={() => router.push("/cart")}>
             <ShoppingCart className="h-5 w-5" />
@@ -328,24 +342,24 @@ export function Navbar() {
                 {cartItemCount > 99 ? "99+" : cartItemCount}
               </Badge>
             )}
-            <span className="sr-only">Shopping cart ({cartItemCount} items)</span>
+            <span className="sr-only">{t("nav.shoppingCartAria", { count: String(cartItemCount) })}</span>
           </Button>
 
           {/* Conditional rendering based on authentication state */}
           {!supabaseAvailable ? (
             <Button variant="outline" size="sm" className="hidden md:inline-flex mr-2 bg-transparent" disabled>
-              Auth Unavailable
+              {t("nav.authUnavailable")}
             </Button>
           ) : loading ? (
             <Button variant="outline" size="sm" className="hidden md:inline-flex mr-2 bg-transparent" disabled>
               <span className="h-4 w-4 mr-2 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
-              Loading...
+              {t("nav.loading")}
             </Button>
           ) : user ? (
             <div className="hidden md:flex items-center gap-3">
               <Link href="/my-projects">
                 <Button variant="outline" size="sm">
-                  My Projects
+                  {t("nav.myProjects")}
                 </Button>
               </Link>
 
@@ -353,7 +367,7 @@ export function Navbar() {
               {roleCheckLoading ? (
                 <Button variant="outline" size="sm" disabled>
                   <span className="h-3 w-3 mr-2 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
-                  Checking roles...
+                  {t("nav.checkingRoles")}
                 </Button>
               ) : (
                 <>
@@ -366,7 +380,7 @@ export function Navbar() {
                         className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
                       >
                         <Wrench className="h-4 w-4" />
-                        <span>Operator</span>
+                        <span>{t("nav.operatorDashboard")}</span>
                       </Button>
                     </Link>
                   )}
@@ -383,7 +397,7 @@ export function Navbar() {
                       }}
                     >
                       <ShieldCheck className="h-4 w-4" />
-                      <span>Admin</span>
+                      <span>{t("nav.adminDashboard")}</span>
                     </Button>
                   )}
                 </>
@@ -407,9 +421,13 @@ export function Navbar() {
                       <p className="text-xs leading-none text-muted-foreground">{user.email}</p>
                       {/* Show roles in dropdown */}
                       <div className="flex gap-1 mt-1">
-                        {isAdmin && <span className="text-xs bg-amber-100 text-amber-800 px-1 rounded">Admin</span>}
+                        {isAdmin && (
+                          <span className="text-xs bg-amber-100 text-amber-800 px-1 rounded">{t("nav.admin")}</span>
+                        )}
                         {isOperator && (
-                          <span className="text-xs bg-indigo-100 text-indigo-800 px-1 rounded">Operator</span>
+                          <span className="text-xs bg-indigo-100 text-indigo-800 px-1 rounded">
+                            {t("nav.operator")}
+                          </span>
                         )}
                       </div>
                     </div>
@@ -418,19 +436,19 @@ export function Navbar() {
                   <Link href="/profile">
                     <DropdownMenuItem>
                       <User className="mr-2 h-4 w-4" />
-                      <span>Profile</span>
+                      <span>{t("nav.profile")}</span>
                     </DropdownMenuItem>
                   </Link>
                   <Link href="/my-projects">
                     <DropdownMenuItem>
                       <FileText className="mr-2 h-4 w-4" />
-                      <span>My Projects</span>
+                      <span>{t("nav.myProjects")}</span>
                     </DropdownMenuItem>
                   </Link>
                   <Link href="/cart">
                     <DropdownMenuItem>
                       <ShoppingCart className="mr-2 h-4 w-4" />
-                      <span>Shopping Cart</span>
+                      <span>{t("nav.shoppingCart")}</span>
                       {cartItemCount > 0 && (
                         <Badge variant="secondary" className="ml-auto">
                           {cartItemCount}
@@ -444,7 +462,7 @@ export function Navbar() {
                     <Link href="/operator">
                       <DropdownMenuItem className="text-indigo-600 font-medium">
                         <Wrench className="mr-2 h-4 w-4" />
-                        <span>Operator Dashboard</span>
+                        <span>{t("nav.operatorDashboard")}</span>
                       </DropdownMenuItem>
                     </Link>
                   )}
@@ -459,19 +477,19 @@ export function Navbar() {
                       }}
                     >
                       <ShieldCheck className="mr-2 h-4 w-4" />
-                      <span>Admin Dashboard</span>
+                      <span>{t("nav.adminDashboard")}</span>
                     </DropdownMenuItem>
                   )}
                   <Link href="/profile?tab=security">
                     <DropdownMenuItem>
                       <Settings className="mr-2 h-4 w-4" />
-                      <span>Settings</span>
+                      <span>{t("nav.settings")}</span>
                     </DropdownMenuItem>
                   </Link>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={handleSignOut}>
                     <LogOut className="mr-2 h-4 w-4" />
-                    <span>Sign out</span>
+                    <span>{t("nav.signOut")}</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -484,13 +502,13 @@ export function Navbar() {
               onClick={() => setIsAuthModalOpen(true)}
             >
               <User className="h-4 w-4 mr-2" />
-              Sign In
+              {t("nav.signIn")}
             </Button>
           )}
 
           <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setIsMenuOpen(true)}>
             <Menu className="h-5 w-5" />
-            <span className="sr-only">Toggle menu</span>
+            <span className="sr-only">{t("nav.toggleMenu")}</span>
           </Button>
         </div>
       </div>
@@ -500,11 +518,11 @@ export function Navbar() {
         <div className="fixed inset-0 z-50 bg-background md:hidden">
           <div className="flex h-16 items-center justify-between px-4 border-b">
             <Link href="/" className="flex items-center space-x-2">
-              <span className="font-bold text-xl">FurniConfig</span>
+              <span className="font-bold text-xl">{t("brand")}</span>
             </Link>
             <Button variant="ghost" size="icon" onClick={() => setIsMenuOpen(false)}>
               <X className="h-5 w-5" />
-              <span className="sr-only">Close menu</span>
+              <span className="sr-only">{t("nav.closeMenu")}</span>
             </Button>
           </div>
 
@@ -519,8 +537,12 @@ export function Navbar() {
                 <p className="font-medium">{getUserDisplayName()}</p>
                 <p className="text-xs text-muted-foreground">{user.email}</p>
                 <div className="flex gap-1 mt-1">
-                  {isAdmin && <span className="text-xs bg-amber-100 text-amber-800 px-1 rounded">Admin</span>}
-                  {isOperator && <span className="text-xs bg-indigo-100 text-indigo-800 px-1 rounded">Operator</span>}
+                  {isAdmin && (
+                    <span className="text-xs bg-amber-100 text-amber-800 px-1 rounded">{t("nav.admin")}</span>
+                  )}
+                  {isOperator && (
+                    <span className="text-xs bg-indigo-100 text-indigo-800 px-1 rounded">{t("nav.operator")}</span>
+                  )}
                 </div>
               </div>
             </div>
@@ -534,7 +556,7 @@ export function Navbar() {
               }`}
               onClick={() => setIsMenuOpen(false)}
             >
-              Shop for furniture
+              {t("nav.shop")}
             </Link>
             <Link
               href="/builder"
@@ -543,7 +565,7 @@ export function Navbar() {
               }`}
               onClick={() => setIsMenuOpen(false)}
             >
-              Design your own
+              {t("nav.design")}
             </Link>
             <Link
               href="/order-plates"
@@ -552,7 +574,7 @@ export function Navbar() {
               }`}
               onClick={() => setIsMenuOpen(false)}
             >
-              <span>Order Plates</span>
+              <span>{t("nav.orderPlates")}</span>
               {cartItemCount > 0 && <Badge variant="secondary">{cartItemCount}</Badge>}
             </Link>
             <Link
@@ -562,7 +584,7 @@ export function Navbar() {
               }`}
               onClick={() => setIsMenuOpen(false)}
             >
-              <span>Shopping Cart</span>
+              <span>{t("nav.shoppingCart")}</span>
               {cartItemCount > 0 && <Badge variant="secondary">{cartItemCount}</Badge>}
             </Link>
             <Link
@@ -572,7 +594,7 @@ export function Navbar() {
               }`}
               onClick={() => setIsMenuOpen(false)}
             >
-              Services & Help
+              {t("nav.help")}
             </Link>
 
             {/* Mobile auth options */}
@@ -585,7 +607,7 @@ export function Navbar() {
                   onClick={() => setIsMenuOpen(false)}
                 >
                   <User className="mr-3 h-5 w-5" />
-                  Profile
+                  {t("nav.profile")}
                 </Link>
                 <Link
                   href="/my-projects"
@@ -593,7 +615,7 @@ export function Navbar() {
                   onClick={() => setIsMenuOpen(false)}
                 >
                   <FileText className="mr-3 h-5 w-5" />
-                  My Projects
+                  {t("nav.myProjects")}
                 </Link>
 
                 {/* Operator Option in Mobile Menu */}
@@ -604,7 +626,7 @@ export function Navbar() {
                     onClick={() => setIsMenuOpen(false)}
                   >
                     <Wrench className="mr-3 h-5 w-5" />
-                    <span className="font-medium">Operator Dashboard</span>
+                    <span className="font-medium">{t("nav.operatorDashboard")}</span>
                   </Link>
                 )}
 
@@ -620,7 +642,7 @@ export function Navbar() {
                     }}
                   >
                     <ShieldCheck className="mr-3 h-5 w-5" />
-                    <span className="font-medium">Admin Dashboard</span>
+                    <span className="font-medium">{t("nav.adminDashboard")}</span>
                   </Button>
                 )}
                 <Link
@@ -629,7 +651,7 @@ export function Navbar() {
                   onClick={() => setIsMenuOpen(false)}
                 >
                   <Settings className="mr-3 h-5 w-5" />
-                  Settings
+                  {t("nav.settings")}
                 </Link>
                 <div className="h-px bg-border my-2"></div>
                 <Button
@@ -641,7 +663,7 @@ export function Navbar() {
                   }}
                 >
                   <LogOut className="mr-3 h-5 w-5" />
-                  Sign Out
+                  {t("nav.signOut")}
                 </Button>
               </>
             ) : supabaseAvailable ? (
@@ -656,23 +678,22 @@ export function Navbar() {
                   }}
                 >
                   <User className="mr-3 h-5 w-5" />
-                  Sign In
+                  {t("nav.signIn")}
                 </Button>
               </>
             ) : (
               <>
                 <div className="h-px bg-border my-2"></div>
                 <div className="p-3 text-sm text-muted-foreground text-center">
-                  Authentication unavailable
+                  {t("nav.authUnavailable")}
                   <br />
-                  <span className="text-xs">Database not configured</span>
+                  <span className="text-xs">{t("nav.databaseNotConfigured")}</span>
                 </div>
               </>
             )}
           </nav>
         </div>
       )}
-
       {/* Auth Modal - only show if Supabase is available */}
       {supabaseAvailable && isAuthModalOpen && (
         <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />

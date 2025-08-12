@@ -154,12 +154,22 @@ function Scene({
       {selectedItemId && itemRefs.current[selectedItemId] && (
         <TransformControls
           object={itemRefs.current[selectedItemId]}
-          mode={editorMode === "select" ? "translate" : editorMode === "rotate" ? "rotate" : "scale"}
+          mode={
+            editorMode === "move" || editorMode === "select"
+              ? "translate"
+              : editorMode === "rotate"
+                ? "rotate"
+                : "scale"
+          }
           onObjectChange={handleTransformChange}
           size={1}
           translationSnap={snapToGrid ? gridSize / 100 : undefined}
           rotationSnap={snapToGrid ? Math.PI / 8 : undefined}
           scaleSnap={snapToGrid ? 0.1 : undefined}
+          enabled={true}
+          showX={true}
+          showY={true}
+          showZ={true}
         />
       )}
 
@@ -691,7 +701,7 @@ export default function EnhancedFurnitureBuilder() {
                       <span className="text-sm">{currentPattern?.name || "Default"}</span>
                     </div>
 
-                    <Button variant="outline" size="sm" className="w-full">
+                    <Button variant="outline" size="sm" className="w-full bg-transparent">
                       Change Material
                     </Button>
                   </div>
@@ -699,7 +709,12 @@ export default function EnhancedFurnitureBuilder() {
                   <Separator />
 
                   <div className="flex space-x-2">
-                    <Button variant="outline" size="sm" className="flex-1" onClick={duplicateSelectedItem}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1 bg-transparent"
+                      onClick={duplicateSelectedItem}
+                    >
                       <Copy className="h-4 w-4 mr-1" />
                       Duplicate
                     </Button>
@@ -735,7 +750,7 @@ export default function EnhancedFurnitureBuilder() {
                     />
                   </div>
 
-                  <Button variant="outline" size="sm" className="w-full" onClick={checkIntersections}>
+                  <Button variant="outline" size="sm" className="w-full bg-transparent" onClick={checkIntersections}>
                     Check Intersections
                   </Button>
                 </div>

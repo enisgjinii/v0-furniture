@@ -94,25 +94,39 @@ export async function getAllPublicConfigurations(): Promise<FurnitureConfig[]> {
   try {
     const supabase = getSupabaseClient()
 
-    // Get all configurations that could be public
-    const { data, error } = await supabase.from("furniture_configurations").select("*").neq("name", "Default Cabinet") // Exclude default items
+    // Fetch public configurations only, avoid non-existent columns
+    const { data, error } = await supabase
+      .from("furniture_configurations")
+      .select("*")
+      .contains("configuration", { isPublic: true }) // use JSON filter for public items
+      .neq("name", "Default Cabinet")
+      .order("updated_at", { ascending: false })
 
     if (error) {
       console.error("Error fetching public configurations:", error)
-      // Return mock configs excluding the default one
-      return mockConfigs.filter((config) => config.id !== "default")
+      return []
     }
 
-    // If no data from database, return mock configs (excluding default)
-    if (!data || data.length === 0) {
-      return mockConfigs.filter((config) => config.id !== "default")
-    }
+    const rows = data ?? []
 
-    // Transform database data to FurnitureConfig format
-    return data.map(transformDbToConfig)
+    // Treat "activated in admin" as these JSON flags. If none present, exclude.
+    const activated = rows.filter((row: any) => {
+      const cfg = row?.configuration ?? {}
+      const isActive =
+        cfg.isActive === true ||
+        cfg.activated === true ||
+        cfg.active === true ||
+        cfg.status === "active" ||
+        cfg.status === "published"
+      const isPublic = cfg.isPublic === true || cfg.public === true || cfg.visibility === "public"
+
+      return isPublic && isActive
+    })
+
+    return activated.map(transformDbToConfig)
   } catch (error) {
     console.error("Error fetching public configurations:", error)
-    return mockConfigs.filter((config) => config.id !== "default")
+    return []
   }
 }
 

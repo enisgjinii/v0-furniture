@@ -44,6 +44,22 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isGeneratingId, setIsGeneratingId] = useState(false)
   const [storageWarning, setStorageWarning] = useState<string | null>(null)
+
+  const initializeDimensions = (dimensions: Dimension[] | undefined): Dimension[] => {
+    if (!dimensions || dimensions.length === 0) {
+      return [{ width: 2440, height: 1220, thickness: 18, base_price: 50, price_per_sqm: 25, wait_time_days: 5 }]
+    }
+
+    return dimensions.map((dim) => ({
+      width: dim.width || 0,
+      height: dim.height || 0,
+      thickness: dim.thickness || 0,
+      base_price: dim.base_price || 0,
+      price_per_sqm: dim.price_per_sqm || 0,
+      wait_time_days: dim.wait_time_days || 0,
+    }))
+  }
+
   const [formState, setFormState] = useState<WoodMaterialInput>({
     material_id: material.material_id || "",
     name: material.name || "",
@@ -51,11 +67,8 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
     material_type: material.material_type || "plywood",
     texture_url: material.texture_url || "",
     thumbnail_url: material.thumbnail_url || "",
-    base_price: material.base_price || 50,
-    price_per_sqm: material.price_per_sqm || 25,
     images: material.images || [],
-    available_dimensions: material.available_dimensions || [{ width: 2440, height: 1220, thickness: 18 }],
-    wait_time_days: material.wait_time_days || 5,
+    available_dimensions: initializeDimensions(material.available_dimensions),
     active: material.active !== false,
     texture_upload: null,
   })
@@ -121,7 +134,7 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
       const newDimensions = [...(prev.available_dimensions || [])]
 
       if (!newDimensions[index]) {
-        newDimensions[index] = { width: 0, height: 0, thickness: 0 }
+        newDimensions[index] = { width: 0, height: 0, thickness: 0, base_price: 0, price_per_sqm: 0, wait_time_days: 0 }
       }
 
       newDimensions[index] = {
@@ -140,7 +153,10 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
   const addDimension = () => {
     setFormState((prev) => ({
       ...prev,
-      available_dimensions: [...(prev.available_dimensions || []), { width: 2440, height: 1220, thickness: 18 }],
+      available_dimensions: [
+        ...(prev.available_dimensions || []),
+        { width: 2440, height: 1220, thickness: 18, base_price: 50, price_per_sqm: 25, wait_time_days: 5 },
+      ],
     }))
   }
 
@@ -152,7 +168,10 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
 
       return {
         ...prev,
-        available_dimensions: newDimensions.length > 0 ? newDimensions : [{ width: 2440, height: 1220, thickness: 18 }], // Keep at least one
+        available_dimensions:
+          newDimensions.length > 0
+            ? newDimensions
+            : [{ width: 2440, height: 1220, thickness: 18, base_price: 50, price_per_sqm: 25, wait_time_days: 5 }],
       }
     })
   }
@@ -200,11 +219,8 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
       material_type: material.material_type || "plywood",
       texture_url: material.texture_url || "",
       thumbnail_url: material.thumbnail_url || "",
-      base_price: material.base_price || 50,
-      price_per_sqm: material.price_per_sqm || 25,
       images: material.images || [],
-      available_dimensions: material.available_dimensions || [{ width: 2440, height: 1220, thickness: 18 }],
-      wait_time_days: material.wait_time_days || 5,
+      available_dimensions: initializeDimensions(material.available_dimensions),
       active: material.active !== false,
       texture_upload: null,
     })
@@ -215,7 +231,6 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
   const updateMaterial = async () => {
     console.log("MaterialEditor: Update button clicked, formState:", formState)
 
-    // Prevent double submission
     if (isSubmitting) {
       console.log("MaterialEditor: Already submitting, ignoring click")
       return
@@ -234,12 +249,22 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
         throw new Error("Material name is required")
       }
 
-      if (formState.base_price <= 0) {
-        throw new Error("Base price must be greater than 0")
+      // Validate each dimension has valid pricing
+      if (!formState.available_dimensions || formState.available_dimensions.length === 0) {
+        throw new Error("At least one dimension is required")
       }
 
-      if (formState.price_per_sqm <= 0) {
-        throw new Error("Price per square meter must be greater than 0")
+      for (let i = 0; i < formState.available_dimensions.length; i++) {
+        const dim = formState.available_dimensions[i]
+        if (dim.base_price <= 0) {
+          throw new Error(`Base price must be greater than 0 for dimension ${i + 1}`)
+        }
+        if (dim.price_per_sqm <= 0) {
+          throw new Error(`Price per square meter must be greater than 0 for dimension ${i + 1}`)
+        }
+        if (dim.wait_time_days < 0) {
+          throw new Error(`Wait time cannot be negative for dimension ${i + 1}`)
+        }
       }
 
       // Check if user is admin before attempting to update material
@@ -410,49 +435,6 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="base_price">Base Price (€) *</Label>
-              <Input
-                id="base_price"
-                name="base_price"
-                type="number"
-                min="0"
-                step="0.01"
-                value={formState.base_price}
-                onChange={handleInputChange}
-                disabled={isSubmitting}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="price_per_sqm">Price per m² (€) *</Label>
-              <Input
-                id="price_per_sqm"
-                name="price_per_sqm"
-                type="number"
-                min="0"
-                step="0.01"
-                value={formState.price_per_sqm}
-                onChange={handleInputChange}
-                disabled={isSubmitting}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="wait_time_days">Wait Time (days)</Label>
-              <Input
-                id="wait_time_days"
-                name="wait_time_days"
-                type="number"
-                min="0"
-                value={formState.wait_time_days}
-                onChange={handleInputChange}
-                disabled={isSubmitting}
-              />
-            </div>
-          </div>
-
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <Label>Available Dimensions</Label>
@@ -463,59 +445,113 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
             </div>
 
             {formState.available_dimensions?.map((dimension, index) => (
-              <div key={index} className="grid grid-cols-4 gap-2 items-end p-2 border rounded-md bg-gray-50">
-                <div className="space-y-1">
-                  <Label htmlFor={`width-${index}`} className="text-xs">
-                    Width (mm)
-                  </Label>
-                  <Input
-                    id={`width-${index}`}
-                    type="number"
-                    min="0"
-                    value={dimension.width}
-                    onChange={(e) => handleDimensionChange(index, "width", e.target.value)}
-                    disabled={isSubmitting}
-                  />
+              <div key={index} className="grid grid-cols-2 gap-4 p-4 border rounded-md bg-gray-50">
+                {/* Dimension fields */}
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-1">
+                    <Label htmlFor={`width-${index}`} className="text-xs">
+                      Width (mm)
+                    </Label>
+                    <Input
+                      id={`width-${index}`}
+                      type="number"
+                      min="0"
+                      value={dimension.width}
+                      onChange={(e) => handleDimensionChange(index, "width", e.target.value)}
+                      disabled={isSubmitting}
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor={`height-${index}`} className="text-xs">
+                      Height (mm)
+                    </Label>
+                    <Input
+                      id={`height-${index}`}
+                      type="number"
+                      min="0"
+                      value={dimension.height}
+                      onChange={(e) => handleDimensionChange(index, "height", e.target.value)}
+                      disabled={isSubmitting}
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor={`thickness-${index}`} className="text-xs">
+                      Thickness (mm)
+                    </Label>
+                    <Input
+                      id={`thickness-${index}`}
+                      type="number"
+                      min="0"
+                      value={dimension.thickness}
+                      onChange={(e) => handleDimensionChange(index, "thickness", e.target.value)}
+                      disabled={isSubmitting}
+                    />
+                  </div>
                 </div>
 
-                <div className="space-y-1">
-                  <Label htmlFor={`height-${index}`} className="text-xs">
-                    Height (mm)
-                  </Label>
-                  <Input
-                    id={`height-${index}`}
-                    type="number"
-                    min="0"
-                    value={dimension.height}
-                    onChange={(e) => handleDimensionChange(index, "height", e.target.value)}
-                    disabled={isSubmitting}
-                  />
+                {/* Pricing fields */}
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-1">
+                    <Label htmlFor={`base_price-${index}`} className="text-xs">
+                      Base Price (€)
+                    </Label>
+                    <Input
+                      id={`base_price-${index}`}
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={dimension.base_price}
+                      onChange={(e) => handleDimensionChange(index, "base_price", e.target.value)}
+                      disabled={isSubmitting}
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor={`price_per_sqm-${index}`} className="text-xs">
+                      Price per m² (€)
+                    </Label>
+                    <Input
+                      id={`price_per_sqm-${index}`}
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={dimension.price_per_sqm}
+                      onChange={(e) => handleDimensionChange(index, "price_per_sqm", e.target.value)}
+                      disabled={isSubmitting}
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor={`wait_time_days-${index}`} className="text-xs">
+                      Wait Time (days)
+                    </Label>
+                    <Input
+                      id={`wait_time_days-${index}`}
+                      type="number"
+                      min="0"
+                      value={dimension.wait_time_days}
+                      onChange={(e) => handleDimensionChange(index, "wait_time_days", e.target.value)}
+                      disabled={isSubmitting}
+                    />
+                  </div>
                 </div>
 
-                <div className="space-y-1">
-                  <Label htmlFor={`thickness-${index}`} className="text-xs">
-                    Thickness (mm)
-                  </Label>
-                  <Input
-                    id={`thickness-${index}`}
-                    type="number"
-                    min="0"
-                    value={dimension.thickness}
-                    onChange={(e) => handleDimensionChange(index, "thickness", e.target.value)}
-                    disabled={isSubmitting}
-                  />
+                {/* Remove button */}
+                <div className="col-span-2 flex justify-end">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-red-500 hover:text-red-700"
+                    onClick={() => removeDimension(index)}
+                    disabled={(formState.available_dimensions?.length || 0) <= 1 || isSubmitting}
+                  >
+                    <Trash2 className="h-4 w-4 mr-1" />
+                    Remove Size
+                  </Button>
                 </div>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="text-red-500 hover:text-red-700"
-                  onClick={() => removeDimension(index)}
-                  disabled={(formState.available_dimensions?.length || 0) <= 1 || isSubmitting}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
               </div>
             ))}
           </div>
@@ -588,8 +624,7 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
               isSubmitting ||
               !formState.material_id.trim() ||
               !formState.name.trim() ||
-              formState.base_price <= 0 ||
-              formState.price_per_sqm <= 0
+              formState.available_dimensions.some((dim) => dim.base_price <= 0 || dim.price_per_sqm <= 0)
             }
           >
             {isSubmitting ? "Updating..." : "Update Material"}

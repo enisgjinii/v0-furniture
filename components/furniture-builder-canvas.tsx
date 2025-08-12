@@ -5,14 +5,9 @@ import { useRef, useState, Component, useCallback, useEffect } from "react"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { Suspense } from "react"
 import { cn } from "@/lib/utils"
-
-import dynamic from "next/dynamic"
-
-const Canvas = dynamic(async () => (await import("@react-three/fiber")).Canvas, { ssr: false })
-const OrbitControls = dynamic(async () => (await import("@react-three/drei")).OrbitControls, { ssr: false })
-const Grid = dynamic(async () => (await import("@react-three/drei")).Grid, { ssr: false })
-const Environment = dynamic(async () => (await import("@react-three/drei")).Environment, { ssr: false })
-const PerspectiveCamera = dynamic(async () => (await import("@react-three/drei")).PerspectiveCamera, { ssr: false })
+import { Canvas } from "@react-three/fiber"
+import { OrbitControls, Environment } from "@react-three/drei"
+import * as THREE from "three"
 
 interface MaterialProps {
   material: string
@@ -326,6 +321,12 @@ function DetailedFurnitureModel({
   shelfCount = 0,
   columnCount = 0,
   customDividers = [],
+  onPanelClick,
+  onShelfClick,
+  onDividerClick,
+  onPanelMouseDown,
+  onShelfMouseDown,
+  onDividerMouseDown,
 }: {
   type: string
   dimensions: { width: number; height: number; depth: number }
@@ -341,6 +342,12 @@ function DetailedFurnitureModel({
     position: number
     compartmentId: string
   }>
+  onPanelClick?: (event: any) => void
+  onShelfClick?: (event: any) => void
+  onDividerClick?: (event: any) => void
+  onPanelMouseDown?: (event: any) => void
+  onShelfMouseDown?: (event: any) => void
+  onDividerMouseDown?: (event: any) => void
 }) {
   // Convert cm to meters for 3D scene
   const width = dimensions.width / 100
@@ -358,6 +365,17 @@ function DetailedFurnitureModel({
 
   console.log("🎨 DetailedFurnitureModel rendering with filtered custom dividers:", filteredDividers)
 
+  const handleMeshInteraction = (event: any) => {
+    console.log("🎯 Mesh interaction detected:", event.type)
+    event.stopPropagation()
+
+    if (event.type === "click" && onPanelClick) {
+      onPanelClick(event)
+    } else if (event.type === "pointerdown" && onPanelMouseDown) {
+      onPanelMouseDown(event)
+    }
+  }
+
   return (
     <group position={position}>
       {/* Base/Plinth - positioned on ground */}
@@ -371,31 +389,56 @@ function DetailedFurnitureModel({
       {/* Main furniture structure - positioned above base */}
       <group position={[0, furnitureY, 0]}>
         {/* Left side panel */}
-        <mesh position={[-width / 2 + panelThickness / 2, 0, 0]} castShadow>
+        <mesh
+          position={[-width / 2 + panelThickness / 2, 0, 0]}
+          castShadow
+          onClick={handleMeshInteraction}
+          onPointerDown={handleMeshInteraction}
+        >
           <boxGeometry args={[panelThickness, height, depth]} />
           <meshStandardMaterial color={materialColor} />
         </mesh>
 
         {/* Right side panel */}
-        <mesh position={[width / 2 - panelThickness / 2, 0, 0]} castShadow>
+        <mesh
+          position={[width / 2 - panelThickness / 2, 0, 0]}
+          castShadow
+          onClick={handleMeshInteraction}
+          onPointerDown={handleMeshInteraction}
+        >
           <boxGeometry args={[panelThickness, height, depth]} />
           <meshStandardMaterial color={materialColor} />
         </mesh>
 
         {/* Top panel */}
-        <mesh position={[0, height / 2 - panelThickness / 2, 0]} castShadow>
+        <mesh
+          position={[0, height / 2 - panelThickness / 2, 0]}
+          castShadow
+          onClick={handleMeshInteraction}
+          onPointerDown={handleMeshInteraction}
+        >
           <boxGeometry args={[width, panelThickness, depth]} />
           <meshStandardMaterial color={materialColor} />
         </mesh>
 
         {/* Bottom panel */}
-        <mesh position={[0, -height / 2 + panelThickness / 2, 0]} castShadow>
+        <mesh
+          position={[0, -height / 2 + panelThickness / 2, 0]}
+          castShadow
+          onClick={handleMeshInteraction}
+          onPointerDown={handleMeshInteraction}
+        >
           <boxGeometry args={[width, panelThickness, depth]} />
           <meshStandardMaterial color={materialColor} />
         </mesh>
 
         {/* Back panel */}
-        <mesh position={[0, 0, -depth / 2 + panelThickness / 2]} castShadow>
+        <mesh
+          position={[0, 0, -depth / 2 + panelThickness / 2]}
+          castShadow
+          onClick={handleMeshInteraction}
+          onPointerDown={handleMeshInteraction}
+        >
           <boxGeometry args={[width - panelThickness * 2, height - panelThickness * 2, panelThickness]} />
           <meshStandardMaterial color={materialColor} opacity={0.9} transparent />
         </mesh>
@@ -404,7 +447,13 @@ function DetailedFurnitureModel({
         {Array.from({ length: shelfCount }, (_, i) => {
           const shelfY = -height / 2 + panelThickness + ((height - panelThickness * 2) / (shelfCount + 1)) * (i + 1)
           return (
-            <mesh key={`shelf-${i}`} position={[0, shelfY, 0]} castShadow>
+            <mesh
+              key={`shelf-${i}`}
+              position={[0, shelfY, 0]}
+              castShadow
+              onClick={handleMeshInteraction}
+              onPointerDown={handleMeshInteraction}
+            >
               <boxGeometry args={[width - panelThickness * 2, panelThickness, depth - panelThickness]} />
               <meshStandardMaterial color={materialColor} />
             </mesh>
@@ -415,7 +464,13 @@ function DetailedFurnitureModel({
         {Array.from({ length: columnCount }, (_, i) => {
           const dividerX = -width / 2 + panelThickness + ((width - panelThickness * 2) / (columnCount + 1)) * (i + 1)
           return (
-            <mesh key={`divider-${i}`} position={[dividerX, 0, 0]} castShadow>
+            <mesh
+              key={`divider-${i}`}
+              position={[dividerX, 0, 0]}
+              castShadow
+              onClick={handleMeshInteraction}
+              onPointerDown={handleMeshInteraction}
+            >
               <boxGeometry args={[panelThickness, height - panelThickness * 2, depth - panelThickness]} />
               <meshStandardMaterial color={materialColor} />
             </mesh>
@@ -447,6 +502,8 @@ function DetailedFurnitureModel({
                 key={divider.id}
                 position={[compartmentBounds.centerX, dividerY, compartmentBounds.centerZ]}
                 castShadow
+                onClick={handleMeshInteraction}
+                onPointerDown={handleMeshInteraction}
               >
                 <boxGeometry args={[compartmentBounds.width, panelThickness, compartmentBounds.depth]} />
                 <meshStandardMaterial color={materialColor} />
@@ -461,6 +518,8 @@ function DetailedFurnitureModel({
                 key={divider.id}
                 position={[dividerX, compartmentBounds.centerY, compartmentBounds.centerZ]}
                 castShadow
+                onClick={handleMeshInteraction}
+                onPointerDown={handleMeshInteraction}
               >
                 <boxGeometry args={[panelThickness, compartmentBounds.height, compartmentBounds.depth]} />
                 <meshStandardMaterial color={materialColor} />
@@ -495,11 +554,24 @@ export function FurnitureBuilderCanvas({
   onSelectionChange,
 }: FurnitureBuilderCanvasProps) {
   const canvasRef = useRef<HTMLDivElement>(null)
-  const orbitControlsRef = useRef<any>(null)
   const [isDraggingFurniture, setIsDraggingFurniture] = useState(false)
   const [showGrid] = useState(true)
   const [isOver, setIsOver] = useState(false)
   const [isClient, setIsClient] = useState(false)
+  const [dragState, setDragState] = useState<{
+    isDragging: boolean
+    furnitureId: string | null
+    startPosition: [number, number, number] | null
+    mouseStart: { x: number; y: number } | null
+  }>({
+    isDragging: false,
+    furnitureId: null,
+    startPosition: null,
+    mouseStart: null,
+  })
+
+  const cameraRef = useRef<THREE.Camera>()
+  const orbitControlsRef = useRef<any>()
 
   // Get furniture data from store
   const roomFurniture = useFurnitureStore((state) => state.roomFurniture || [])
@@ -508,6 +580,7 @@ export function FurnitureBuilderCanvas({
   const updateFurnitureRotation = useFurnitureStore((state) => state.updateFurnitureRotation)
   const selectFurniture = useFurnitureStore((state) => state.selectFurniture)
   const addFurniture = useFurnitureStore((state) => state.addFurniture)
+  const cloneFurniture = useFurnitureStore((state) => state.addFurniture)
 
   // Set client-side flag
   useEffect(() => {
@@ -518,17 +591,13 @@ export function FurnitureBuilderCanvas({
 
   // Handle furniture dragging state - disable camera controls during drag
   const handleFurnitureDragStart = useCallback(() => {
+    console.log("🎯 Furniture drag started - locking camera controls")
     setIsDraggingFurniture(true)
-    if (orbitControlsRef.current) {
-      orbitControlsRef.current.enabled = false
-    }
   }, [])
 
   const handleFurnitureDragEnd = useCallback(() => {
+    console.log("🎯 Furniture drag ended - unlocking camera controls")
     setIsDraggingFurniture(false)
-    if (orbitControlsRef.current) {
-      orbitControlsRef.current.enabled = true
-    }
   }, [])
 
   // Handle drag and drop from furniture library
@@ -655,10 +724,94 @@ export function FurnitureBuilderCanvas({
     [updateFurnitureRotation],
   )
 
+  const handleCloneFurniture = useCallback(
+    (furnitureId: string) => {
+      const furnitureToClone = roomFurniture.find((item) => item.id === furnitureId)
+      if (!furnitureToClone) return
+
+      const findNonOverlappingPosition = (
+        originalPosition: [number, number, number],
+        dimensions: any,
+      ): [number, number, number] => {
+        const width = (dimensions?.width || 80) / 100 // Convert cm to meters
+        const depth = (dimensions?.depth || 60) / 100 // Convert cm to meters
+        const minGap = 0.2 // 20cm minimum gap between furniture pieces
+
+        // Start with a large offset to the right and keep increasing until no collision
+        let offsetMultiplier = 1
+        const maxAttempts = 20
+
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          const testPosition: [number, number, number] = [
+            originalPosition[0] + (width + minGap) * offsetMultiplier,
+            originalPosition[1],
+            originalPosition[2],
+          ]
+
+          const testFurniture = {
+            position: testPosition,
+            dimensions: dimensions || { width: 80, height: 180, depth: 60 },
+          }
+
+          // Check collision with ALL existing furniture
+          let hasCollision = false
+          for (const existingFurniture of roomFurniture) {
+            if (existingFurniture.id === furnitureId) continue // Skip the original furniture
+
+            if (
+              checkFurnitureCollision(testFurniture, {
+                position: existingFurniture.position,
+                dimensions: existingFurniture.dimensions || { width: 80, height: 180, depth: 60 },
+              })
+            ) {
+              hasCollision = true
+              break
+            }
+          }
+
+          if (!hasCollision) {
+            console.log(`✅ Found collision-free position at attempt ${attempt + 1}: [${testPosition.join(", ")}]`)
+            return testPosition
+          }
+
+          // Increase offset for next attempt
+          offsetMultiplier += 0.5
+          console.log(`❌ Attempt ${attempt + 1} failed, trying offset multiplier: ${offsetMultiplier}`)
+        }
+
+        // Final fallback - place very far to the right
+        const fallbackPosition: [number, number, number] = [
+          originalPosition[0] + width * 10, // Very far to the right
+          originalPosition[1],
+          originalPosition[2],
+        ]
+        console.log(`🚨 Using extreme fallback position: [${fallbackPosition.join(", ")}]`)
+        return fallbackPosition
+      }
+
+      const clonedFurniture = {
+        ...furnitureToClone,
+        id: `furniture-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        position: findNonOverlappingPosition(furnitureToClone.position, furnitureToClone.dimensions),
+        configuration: {
+          ...furnitureToClone.configuration,
+          customDividers: furnitureToClone.configuration?.customDividers
+            ? JSON.parse(JSON.stringify(furnitureToClone.configuration.customDividers))
+            : [],
+        },
+      }
+
+      cloneFurniture(clonedFurniture)
+      selectFurniture(clonedFurniture.id) // Auto-select the cloned furniture
+      onSelectionChange?.(clonedFurniture.id)
+      console.log("🔄 Cloned furniture:", clonedFurniture)
+    },
+    [roomFurniture, cloneFurniture, selectFurniture, onSelectionChange],
+  )
+
   // Handle canvas click to deselect furniture
   const handleCanvasClick = useCallback(
     (e: any) => {
-      // Only deselect if clicking on the ground plane or empty space
       if (e.eventObject && e.eventObject.name === "ground-plane") {
         selectFurniture("")
         onSelectionChange?.(null)
@@ -667,11 +820,282 @@ export function FurnitureBuilderCanvas({
     [selectFurniture, onSelectionChange],
   )
 
+  const handleFurnitureMouseDown = useCallback(
+    (furnitureId: string, position: [number, number, number], event: any) => {
+      console.log("🎯 Mouse down on furniture:", furnitureId, "Selected:", selectedFurnitureId)
+      event.stopPropagation()
+
+      if (selectedFurnitureId === furnitureId) {
+        setDragState({
+          isDragging: true,
+          furnitureId,
+          startPosition: position,
+          mouseStart: { x: event.clientX || event.point?.x || 0, y: event.clientY || event.point?.y || 0 },
+        })
+
+        setIsDraggingFurniture(true)
+        handleFurnitureDragStart()
+        console.log("🎯 Started dragging selected furniture:", furnitureId)
+      } else {
+        selectFurniture(furnitureId)
+        onSelectionChange?.(furnitureId)
+        console.log("🎯 Selected furniture:", furnitureId)
+      }
+    },
+    [selectedFurnitureId, selectFurniture, onSelectionChange, handleFurnitureDragStart],
+  )
+
+  const handleFurnitureClick = useCallback(
+    (furnitureId: string, event: any) => {
+      console.log("🎯 Click on furniture:", furnitureId)
+      event.stopPropagation()
+
+      selectFurniture(furnitureId)
+      onSelectionChange?.(furnitureId)
+    },
+    [selectFurniture, onSelectionChange],
+  )
+
+  const handleMouseMove = useCallback(
+    (event: MouseEvent) => {
+      if (!dragState.isDragging || !dragState.furnitureId || !dragState.mouseStart || !dragState.startPosition) return
+
+      const deltaX = (event.clientX - dragState.mouseStart.x) * 0.01
+      const deltaY = (event.clientY - dragState.mouseStart.y) * 0.01
+
+      const camera = cameraRef.current
+      if (!camera) return
+
+      const cameraDirection = new THREE.Vector3()
+      camera.getWorldDirection(cameraDirection)
+
+      const cameraRight = new THREE.Vector3()
+      cameraRight.crossVectors(camera.up, cameraDirection).normalize()
+
+      const cameraForward = new THREE.Vector3(-cameraDirection.x, 0, -cameraDirection.z).normalize()
+
+      const worldMovement = new THREE.Vector3()
+      worldMovement.addScaledVector(cameraRight, -deltaX)
+      worldMovement.addScaledVector(cameraForward, deltaY)
+
+      const proposedPosition: [number, number, number] = [
+        dragState.startPosition[0] + worldMovement.x,
+        dragState.startPosition[1],
+        dragState.startPosition[2] + worldMovement.z,
+      ]
+
+      const furnitureData = roomFurniture.map((item) => ({
+        id: item.id,
+        position: item.position,
+        dimensions: item.dimensions,
+      }))
+
+      const validatedPosition = validateFurniturePosition(dragState.furnitureId, proposedPosition, furnitureData)
+
+      handlePositionUpdate(dragState.furnitureId, validatedPosition)
+      console.log("🎯 Moving furniture to:", validatedPosition)
+    },
+    [dragState, handlePositionUpdate, roomFurniture, validateFurniturePosition],
+  )
+
+  const handleMouseUp = useCallback(() => {
+    if (dragState.isDragging) {
+      console.log("🎯 Finished dragging furniture - keeping selection")
+      setDragState({
+        isDragging: false,
+        furnitureId: null,
+        startPosition: null,
+        mouseStart: null,
+      })
+      setIsDraggingFurniture(false)
+      handleFurnitureDragEnd()
+    }
+  }, [dragState.isDragging, handleFurnitureDragEnd])
+
+  useEffect(() => {
+    if (dragState.isDragging) {
+      document.addEventListener("mousemove", handleMouseMove)
+      document.addEventListener("mouseup", handleMouseUp)
+
+      return () => {
+        document.removeEventListener("mousemove", handleMouseMove)
+        document.removeEventListener("mouseup", handleMouseUp)
+      }
+    }
+  }, [dragState.isDragging, handleMouseMove, handleMouseUp])
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "d" && selectedFurnitureId) {
+        event.preventDefault()
+        handleCloneFurniture(selectedFurnitureId)
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown)
+    return () => document.removeEventListener("keydown", handleKeyDown)
+  }, [selectedFurnitureId, handleCloneFurniture])
+
+  function checkFurnitureCollision(
+    furniture1: { position: [number, number, number]; dimensions: { width: number; height: number; depth: number } },
+    furniture2: { position: [number, number, number]; dimensions: { width: number; height: number; depth: number } },
+    tolerance = 0.1, // Larger tolerance for better separation
+  ): boolean {
+    const [x1, y1, z1] = furniture1.position
+    const [x2, y2, z2] = furniture2.position
+
+    // Convert dimensions from cm to meters and get half dimensions for bounding box
+    const halfWidth1 = furniture1.dimensions.width / 100 / 2
+    const halfDepth1 = furniture1.dimensions.depth / 100 / 2
+    const halfWidth2 = furniture2.dimensions.width / 100 / 2
+    const halfDepth2 = furniture2.dimensions.depth / 100 / 2
+
+    // Calculate bounding box edges
+    const left1 = x1 - halfWidth1 - tolerance
+    const right1 = x1 + halfWidth1 + tolerance
+    const front1 = z1 - halfDepth1 - tolerance
+    const back1 = z1 + halfDepth1 + tolerance
+
+    const left2 = x2 - halfWidth2
+    const right2 = x2 + halfWidth2
+    const front2 = z2 - halfDepth2
+    const back2 = z2 + halfDepth2
+
+    // Check if bounding boxes overlap
+    const xOverlap = !(right1 < left2 || right2 < left1)
+    const zOverlap = !(back1 < front2 || back2 < front1)
+
+    const hasCollision = xOverlap && zOverlap
+
+    if (hasCollision) {
+      console.log(`🔍 Collision detected:`)
+      console.log(
+        `   Furniture 1: [${x1.toFixed(2)}, ${z1.toFixed(2)}] size: ${(halfWidth1 * 2).toFixed(2)}x${(halfDepth1 * 2).toFixed(2)}m`,
+      )
+      console.log(
+        `   Furniture 2: [${x2.toFixed(2)}, ${z2.toFixed(2)}] size: ${(halfWidth2 * 2).toFixed(2)}x${(halfDepth2 * 2).toFixed(2)}m`,
+      )
+    }
+
+    return hasCollision
+  }
+
+  function findSnapPosition(
+    movingFurniture: {
+      id: string
+      position: [number, number, number]
+      dimensions: { width: number; height: number; depth: number }
+    },
+    allFurniture: Array<{
+      id: string
+      position: [number, number, number]
+      dimensions: { width: number; height: number; depth: number }
+    }>,
+    snapDistance = 0.15, // Increased snap distance for easier snapping
+  ): [number, number, number] {
+    const [x, y, z] = movingFurniture.position
+    let snapX = x
+    let snapZ = z
+
+    // Convert dimensions from cm to meters
+    const movingW = movingFurniture.dimensions.width / 100 / 2 // Half width
+    const movingD = movingFurniture.dimensions.depth / 100 / 2 // Half depth
+
+    // Back wall alignment - prioritize this first
+    const backWallZ = -2
+    const movingBackEdge = z - movingD
+    if (Math.abs(movingBackEdge - backWallZ) < snapDistance) {
+      snapZ = backWallZ + movingD
+      console.log("🎯 Snapped to back wall")
+    }
+
+    // Check for snapping with other furniture
+    for (const furniture of allFurniture) {
+      if (furniture.id === movingFurniture.id) continue
+
+      const [fx, fy, fz] = furniture.position
+      const fw = furniture.dimensions.width / 100 / 2 // Half width
+      const fd = furniture.dimensions.depth / 100 / 2 // Half depth
+
+      // Side-to-side snapping (left-right alignment)
+      const rightEdge = fx + fw
+      const leftEdge = fx - fw
+      const movingLeft = x - movingW
+      const movingRight = x + movingW
+
+      // Snap to right side of existing furniture
+      if (Math.abs(movingLeft - rightEdge) < snapDistance) {
+        snapX = rightEdge + movingW
+        console.log("🎯 Snapped to right side of furniture")
+      }
+      // Snap to left side of existing furniture
+      else if (Math.abs(movingRight - leftEdge) < snapDistance) {
+        snapX = leftEdge - movingW
+        console.log("🎯 Snapped to left side of furniture")
+      }
+
+      // Back-to-back alignment (depth alignment)
+      const frontEdge = fz + fd
+      const backEdge = fz - fd
+      const movingFront = z + movingD
+      const movingBack = z - movingD
+
+      // Prioritize back edge alignment
+      if (Math.abs(movingBack - backEdge) < snapDistance) {
+        snapZ = backEdge + movingD
+        console.log("🎯 Snapped back edges together")
+      }
+      // Also allow front edge alignment
+      else if (Math.abs(movingFront - frontEdge) < snapDistance) {
+        snapZ = frontEdge - movingD
+        console.log("🎯 Snapped front edges together")
+      }
+      // Snap moving furniture's back to existing furniture's front
+      else if (Math.abs(movingBack - frontEdge) < snapDistance) {
+        snapZ = frontEdge + movingD
+        console.log("🎯 Snapped back to front edge")
+      }
+      // Snap moving furniture's front to existing furniture's back
+      else if (Math.abs(movingFront - backEdge) < snapDistance) {
+        snapZ = backEdge - movingD
+        console.log("🎯 Snapped front to back edge")
+      }
+    }
+
+    return [snapX, y, snapZ]
+  }
+
+  function validateFurniturePosition(
+    furnitureId: string,
+    newPosition: [number, number, number],
+    allFurniture: Array<{
+      id: string
+      position: [number, number, number]
+      dimensions: { width: number; height: number; depth: number }
+    }>,
+  ): [number, number, number] {
+    const movingFurniture = allFurniture.find((f) => f.id === furnitureId)
+    if (!movingFurniture) return newPosition
+
+    const testFurniture = { ...movingFurniture, position: newPosition }
+
+    for (const furniture of allFurniture) {
+      if (furniture.id === furnitureId) continue
+
+      if (checkFurnitureCollision(testFurniture, furniture)) {
+        console.log("🚫 Collision detected, keeping previous position")
+        return movingFurniture.position
+      }
+    }
+
+    return findSnapPosition(testFurniture, allFurniture)
+  }
+
   return (
     <div
       ref={canvasRef}
       className={cn(
-        "relative w-full h-full rounded-lg overflow-hidden min-h-[400px] furniture-canvas-drop-zone",
+        "absolute inset-0 w-full h-full rounded-lg overflow-hidden furniture-canvas-drop-zone",
         isOver ? "bg-blue-50 border-2 border-blue-400 border-dashed" : "bg-gray-50",
       )}
       tabIndex={0}
@@ -681,9 +1105,14 @@ export function FurnitureBuilderCanvas({
     >
       <ErrorBoundary fallback={<ErrorFallback error={null} />}>
         <Suspense fallback={<CanvasLoader />}>
-          <Canvas shadows camera={{ position: [5, 5, 5], fov: 50 }} gl={{ antialias: true, alpha: false }}>
-            <PerspectiveCamera makeDefault position={[5, 5, 5]} />
-
+          <Canvas
+            shadows
+            camera={{ position: [5, 5, 5], fov: 50 }}
+            gl={{ antialias: true, alpha: false }}
+            onCreated={({ camera }) => {
+              cameraRef.current = camera
+            }}
+          >
             {/* Lighting */}
             <ambientLight intensity={0.6} />
             <directionalLight
@@ -707,20 +1136,12 @@ export function FurnitureBuilderCanvas({
 
             {/* Grid */}
             {showGrid && !showWalls && (
-              <Grid
-                position={[0, 0, 0]}
-                args={[20, 20]}
-                cellSize={0.5}
-                cellThickness={0.5}
-                cellColor="#e0e0e0"
-                sectionSize={5}
-                sectionThickness={1}
-                sectionColor="#c0c0c0"
-                fadeDistance={25}
-                fadeStrength={1}
-                followCamera={false}
-                infiniteGrid={true}
-              />
+              <group position={[0, 0, 0]}>
+                <mesh position={[0, -0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+                  <planeGeometry args={[50, 50]} />
+                  <meshStandardMaterial color="#f5f5f5" />
+                </mesh>
+              </group>
             )}
 
             {/* Invisible ground plane for click detection */}
@@ -743,49 +1164,40 @@ export function FurnitureBuilderCanvas({
               console.log(`🎨 Rendering furniture ${item.id} with custom dividers:`, itemCustomDividers)
 
               return (
-                <group key={item.id}>
+                <group key={item.id} position={item.position}>
                   <DetailedFurnitureModel
                     type={item.type}
-                    dimensions={item.dimensions}
-                    position={item.position}
+                    dimensions={item.dimensions || { width: 80, height: 180, depth: 30 }}
+                    position={[0, 0, 0]} // Position relative to group
                     materialColor={item.configuration?.materialColor || "#FFFFFF"}
                     baseConfig={item.configuration?.baseConfig}
                     isSelected={isSelected}
                     shelfCount={item.configuration?.shelfCount || 0}
                     columnCount={item.configuration?.columnCount || 0}
                     customDividers={itemCustomDividers}
+                    onPanelClick={(event) => handleFurnitureClick(item.id, event)}
+                    onShelfClick={(event) => handleFurnitureClick(item.id, event)}
+                    onDividerClick={(event) => handleFurnitureClick(item.id, event)}
+                    onPanelMouseDown={(event) => handleFurnitureMouseDown(item.id, item.position, event)}
+                    onShelfMouseDown={(event) => handleFurnitureMouseDown(item.id, item.position, event)}
+                    onDividerMouseDown={(event) => handleFurnitureMouseDown(item.id, item.position, event)}
                   />
-
-                  {/* Clickable area for selection */}
-                  <mesh
-                    position={item.position}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleFurnitureSelect(item.id)
-                    }}
-                    visible={false}
-                  >
-                    <boxGeometry
-                      args={[item.dimensions.width / 100, item.dimensions.height / 100, item.dimensions.depth / 100]}
-                    />
-                    <meshBasicMaterial transparent opacity={0} />
-                  </mesh>
                 </group>
               )
             })}
 
-            {/* Camera Controls */}
+            {/* Camera Controls - Disabled during furniture dragging */}
             <OrbitControls
               ref={orbitControlsRef}
-              enablePan={true}
-              enableZoom={true}
-              enableRotate={true}
+              enablePan={!isDraggingFurniture}
+              enableZoom={!isDraggingFurniture}
+              enableRotate={!isDraggingFurniture}
+              enabled={!isDraggingFurniture}
               minDistance={2}
               maxDistance={20}
               minPolarAngle={0}
               maxPolarAngle={Math.PI / 2}
               target={[0, 1, 0]}
-              enabled={!isDraggingFurniture}
             />
           </Canvas>
         </Suspense>

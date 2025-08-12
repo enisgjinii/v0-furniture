@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { ArrowRight, Loader2, Trash2, Edit } from "lucide-react"
+import { ArrowRight, Loader2, Trash2, Edit, Crown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
 import {
   getUserConfigurations,
   deleteConfiguration,
@@ -12,7 +13,6 @@ import {
   type SavedConfiguration,
 } from "@/utils/supabase-client"
 import { useRouter } from "next/navigation"
-import { getPatternById } from "@/utils/pattern-service"
 import type { User } from "@supabase/supabase-js"
 import {
   AlertDialog,
@@ -25,16 +25,20 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { toast } from "@/components/ui/use-toast"
+import { AdminDesignControls } from "@/components/admin-design-controls"
 
-// Extend the SavedConfiguration type to include furniture_type
+// Extend the SavedConfiguration type to include admin fields
 interface ProjectConfiguration extends SavedConfiguration {
   furniture_type?: string
+  active?: boolean
+  category?: string
 }
 
 export default function MyProjectsPage() {
   const [configurations, setConfigurations] = useState<ProjectConfiguration[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [user, setUser] = useState<User | null>(null)
+  const [isAdmin, setIsAdmin] = useState(false)
   const [configToDelete, setConfigToDelete] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const router = useRouter()
@@ -46,13 +50,26 @@ export default function MyProjectsPage() {
         const { data } = await supabase.auth.getSession()
 
         if (!data.session) {
-          // Redirect to home if not authenticated
           router.push("/")
           return
         }
 
         setUser(data.session.user)
-        await loadConfigurations()
+
+        // Check if user is admin
+        const { data: roleData } = await supabase
+          .from("role_assignments")
+          .select(`
+            user_roles (
+              name
+            )
+          `)
+          .eq("user_id", data.session.user.id)
+
+        const adminRole = roleData?.find((role: any) => role.user_roles?.name === "admin")
+        setIsAdmin(!!adminRole)
+
+        await loadConfigurations(!!adminRole)
       } catch (error) {
         console.error("Error checking authentication:", error)
         setIsLoading(false)
@@ -62,14 +79,23 @@ export default function MyProjectsPage() {
     checkAuth()
   }, [router])
 
-  const loadConfigurations = async () => {
+  const loadConfigurations = async (userIsAdmin = false) => {
     try {
       setIsLoading(true)
-      const configs = await getUserConfigurations()
+
+      let configs: SavedConfiguration[]
+
+      if (userIsAdmin) {
+        const response = await fetch("/api/admin/designs")
+        const result = await response.json()
+        configs = result.designs || []
+      } else {
+        // Regular users see only their own designs
+        configs = await getUserConfigurations()
+      }
 
       // Process configurations to add furniture_type if missing
       const processedConfigs = configs.map((config) => {
-        // Extract furniture type from model_config or use a default
         const furnitureType =
           config.furniture_type || config.model_config?.type || config.name?.toLowerCase().includes("table")
             ? "table"
@@ -80,6 +106,8 @@ export default function MyProjectsPage() {
         return {
           ...config,
           furniture_type: furnitureType,
+          active: config.active || false,
+          category: config.category || "living room",
         } as ProjectConfiguration
       })
 
@@ -98,7 +126,6 @@ export default function MyProjectsPage() {
       setIsDeleting(true)
       await deleteConfiguration(configToDelete)
 
-      // Remove the deleted config from state
       setConfigurations((prev) => prev.filter((config) => config.id !== configToDelete))
 
       toast({
@@ -122,19 +149,12 @@ export default function MyProjectsPage() {
     setConfigToDelete(id)
   }
 
-  // Get pattern information
-  const getPatternInfo = async (patternId: string | null | undefined) => {
-    if (!patternId) return null
-
-    try {
-      return await getPatternById(patternId)
-    } catch (error) {
-      console.error("Error fetching pattern:", error)
-      return null
-    }
+  const handleAdminUpdate = (designId: string, active: boolean, category: string) => {
+    setConfigurations((prev) =>
+      prev.map((config) => (config.id === designId ? { ...config, active, category } : config)),
+    )
   }
 
-  // Render each project card
   const renderProjectCard = (config: ProjectConfiguration) => {
     const furnitureType = config.furniture_type || "furniture"
     const firstLetter = (furnitureType.charAt(0) || "F").toUpperCase()
@@ -154,7 +174,25 @@ export default function MyProjectsPage() {
               <div className="text-4xl font-bold text-gray-400 opacity-50">{firstLetter}</div>
             </div>
           )}
+
+          {isAdmin && (
+            <div className="absolute top-2 left-2">
+              <Badge variant="secondary" className="text-xs bg-purple-100 text-purple-700">
+                <Crown className="h-3 w-3 mr-1" />
+                Admin View
+              </Badge>
+            </div>
+          )}
+
+          {isAdmin && (
+            <div className="absolute top-2 right-2">
+              <Badge variant={config.active ? "default" : "secondary"} className="text-xs">
+                {config.active ? "In Gallery" : "Hidden"}
+              </Badge>
+            </div>
+          )}
         </div>
+
         <CardContent className="p-4">
           <h3 className="font-semibold text-lg">{config.name}</h3>
           <div className="flex justify-between items-center mt-2">
@@ -163,6 +201,26 @@ export default function MyProjectsPage() {
               {config.created_at ? new Date(config.created_at).toLocaleDateString() : "Recently"}
             </div>
           </div>
+
+          {isAdmin && (
+            <div className="mt-2">
+              <Badge variant="outline" className="text-xs">
+                {config.category}
+              </Badge>
+            </div>
+          )}
+
+          {isAdmin && config.id && (
+            <div className="mt-4">
+              <AdminDesignControls
+                designId={config.id}
+                currentActive={config.active || false}
+                currentCategory={config.category || "living room"}
+                onUpdate={handleAdminUpdate}
+              />
+            </div>
+          )}
+
           <div className="mt-4 flex justify-between">
             <Button
               variant="outline"
@@ -199,8 +257,12 @@ export default function MyProjectsPage() {
     <div className="container py-8 md:py-12">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
-          <h1 className="text-3xl font-bold mb-2">My Projects</h1>
-          <p className="text-gray-600">View and manage your saved furniture designs</p>
+          <h1 className="text-3xl font-bold mb-2">{isAdmin ? "All Designs (Admin)" : "My Projects"}</h1>
+          <p className="text-gray-600">
+            {isAdmin
+              ? "Manage all furniture designs and control gallery visibility"
+              : "View and manage your saved furniture designs"}
+          </p>
         </div>
         <Button asChild className="bg-black text-white hover:bg-black/90">
           <Link href="/builder">
@@ -212,8 +274,12 @@ export default function MyProjectsPage() {
 
       {configurations.length === 0 ? (
         <div className="text-center py-16 bg-gray-50 rounded-lg">
-          <h2 className="text-xl font-semibold mb-2">No saved designs yet</h2>
-          <p className="text-gray-500 mb-6">Start creating your custom furniture to see your designs here.</p>
+          <h2 className="text-xl font-semibold mb-2">{isAdmin ? "No designs found" : "No saved designs yet"}</h2>
+          <p className="text-gray-500 mb-6">
+            {isAdmin
+              ? "No furniture designs have been created yet."
+              : "Start creating your custom furniture to see your designs here."}
+          </p>
           <Button asChild>
             <Link href="/builder">Start Designing</Link>
           </Button>

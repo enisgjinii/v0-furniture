@@ -577,6 +577,8 @@ export function Furniture2DStructureVisualizer({
         startPosition: divider.position,
       }
 
+      let currentCompartments = compartments
+
       console.log("✅ Found compartment and divider, setting up drag handlers")
 
       const handleMouseMove = (e: MouseEvent) => {
@@ -647,7 +649,9 @@ export function Furniture2DStructureVisualizer({
             },
           }
 
-          return updateAllCompartments(updatedCompartments, compartment.id)
+          const finalCompartments = updateAllCompartments(updatedCompartments, compartment.id)
+          currentCompartments = finalCompartments
+          return finalCompartments
         })
       }
 
@@ -665,11 +669,7 @@ export function Furniture2DStructureVisualizer({
         setDraggedDivider(null)
         setDragMeasurements(null)
 
-        // Immediately notify parent of final changes
-        setCompartments((currentCompartments) => {
-          notifyParentOfChanges(currentCompartments)
-          return currentCompartments
-        })
+        notifyParentOfChanges(currentCompartments)
 
         // Small delay to ensure state is updated before clearing isDragging
         setTimeout(() => {

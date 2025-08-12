@@ -7,19 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Skeleton } from "@/components/ui/skeleton"
-import {
-  Trash2,
-  Eye,
-  EyeOff,
-  Package,
-  Euro,
-  Ruler,
-  AlertTriangle,
-  Database,
-  CheckCircle,
-  HardDrive,
-  Hash,
-} from "lucide-react"
+import { Trash2, Eye, EyeOff, Package, Euro, Ruler, AlertTriangle, Database, CheckCircle, Hash } from "lucide-react"
 import { toast } from "@/components/ui/use-toast"
 import MaterialCreator from "./material-creator"
 import MaterialEditor from "./material-editor"
@@ -27,7 +15,6 @@ import {
   getAllWoodMaterials,
   toggleWoodMaterialStatus,
   deleteWoodMaterial,
-  getStorageStatus,
   type WoodMaterial,
 } from "@/utils/wood-materials-service"
 
@@ -36,7 +23,6 @@ export default function MaterialsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
-  const [storageStatus, setStorageStatus] = useState<any>(null)
 
   // Load materials from database
   const loadMaterials = async () => {
@@ -59,16 +45,6 @@ export default function MaterialsPage() {
       })
     } finally {
       setLoading(false)
-    }
-  }
-
-  // Load storage status
-  const loadStorageStatus = async () => {
-    try {
-      const status = await getStorageStatus()
-      setStorageStatus(status)
-    } catch (err) {
-      console.error("Failed to load storage status:", err)
     }
   }
 
@@ -151,10 +127,9 @@ export default function MaterialsPage() {
       .join(", ")
   }
 
-  // Load materials and storage status on component mount
+  // Load materials on component mount
   useEffect(() => {
     loadMaterials()
-    loadStorageStatus()
   }, [])
 
   return (
@@ -171,49 +146,6 @@ export default function MaterialsPage() {
       </div>
 
       <Separator />
-
-      {/* Storage Configuration Status */}
-      {storageStatus && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Alert>
-            <HardDrive className="h-4 w-4" />
-            <AlertDescription>
-              <strong>Storage Status:</strong> {storageStatus.recommendedAction}
-              <div className="mt-2 space-y-1">
-                {storageStatus.buckets.map((bucket: any) => (
-                  <div key={bucket.name} className="flex items-center gap-2 text-sm">
-                    {bucket.accessible ? (
-                      <CheckCircle className="h-3 w-3 text-green-600" />
-                    ) : (
-                      <AlertTriangle className="h-3 w-3 text-red-600" />
-                    )}
-                    <span className="font-mono">{bucket.name}</span>
-                    <span className="text-gray-500">- {bucket.status}</span>
-                  </div>
-                ))}
-              </div>
-            </AlertDescription>
-          </Alert>
-
-          {storageStatus.hasAccessibleBucket ? (
-            <Alert>
-              <CheckCircle className="h-4 w-4" />
-              <AlertDescription>
-                <strong>Upload Ready:</strong> File uploads are working properly. You can upload texture images for
-                materials.
-              </AlertDescription>
-            </Alert>
-          ) : (
-            <Alert>
-              <AlertTriangle className="h-4 w-4" />
-              <AlertDescription>
-                <strong>Upload Issues:</strong> Storage buckets exist but may have permission issues. Materials can
-                still be created without textures.
-              </AlertDescription>
-            </Alert>
-          )}
-        </div>
-      )}
 
       {/* Statistics */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

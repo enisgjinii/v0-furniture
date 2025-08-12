@@ -377,7 +377,7 @@ const EdgeFallback = ({ edgeName, className, id }: { edgeName: string; className
   return getEdgePattern()
 }
 
-// Material Card Component - Simplified without zoom and price
+// Material Card Component - Updated to remove dimming and only show outline
 const MaterialCard = ({
   material,
   isSelected,
@@ -406,7 +406,7 @@ const MaterialCard = ({
   return (
     <div
       className={`relative border-2 rounded-lg p-3 transition-all duration-200 hover:shadow-md cursor-pointer ${
-        isSelected ? "border-blue-500 bg-blue-50 shadow-md" : "border-gray-200 hover:border-gray-300"
+        isSelected ? "border-blue-500 shadow-md" : "border-gray-200 hover:border-gray-300"
       }`}
       onClick={onSelect}
     >
@@ -472,7 +472,7 @@ const MaterialCard = ({
   )
 }
 
-// Edge Option Row Component - Full-width image background with overlay text
+// Edge Option Row Component - Updated to remove dimming and only show outline
 const EdgeOptionRow = ({
   edgeOption,
   isSelected,
@@ -516,7 +516,7 @@ const EdgeOptionRow = ({
   return (
     <div
       className={`relative overflow-hidden border-2 rounded-lg transition-all duration-200 hover:shadow-md cursor-pointer min-h-[80px] ${
-        isSelected ? "border-blue-500 bg-blue-50 shadow-md" : "border-gray-200 hover:border-gray-300"
+        isSelected ? "border-blue-500 shadow-md" : "border-gray-200 hover:border-gray-300"
       }`}
       onClick={onSelect}
     >
@@ -542,8 +542,8 @@ const EdgeOptionRow = ({
           <EdgeFallback edgeName={edgeOption.name} className="w-full h-full" id={`row-fallback-${edgeOption.id}`} />
         )}
 
-        {/* Semi-transparent overlay for better text readability */}
-        <div className={`absolute inset-0 ${isSelected ? "bg-blue-900/20" : "bg-black/30"} transition-colors`}></div>
+        {/* Semi-transparent overlay for better text readability - removed selected state dimming */}
+        <div className="absolute inset-0 bg-black/30 transition-colors"></div>
       </div>
 
       {/* Content overlay */}
@@ -1352,7 +1352,7 @@ export default function OrderPlatesPage() {
                           <div className="flex gap-1 justify-center">
                             {[0, 1, 2].map((edgeCount) => (
                               <EdgeIcon
-                                key={`width-${edgeCount}`}
+                                key={`width-}`}
                                 edges={edgeCount}
                                 isSelected={plate.widthEdges === edgeCount}
                                 onClick={() => updatePlate(plate.id, "widthEdges", edgeCount)}

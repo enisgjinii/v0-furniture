@@ -10,6 +10,9 @@ export interface Dimension {
   width: number
   height: number
   thickness: number
+  base_price: number
+  price_per_sqm: number
+  wait_time_days: number
 }
 
 export interface WoodMaterialImage {
@@ -307,7 +310,7 @@ function transformPatternsToMaterials(data: any[]): WoodMaterial[] {
     const pricePerSqm = safeGet(pattern, "price_per_sqm") || 25
     const images = safeGet(pattern, "images") || []
     const availableDimensions = safeGet(pattern, "available_dimensions") || [
-      { width: 2440, height: 1220, thickness: 18 },
+      { width: 2440, height: 1220, thickness: 18, base_price: 50, price_per_sqm: 25, wait_time_days: 5 },
     ]
     const waitTimeDays = safeGet(pattern, "wait_time_days") || 5
     const active = safeGet(pattern, "active", "is_active") !== false
@@ -325,7 +328,7 @@ function transformPatternsToMaterials(data: any[]): WoodMaterial[] {
       images: Array.isArray(images) ? images : [],
       available_dimensions: Array.isArray(availableDimensions)
         ? availableDimensions
-        : [{ width: 2440, height: 1220, thickness: 18 }],
+        : [{ width: 2440, height: 1220, thickness: 18, base_price: 50, price_per_sqm: 25, wait_time_days: 5 }],
       wait_time_days: Number(waitTimeDays),
       active: Boolean(active),
       created_at: pattern.created_at,
@@ -481,7 +484,7 @@ export async function createWoodMaterial(materialData: WoodMaterialInput): Promi
     }
     if (availableColumns.includes("available_dimensions")) {
       patternData.available_dimensions = materialData.available_dimensions || [
-        { width: 2440, height: 1220, thickness: 18 },
+        { width: 2440, height: 1220, thickness: 18, base_price: 50, price_per_sqm: 25, wait_time_days: 5 },
       ]
     }
     if (availableColumns.includes("wait_time_days")) {
