@@ -114,17 +114,49 @@ function CanvasLoader() {
 
 // Room Walls Component
 function RoomWalls({ showWalls }: { showWalls: boolean }) {
-  if (!showWalls) return null
-
   const wallHeight = 3
   const roomSize = 5
+
+  const [floorTexture, setFloorTexture] = React.useState<THREE.Texture | null>(null)
+
+  React.useEffect(() => {
+    if (!showWalls) return
+
+    const loader = new THREE.TextureLoader()
+    loader.setCrossOrigin("anonymous")
+
+    loader.load(
+      "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/laminate_floor_02_diff_4k.jpg-UeGjCtgDBDn6ypyFWU0JGSIOopkiV6.jpeg",
+      (loadedTexture) => {
+        // Configure texture for realistic wood plank flooring
+        loadedTexture.wrapS = THREE.RepeatWrapping
+        loadedTexture.wrapT = THREE.RepeatWrapping
+        loadedTexture.repeat.set(8, 8) // Scale to show multiple planks
+        loadedTexture.flipY = false
+        loadedTexture.needsUpdate = true
+        setFloorTexture(loadedTexture)
+        console.log("[v0] Loaded laminate floor texture")
+      },
+      undefined,
+      (error) => {
+        console.error("[v0] Failed to load floor texture:", error)
+      },
+    )
+  }, [showWalls])
+
+  if (!showWalls) return null
 
   return (
     <group>
       {/* Floor */}
       <mesh position={[0, -0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[roomSize * 1.2, roomSize * 1.2]} />
-        <meshStandardMaterial color="#f5f5f5" />
+        <meshStandardMaterial
+          map={floorTexture}
+          color={floorTexture ? "#ffffff" : "#C4A373"}
+          roughness={0.7}
+          metalness={0.0}
+        />
       </mesh>
 
       {/* Back Wall */}
@@ -1363,7 +1395,7 @@ export function FurnitureBuilderCanvas({
               <group position={[0, 0, 0]}>
                 <mesh position={[0, -0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
                   <planeGeometry args={[20, 20]} />
-                  <meshStandardMaterial color="#f5f5f5" />
+                  <meshStandardMaterial color="#8B4513" roughness={0.8} metalness={0.1} />
                 </mesh>
               </group>
             )}

@@ -237,24 +237,27 @@ function BasicWardrobeModel({
   }
 }) {
   const mainPanelThickness = 0.018 // 18mm thickness for left, right, upper, lower panels
-  const backPanelThickness = 0.003 // 3mm thickness for back panel
+  const backPanelThickness = 0.008 // 8mm thickness for back panel
 
   // Calculate panel dimensions based on user specifications
-  const leftRightPanelWidth = 0.6 // 60cm
+  // Left and right panels: 200x60cm (minus back panel thickness)
+  const leftRightPanelWidth = 0.6 - backPanelThickness // 60cm minus back panel thickness
   const leftRightPanelHeight = 2.0 // 200cm
 
-  const upperLowerPanelWidth = 0.8 - mainPanelThickness * 2 // 80cm minus thickness of left/right panels (78.2cm)
-  const upperLowerPanelDepth = 0.6 // 60cm
+  // Upper and lower panels: 80cm (minus left/right panel thickness) x 60cm (minus back panel thickness)
+  const upperLowerPanelWidth = 0.8 - mainPanelThickness * 2 // 80cm minus thickness of left/right panels (typically 18mm each)
+  const upperLowerPanelDepth = 0.6 - backPanelThickness // 60cm minus back panel thickness (typically 8mm)
 
-  const backPanelWidth = 0.8 // 80cm
-  const backPanelHeight = 2.0 // 200cm
+  // Back panel dimensions
+  const backPanelWidth = upperLowerPanelWidth // Same as upper/lower panel width
+  const backPanelHeight = leftRightPanelHeight // Same as left/right panel height
 
   const bodyMaterial = useMemo(
     () => ({
       ...materialProps,
-      roughness: 0.8,
-      metalness: 0.1,
-      color: colorConfig?.bodyColor || materialProps.color || "#D2B48C",
+      roughness: 0.7, // Natural wood roughness
+      metalness: 0.0, // Wood is not metallic
+      color: colorConfig?.bodyColor || materialProps.color || "#E8D5B7", // Light wood color as default
     }),
     [materialProps, colorConfig?.bodyColor],
   )
@@ -262,9 +265,9 @@ function BasicWardrobeModel({
   const frontMaterial = useMemo(
     () => ({
       ...materialProps,
-      roughness: 0.8,
-      metalness: 0.1,
-      color: colorConfig?.frontColor || materialProps.color || "#8B4513",
+      roughness: 0.7, // Natural wood roughness
+      metalness: 0.0, // Wood is not metallic
+      color: colorConfig?.frontColor || materialProps.color || "#E8D5B7", // Light wood color as default
     }),
     [materialProps, colorConfig?.frontColor],
   )
@@ -272,73 +275,212 @@ function BasicWardrobeModel({
   const backMaterial = useMemo(
     () => ({
       ...materialProps,
-      roughness: 0.9,
-      metalness: 0.05,
-      color: colorConfig?.backColor || materialProps.color || "#F5F5DC",
+      roughness: 0.8, // Slightly rougher for back panel
+      metalness: 0.0, // Wood is not metallic
+      color: colorConfig?.backColor || materialProps.color || "#E8D5B7", // Light wood color as default
     }),
     [materialProps, colorConfig?.backColor],
   )
 
   return (
     <group position={position}>
-      {/* Left Panel - using body material */}
+      {/* Left Panel - 200x60cm (minus back panel thickness) */}
       <RoundedBox
         args={[mainPanelThickness, leftRightPanelHeight, leftRightPanelWidth]}
-        position={[-0.4 + mainPanelThickness / 2, 0, 0]}
-        radius={0.002}
+        position={[-(upperLowerPanelWidth / 2) - mainPanelThickness / 2, 0, 0]}
+        radius={0.001}
         smoothness={4}
       >
         <meshStandardMaterial {...bodyMaterial} />
       </RoundedBox>
 
-      {/* Right Panel - using body material */}
+      {/* Right Panel - 200x60cm (minus back panel thickness) */}
       <RoundedBox
         args={[mainPanelThickness, leftRightPanelHeight, leftRightPanelWidth]}
-        position={[0.4 - mainPanelThickness / 2, 0, 0]}
-        radius={0.002}
+        position={[upperLowerPanelWidth / 2 + mainPanelThickness / 2, 0, 0]}
+        radius={0.001}
         smoothness={4}
       >
         <meshStandardMaterial {...bodyMaterial} />
       </RoundedBox>
 
-      {/* Upper Panel - using body material */}
+      {/* Upper Panel - 80cm (minus left/right thickness) x 60cm (minus back thickness) */}
       <RoundedBox
         args={[upperLowerPanelWidth, mainPanelThickness, upperLowerPanelDepth]}
-        position={[0, 1.0 - mainPanelThickness / 2, 0]}
-        radius={0.002}
+        position={[0, leftRightPanelHeight / 2 - mainPanelThickness / 2, 0]}
+        radius={0.001}
         smoothness={4}
       >
         <meshStandardMaterial {...bodyMaterial} />
       </RoundedBox>
 
-      {/* Lower Panel - using body material */}
+      {/* Lower Panel - 80cm (minus left/right thickness) x 60cm (minus back thickness) */}
       <RoundedBox
         args={[upperLowerPanelWidth, mainPanelThickness, upperLowerPanelDepth]}
-        position={[0, -1.0 + mainPanelThickness / 2, 0]}
-        radius={0.002}
+        position={[0, -(leftRightPanelHeight / 2) + mainPanelThickness / 2, 0]}
+        radius={0.001}
         smoothness={4}
       >
         <meshStandardMaterial {...bodyMaterial} />
       </RoundedBox>
 
-      {/* Back Panel - using back material */}
+      {/* Back Panel - fits between the constructed frame */}
       <RoundedBox
         args={[backPanelWidth, backPanelHeight, backPanelThickness]}
-        position={[0, 0, -0.3 + backPanelThickness / 2]}
+        position={[0, 0, -(upperLowerPanelDepth / 2) + backPanelThickness / 2]}
         radius={0.001}
         smoothness={4}
       >
         <meshStandardMaterial {...backMaterial} />
       </RoundedBox>
 
-      {/* Front Doors - using front material */}
-      <RoundedBox args={[0.35, 1.8, 0.018]} position={[-0.2, 0, 0.31]} radius={0.002} smoothness={4}>
-        <meshStandardMaterial {...frontMaterial} />
-      </RoundedBox>
+      {/* Connection points between left panel and top/bottom panels */}
+      <Cylinder
+        args={[0.003, 0.003, mainPanelThickness * 1.2, 8]}
+        position={[
+          -(upperLowerPanelWidth / 2),
+          leftRightPanelHeight / 2 - mainPanelThickness / 2,
+          upperLowerPanelDepth / 4,
+        ]}
+        rotation={[0, 0, Math.PI / 2]}
+      >
+        <meshStandardMaterial color="#333333" />
+      </Cylinder>
+      <Cylinder
+        args={[0.003, 0.003, mainPanelThickness * 1.2, 8]}
+        position={[
+          -(upperLowerPanelWidth / 2),
+          leftRightPanelHeight / 2 - mainPanelThickness / 2,
+          -upperLowerPanelDepth / 4,
+        ]}
+        rotation={[0, 0, Math.PI / 2]}
+      >
+        <meshStandardMaterial color="#333333" />
+      </Cylinder>
+      <Cylinder
+        args={[0.003, 0.003, mainPanelThickness * 1.2, 8]}
+        position={[
+          -(upperLowerPanelWidth / 2),
+          -(leftRightPanelHeight / 2) + mainPanelThickness / 2,
+          upperLowerPanelDepth / 4,
+        ]}
+        rotation={[0, 0, Math.PI / 2]}
+      >
+        <meshStandardMaterial color="#333333" />
+      </Cylinder>
+      <Cylinder
+        args={[0.003, 0.003, mainPanelThickness * 1.2, 8]}
+        position={[
+          -(upperLowerPanelWidth / 2),
+          -(leftRightPanelHeight / 2) + mainPanelThickness / 2,
+          -upperLowerPanelDepth / 4,
+        ]}
+        rotation={[0, 0, Math.PI / 2]}
+      >
+        <meshStandardMaterial color="#333333" />
+      </Cylinder>
 
-      <RoundedBox args={[0.35, 1.8, 0.018]} position={[0.2, 0, 0.31]} radius={0.002} smoothness={4}>
-        <meshStandardMaterial {...frontMaterial} />
-      </RoundedBox>
+      {/* Connection points between right panel and top/bottom panels */}
+      <Cylinder
+        args={[0.003, 0.003, mainPanelThickness * 1.2, 8]}
+        position={[
+          upperLowerPanelWidth / 2,
+          leftRightPanelHeight / 2 - mainPanelThickness / 2,
+          upperLowerPanelDepth / 4,
+        ]}
+        rotation={[0, 0, Math.PI / 2]}
+      >
+        <meshStandardMaterial color="#333333" />
+      </Cylinder>
+      <Cylinder
+        args={[0.003, 0.003, mainPanelThickness * 1.2, 8]}
+        position={[
+          upperLowerPanelWidth / 2,
+          leftRightPanelHeight / 2 - mainPanelThickness / 2,
+          -upperLowerPanelDepth / 4,
+        ]}
+        rotation={[0, 0, Math.PI / 2]}
+      >
+        <meshStandardMaterial color="#333333" />
+      </Cylinder>
+      <Cylinder
+        args={[0.003, 0.003, mainPanelThickness * 1.2, 8]}
+        position={[
+          upperLowerPanelWidth / 2,
+          -(leftRightPanelHeight / 2) + mainPanelThickness / 2,
+          upperLowerPanelDepth / 4,
+        ]}
+        rotation={[0, 0, Math.PI / 2]}
+      >
+        <meshStandardMaterial color="#333333" />
+      </Cylinder>
+      <Cylinder
+        args={[0.003, 0.003, mainPanelThickness * 1.2, 8]}
+        position={[
+          upperLowerPanelWidth / 2,
+          -(leftRightPanelHeight / 2) + mainPanelThickness / 2,
+          -upperLowerPanelDepth / 4,
+        ]}
+        rotation={[0, 0, Math.PI / 2]}
+      >
+        <meshStandardMaterial color="#333333" />
+      </Cylinder>
+
+      {/* Connection points for back panel to frame */}
+      <Cylinder
+        args={[0.002, 0.002, backPanelThickness * 2, 8]}
+        position={[-upperLowerPanelWidth / 4, upperLowerPanelDepth / 4, -(upperLowerPanelDepth / 2)]}
+        rotation={[Math.PI / 2, 0, 0]}
+      >
+        <meshStandardMaterial color="#333333" />
+      </Cylinder>
+      <Cylinder
+        args={[0.002, 0.002, backPanelThickness * 2, 8]}
+        position={[upperLowerPanelWidth / 4, upperLowerPanelDepth / 4, -(upperLowerPanelDepth / 2)]}
+        rotation={[Math.PI / 2, 0, 0]}
+      >
+        <meshStandardMaterial color="#333333" />
+      </Cylinder>
+      <Cylinder
+        args={[0.002, 0.002, backPanelThickness * 2, 8]}
+        position={[-upperLowerPanelWidth / 4, -upperLowerPanelDepth / 4, -(upperLowerPanelDepth / 2)]}
+        rotation={[Math.PI / 2, 0, 0]}
+      >
+        <meshStandardMaterial color="#333333" />
+      </Cylinder>
+      <Cylinder
+        args={[0.002, 0.002, backPanelThickness * 2, 8]}
+        position={[upperLowerPanelWidth / 4, -upperLowerPanelDepth / 4, -(upperLowerPanelDepth / 2)]}
+        rotation={[Math.PI / 2, 0, 0]}
+      >
+        <meshStandardMaterial color="#333333" />
+      </Cylinder>
+
+      {/* Edge lines to highlight panel boundaries */}
+      <Box
+        args={[upperLowerPanelWidth + mainPanelThickness, 0.001, 0.001]}
+        position={[0, leftRightPanelHeight / 2, upperLowerPanelDepth / 2]}
+      >
+        <meshStandardMaterial color="#222222" />
+      </Box>
+      <Box
+        args={[upperLowerPanelWidth + mainPanelThickness, 0.001, 0.001]}
+        position={[0, -leftRightPanelHeight / 2, upperLowerPanelDepth / 2]}
+      >
+        <meshStandardMaterial color="#222222" />
+      </Box>
+      <Box
+        args={[0.001, leftRightPanelHeight, 0.001]}
+        position={[-(upperLowerPanelWidth / 2) - mainPanelThickness / 2, 0, upperLowerPanelDepth / 2]}
+      >
+        <meshStandardMaterial color="#222222" />
+      </Box>
+      <Box
+        args={[0.001, leftRightPanelHeight, 0.001]}
+        position={[upperLowerPanelWidth / 2 + mainPanelThickness / 2, 0, upperLowerPanelDepth / 2]}
+      >
+        <meshStandardMaterial color="#222222" />
+      </Box>
     </group>
   )
 }
@@ -612,18 +754,53 @@ export function FurnitureModel({
     }
   }
 
+  // Create a single consistent material for the entire furniture piece
+  const furnitureMaterial = useMemo(() => {
+    // Use pattern finishType directly
+    const properties = getMaterialPropertiesForFinishType(patternFinishType)
+
+    const materialConfig = {
+      map: textureRef.current || null,
+      color: textureRef.current ? "#F5E6D3" : "#E8D5B7", // Light oak/birch color when no texture, slightly warmer when texture is present
+      roughness: textureRef.current ? 0.7 : 0.8, // Natural wood roughness
+      metalness: 0.0, // Wood is not metallic
+      envMapIntensity: 0.3, // Subtle environment reflection for natural wood
+    }
+
+    console.log(`[v0] Creating furniture material with texture:`, {
+      hasTexture: !!textureRef.current,
+      textureUrl: thumbnailUrl,
+      materialColor,
+      properties,
+      defaultWoodColor: materialConfig.color,
+    })
+
+    // For materials that need clearcoat, use MeshPhysicalMaterial
+    if (properties.clearcoat > 0) {
+      return new THREE.MeshPhysicalMaterial({
+        ...materialConfig,
+        clearcoat: properties.clearcoat,
+        clearcoatRoughness: properties.clearcoatRoughness,
+      })
+    }
+
+    // For other materials, use MeshStandardMaterial
+    return new THREE.MeshStandardMaterial(materialConfig)
+  }, [materialColor, patternFinishType, textureRef.current, thumbnailUrl])
+
   // Create material properties based on finish and category
   const materialProps = useMemo(() => {
     // Use pattern finishType directly
     const properties = getMaterialPropertiesForFinishType(patternFinishType)
 
-    console.log(`Applying material: finishType=${patternFinishType}`)
+    console.log(`[v0] Applying material: finishType=${patternFinishType}`)
     console.log(
-      `Material properties: roughness=${properties.roughness}, metalness=${properties.metalness}, clearcoat=${properties.clearcoat}`,
+      `[v0] Material properties: roughness=${properties.roughness}, metalness=${properties.metalness}, clearcoat=${properties.clearcoat}`,
     )
+    console.log(`[v0] Has texture:`, !!textureRef.current, thumbnailUrl)
 
     const baseProps = {
-      color: materialColor,
+      color: "#FFFFFF",
       roughness: properties.roughness,
       metalness: properties.metalness,
     }
@@ -651,35 +828,7 @@ export function FurnitureModel({
     }
 
     return baseProps
-  }, [materialColor, patternFinishType, textureRef.current])
-
-  // Create a single consistent material for the entire furniture piece
-  const furnitureMaterial = useMemo(() => {
-    // Use pattern finishType directly
-    const properties = getMaterialPropertiesForFinishType(patternFinishType)
-
-    // For materials that need clearcoat, use MeshPhysicalMaterial
-    if (properties.clearcoat > 0) {
-      return new THREE.MeshPhysicalMaterial({
-        map: textureRef.current || null,
-        color: materialColor,
-        roughness: properties.roughness,
-        metalness: properties.metalness,
-        clearcoat: properties.clearcoat,
-        clearcoatRoughness: properties.clearcoatRoughness,
-        envMapIntensity: properties.envMapIntensity,
-      })
-    }
-
-    // For other materials, use MeshStandardMaterial
-    return new THREE.MeshStandardMaterial({
-      map: textureRef.current || null,
-      color: materialColor,
-      roughness: properties.roughness,
-      metalness: properties.metalness,
-      envMapIntensity: properties.envMapIntensity || 1.0,
-    })
-  }, [materialColor, patternFinishType, textureRef.current])
+  }, [materialColor, patternFinishType, textureRef.current, thumbnailUrl])
 
   // Create a group ref for the entire furniture piece
   const groupRef = useRef<THREE.Group>(null)
@@ -1099,7 +1248,7 @@ export function FurnitureModel({
           position={[0, height - topThickness / 2, 0]}
           smoothness={4}
         >
-          <meshStandardMaterial {...materialProps} />
+          <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
         {/* Table legs - with proper style, thickness, and color */}
@@ -1274,7 +1423,7 @@ export function FurnitureModel({
           position={[0, height / 2, -depth / 2 + panelThickness / 2]}
           smoothness={4}
         >
-          <meshStandardMaterial {...materialProps} />
+          <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
         {/* Left side panel */}
@@ -1284,7 +1433,7 @@ export function FurnitureModel({
           position={[-width / 2 + panelThickness / 2, height / 2, 0]}
           smoothness={4}
         >
-          <meshStandardMaterial {...materialProps} />
+          <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
         {/* Right side panel */}
@@ -1294,7 +1443,7 @@ export function FurnitureModel({
           position={[width / 2 - panelThickness / 2, height / 2, 0]}
           smoothness={4}
         >
-          <meshStandardMaterial {...materialProps} />
+          <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
         {/* Top panel */}
@@ -1304,7 +1453,7 @@ export function FurnitureModel({
           position={[0, height - panelThickness / 2, 0]}
           smoothness={4}
         >
-          <meshStandardMaterial {...materialProps} />
+          <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
         {/* Bottom panel */}
@@ -1314,7 +1463,7 @@ export function FurnitureModel({
           position={[0, panelThickness / 2, 0]}
           smoothness={4}
         >
-          <meshStandardMaterial {...materialProps} />
+          <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
         {/* Shelf divider between drawer section and upper section if drawers are enabled */}
@@ -1325,7 +1474,7 @@ export function FurnitureModel({
             position={[0, panelThickness + totalDrawerHeight, 0]}
             smoothness={4}
           >
-            <meshStandardMaterial {...materialProps} />
+            <primitive object={furnitureMaterial} attach="material" />
           </RoundedBox>
         )}
 
@@ -1519,7 +1668,7 @@ export function FurnitureModel({
             position={[0, height - panelThickness - totalDrawerHeight, 0]}
             smoothness={4}
           >
-            <meshStandardMaterial {...materialProps} />
+            <primitive object={furnitureMaterial} attach="material" />
           </RoundedBox>
         )}
 
@@ -1705,7 +1854,7 @@ export function FurnitureModel({
           position={[-width / 2 + sideThickness / 2, height / 2, 0]}
           smoothness={4}
         >
-          <meshStandardMaterial {...materialProps} />
+          <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
         {/* Right side panel - with notch for back panel */}
@@ -1715,7 +1864,7 @@ export function FurnitureModel({
           position={[width / 2 - sideThickness / 2, height / 2, 0]}
           smoothness={4}
         >
-          <meshStandardMaterial {...materialProps} />
+          <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
         {/* Left side panel notch fill */}
@@ -1745,7 +1894,7 @@ export function FurnitureModel({
           position={[0, height - sideThickness / 2, panelZPosition]}
           smoothness={4}
         >
-          <meshStandardMaterial {...materialProps} />
+          <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
         {/* Bottom panel - inset between side panels with dynamic depth, aligned to front */}
@@ -1755,7 +1904,7 @@ export function FurnitureModel({
           position={[0, sideThickness / 2, panelZPosition]}
           smoothness={4}
         >
-          <meshStandardMaterial {...materialProps} />
+          <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
         {/* Back panel - wider to extend into side panels */}

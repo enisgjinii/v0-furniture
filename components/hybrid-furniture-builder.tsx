@@ -536,11 +536,10 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   // State for walls visibility
   const [showWalls, setShowWalls] = useState(false)
 
-  // Zustand store access
   const shelfPositions = useFurnitureStore((state) => state.shelfPositions || [])
   const columnPositions = useFurnitureStore((state) => state.columnPositions || [])
-  const shelfCount = shelfPositions.length
-  const columnCount = columnPositions.length
+  const shelfCount = shelfPositions.length // This represents number of shelf dividers
+  const columnCount = columnPositions.length // This represents number of column dividers
   const setShelfCount = useFurnitureStore((state) => state.setShelfCount)
   const setColumnCount = useFurnitureStore((state) => state.setColumnCount)
   const selectedFurnitureId = useFurnitureStore((state) => state.selectedFurnitureId)
@@ -1029,7 +1028,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           bodyColor: "#FFFFFF",
           frontMaterial: "premium-decor",
           frontColor: "#FFFFFF",
-          backMaterial: "premium-decor",
+          backMaterial: "#FFFFFF",
           backColor: "#FFFFFF",
         },
       )
@@ -1313,11 +1312,45 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 </TabsContent>
 
                 <TabsContent value="interior" className="mt-0">
-                  <InteriorTab />
+                  <InteriorTab
+                    shelfCount={shelfCount}
+                    columnCount={columnCount}
+                    compartmentConfigs={compartmentConfigs}
+                    onCompartmentConfigChange={(compartmentId, config) => {
+                      setCompartmentConfigs((prev) => {
+                        const existing = prev.find((c) => c.id === compartmentId)
+                        if (existing) {
+                          return prev.map((c) => (c.id === compartmentId ? config : c))
+                        } else {
+                          return [...prev, config]
+                        }
+                      })
+                    }}
+                    dimensions={selectedFurniture.dimensions}
+                    baseConfig={baseConfig}
+                    onCustomDividersChange={handleCustomDividersChange}
+                  />
                 </TabsContent>
 
                 <TabsContent value="fronts" className="mt-0">
-                  <FrontsTab />
+                  <FrontsTab
+                    shelfCount={shelfCount}
+                    columnCount={columnCount}
+                    frontConfigs={compartmentConfigs}
+                    onFrontConfigChange={(compartmentId, config) => {
+                      setCompartmentConfigs((prev) => {
+                        const existing = prev.find((c) => c.id === compartmentId)
+                        if (existing) {
+                          return prev.map((c) => (c.id === compartmentId ? config : c))
+                        } else {
+                          return [...prev, config]
+                        }
+                      })
+                    }}
+                    dimensions={selectedFurniture.dimensions}
+                    baseConfig={baseConfig}
+                    onCustomDividersChange={handleCustomDividersChange}
+                  />
                 </TabsContent>
 
                 <TabsContent value="colors" className="mt-0">
