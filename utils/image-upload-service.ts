@@ -27,19 +27,6 @@ export async function uploadHardwareImage(file: File, hardwareId?: string): Prom
 }
 
 /**
- * Upload pattern image
- */
-export async function uploadPatternImage(file: File, patternId?: string): Promise<UploadResult> {
-  return uploadFile(file, {
-    bucket: "patterns",
-    folder: "images",
-    fileName: patternId ? `pattern_${patternId}_${Date.now()}.${file.name.split(".").pop()}` : undefined,
-    maxSizeBytes: 5 * 1024 * 1024, // 5MB for patterns
-    allowedTypes: ["image/jpeg", "image/png", "image/webp"],
-  })
-}
-
-/**
  * Upload gallery image
  */
 export async function uploadGalleryImage(file: File, projectId?: string): Promise<UploadResult> {
@@ -67,13 +54,6 @@ export async function deleteHardwareImage(path: string) {
 }
 
 /**
- * Delete pattern image
- */
-export async function deletePatternImage(path: string) {
-  return deleteFile("patterns", path)
-}
-
-/**
  * Delete gallery image
  */
 export async function deleteGalleryImage(path: string) {
@@ -92,13 +72,6 @@ export function getMaterialImageUrl(path: string): string {
  */
 export function getHardwareImageUrl(path: string): string {
   return getPublicUrl("hardware", path)
-}
-
-/**
- * Get pattern image URL
- */
-export function getPatternImageUrl(path: string): string {
-  return getPublicUrl("patterns", path)
 }
 
 /**

@@ -1,12 +1,13 @@
 "use client"
 
-import type React from "react"
+import React from "react"
 import { useRef, useState, Component, useCallback, useEffect } from "react"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { Suspense } from "react"
 import { cn } from "@/lib/utils"
 import { Canvas } from "@react-three/fiber"
-import { OrbitControls, Environment } from "@react-three/drei"
+import { OrbitControls, Environment, Html } from "@react-three/drei"
+import { useMaterialTexture } from "@/utils/material-texture-loader"
 import * as THREE from "three"
 
 interface MaterialProps {
@@ -122,7 +123,7 @@ function RoomWalls({ showWalls }: { showWalls: boolean }) {
     <group>
       {/* Floor */}
       <mesh position={[0, -0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[roomSize * 2, roomSize * 2]} />
+        <planeGeometry args={[roomSize * 1.2, roomSize * 1.2]} />
         <meshStandardMaterial color="#f5f5f5" />
       </mesh>
 
@@ -310,12 +311,99 @@ function calculateCompartmentBounds(
   return bounds
 }
 
+const MaterialTexture = React.memo(
+  ({
+    materialId,
+    fallbackColor = "#D2B48C",
+  }: {
+    materialId?: string
+    fallbackColor?: string
+  }) => {
+    const [texture, setTexture] = React.useState<THREE.Texture | null>(null)
+    const [textureLoading, setTextureLoading] = React.useState(false)
+
+    const isValidMaterialId =
+      materialId &&
+      materialId.trim() !== "" &&
+      materialId !== "premium-decor" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(materialId)
+
+    const { materialData, loading } = useMaterialTexture(isValidMaterialId ? materialId : undefined)
+
+    const hasValidTexture = materialData?.textureUrl && materialData.textureUrl !== "/placeholder.svg"
+
+    React.useEffect(() => {
+      if (hasValidTexture && materialData?.textureUrl) {
+        setTextureLoading(true)
+        const loader = new THREE.TextureLoader()
+
+        // Add CORS handling for external URLs
+        loader.setCrossOrigin("anonymous")
+
+        loader.load(
+          materialData.textureUrl,
+          (loadedTexture) => {
+            // Configure texture properties for proper rendering
+            loadedTexture.wrapS = THREE.RepeatWrapping
+            loadedTexture.wrapT = THREE.RepeatWrapping
+            loadedTexture.repeat.set(1, 1)
+            loadedTexture.flipY = false
+            loadedTexture.needsUpdate = true
+
+            setTexture(loadedTexture)
+            setTextureLoading(false)
+            console.log(`[v0] Applied texture for material ${materialData?.name}:`, materialData.textureUrl)
+          },
+          (progress) => {
+            console.log(`[v0] Loading texture progress:`, progress)
+          },
+          (error) => {
+            console.error(`[v0] Failed to load texture for material ${materialData?.name}:`, error)
+            setTexture(null)
+            setTextureLoading(false)
+          },
+        )
+      } else {
+        setTexture(null)
+        setTextureLoading(false)
+      }
+    }, [hasValidTexture, materialData?.textureUrl, materialData?.name])
+
+    // Return material with proper configuration
+    if (hasValidTexture && texture && !textureLoading) {
+      return (
+        <meshStandardMaterial
+          map={texture}
+          transparent={false}
+          side={THREE.FrontSide}
+          roughness={0.8}
+          metalness={0.1}
+        />
+      )
+    } else {
+      return (
+        <meshStandardMaterial
+          color={fallbackColor}
+          transparent={false}
+          side={THREE.FrontSide}
+          roughness={0.8}
+          metalness={0.1}
+        />
+      )
+    }
+  },
+  (prevProps, nextProps) => {
+    return prevProps.materialId === nextProps.materialId && prevProps.fallbackColor === nextProps.fallbackColor
+  },
+)
+
 // Detailed Furniture Model Component with proper panels and custom dividers
 function DetailedFurnitureModel({
   type,
   dimensions,
   position,
   materialColor = "#FFFFFF",
+  colorConfig,
   baseConfig,
   isSelected = false,
   shelfCount = 0,
@@ -332,6 +420,14 @@ function DetailedFurnitureModel({
   dimensions: { width: number; height: number; depth: number }
   position: [number, number, number]
   materialColor?: string
+  colorConfig?: {
+    bodyColor: string
+    frontColor: string
+    backColor: string
+    bodyMaterial?: string
+    frontMaterial?: string
+    backMaterial?: string
+  }
   baseConfig?: any
   isSelected?: boolean
   shelfCount?: number
@@ -376,6 +472,28 @@ function DetailedFurnitureModel({
     }
   }
 
+  const bodyColor = colorConfig?.bodyColor || materialColor
+  const frontColor = colorConfig?.frontColor || materialColor
+  const backColor = colorConfig?.backColor || materialColor
+
+  const bodyMaterialId = colorConfig?.bodyMaterial
+  const frontMaterialId = colorConfig?.frontMaterial
+  const backMaterialId = colorConfig?.backMaterial
+
+  console.log("[v0] DetailedFurnitureModel colors:", {
+    bodyColor,
+    frontColor,
+    backColor,
+    colorConfig,
+    materialColor,
+  })
+
+  console.log("[v0] Material IDs for textures:", {
+    bodyMaterialId,
+    frontMaterialId,
+    backMaterialId,
+  })
+
   return (
     <group position={position}>
       {/* Base/Plinth - positioned on ground */}
@@ -388,7 +506,7 @@ function DetailedFurnitureModel({
 
       {/* Main furniture structure - positioned above base */}
       <group position={[0, furnitureY, 0]}>
-        {/* Left side panel */}
+        {/* Left side panel - using body material texture */}
         <mesh
           position={[-width / 2 + panelThickness / 2, 0, 0]}
           castShadow
@@ -396,10 +514,10 @@ function DetailedFurnitureModel({
           onPointerDown={handleMeshInteraction}
         >
           <boxGeometry args={[panelThickness, height, depth]} />
-          <meshStandardMaterial color={materialColor} />
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
 
-        {/* Right side panel */}
+        {/* Right side panel - using body material texture */}
         <mesh
           position={[width / 2 - panelThickness / 2, 0, 0]}
           castShadow
@@ -407,43 +525,43 @@ function DetailedFurnitureModel({
           onPointerDown={handleMeshInteraction}
         >
           <boxGeometry args={[panelThickness, height, depth]} />
-          <meshStandardMaterial color={materialColor} />
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
 
-        {/* Top panel */}
+        {/* Top panel - using body material texture */}
         <mesh
           position={[0, height / 2 - panelThickness / 2, 0]}
           castShadow
           onClick={handleMeshInteraction}
           onPointerDown={handleMeshInteraction}
         >
-          <boxGeometry args={[width, panelThickness, depth]} />
-          <meshStandardMaterial color={materialColor} />
+          <boxGeometry args={[width - 2 * panelThickness, panelThickness, depth]} />
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
 
-        {/* Bottom panel */}
+        {/* Bottom panel - using body material texture */}
         <mesh
           position={[0, -height / 2 + panelThickness / 2, 0]}
           castShadow
           onClick={handleMeshInteraction}
           onPointerDown={handleMeshInteraction}
         >
-          <boxGeometry args={[width, panelThickness, depth]} />
-          <meshStandardMaterial color={materialColor} />
+          <boxGeometry args={[width - 2 * panelThickness, panelThickness, depth]} />
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
 
-        {/* Back panel */}
+        {/* Back panel - using back material texture */}
         <mesh
           position={[0, 0, -depth / 2 + panelThickness / 2]}
           castShadow
           onClick={handleMeshInteraction}
           onPointerDown={handleMeshInteraction}
         >
-          <boxGeometry args={[width - panelThickness * 2, height - panelThickness * 2, panelThickness]} />
-          <meshStandardMaterial color={materialColor} opacity={0.9} transparent />
+          <boxGeometry args={[width - 2 * panelThickness, height - 2 * panelThickness, panelThickness]} />
+          <MaterialTexture materialId={backMaterialId} fallbackColor={backColor} />
         </mesh>
 
-        {/* Fixed horizontal shelves */}
+        {/* Fixed horizontal shelves - using body material texture */}
         {Array.from({ length: shelfCount }, (_, i) => {
           const shelfY = -height / 2 + panelThickness + ((height - panelThickness * 2) / (shelfCount + 1)) * (i + 1)
           return (
@@ -455,12 +573,12 @@ function DetailedFurnitureModel({
               onPointerDown={handleMeshInteraction}
             >
               <boxGeometry args={[width - panelThickness * 2, panelThickness, depth - panelThickness]} />
-              <meshStandardMaterial color={materialColor} />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
             </mesh>
           )
         })}
 
-        {/* Fixed vertical dividers */}
+        {/* Fixed vertical dividers - using body material texture */}
         {Array.from({ length: columnCount }, (_, i) => {
           const dividerX = -width / 2 + panelThickness + ((width - panelThickness * 2) / (columnCount + 1)) * (i + 1)
           return (
@@ -472,7 +590,7 @@ function DetailedFurnitureModel({
               onPointerDown={handleMeshInteraction}
             >
               <boxGeometry args={[panelThickness, height - panelThickness * 2, depth - panelThickness]} />
-              <meshStandardMaterial color={materialColor} />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
             </mesh>
           )
         })}
@@ -506,7 +624,7 @@ function DetailedFurnitureModel({
                 onPointerDown={handleMeshInteraction}
               >
                 <boxGeometry args={[compartmentBounds.width, panelThickness, compartmentBounds.depth]} />
-                <meshStandardMaterial color={materialColor} />
+                <meshStandardMaterial color={bodyColor} />
               </mesh>
             )
           } else {
@@ -522,7 +640,7 @@ function DetailedFurnitureModel({
                 onPointerDown={handleMeshInteraction}
               >
                 <boxGeometry args={[panelThickness, compartmentBounds.height, compartmentBounds.depth]} />
-                <meshStandardMaterial color={materialColor} />
+                <meshStandardMaterial color={bodyColor} />
               </mesh>
             )
           }
@@ -581,6 +699,7 @@ export function FurnitureBuilderCanvas({
   const selectFurniture = useFurnitureStore((state) => state.selectFurniture)
   const addFurniture = useFurnitureStore((state) => state.addFurniture)
   const cloneFurniture = useFurnitureStore((state) => state.addFurniture)
+  const removeFurniture = useFurnitureStore((state) => state.removeFurniture)
 
   // Set client-side flag
   useEffect(() => {
@@ -634,23 +753,27 @@ export function FurnitureBuilderCanvas({
 
         // Scale to room size (5m x 5m)
         const roomSize = 2.5
-        const position: [number, number, number] = [
+        const initialPosition: [number, number, number] = [
           x * roomSize,
           0, // Place on ground level
           z * roomSize,
         ]
 
+        const dimensions = {
+          width: furniture.width,
+          height: furniture.height,
+          depth: furniture.depth,
+        }
+
+        const safePosition = findSafePositionForNewFurniture(initialPosition, dimensions)
+
         // Create new furniture item
         const newItem = {
           id: `furniture-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
           type: furniture.type,
-          position,
+          position: safePosition,
           rotation: [0, 0, 0] as [number, number, number],
-          dimensions: {
-            width: furniture.width,
-            height: furniture.height,
-            depth: furniture.depth,
-          },
+          dimensions,
           configuration: {
             material: materialProps?.material || "premium-decor",
             materialColor: materialProps?.materialColor || "#FFFFFF",
@@ -693,12 +816,12 @@ export function FurnitureBuilderCanvas({
         addFurniture(newItem)
         selectFurniture(newItem.id) // Auto-select the newly added furniture
         onSelectionChange?.(newItem.id)
-        console.log("Furniture placed:", newItem)
+        console.log("Furniture placed at safe position:", newItem)
       } catch (error) {
         console.error("Error placing furniture:", error)
       }
     },
-    [materialProps, baseConfig, showFasteners, addFurniture, selectFurniture, onSelectionChange],
+    [roomFurniture, addFurniture, selectFurniture, onSelectionChange, materialProps, baseConfig, showFasteners],
   )
 
   // Handle functions
@@ -1091,6 +1214,107 @@ export function FurnitureBuilderCanvas({
     return findSnapPosition(testFurniture, allFurniture)
   }
 
+  const findSafePositionForNewFurniture = (
+    preferredPosition: [number, number, number],
+    dimensions: { width: number; height: number; depth: number },
+  ): [number, number, number] => {
+    const width = dimensions.width / 100 // Convert cm to meters
+    const depth = dimensions.depth / 100 // Convert cm to meters
+    const minGap = 0.15 // 15cm minimum gap
+
+    // Test the preferred position first
+    const testFurniture = { position: preferredPosition, dimensions }
+    let hasCollision = false
+
+    for (const existingFurniture of roomFurniture) {
+      if (
+        checkFurnitureCollision(testFurniture, {
+          position: existingFurniture.position,
+          dimensions: existingFurniture.dimensions || { width: 80, height: 180, depth: 60 },
+        })
+      ) {
+        hasCollision = true
+        break
+      }
+    }
+
+    if (!hasCollision) {
+      console.log("✅ Preferred position is safe:", preferredPosition)
+      return preferredPosition
+    }
+
+    // If preferred position has collision, try alternative positions
+    const alternatives = [
+      // Try positions around the preferred location
+      [preferredPosition[0] + width + minGap, preferredPosition[1], preferredPosition[2]],
+      [preferredPosition[0] - width - minGap, preferredPosition[1], preferredPosition[2]],
+      [preferredPosition[0], preferredPosition[1], preferredPosition[2] + depth + minGap],
+      [preferredPosition[0], preferredPosition[1], preferredPosition[2] - depth - minGap],
+      // Try corners of the room
+      [-2, 0, -2], // Back left corner
+      [2, 0, -2], // Back right corner
+      [-2, 0, 2], // Front left corner
+      [2, 0, 2], // Front right corner
+      [0, 0, 0], // Center
+    ]
+
+    for (const altPosition of alternatives) {
+      const testAltFurniture = { position: altPosition as [number, number, number], dimensions }
+      let altHasCollision = false
+
+      for (const existingFurniture of roomFurniture) {
+        if (
+          checkFurnitureCollision(testAltFurniture, {
+            position: existingFurniture.position,
+            dimensions: existingFurniture.dimensions || { width: 80, height: 180, depth: 60 },
+          })
+        ) {
+          altHasCollision = true
+          break
+        }
+      }
+
+      if (!altHasCollision) {
+        console.log("✅ Found safe alternative position:", altPosition)
+        return altPosition as [number, number, number]
+      }
+    }
+
+    // Final fallback - place at edge of room
+    console.log("🚨 Using fallback position at room edge")
+    return [-2.2, 0, -2.2]
+  }
+
+  const validateFurnitureResize = (
+    furnitureId: string,
+    newDimensions: { width: number; height: number; depth: number },
+  ): boolean => {
+    const furniture = roomFurniture.find((f) => f.id === furnitureId)
+    if (!furniture) return false
+
+    const testFurniture = {
+      position: furniture.position,
+      dimensions: newDimensions,
+    }
+
+    // Check collision with all other furniture
+    for (const otherFurniture of roomFurniture) {
+      if (otherFurniture.id === furnitureId) continue
+
+      if (
+        checkFurnitureCollision(testFurniture, {
+          position: otherFurniture.position,
+          dimensions: otherFurniture.dimensions || { width: 80, height: 180, depth: 60 },
+        })
+      ) {
+        console.log("🚫 Resize would cause collision, preventing resize")
+        return false
+      }
+    }
+
+    return true
+  }
+
   return (
     <div
       ref={canvasRef}
@@ -1138,7 +1362,7 @@ export function FurnitureBuilderCanvas({
             {showGrid && !showWalls && (
               <group position={[0, 0, 0]}>
                 <mesh position={[0, -0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-                  <planeGeometry args={[50, 50]} />
+                  <planeGeometry args={[20, 20]} />
                   <meshStandardMaterial color="#f5f5f5" />
                 </mesh>
               </group>
@@ -1152,7 +1376,7 @@ export function FurnitureBuilderCanvas({
               visible={false}
               onClick={handleCanvasClick}
             >
-              <planeGeometry args={[50, 50]} />
+              <planeGeometry args={[20, 20]} />
               <meshBasicMaterial transparent opacity={0} />
             </mesh>
 
@@ -1164,12 +1388,13 @@ export function FurnitureBuilderCanvas({
               console.log(`🎨 Rendering furniture ${item.id} with custom dividers:`, itemCustomDividers)
 
               return (
-                <group key={item.id} position={item.position}>
+                <group key={item.id} position={item.position} rotation={item.rotation || [0, 0, 0]}>
                   <DetailedFurnitureModel
                     type={item.type}
                     dimensions={item.dimensions || { width: 80, height: 180, depth: 30 }}
                     position={[0, 0, 0]} // Position relative to group
                     materialColor={item.configuration?.materialColor || "#FFFFFF"}
+                    colorConfig={item.configuration?.colorConfig}
                     baseConfig={item.configuration?.baseConfig}
                     isSelected={isSelected}
                     shelfCount={item.configuration?.shelfCount || 0}
@@ -1182,6 +1407,156 @@ export function FurnitureBuilderCanvas({
                     onShelfMouseDown={(event) => handleFurnitureMouseDown(item.id, item.position, event)}
                     onDividerMouseDown={(event) => handleFurnitureMouseDown(item.id, item.position, event)}
                   />
+
+                  {isSelected && !dragState.isDragging && (
+                    <>
+                      <Html
+                        position={[0, (item.dimensions?.height || 180) / 100 + 0.6, 0]}
+                        distanceFactor={8}
+                        occlude={false}
+                        zIndexRange={[100, 0]}
+                      >
+                        <div className="flex items-center gap-2 bg-black/20 backdrop-blur-sm rounded-full px-2 py-1">
+                          {/* Duplicate Button */}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleCloneFurniture(item.id)
+                            }}
+                            className="bg-green-500 hover:bg-green-600 text-white p-1.5 rounded-full shadow-lg border border-white/50 transition-all duration-200 hover:scale-110 flex items-center justify-center"
+                            style={{
+                              pointerEvents: "auto",
+                              zIndex: 1000,
+                              position: "relative",
+                            }}
+                            title="Duplicate"
+                          >
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.5"
+                            >
+                              <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                              <path d="M4 16c-1.1 0-2-.9-2 2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                            </svg>
+                          </button>
+
+                          {/* Remove Button */}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              removeFurniture(item.id)
+                            }}
+                            className="bg-red-500 hover:bg-red-600 text-white p-1.5 rounded-full shadow-lg border border-white/50 transition-all duration-200 hover:scale-110 flex items-center justify-center"
+                            style={{
+                              pointerEvents: "auto",
+                              zIndex: 1000,
+                              position: "relative",
+                            }}
+                            title="Remove"
+                          >
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.5"
+                            >
+                              <path d="M18 6 6 18" />
+                              <path d="m6 6 12 12" />
+                            </svg>
+                          </button>
+
+                          {/* Rotate Left (Counter-clockwise) */}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              const currentRotation = item.rotation || [0, 0, 0]
+                              const newRotation: [number, number, number] = [
+                                currentRotation[0],
+                                currentRotation[1] - Math.PI / 4, // Subtract 45 degrees
+                                currentRotation[2],
+                              ]
+                              console.log(
+                                "Rotating furniture left:",
+                                item.id,
+                                "from",
+                                currentRotation,
+                                "to",
+                                newRotation,
+                              )
+                              handleRotationUpdate(item.id, newRotation)
+                            }}
+                            className="bg-blue-500 hover:bg-blue-600 text-white p-1.5 rounded-full shadow-lg border border-white/50 transition-all duration-200 hover:scale-110 flex items-center justify-center"
+                            style={{
+                              pointerEvents: "auto",
+                              zIndex: 1000,
+                              position: "relative",
+                            }}
+                            title="Rotate Left 45°"
+                          >
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.5"
+                              style={{ transform: "scaleX(-1)" }}
+                            >
+                              <path d="M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9c2.39 0 4.68.94 6.36 2.64L21 3" />
+                              <path d="M21 3v6h-6" />
+                            </svg>
+                          </button>
+
+                          {/* Rotate Right (Clockwise) */}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              const currentRotation = item.rotation || [0, 0, 0]
+                              const newRotation: [number, number, number] = [
+                                currentRotation[0],
+                                currentRotation[1] + Math.PI / 4, // Add 45 degrees
+                                currentRotation[2],
+                              ]
+                              console.log(
+                                "Rotating furniture right:",
+                                item.id,
+                                "from",
+                                currentRotation,
+                                "to",
+                                newRotation,
+                              )
+                              handleRotationUpdate(item.id, newRotation)
+                            }}
+                            className="bg-blue-500 hover:bg-blue-600 text-white p-1.5 rounded-full shadow-lg border border-white/50 transition-all duration-200 hover:scale-110 flex items-center justify-center"
+                            style={{
+                              pointerEvents: "auto",
+                              zIndex: 1000,
+                              position: "relative",
+                            }}
+                            title="Rotate Right 45°"
+                          >
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.5"
+                            >
+                              <path d="M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9c2.39 0 4.68.94 6.36 2.64L21 3" />
+                              <path d="M21 3v6h-6" />
+                            </svg>
+                          </button>
+                        </div>
+                      </Html>
+                    </>
+                  )}
                 </group>
               )
             })}
@@ -1189,15 +1564,14 @@ export function FurnitureBuilderCanvas({
             {/* Camera Controls - Disabled during furniture dragging */}
             <OrbitControls
               ref={orbitControlsRef}
-              enablePan={!isDraggingFurniture}
-              enableZoom={!isDraggingFurniture}
-              enableRotate={!isDraggingFurniture}
+              enablePan={true}
+              enableZoom={true}
+              enableRotate={true}
               enabled={!isDraggingFurniture}
               minDistance={2}
               maxDistance={20}
               minPolarAngle={0}
               maxPolarAngle={Math.PI / 2}
-              target={[0, 1, 0]}
             />
           </Canvas>
         </Suspense>

@@ -9,12 +9,14 @@ import { Package } from "lucide-react"
 // Simple furniture models with line-drawn style icons
 const furnitureModels = [
   {
-    id: "wardrobe-basic",
+    id: "basic-wardrobe",
     name: "Basic Wardrobe",
-    type: "wardrobe",
-    width: 80,
+    type: "basic-wardrobe", // Updated to match furniture constants type
+    width: 60, // Updated dimensions to match 3D model
     height: 200,
-    depth: 60,
+    depth: 50,
+    hasModel3D: true, // Added 3D model flag
+    modelUrl: "/models/furniture/basic-wardrobe.glb", // Added 3D model path
     icon: (
       <svg viewBox="0 0 100 120" className="w-full h-full">
         <rect x="10" y="10" width="80" height="100" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -22,13 +24,16 @@ const furnitureModels = [
         <circle cx="35" cy="40" r="2" fill="currentColor" />
         <circle cx="65" cy="40" r="2" fill="currentColor" />
         <rect x="10" y="110" width="80" height="8" fill="none" stroke="currentColor" strokeWidth="2" />
+        <text x="50" y="125" textAnchor="middle" fontSize="8" fill="currentColor">
+          3D
+        </text>
       </svg>
     ),
   },
   {
     id: "wardrobe-drawers",
     name: "Wardrobe with Drawers",
-    type: "wardrobe",
+    type: "closet", // Updated to use existing closet type
     width: 80,
     height: 200,
     depth: 60,
@@ -168,6 +173,8 @@ interface FurnitureItem {
   height: number
   depth: number
   icon: React.ReactNode
+  hasModel3D?: boolean // Added optional 3D model flag
+  modelUrl?: string // Added optional model URL
 }
 
 export function FurnitureLibrary() {
@@ -181,6 +188,8 @@ export function FurnitureLibrary() {
         width: item.width,
         height: item.height,
         depth: item.depth,
+        hasModel3D: item.hasModel3D, // Include 3D model flag in drag data
+        modelUrl: item.modelUrl, // Include model URL in drag data
       }),
     )
     e.dataTransfer.effectAllowed = "copy"
@@ -193,8 +202,11 @@ export function FurnitureLibrary() {
       onDragStart={(e) => handleDragStart(e, item)}
     >
       <CardContent className="p-3">
-        <div className="aspect-square bg-gray-50 rounded mb-2 p-2 flex items-center justify-center text-gray-600">
+        <div className="aspect-square bg-gray-50 rounded mb-2 p-2 flex items-center justify-center text-gray-600 relative">
           {item.icon}
+          {item.hasModel3D && (
+            <div className="absolute top-1 right-1 bg-blue-500 text-white text-xs px-1 py-0.5 rounded">3D</div>
+          )}
         </div>
         <h3 className="font-medium text-sm text-center mb-1">{item.name}</h3>
         <div className="text-xs text-gray-500 text-center">

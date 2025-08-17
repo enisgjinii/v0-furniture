@@ -1,14 +1,17 @@
 "use client"
 
+import type React from "react"
+
 import { useState, useRef, useEffect } from "react"
 import { useGesture } from "@use-gesture/react"
 import { useThree } from "@react-three/fiber"
-import { Box, Line, Sphere } from "@react-three/drei"
+import { Box, Line, Sphere, Html } from "@react-three/drei"
 import { useFurnitureStore, type RoomFurnitureItem } from "@/store/furniture-store"
 import { FurnitureModel } from "@/components/furniture-model"
 import * as THREE from "three"
 import { findBestConnectionMatch, calculateMagnetizedPosition, connectionPointsMap } from "@/utils/magnetization-utils"
 import { useToast } from "@/components/ui/use-toast"
+import { RotateCw } from "lucide-react"
 
 interface MaterialProps {
   material: string
@@ -745,6 +748,14 @@ export default function DraggableFurniture({
     updateFurnitureRotation(item.id, [item.rotation[0], newAngle, item.rotation[2]])
   }
 
+  const handleRotate45 = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    const rotationStep = Math.PI / 4 // 45 degrees
+    const newAngle = rotationAngle + rotationStep
+    setRotationAngle(newAngle)
+    updateFurnitureRotation(item.id, [item.rotation[0], newAngle, item.rotation[2]])
+  }
+
   // Add rotation controls UI
   const RotationControls = () => {
     if (!showRotationControls) return null
@@ -844,6 +855,34 @@ export default function DraggableFurniture({
           >
             <meshBasicMaterial color={isSelected ? "#4299e1" : "#ffea00"} wireframe transparent opacity={0.5} />
           </Box>
+        )}
+
+        {isSelected && !isDragging && (
+          <Html
+            position={[0, item.dimensions.height / 100 + 0.3, 0]}
+            center
+            distanceFactor={8}
+            occlude={false}
+            zIndexRange={[100, 0]}
+          >
+            <div className="flex flex-col items-center gap-2">
+              <button
+                onClick={handleRotate45}
+                className="bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-full shadow-2xl transition-all duration-200 flex items-center justify-center border-3 border-white hover:scale-110"
+                title="Rotate 45°"
+                style={{
+                  pointerEvents: "auto",
+                  minWidth: "48px",
+                  minHeight: "48px",
+                }}
+              >
+                <RotateCw className="h-6 w-6" />
+              </button>
+              <span className="text-sm font-semibold text-gray-800 bg-white px-3 py-1 rounded-full shadow-lg border">
+                45°
+              </span>
+            </div>
+          </Html>
         )}
 
         {/* Connection points visualization */}

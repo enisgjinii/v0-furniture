@@ -34,7 +34,7 @@ export default function HomePage() {
             </div>
             <div className="relative aspect-[4/3] bg-white rounded-lg shadow-lg overflow-hidden">
               <img
-                src="/placeholder.svg?height=600&width=800"
+                src="/placeholder.svg?height=600&width=800&text=Custom+Furniture+Showcase"
                 alt="Custom furniture showcase"
                 className="object-cover w-full h-full"
               />
@@ -81,7 +81,11 @@ export default function HomePage() {
         <div className="container max-w-4xl">
           <div className="flex flex-col md:flex-row items-center gap-8">
             <div className="w-24 h-24 rounded-full overflow-hidden flex-shrink-0">
-              <img src="/placeholder.svg?height=96&width=96" alt="Customer" className="w-full h-full object-cover" />
+              <img
+                src="/placeholder.svg?height=96&width=96&text=Customer"
+                alt="Customer"
+                className="w-full h-full object-cover"
+              />
             </div>
             <div>
               <p className="text-lg italic mb-4">

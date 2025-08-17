@@ -19,36 +19,65 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Loader2, Plus, Edit, Trash2, AlertTriangle, CheckCircle, XCircle } from "lucide-react"
+import { Loader2, Plus, Edit, Trash2, AlertTriangle, CheckCircle, XCircle, Eye } from "lucide-react"
 import { HardwareModelUpload } from "@/components/admin/hardware-model-upload"
+import { Hardware3DViewer } from "@/components/hardware-3d-viewer"
+import {
+  getAllHardwareComponents,
+  createHardwareComponent,
+  deleteHardwareComponent,
+} from "@/utils/hardware-components-service" // Declare the variables here
 
 // Types for hardware components
 interface HardwareComponent {
   id: string
   name: string
   description: string
-  category: string
+  hardware_category: string
   manufacturer: string
   model_number: string
   price: number
-  stock_quantity: number
-  min_stock_level: number
+  currency: string
   dimensions: {
     width?: number
     height?: number
     depth?: number
     diameter?: number
+    flange_size?: number
+    thread_pitch?: number
+    adjustment_range?: number
   }
   weight?: number
   material: string
   finish: string
   color: string
+  adjustment_range?: number
+  available_colors?: string[]
+  height_variants?: number[] // Added height variants
+  technical_specs?: {
+    flange_dimensions?: string
+    flange_thickness?: string
+    corner_holes?: string
+    central_hole?: string
+    body_diameter?: string
+    body_height?: string
+    adjuster_ring?: string
+    tolerances?: {
+      hole_diameter?: string
+      central_hole?: string
+      plate_size?: string
+      overall_height?: string
+    }
+    foot_design?: string
+    surface_finish?: string
+  }
   installation_notes?: string
   compatibility_notes?: string
   image_url?: string
   model_3d_url?: string
-  datasheet_url?: string
-  active: boolean
+  product_url?: string
+  stock_quantity: number
+  is_active: boolean
   created_at: string
   updated_at: string
 }
@@ -56,28 +85,50 @@ interface HardwareComponent {
 interface HardwareFormData {
   name: string
   description: string
-  category: string
+  hardware_category: string
   manufacturer: string
   model_number: string
   price: number
+  currency: string
   stock_quantity: number
-  min_stock_level: number
   dimensions: {
     width?: number
     height?: number
     depth?: number
     diameter?: number
+    flange_size?: number
+    thread_pitch?: number
+    adjustment_range?: number
   }
   weight?: number
   material: string
   finish: string
   color: string
-  installation_notes?: string
-  compatibility_notes?: string
+  installation_notes: string
+  compatibility_notes: string
   image_url?: string
   model_3d_url?: string
-  datasheet_url?: string
-  active: boolean
+  product_url?: string
+  is_active: boolean
+  adjustment_range?: number
+  available_colors?: string[]
+  technical_specs?: {
+    flange_dimensions?: string
+    flange_thickness?: string
+    corner_holes?: string
+    central_hole?: string
+    body_diameter?: string
+    body_height?: string
+    adjuster_ring?: string
+    tolerances?: {
+      hole_diameter?: string
+      central_hole?: string
+      plate_size?: string
+      overall_height?: string
+    }
+    foot_design?: string
+    surface_finish?: string
+  }
 }
 
 const HARDWARE_CATEGORIES = [
@@ -89,6 +140,7 @@ const HARDWARE_CATEGORIES = [
   "brackets",
   "screws",
   "fasteners",
+  "leg",
   "other",
 ]
 
@@ -117,12 +169,12 @@ export default function HardwarePage() {
   const [formData, setFormData] = useState<HardwareFormData>({
     name: "",
     description: "",
-    category: "",
+    hardware_category: "",
     manufacturer: "",
     model_number: "",
     price: 0,
+    currency: "EUR",
     stock_quantity: 0,
-    min_stock_level: 5,
     dimensions: {},
     weight: undefined,
     material: "",
@@ -132,106 +184,465 @@ export default function HardwarePage() {
     compatibility_notes: "",
     image_url: "",
     model_3d_url: "",
-    datasheet_url: "",
-    active: true,
+    product_url: "",
+    is_active: true,
+    adjustment_range: undefined,
+    available_colors: [],
+    technical_specs: {},
   })
   const [submitting, setSubmitting] = useState(false)
+  const [viewing3D, setViewing3D] = useState<HardwareComponent | null>(null)
 
   useEffect(() => {
     loadHardwareComponents()
   }, [])
+
+  const createPickawoodComponents = async () => {
+    const pickawoodComponents = [
+      // Structure Connectors
+      {
+        name: "Structure Connector Dowel (Eccentric) V01",
+        description: "Eccentric dowel connector for joining furniture panels. Used for main structural connections.",
+        hardware_category: "fasteners",
+        brand: "Pickawood",
+        model_number: "V01",
+        price: 2.99,
+        stock_quantity: 100,
+        material: "steel",
+        finish: "zinc_plated",
+        dimensions: { diameter: 8, height: 15 },
+        weight: 0.02,
+      },
+      {
+        name: "Structure Connector Housing (Eccentric) V02",
+        description: "Eccentric housing for structure connector dowels. Provides secure panel connections.",
+        hardware_category: "fasteners",
+        brand: "Pickawood",
+        model_number: "V02",
+        price: 1.99,
+        stock_quantity: 100,
+        material: "steel",
+        finish: "zinc_plated",
+        dimensions: { diameter: 15, height: 8 },
+        weight: 0.015,
+      },
+      // Shelf Connectors
+      {
+        name: "Shelf Connector Housing V03",
+        description: "Housing for shelf connector dowels. Essential for adjustable shelf systems.",
+        hardware_category: "fasteners",
+        brand: "Pickawood",
+        model_number: "V03",
+        price: 1.49,
+        stock_quantity: 150,
+        material: "steel",
+        finish: "zinc_plated",
+        dimensions: { diameter: 12, height: 6 },
+        weight: 0.01,
+      },
+      {
+        name: "Shelf Connector Dowel V04",
+        description: "Dowel for shelf connections. Works with shelf connector housings.",
+        hardware_category: "fasteners",
+        brand: "Pickawood",
+        model_number: "V04",
+        price: 0.99,
+        stock_quantity: 200,
+        material: "steel",
+        finish: "zinc_plated",
+        dimensions: { diameter: 6, height: 12 },
+        weight: 0.008,
+      },
+      {
+        name: "Wooden Dowels V05",
+        description: "Standard wooden dowels for furniture assembly. Natural wood construction.",
+        hardware_category: "fasteners",
+        brand: "Pickawood",
+        model_number: "V05",
+        price: 0.49,
+        stock_quantity: 300,
+        material: "wood",
+        finish: "natural",
+        dimensions: { diameter: 8, height: 30 },
+        weight: 0.005,
+      },
+      {
+        name: "Surface Connector Dowel V06",
+        description: "Dowel connector for joining large panels. Used when panels are separated into elements.",
+        hardware_category: "fasteners",
+        brand: "Pickawood",
+        model_number: "V06",
+        price: 3.49,
+        stock_quantity: 80,
+        material: "steel",
+        finish: "zinc_plated",
+        dimensions: { diameter: 10, height: 50 },
+        weight: 0.025,
+      },
+      {
+        name: "Shelf Connector for Mounting Strip V07",
+        description: "Special connector for mounting strips with holes. Enables adjustable shelf positioning.",
+        hardware_category: "fasteners",
+        brand: "Pickawood",
+        model_number: "V07",
+        price: 1.99,
+        stock_quantity: 120,
+        material: "steel",
+        finish: "zinc_plated",
+        dimensions: { width: 15, height: 8, depth: 10 },
+        weight: 0.012,
+      },
+      // Door and Panel Components
+      {
+        name: "Glass Shelf Support/Door Latch V08",
+        description: "Multi-purpose component serving as glass shelf support and door latch mechanism.",
+        hardware_category: "brackets",
+        brand: "Pickawood",
+        model_number: "V08",
+        price: 4.99,
+        stock_quantity: 60,
+        material: "steel",
+        finish: "chrome",
+        dimensions: { width: 20, height: 15, depth: 8 },
+        weight: 0.03,
+      },
+      {
+        name: "Back Wall Panel Mount V10",
+        description: "Mounting hardware for back wall panels. Ensures secure panel attachment.",
+        hardware_category: "brackets",
+        brand: "Pickawood",
+        model_number: "V10",
+        price: 2.49,
+        stock_quantity: 90,
+        material: "steel",
+        finish: "zinc_plated",
+        dimensions: { width: 25, height: 12, depth: 5 },
+        weight: 0.02,
+      },
+      // Safety and Mounting
+      {
+        name: "Anti-Tilt Bracket V11",
+        description: "Safety bracket for wall mounting. Prevents furniture tipping - essential for tall units.",
+        hardware_category: "brackets",
+        brand: "Pickawood",
+        model_number: "V11",
+        price: 8.99,
+        stock_quantity: 50,
+        material: "steel",
+        finish: "zinc_plated",
+        dimensions: { width: 100, height: 50, depth: 20 },
+        weight: 0.15,
+      },
+      // Screws and Fasteners
+      {
+        name: "Screws and Dowels Set V12",
+        description: "Assorted screws and dowels for wall mounting and general assembly.",
+        hardware_category: "screws",
+        brand: "Pickawood",
+        model_number: "V12",
+        price: 5.99,
+        stock_quantity: 75,
+        material: "steel",
+        finish: "zinc_plated",
+        dimensions: { width: 50, height: 30, depth: 20 },
+        weight: 0.1,
+      },
+      {
+        name: "Furniture Hinge V13",
+        description: "High-quality furniture hinge for doors and flaps. Adjustable mounting positions.",
+        hardware_category: "hinges",
+        brand: "Pickawood",
+        model_number: "V13",
+        price: 12.99,
+        stock_quantity: 40,
+        material: "steel",
+        finish: "nickel_plated",
+        dimensions: { width: 35, height: 95, depth: 12 },
+        weight: 0.08,
+      },
+      {
+        name: "Hinge Base Plate V14",
+        description: "Mounting plate for furniture hinges. Provides stable hinge support.",
+        hardware_category: "hinges",
+        brand: "Pickawood",
+        model_number: "V14",
+        price: 3.99,
+        stock_quantity: 80,
+        material: "steel",
+        finish: "nickel_plated",
+        dimensions: { width: 35, height: 15, depth: 3 },
+        weight: 0.02,
+      },
+      {
+        name: "Wood Screw Ø4x16mm V15",
+        description: "Standard wood screws for furniture assembly. 4mm diameter, 16mm length.",
+        hardware_category: "screws",
+        brand: "Pickawood",
+        model_number: "V15",
+        price: 0.29,
+        stock_quantity: 500,
+        material: "steel",
+        finish: "zinc_plated",
+        dimensions: { diameter: 4, height: 16 },
+        weight: 0.003,
+      },
+      {
+        name: "Wood Screw Ø4x25mm V16",
+        description: "Longer wood screws for furniture assembly. 4mm diameter, 25mm length.",
+        hardware_category: "screws",
+        brand: "Pickawood",
+        model_number: "V16",
+        price: 0.39,
+        stock_quantity: 400,
+        material: "steel",
+        finish: "zinc_plated",
+        dimensions: { diameter: 4, height: 25 },
+        weight: 0.005,
+      },
+      {
+        name: "M4 Threaded Screw V18",
+        description: "M4 threaded screws for handle mounting and hardware attachment.",
+        hardware_category: "screws",
+        brand: "Pickawood",
+        model_number: "V18",
+        price: 0.49,
+        stock_quantity: 300,
+        material: "steel",
+        finish: "zinc_plated",
+        dimensions: { diameter: 4, height: 20 },
+        weight: 0.004,
+      },
+      // Drawer Hardware
+      {
+        name: "Coupling Drawer Runner V20",
+        description: "Drawer runner coupling mechanism. Available in left (L) and right (R) versions.",
+        hardware_category: "slides",
+        brand: "Pickawood",
+        model_number: "V20",
+        price: 15.99,
+        stock_quantity: 30,
+        material: "steel",
+        finish: "zinc_plated",
+        dimensions: { width: 45, height: 25, depth: 15 },
+        weight: 0.12,
+      },
+      {
+        name: "Drawer Runner Rail V21",
+        description: "Heavy-duty drawer runner rail system. Smooth sliding mechanism for drawers.",
+        hardware_category: "slides",
+        brand: "Pickawood",
+        model_number: "V21",
+        price: 24.99,
+        stock_quantity: 25,
+        material: "steel",
+        finish: "zinc_plated",
+        dimensions: { width: 350, height: 45, depth: 12 },
+        weight: 0.35,
+      },
+      {
+        name: "Cover Strip Adjustable Fitting V22",
+        description: "Adjustable fitting for cover strips. Enables precise alignment and positioning.",
+        hardware_category: "brackets",
+        brand: "Pickawood",
+        model_number: "V22",
+        price: 6.99,
+        stock_quantity: 45,
+        material: "steel",
+        finish: "zinc_plated",
+        dimensions: { width: 30, height: 20, depth: 8 },
+        weight: 0.04,
+      },
+      // Push-to-Open Systems
+      {
+        name: "Push-To-Open Set Door V23",
+        description: "Push-to-open mechanism for doors. Modern handleless door operation.",
+        hardware_category: "other",
+        brand: "Pickawood",
+        model_number: "V23",
+        price: 18.99,
+        stock_quantity: 20,
+        material: "plastic",
+        finish: "white",
+        dimensions: { width: 60, height: 40, depth: 25 },
+        weight: 0.08,
+      },
+      {
+        name: "Push-To-Open Set Drawer V24",
+        description: "Push-to-open mechanism for drawers. Smooth handleless drawer operation.",
+        hardware_category: "other",
+        brand: "Pickawood",
+        model_number: "V24",
+        price: 22.99,
+        stock_quantity: 18,
+        material: "plastic",
+        finish: "white",
+        dimensions: { width: 70, height: 45, depth: 30 },
+        weight: 0.1,
+      },
+      // Base Components
+      {
+        name: "Base Height Adjuster V31",
+        description: "Adjustable base feet for furniture leveling. Compensates for uneven floors.",
+        hardware_category: "leg",
+        brand: "Pickawood",
+        model_number: "V31",
+        price: 4.99,
+        stock_quantity: 60,
+        material: "plastic",
+        finish: "black",
+        dimensions: { diameter: 30, height: 25, adjustment_range: 10 },
+        weight: 0.05,
+      },
+      {
+        name: "Base Cover Clip V32",
+        description: "Decorative cover clips for base panels. Conceals adjustment mechanisms.",
+        hardware_category: "other",
+        brand: "Pickawood",
+        model_number: "V32",
+        price: 1.99,
+        stock_quantity: 100,
+        material: "plastic",
+        finish: "white",
+        dimensions: { width: 40, height: 15, depth: 8 },
+        weight: 0.01,
+      },
+      // Interior Accessories
+      {
+        name: "Clothes Rail V45",
+        description: "Standard clothes rail for wardrobe interiors. Chrome-plated steel construction.",
+        hardware_category: "other",
+        brand: "Pickawood",
+        model_number: "V45",
+        price: 12.99,
+        stock_quantity: 35,
+        material: "steel",
+        finish: "chrome",
+        dimensions: { diameter: 25, height: 800 },
+        weight: 0.8,
+      },
+      {
+        name: "Garment Lift V46",
+        description: "Pull-down garment lift system. Ideal for high wardrobe compartments.",
+        hardware_category: "other",
+        brand: "Pickawood",
+        model_number: "V46",
+        price: 89.99,
+        stock_quantity: 10,
+        material: "aluminum",
+        finish: "anodized",
+        dimensions: { width: 600, height: 100, depth: 50 },
+        weight: 1.2,
+      },
+      {
+        name: "Belt & Tie Rack V47",
+        description: "Extendable belt and tie rack. Space-saving organization solution.",
+        hardware_category: "other",
+        brand: "Pickawood",
+        model_number: "V47",
+        price: 34.99,
+        stock_quantity: 15,
+        material: "steel",
+        finish: "chrome",
+        dimensions: { width: 300, height: 50, depth: 80 },
+        weight: 0.4,
+      },
+      {
+        name: "Trouser Rack V48",
+        description: "Pull-out trouser rack with multiple bars. Prevents creasing and saves space.",
+        hardware_category: "other",
+        brand: "Pickawood",
+        model_number: "V48",
+        price: 45.99,
+        stock_quantity: 12,
+        material: "steel",
+        finish: "chrome",
+        dimensions: { width: 400, height: 60, depth: 100 },
+        weight: 0.6,
+      },
+      {
+        name: "Wireless LED Lighting V49",
+        description: "Battery-powered LED strip with motion sensor. Easy installation without wiring.",
+        hardware_category: "other",
+        brand: "Pickawood",
+        model_number: "V49",
+        price: 29.99,
+        stock_quantity: 25,
+        material: "plastic",
+        finish: "white",
+        dimensions: { width: 300, height: 20, depth: 15 },
+        weight: 0.15,
+      },
+      {
+        name: "Extendable Clothes Rail V50",
+        description: "Adjustable length clothes rail. Telescopic design for flexible wardrobe layouts.",
+        hardware_category: "other",
+        brand: "Pickawood",
+        model_number: "V50",
+        price: 19.99,
+        stock_quantity: 20,
+        material: "steel",
+        finish: "chrome",
+        dimensions: { diameter: 25, height: 600, adjustment_range: 200 },
+        weight: 0.5,
+      },
+    ]
+
+    console.log("[v0] Creating Pickawood hardware components...")
+
+    for (const component of pickawoodComponents) {
+      try {
+        const createdComponent = await createHardwareComponent({
+          name: component.name,
+          description: component.description,
+          hardware_category: component.hardware_category,
+          brand: component.brand,
+          model_number: component.model_number,
+          price: component.price,
+          stock_quantity: component.stock_quantity,
+          dimensions: component.dimensions,
+          weight: component.weight,
+          material: component.material,
+          finish: component.finish,
+          model_format: "glb",
+          is_active: true,
+        })
+
+        if (createdComponent) {
+          console.log(`[v0] Successfully created component: ${component.name}`)
+        }
+      } catch (error) {
+        console.error(`[v0] Error creating component ${component.name}:`, error)
+      }
+    }
+  }
 
   const loadHardwareComponents = async () => {
     try {
       setLoading(true)
       setError(null)
 
-      // Mock data for now since we don't have the hardware service implemented yet
-      const mockComponents: HardwareComponent[] = [
-        {
-          id: "1",
-          name: "Blum Soft-Close Hinge",
-          description: "Premium soft-close cabinet hinge with 110° opening angle",
-          category: "hinges",
-          manufacturer: "Blum",
-          model_number: "71T3550",
-          price: 12.5,
-          stock_quantity: 150,
-          min_stock_level: 20,
-          dimensions: {
-            width: 35,
-            height: 26,
-            depth: 14,
-          },
-          weight: 0.08,
-          material: "steel",
-          finish: "nickel",
-          color: "silver",
-          installation_notes: "Requires 35mm hole. Use with Blum mounting plates.",
-          compatibility_notes: "Compatible with 16-20mm thick doors",
-          image_url: "/placeholder.svg?height=200&width=200",
-          model_3d_url: "/placeholder.svg?height=200&width=200",
-          active: true,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        {
-          id: "2",
-          name: "Modern Bar Handle",
-          description: "Sleek stainless steel bar handle for contemporary furniture",
-          category: "handles",
-          manufacturer: "Generic",
-          model_number: "MBH-128",
-          price: 8.75,
-          stock_quantity: 200,
-          min_stock_level: 30,
-          dimensions: {
-            width: 128,
-            height: 12,
-            depth: 25,
-          },
-          weight: 0.15,
-          material: "stainless_steel",
-          finish: "brushed",
-          color: "silver",
-          installation_notes: "Center-to-center distance: 128mm",
-          compatibility_notes: "Suitable for doors and drawers",
-          image_url: "/placeholder.svg?height=200&width=200",
-          model_3d_url: null,
-          active: true,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        {
-          id: "3",
-          name: "Soft-Close Drawer Slide",
-          description: "Full extension soft-close drawer slide, 45kg capacity",
-          category: "slides",
-          manufacturer: "Hettich",
-          model_number: "QD-45-500",
-          price: 25.0,
-          stock_quantity: 80,
-          min_stock_level: 15,
-          dimensions: {
-            width: 500,
-            height: 45,
-            depth: 12,
-          },
-          weight: 1.2,
-          material: "steel",
-          finish: "zinc",
-          color: "silver",
-          installation_notes: "Requires 12.7mm clearance on each side",
-          compatibility_notes: "Maximum drawer weight: 45kg",
-          image_url: "/placeholder.svg?height=200&width=200",
-          model_3d_url: null,
-          active: true,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-      ]
+      console.log("[v0] Loading hardware components from database...")
 
-      setComponents(mockComponents)
+      // Try to load from database first
+      const dbComponents = await getAllHardwareComponents()
+      console.log("[v0] Database components loaded:", dbComponents.length)
+
+      const pickawoodExists = dbComponents.some((comp) => comp.brand === "Pickawood")
+
+      if (!pickawoodExists) {
+        console.log("[v0] No Pickawood components found, creating them...")
+        await createPickawoodComponents()
+
+        // Reload components after creation
+        const updatedComponents = await getAllHardwareComponents()
+        setComponents(updatedComponents)
+        console.log("[v0] Total components after Pickawood creation:", updatedComponents.length)
+      } else {
+        setComponents(dbComponents)
+        console.log("[v0] Pickawood components already exist in database")
+      }
+
+      setLoading(false)
     } catch (err) {
       console.error("Error loading hardware components:", err)
       setError(err instanceof Error ? err.message : "Failed to load hardware components")
@@ -246,21 +657,35 @@ export default function HardwarePage() {
       setError(null)
 
       // Validate required fields
-      if (!formData.name || !formData.category || !formData.manufacturer) {
+      if (!formData.name || !formData.hardware_category || !formData.manufacturer) {
         throw new Error("Please fill in all required fields")
       }
 
-      // Mock creation - in real implementation, this would call the hardware service
-      const newComponent: HardwareComponent = {
-        id: Date.now().toString(),
-        ...formData,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      }
+      const createdComponent = await createHardwareComponent({
+        name: formData.name,
+        description: formData.description,
+        hardware_category: formData.hardware_category,
+        brand: formData.manufacturer,
+        model_number: formData.model_number,
+        price: formData.price,
+        stock_quantity: formData.stock_quantity,
+        dimensions: formData.dimensions,
+        weight: formData.weight,
+        material: formData.material,
+        finish: formData.finish,
+        installation_notes: formData.installation_notes,
+        compatibility_notes: formData.compatibility_notes,
+        model_url: formData.model_3d_url,
+        model_format: "glb",
+        is_active: formData.is_active,
+      })
 
-      setComponents((prev) => [...prev, newComponent])
-      setIsCreateDialogOpen(false)
-      resetForm()
+      if (createdComponent) {
+        console.log("[v0] Successfully created component:", createdComponent.id)
+        setComponents((prev) => [...prev, createdComponent])
+        setIsCreateDialogOpen(false)
+        resetForm()
+      }
     } catch (err) {
       console.error("Error creating component:", err)
       setError(err instanceof Error ? err.message : "Failed to create component")
@@ -298,8 +723,16 @@ export default function HardwarePage() {
     if (!confirm("Are you sure you want to delete this component?")) return
 
     try {
-      // Mock deletion - in real implementation, this would call the hardware service
-      setComponents((prev) => prev.filter((comp) => comp.id !== id))
+      console.log("[v0] Deleting hardware component:", id)
+      const success = await deleteHardwareComponent(id)
+
+      if (success) {
+        console.log("[v0] Component deleted successfully from database")
+        // Remove from local state only after successful database deletion
+        setComponents((prev) => prev.filter((comp) => comp.id !== id))
+      } else {
+        throw new Error("Failed to delete component from database")
+      }
     } catch (err) {
       console.error("Error deleting component:", err)
       setError(err instanceof Error ? err.message : "Failed to delete component")
@@ -310,7 +743,9 @@ export default function HardwarePage() {
     try {
       // Mock toggle - in real implementation, this would call the hardware service
       setComponents((prev) =>
-        prev.map((comp) => (comp.id === id ? { ...comp, active, updated_at: new Date().toISOString() } : comp)),
+        prev.map((comp) =>
+          comp.id === id ? { ...comp, is_active: active, updated_at: new Date().toISOString() } : comp,
+        ),
       )
     } catch (err) {
       console.error("Error toggling component status:", err)
@@ -322,12 +757,12 @@ export default function HardwarePage() {
     setFormData({
       name: "",
       description: "",
-      category: "",
+      hardware_category: "",
       manufacturer: "",
       model_number: "",
       price: 0,
+      currency: "EUR",
       stock_quantity: 0,
-      min_stock_level: 5,
       dimensions: {},
       weight: undefined,
       material: "",
@@ -337,8 +772,11 @@ export default function HardwarePage() {
       compatibility_notes: "",
       image_url: "",
       model_3d_url: "",
-      datasheet_url: "",
-      active: true,
+      product_url: "",
+      is_active: true,
+      adjustment_range: undefined,
+      available_colors: [],
+      technical_specs: {},
     })
   }
 
@@ -347,12 +785,12 @@ export default function HardwarePage() {
     setFormData({
       name: component.name || "",
       description: component.description || "",
-      category: component.category || "",
+      hardware_category: component.hardware_category || "",
       manufacturer: component.manufacturer || "",
       model_number: component.model_number || "",
       price: component.price || 0,
+      currency: component.currency || "EUR",
       stock_quantity: component.stock_quantity || 0,
-      min_stock_level: component.min_stock_level || 5,
       dimensions: component.dimensions || {},
       weight: component.weight,
       material: component.material || "",
@@ -362,20 +800,67 @@ export default function HardwarePage() {
       compatibility_notes: component.compatibility_notes || "",
       image_url: component.image_url || "",
       model_3d_url: component.model_3d_url || "",
-      datasheet_url: component.datasheet_url || "",
-      active: component.active !== false,
+      product_url: component.product_url || "",
+      is_active: component.is_active !== false,
+      adjustment_range: component.adjustment_range,
+      available_colors: component.available_colors || [],
+      technical_specs: component.technical_specs || {},
     })
   }
 
   const getStockStatus = (component: HardwareComponent) => {
     if (component.stock_quantity <= 0) {
       return { status: "out", color: "destructive", icon: XCircle }
-    } else if (component.stock_quantity <= component.min_stock_level) {
+    } else if (component.stock_quantity <= 10) {
       return { status: "low", color: "warning", icon: AlertTriangle }
     } else {
       return { status: "good", color: "success", icon: CheckCircle }
     }
   }
+
+  const createBlazicLegComponent = async () => {
+    try {
+      console.log("[v0] Creating new Blazic leg component in database...")
+
+      const blazicLegComponent = {
+        name: "Blazic Adjustable Furniture Leg D-40 H-100mm",
+        description:
+          "Professional adjustable furniture leg with precise engineering specifications. Features 60×60mm flange with R5 corners, Ø40mm body, and adjustable ring with 8 flutes. Powder-coated grey structure finish. Mount using 4× Ø5.5mm wood screws through corner holes. Central Ø10mm hole for cable management. Adjustable ±20mm range. Compatible with all furniture types. Flange: 60×60mm with R5 corners, 2.5mm thick. Body: Ø40mm × 93mm with R1.0 blend. Adjuster ring: Ø41mm × 7mm with 8 flutes. Tolerances: ±0.1mm holes, ±0.2mm plate, ±0.3mm height.",
+        hardware_category: "leg",
+        brand: "Blazic",
+        model_number: "NO40-100SSTR",
+        price: 12.5,
+        stock_quantity: 100,
+        dimensions: "60×60×100mm (L×W×H)",
+        weight: 0.25,
+        material: "Steel",
+        finish: "Powder-coated grey structure (RAL 9006)",
+        model_url: "/models/hardware/blazic-leg-detailed.glb",
+        model_format: "glb",
+        is_active: true,
+      }
+
+      const createdComponent = await createHardwareComponent(blazicLegComponent)
+
+      if (createdComponent) {
+        console.log("[v0] Successfully created Blazic leg component:", createdComponent.id)
+        setComponents((prev) => [...prev, createdComponent])
+      }
+    } catch (error) {
+      console.error("[v0] Error creating Blazic leg component:", error)
+    }
+  }
+
+  useEffect(() => {
+    const checkAndCreateBlazicLeg = async () => {
+      const existingBlazicLeg = components.find((c) => c.model_number === "NO40-100SSTR")
+      if (!existingBlazicLeg && components.length > 0) {
+        await createBlazicLegComponent()
+      }
+    }
+
+    checkAndCreateBlazicLeg()
+  }, [components])
 
   if (loading) {
     return (
@@ -462,18 +947,25 @@ export default function HardwarePage() {
                       <TableRow key={component.id}>
                         <TableCell className="font-medium">{component.name}</TableCell>
                         <TableCell>
-                          <Badge variant="outline">{component.category?.replace("_", " ") || "N/A"}</Badge>
+                          <Badge variant="outline">{component.hardware_category?.replace("_", " ") || "N/A"}</Badge>
                         </TableCell>
                         <TableCell>{component.manufacturer || "N/A"}</TableCell>
                         <TableCell>{component.model_number || "N/A"}</TableCell>
                         <TableCell>
                           {component.model_3d_url ? (
-                            <Badge variant="default">Available</Badge>
+                            <div className="flex items-center space-x-2">
+                              <Badge variant="default">Available</Badge>
+                              <Button variant="outline" size="sm" onClick={() => setViewing3D(component)}>
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                            </div>
                           ) : (
                             <Badge variant="secondary">None</Badge>
                           )}
                         </TableCell>
-                        <TableCell>${component.price?.toFixed(2) || "0.00"}</TableCell>
+                        <TableCell>
+                          {component.currency} {component.price?.toFixed(2) || "0.00"}
+                        </TableCell>
                         <TableCell>
                           <div className="flex items-center space-x-2">
                             <StockIcon
@@ -489,8 +981,8 @@ export default function HardwarePage() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={component.active ? "default" : "secondary"}>
-                            {component.active ? "Active" : "Inactive"}
+                          <Badge variant={component.is_active ? "default" : "secondary"}>
+                            {component.is_active ? "Active" : "Inactive"}
                           </Badge>
                         </TableCell>
                         <TableCell>
@@ -501,9 +993,13 @@ export default function HardwarePage() {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => handleToggleActive(component.id, !component.active)}
+                              onClick={() => handleToggleActive(component.id, !component.is_active)}
                             >
-                              {component.active ? <XCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
+                              {component.is_active ? (
+                                <XCircle className="h-4 w-4" />
+                              ) : (
+                                <CheckCircle className="h-4 w-4" />
+                              )}
                             </Button>
                             <Button variant="outline" size="sm" onClick={() => handleDeleteComponent(component.id)}>
                               <Trash2 className="h-4 w-4" />
@@ -529,9 +1025,7 @@ export default function HardwarePage() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">
-                  {components.filter((c) => c.stock_quantity > c.min_stock_level).length}
-                </div>
+                <div className="text-3xl font-bold">{components.filter((c) => c.stock_quantity > 10).length}</div>
                 <p className="text-sm text-gray-500">Components with adequate stock</p>
               </CardContent>
             </Card>
@@ -545,7 +1039,7 @@ export default function HardwarePage() {
               </CardHeader>
               <CardContent>
                 <div className="text-3xl font-bold">
-                  {components.filter((c) => c.stock_quantity > 0 && c.stock_quantity <= c.min_stock_level).length}
+                  {components.filter((c) => c.stock_quantity > 0 && c.stock_quantity <= 10).length}
                 </div>
                 <p className="text-sm text-gray-500">Components running low</p>
               </CardContent>
@@ -569,7 +1063,7 @@ export default function HardwarePage() {
         <TabsContent value="categories">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {HARDWARE_CATEGORIES.map((category) => {
-              const categoryCount = components.filter((c) => c.category === category).length
+              const categoryCount = components.filter((c) => c.hardware_category === category).length
               return (
                 <Card key={category}>
                   <CardHeader>
@@ -604,6 +1098,15 @@ export default function HardwarePage() {
           />
         </DialogContent>
       </Dialog>
+
+      {/* 3D Viewer Dialog */}
+      {viewing3D && (
+        <Hardware3DViewer
+          component={viewing3D}
+          open={!!viewing3D}
+          onOpenChange={(open) => !open && setViewing3D(null)}
+        />
+      )}
     </div>
   )
 }
@@ -660,8 +1163,11 @@ function HardwareForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="category">Category *</Label>
-          <Select value={formData.category} onValueChange={(value) => updateFormData("category", value)}>
+          <Label htmlFor="hardware_category">Category *</Label>
+          <Select
+            value={formData.hardware_category}
+            onValueChange={(value) => updateFormData("hardware_category", value)}
+          >
             <SelectTrigger>
               <SelectValue placeholder="Select category" />
             </SelectTrigger>
@@ -696,7 +1202,7 @@ function HardwareForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="price">Price ($)</Label>
+          <Label htmlFor="price">Price ({formData.currency})</Label>
           <Input
             id="price"
             type="number"
@@ -717,18 +1223,6 @@ function HardwareForm({
             value={formData.stock_quantity}
             onChange={(e) => updateFormData("stock_quantity", Number.parseInt(e.target.value) || 0)}
             placeholder="0"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="min_stock_level">Minimum Stock Level</Label>
-          <Input
-            id="min_stock_level"
-            type="number"
-            min="0"
-            value={formData.min_stock_level}
-            onChange={(e) => updateFormData("min_stock_level", Number.parseInt(e.target.value) || 0)}
-            placeholder="5"
           />
         </div>
 
@@ -843,6 +1337,45 @@ function HardwareForm({
               placeholder="0"
             />
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="flange_size">Flange Size</Label>
+            <Input
+              id="flange_size"
+              type="number"
+              min="0"
+              value={formData.dimensions.flange_size || ""}
+              onChange={(e) =>
+                updateDimensions("flange_size", e.target.value ? Number.parseFloat(e.target.value) : undefined)
+              }
+              placeholder="0"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="thread_pitch">Thread Pitch</Label>
+            <Input
+              id="thread_pitch"
+              type="number"
+              min="0"
+              value={formData.dimensions.thread_pitch || ""}
+              onChange={(e) =>
+                updateDimensions("thread_pitch", e.target.value ? Number.parseFloat(e.target.value) : undefined)
+              }
+              placeholder="0"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="adjustment_range">Adjustment Range</Label>
+            <Input
+              id="adjustment_range"
+              type="number"
+              min="0"
+              value={formData.dimensions.adjustment_range || ""}
+              onChange={(e) =>
+                updateDimensions("adjustment_range", e.target.value ? Number.parseFloat(e.target.value) : undefined)
+              }
+              placeholder="0"
+            />
+          </div>
         </div>
       </div>
 
@@ -901,11 +1434,21 @@ function HardwareForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="datasheet_url">Datasheet URL</Label>
+          <Label htmlFor="currency">Currency</Label>
           <Input
-            id="datasheet_url"
-            value={formData.datasheet_url}
-            onChange={(e) => updateFormData("datasheet_url", e.target.value)}
+            id="currency"
+            value={formData.currency}
+            onChange={(e) => updateFormData("currency", e.target.value)}
+            placeholder="EUR"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="product_url">Product URL</Label>
+          <Input
+            id="product_url"
+            value={formData.product_url}
+            onChange={(e) => updateFormData("product_url", e.target.value)}
             placeholder="https://..."
           />
         </div>
@@ -931,15 +1474,72 @@ function HardwareForm({
         </div>
       )}
 
+      {/* Additional Fields for Adjustable Furniture Leg */}
+      {isEditing && editingComponent && editingComponent.hardware_category === "leg" && (
+        <div className="space-y-4">
+          <Label>Adjustment Range (mm)</Label>
+          <Input
+            id="adjustment_range"
+            type="number"
+            min="0"
+            value={formData.adjustment_range || ""}
+            onChange={(e) =>
+              updateFormData("adjustment_range", e.target.value ? Number.parseInt(e.target.value) : undefined)
+            }
+            placeholder="0"
+          />
+        </div>
+      )}
+
+      {isEditing && editingComponent && editingComponent.hardware_category === "leg" && (
+        <div className="space-y-4">
+          <Label>Available Colors</Label>
+          <Select value={formData.color} onValueChange={(value) => updateFormData("color", value)} multiple>
+            <SelectTrigger>
+              <SelectValue placeholder="Select colors" />
+            </SelectTrigger>
+            <SelectContent>
+              {editingComponent.available_colors?.map((color) => (
+                <SelectItem key={color} value={color}>
+                  {color.charAt(0).toUpperCase() + color.slice(1)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {isEditing && editingComponent && editingComponent.hardware_category === "leg" && (
+        <div className="space-y-4">
+          <Label>Height Variants (mm)</Label>
+          <Select
+            value={formData.dimensions.height?.toString()}
+            onValueChange={(value) => updateDimensions("height", Number.parseInt(value))}
+            multiple
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select height variants" />
+            </SelectTrigger>
+            <SelectContent>
+              {editingComponent.height_variants?.map((height) => (
+                <SelectItem key={height} value={height.toString()}>
+                  {height}mm
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
       <div className="flex items-center space-x-2">
         <input
           type="checkbox"
-          id="active"
-          checked={formData.active}
-          onChange={(e) => updateFormData("active", e.target.checked)}
+          id="is_active"
+          checked={formData.is_active}
+          onChange={(e) => updateFormData("is_active", e.target.checked)}
           className="rounded"
         />
-        <Label htmlFor="active">Active</Label>
+        <Label htmlFor="is_active">Active</Label>
       </div>
 
       <div className="flex justify-end space-x-2">

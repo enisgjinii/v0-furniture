@@ -7,6 +7,8 @@ import { useFrame, useThree } from "@react-three/fiber"
 import { useDrag } from "@use-gesture/react"
 import * as THREE from "three"
 import { useFurnitureStore } from "@/store/furniture-store"
+import { Html } from "@react-three/drei"
+import { RotateCw } from "lucide-react"
 
 interface DraggableFurnitureProps {
   id: string
@@ -71,6 +73,16 @@ export function DraggableFurniture({
       pos[1],
       Math.max(ROOM_BOUNDS.minZ + halfDepth, Math.min(ROOM_BOUNDS.maxZ - halfDepth, pos[2])),
     ]
+  }
+
+  const handleRotate45 = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    const newRotation: [number, number, number] = [
+      rotation[0],
+      rotation[1] + Math.PI / 4, // 45 degrees in radians
+      rotation[2],
+    ]
+    updateFurnitureRotation(id, newRotation)
   }
 
   const bind = useDrag(
@@ -177,6 +189,34 @@ export function DraggableFurniture({
           <cylinderGeometry args={[0.05, 0.05, 0.02, 8]} />
           <meshBasicMaterial color="#ef4444" transparent opacity={0.7} />
         </mesh>
+      )}
+
+      {isSelected && !isDragging && (
+        <Html
+          position={[0, dimensions.height / 100 + 0.3, 0]}
+          center
+          distanceFactor={8}
+          occlude={false}
+          zIndexRange={[100, 0]}
+        >
+          <div className="flex flex-col items-center gap-2">
+            <button
+              onClick={handleRotate45}
+              className="bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-full shadow-2xl transition-all duration-200 flex items-center justify-center border-3 border-white hover:scale-110"
+              title="Rotate 45°"
+              style={{
+                pointerEvents: "auto",
+                minWidth: "48px",
+                minHeight: "48px",
+              }}
+            >
+              <RotateCw className="h-6 w-6" />
+            </button>
+            <span className="text-sm font-semibold text-gray-800 bg-white px-3 py-1 rounded-full shadow-lg border">
+              45°
+            </span>
+          </div>
+        </Html>
       )}
     </group>
   )

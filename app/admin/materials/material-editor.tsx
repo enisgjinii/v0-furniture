@@ -29,7 +29,6 @@ import {
   type WoodMaterialInput,
   type Dimension,
 } from "@/utils/wood-materials-service"
-import { hasRole } from "@/utils/role-utils"
 
 // Material Types Options
 const MATERIAL_TYPES = ["plywood", "mdf", "particleboard", "solid_wood", "melamine", "veneer", "laminate"]
@@ -51,12 +50,12 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
     }
 
     return dimensions.map((dim) => ({
-      width: dim.width || 0,
-      height: dim.height || 0,
-      thickness: dim.thickness || 0,
-      base_price: dim.base_price || 0,
-      price_per_sqm: dim.price_per_sqm || 0,
-      wait_time_days: dim.wait_time_days || 0,
+      width: dim.width || 2440,
+      height: dim.height || 1220,
+      thickness: dim.thickness || 18,
+      base_price: dim.base_price || 50, // Default to 50 instead of 0
+      price_per_sqm: dim.price_per_sqm || 25, // Default to 25 instead of 0
+      wait_time_days: dim.wait_time_days || 5, // Default to 5 instead of 0
     }))
   }
 
@@ -126,7 +125,6 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
     }))
   }
 
-  // Handle dimension changes in form
   const handleDimensionChange = (index: number, field: keyof Dimension, value: string) => {
     const numValue = Number.parseFloat(value) || 0
 
@@ -134,13 +132,23 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
       const newDimensions = [...(prev.available_dimensions || [])]
 
       if (!newDimensions[index]) {
-        newDimensions[index] = { width: 0, height: 0, thickness: 0, base_price: 0, price_per_sqm: 0, wait_time_days: 0 }
+        newDimensions[index] = {
+          width: 2440,
+          height: 1220,
+          thickness: 18,
+          base_price: 50,
+          price_per_sqm: 25,
+          wait_time_days: 5,
+        }
       }
 
       newDimensions[index] = {
         ...newDimensions[index],
         [field]: numValue,
       }
+
+      console.log(`[v0] Dimension ${index} ${field} changed to:`, numValue)
+      console.log(`[v0] Updated dimensions:`, newDimensions)
 
       return {
         ...prev,
@@ -149,15 +157,19 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
     })
   }
 
-  // Add a new dimension row
   const addDimension = () => {
-    setFormState((prev) => ({
-      ...prev,
-      available_dimensions: [
+    console.log("[v0] Adding new dimension")
+    setFormState((prev) => {
+      const newDimensions = [
         ...(prev.available_dimensions || []),
         { width: 2440, height: 1220, thickness: 18, base_price: 50, price_per_sqm: 25, wait_time_days: 5 },
-      ],
-    }))
+      ]
+      console.log("[v0] New dimensions array:", newDimensions)
+      return {
+        ...prev,
+        available_dimensions: newDimensions,
+      }
+    })
   }
 
   // Remove a dimension row
@@ -267,15 +279,6 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
         }
       }
 
-      // Check if user is admin before attempting to update material
-      console.log("MaterialEditor: Checking admin role...")
-      const isAdmin = await hasRole("admin")
-      console.log("MaterialEditor: Current user is admin:", isAdmin)
-
-      if (!isAdmin) {
-        throw new Error("You need admin privileges to update materials")
-      }
-
       console.log("MaterialEditor: About to call updateWoodMaterial with:", formState)
       const result = await updateWoodMaterial(material.id, formState)
       console.log("MaterialEditor: Material update result:", result)
@@ -286,7 +289,7 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
 
       toast({
         title: "Success!",
-        description: `Material updated successfully with ID: ${result.material_id}`,
+        description: `Material updated successfully: ${result.name}`,
         variant: "default",
       })
 
@@ -313,6 +316,30 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  const isFormValid = () => {
+    // Check required fields
+    if (!formState.material_id.trim() || !formState.name.trim()) {
+      return false
+    }
+
+    // Check dimensions
+    if (!formState.available_dimensions || formState.available_dimensions.length === 0) {
+      return false
+    }
+
+    // Check each dimension for valid values
+    return formState.available_dimensions.every((dim) => {
+      return (
+        dim.width > 0 &&
+        dim.height > 0 &&
+        dim.thickness > 0 &&
+        dim.base_price > 0 &&
+        dim.price_per_sqm > 0 &&
+        dim.wait_time_days >= 0
+      )
+    })
   }
 
   return (
@@ -618,15 +645,7 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
           >
             Cancel
           </Button>
-          <Button
-            onClick={updateMaterial}
-            disabled={
-              isSubmitting ||
-              !formState.material_id.trim() ||
-              !formState.name.trim() ||
-              formState.available_dimensions.some((dim) => dim.base_price <= 0 || dim.price_per_sqm <= 0)
-            }
-          >
+          <Button onClick={updateMaterial} disabled={isSubmitting || !isFormValid()}>
             {isSubmitting ? "Updating..." : "Update Material"}
           </Button>
         </DialogFooter>

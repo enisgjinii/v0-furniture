@@ -7,9 +7,8 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { hasRole } from "@/utils/role-utils"
-import { Loader2, XCircle, Package, Scissors, SwatchBook, Grid3X3, Settings, Users, ChevronRight } from "lucide-react"
+import { Loader2, XCircle, Package, Scissors, Grid3X3, Settings } from "lucide-react"
 import { getAllOrders } from "@/utils/orders-service"
-import { getAllPatterns } from "@/utils/pattern-service"
 import { getAllWoodMaterials } from "@/utils/wood-materials-service"
 import { getAllEdgeOptions } from "@/utils/edge-options-service"
 
@@ -23,19 +22,18 @@ export default function AdminDashboard() {
       processing: 0,
       completed: 0,
     },
-    patterns: 0,
     materials: 0,
-    edges: 0
+    edges: 0,
   })
   const router = useRouter()
-  
+
   useEffect(() => {
     async function checkAccessAndLoadStats() {
       console.log("Admin dashboard: Starting admin check")
       setLoading(true)
-      
+
       // Check if user is admin
-      const isAdmin = await hasRole('admin')
+      const isAdmin = await hasRole("admin")
       console.log("Admin check result:", isAdmin)
       setIsAuthorized(isAdmin)
 
@@ -43,41 +41,37 @@ export default function AdminDashboard() {
         console.log("User is admin - loading dashboard stats")
         await loadDashboardStats()
       }
-      
+
       setLoading(false)
     }
 
     checkAccessAndLoadStats()
   }, [])
-  
+
   const loadDashboardStats = async () => {
     try {
       console.log("Loading dashboard statistics")
-      
+
       // Load orders data
       const orders = await getAllOrders()
-      
-      // Load patterns
-      const patterns = await getAllPatterns()
-      
+
       // Load materials
       const materials = await getAllWoodMaterials()
-      
+
       // Load edge options
       const edges = await getAllEdgeOptions()
-      
+
       setStats({
         orders: {
           total: orders.length,
-          pending: orders.filter(o => o.status === 'pending').length,
-          processing: orders.filter(o => ['processing', 'in_progress'].includes(o.status)).length,
-          completed: orders.filter(o => ['delivered', 'shipped'].includes(o.status)).length,
+          pending: orders.filter((o) => o.status === "pending").length,
+          processing: orders.filter((o) => ["processing", "in_progress"].includes(o.status)).length,
+          completed: orders.filter((o) => ["delivered", "shipped"].includes(o.status)).length,
         },
-        patterns: patterns.length,
         materials: materials.length,
-        edges: edges.length
+        edges: edges.length,
       })
-      
+
       console.log("Dashboard statistics loaded successfully")
     } catch (error) {
       console.error("Error loading dashboard statistics:", error)
@@ -104,16 +98,14 @@ export default function AdminDashboard() {
               <XCircle className="h-5 w-5 text-red-500" />
             </div>
             <div className="ml-3">
-              <p className="text-sm text-red-700">
-                You do not have permission to access this page.
-              </p>
+              <p className="text-sm text-red-700">You do not have permission to access this page.</p>
             </div>
           </div>
         </div>
       </div>
     )
   }
-  
+
   return (
     <div className="container mx-auto p-4 sm:p-6">
       <div className="mb-6">
@@ -122,7 +114,7 @@ export default function AdminDashboard() {
           Welcome to the Furniture Builder admin dashboard. Manage your products, orders, and more.
         </p>
       </div>
-      
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <Card>
           <CardHeader className="pb-2">
@@ -145,18 +137,18 @@ export default function AdminDashboard() {
                   {stats.orders.processing} Processing
                 </Badge>
               </div>
-          </div>
+            </div>
           </CardContent>
           <CardFooter className="pt-0">
             <Button variant="ghost" size="sm" className="w-full" asChild>
               <Link href="/admin/orders">
                 Manage Orders
-                <ChevronRight className="h-4 w-4 ml-2" />
+                <Loader2 className="h-4 w-4 ml-2" />
               </Link>
             </Button>
           </CardFooter>
         </Card>
-        
+
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center">
@@ -172,12 +164,12 @@ export default function AdminDashboard() {
             <Button variant="ghost" size="sm" className="w-full" asChild>
               <Link href="/admin/materials">
                 Manage Materials
-                <ChevronRight className="h-4 w-4 ml-2" />
+                <Loader2 className="h-4 w-4 ml-2" />
               </Link>
             </Button>
           </CardFooter>
         </Card>
-        
+
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center">
@@ -193,34 +185,13 @@ export default function AdminDashboard() {
             <Button variant="ghost" size="sm" className="w-full" asChild>
               <Link href="/admin/edges">
                 Manage Edges
-                <ChevronRight className="h-4 w-4 ml-2" />
+                <Loader2 className="h-4 w-4 ml-2" />
               </Link>
             </Button>
           </CardFooter>
         </Card>
-        
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center">
-              <SwatchBook className="h-5 w-5 mr-2 text-amber-500" />
-              Patterns
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">{stats.patterns}</div>
-            <p className="text-sm text-gray-500">Patterns and finishes</p>
-          </CardContent>
-          <CardFooter className="pt-0">
-            <Button variant="ghost" size="sm" className="w-full" asChild>
-              <Link href="/admin/patterns">
-                Manage Patterns
-                <ChevronRight className="h-4 w-4 ml-2" />
-              </Link>
-          </Button>
-          </CardFooter>
-        </Card>
       </div>
-      
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
         <Card>
           <CardHeader>
@@ -229,34 +200,28 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
-              <Button variant="outline" className="w-full justify-start" asChild>
+              <Button variant="outline" className="w-full justify-start bg-transparent" asChild>
                 <Link href="/admin/orders?tab=pending">
                   <Package className="h-4 w-4 mr-2" />
                   View Pending Orders
                 </Link>
               </Button>
-              <Button variant="outline" className="w-full justify-start" asChild>
+              <Button variant="outline" className="w-full justify-start bg-transparent" asChild>
                 <Link href="/admin/materials">
                   <Grid3X3 className="h-4 w-4 mr-2" />
                   Add New Material
                 </Link>
               </Button>
-              <Button variant="outline" className="w-full justify-start" asChild>
+              <Button variant="outline" className="w-full justify-start bg-transparent" asChild>
                 <Link href="/admin/edges">
                   <Scissors className="h-4 w-4 mr-2" />
                   Manage Edge Options
                 </Link>
               </Button>
-              <Button variant="outline" className="w-full justify-start" asChild>
-                <Link href="/admin/patterns">
-                  <SwatchBook className="h-4 w-4 mr-2" />
-                  Manage Patterns
-                </Link>
-              </Button>
             </div>
           </CardContent>
         </Card>
-        
+
         <Card>
           <CardHeader>
             <CardTitle>System Information</CardTitle>
@@ -275,26 +240,26 @@ export default function AdminDashboard() {
               <div className="flex justify-between items-center pb-2 border-b">
                 <span className="text-sm font-medium">Storage Usage</span>
                 <span className="text-sm">Unknown</span>
-                        </div>
+              </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm font-medium">API Status</span>
                 <Badge variant="outline" className="bg-green-50 text-green-700">
                   Operational
                 </Badge>
-                          </div>
-                        </div>
+              </div>
+            </div>
           </CardContent>
           <CardFooter>
-            <Button variant="outline" className="w-full" asChild>
+            <Button variant="outline" className="w-full bg-transparent" asChild>
               <Link href="/admin/settings">
                 <Settings className="h-4 w-4 mr-2" />
                 System Settings
               </Link>
-                          </Button>
+            </Button>
           </CardFooter>
         </Card>
       </div>
-      
+
       <div className="mb-8">
         <Card>
           <CardHeader>
@@ -305,20 +270,18 @@ export default function AdminDashboard() {
             {stats.orders.total > 0 ? (
               <div className="text-center py-6">
                 <Button asChild>
-                  <Link href="/admin/orders">
-                    View All Orders
-                  </Link>
-                          </Button>
-                        </div>
+                  <Link href="/admin/orders">View All Orders</Link>
+                </Button>
+              </div>
             ) : (
               <div className="text-center py-6 text-gray-500">
                 <Package className="h-12 w-12 mx-auto mb-2 text-gray-400" />
                 <p>No orders have been placed yet.</p>
-                      </div>
-                )}
+              </div>
+            )}
           </CardContent>
         </Card>
-          </div>
+      </div>
     </div>
   )
 }

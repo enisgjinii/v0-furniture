@@ -1,6 +1,18 @@
-import { BookOpen, Table, Archive, Monitor, Tv } from "lucide-react"
+import { BookOpen, Table, Archive, Monitor, Tv, Home } from "lucide-react"
 
 export const FURNITURE_TYPES = {
+  "basic-wardrobe": {
+    name: "Basic Wardrobe",
+    description: "Professional wardrobe with fronts, back panel, and front door",
+    width: 60,
+    height: 200,
+    depth: 50,
+    category: "storage",
+    basePrice: 399,
+    icon: Home,
+    modelUrl: "/models/furniture/basic-wardrobe.glb",
+    hasModel3D: true,
+  },
   closet: {
     name: "Closet",
     description: "Spacious wardrobe with adjustable shelves and hanging space",
@@ -232,6 +244,7 @@ export const HINGE_TYPES = [
 ]
 
 export const BASE_PRICES = {
+  "basic-wardrobe": 399,
   closet: 299,
   cabinet: 199,
   table: 149,

@@ -18,6 +18,7 @@ import { FurnitureBuilderCanvas } from "@/components/furniture-builder-canvas"
 import SaveDesignDialog, { type SaveDesignDialogValues } from "@/components/save-design-dialog"
 import SignInDialog from "@/components/sign-in-dialog"
 import { getSupabaseClient } from "@/utils/supabase-client"
+import { CutListModal } from "@/components/cut-list-modal"
 
 // Import new configuration tabs
 import { DimensionsTab } from "@/components/furniture-tabs/dimensions-tab"
@@ -187,10 +188,104 @@ function FurnitureLibrary({ className }: { className?: string }) {
   }
 
   const handleAddFurniture = (model: any) => {
+    const roomFurniture = useFurnitureStore.getState().furniture || []
+
+    console.log("[v0] Room furniture count:", roomFurniture.length)
+
+    // Collision detection function (same as in furniture-builder-canvas.tsx)
+    function checkFurnitureCollision(
+      furniture1: { position: [number, number, number]; dimensions: { width: number; height: number; depth: number } },
+      furniture2: { position: [number, number, number]; dimensions: { width: number; height: number; depth: number } },
+      tolerance = 0.1, // Larger tolerance for better separation
+    ): boolean {
+      const [x1, y1, z1] = furniture1.position
+      const [x2, y2, z2] = furniture2.position
+
+      // Convert dimensions from cm to meters and get half dimensions for bounding box
+      const halfWidth1 = furniture1.dimensions.width / 100 / 2
+      const halfDepth1 = furniture1.dimensions.depth / 100 / 2
+      const halfWidth2 = furniture2.dimensions.width / 100 / 2
+      const halfDepth2 = furniture2.dimensions.depth / 100 / 2
+
+      // Calculate bounding box edges
+      const left1 = x1 - halfWidth1 - tolerance
+      const right1 = x1 + halfWidth1 + tolerance
+      const front1 = z1 - halfDepth1 - tolerance
+      const back1 = z1 + halfDepth1 + tolerance
+
+      const left2 = x2 - halfWidth2
+      const right2 = x2 + halfWidth2
+      const front2 = z2 - halfDepth2
+      const back2 = z2 + halfDepth2
+
+      // Check if bounding boxes overlap
+      const xOverlap = !(right1 < left2 || right2 < left1)
+      const zOverlap = !(back1 < front2 || back2 < front1)
+
+      return xOverlap && zOverlap
+    }
+
+    // Find non-overlapping position function (same logic as handleCloneFurniture)
+    const findNonOverlappingPosition = (dimensions: any): [number, number, number] => {
+      const width = (dimensions?.width || 80) / 100 // Convert cm to meters
+      const depth = (dimensions?.depth || 60) / 100 // Convert cm to meters
+      const minGap = 0.2 // 20cm minimum gap between furniture pieces
+
+      // Start from origin and keep increasing offset until no collision
+      let offsetMultiplier = 0
+      const maxAttempts = 20
+
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const testPosition: [number, number, number] = [(width + minGap) * offsetMultiplier, 0, 0]
+
+        const testFurniture = {
+          position: testPosition,
+          dimensions: dimensions || { width: 80, height: 180, depth: 60 },
+        }
+
+        let hasCollision = false
+        if (Array.isArray(roomFurniture) && roomFurniture.length > 0) {
+          for (const existingFurniture of roomFurniture) {
+            if (
+              checkFurnitureCollision(testFurniture, {
+                position: existingFurniture.position,
+                dimensions: existingFurniture.dimensions || { width: 80, height: 180, depth: 60 },
+              })
+            ) {
+              hasCollision = true
+              break
+            }
+          }
+        }
+
+        if (!hasCollision) {
+          console.log(`[v0] Found collision-free position at attempt ${attempt + 1}: [${testPosition.join(", ")}]`)
+          return testPosition
+        }
+
+        // Increase offset for next attempt
+        offsetMultiplier += 1
+        console.log(`[v0] Attempt ${attempt + 1} failed, trying offset multiplier: ${offsetMultiplier}`)
+      }
+
+      // Final fallback - place very far to the right
+      const fallbackPosition: [number, number, number] = [
+        width * 10, // Very far to the right
+        0,
+        0,
+      ]
+      console.log(`[v0] Using extreme fallback position: [${fallbackPosition.join(", ")}]`)
+      return fallbackPosition
+    }
+
     const newFurniture = {
       id: `furniture-${Date.now()}`,
       type: model.type,
-      position: [0, 0, 0] as [number, number, number],
+      position: findNonOverlappingPosition({
+        width: model.width,
+        height: model.height,
+        depth: model.depth,
+      }),
       rotation: [0, 0, 0] as [number, number, number],
       dimensions: {
         width: model.width,
@@ -467,6 +562,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false)
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false)
 
+  // State for cut list modal
+  const [showCutListModal, setShowCutListModal] = useState(false)
+
   // Keep track of previously-selected furniture
   const prevSelectedFurnitureIdRef = useRef<string | null>(null)
 
@@ -627,7 +725,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const toggleMagnetization = () => {}
   const toggleWalls = () => setShowWalls(!showWalls)
   const handleReset = () => {}
-  const handleCutList = () => {}
+  const handleCutList = () => {
+    setShowCutListModal(true)
+  }
   const handleAddToCart = () => {}
   const toggleDoors = () => setDoorsOpen(!doorsOpen)
   const toggleFasteners = () => setShowFasteners(!showFasteners)
@@ -1221,7 +1321,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 </TabsContent>
 
                 <TabsContent value="colors" className="mt-0">
-                  <ColorsTab />
+                  <ColorsTab colorConfig={colorConfig} onColorConfigChange={setColorConfig} />
                 </TabsContent>
 
                 <TabsContent value="handles" className="mt-0">
@@ -1261,6 +1361,18 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         onSave={persistDesign}
       />
       <SignInDialog open={isAuthModalOpen} onOpenChange={setIsAuthModalOpen} />
+      {showCutListModal && selectedFurniture && (
+        <CutListModal
+          furnitureType={selectedFurniture.type}
+          dimensions={selectedFurniture.dimensions}
+          hasDoors={selectedFurniture.hasDoors || false}
+          shelfCount={selectedFurniture.shelves?.length || 0}
+          columnCount={selectedFurniture.columns?.length || 0}
+          materialCategory={selectedFurniture.material || "wood"}
+          materialOption={selectedFurniture.materialOption || "oak"}
+          canvasRef={canvasRef}
+        />
+      )}
     </div>
   )
 }

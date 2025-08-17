@@ -1,12 +1,13 @@
 "use client"
 
-import { useRef, useMemo, useEffect, useState } from "react"
+import { useRef, useMemo, useEffect, useState, Suspense } from "react"
 import { useFrame } from "@react-three/fiber"
 import { Box, RoundedBox, Cylinder } from "@react-three/drei"
 import * as THREE from "three"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { DraggableShelf } from "@/components/furniture-parts/DraggableShelf"
 import { DraggableColumn } from "@/components/furniture-parts/DraggableColumn"
+import { useGLTF } from "@react-three/drei"
 
 interface FurnitureModelProps {
   type: string
@@ -20,6 +21,11 @@ interface FurnitureModelProps {
   hasDoors: boolean
   shelfCount: number
   materialColor: string
+  colorConfig?: {
+    bodyColor: string
+    frontColor: string
+    backColor: string
+  }
   position?: [number, number, number]
   doorsOpen?: boolean
   segments?: number
@@ -52,6 +58,7 @@ interface FurnitureModelProps {
     legStyle?: string
     legColor?: string
     hasAdjustableFeet?: boolean
+    furnitureLegId?: string
   }
   doorConfig?: {
     hasDoors: boolean
@@ -85,6 +92,257 @@ interface FurnitureModelProps {
   }>
 }
 
+function HardwareLegModel({
+  legId,
+  position,
+  scale,
+  color = "gray",
+  height = 100,
+}: {
+  legId: string
+  position: [number, number, number]
+  scale: number
+  color?: string
+  height?: number
+}) {
+  const [legComponent, setLegComponent] = useState<any>(null)
+  const [modelUrl, setModelUrl] = useState<string>("")
+
+  useEffect(() => {
+    const fetchLegComponent = async () => {
+      try {
+        // Import the hardware service to get the specific leg component
+        const { getHardwareComponentById } = await import("@/utils/hardware-components-service")
+        const component = await getHardwareComponentById(legId)
+        setLegComponent(component)
+
+        if (component?.model_3d_url && component.model_3d_url.endsWith(".glb")) {
+          setModelUrl(component.model_3d_url)
+        } else {
+          // Fallback to default leg model paths
+          const legModelPaths = [
+            "/models/hardware/blazic-leg-detailed.glb",
+            "/models/hardware/blazic-leg-new.glb",
+            "/models/hardware/leg.glb",
+          ]
+          setModelUrl(legModelPaths[0])
+        }
+      } catch (error) {
+        console.error("[v0] Failed to fetch leg component:", error)
+        // Fallback to default model
+        setModelUrl("/models/hardware/leg.glb")
+      }
+    }
+
+    if (legId) {
+      fetchLegComponent()
+    }
+  }, [legId])
+
+  const colorMap = {
+    gray: "#8B8B8B",
+    black: "#2D2D2D",
+    white: "#F5F5F5",
+    chrome: "#C0C0C0",
+  }
+
+  const heightScale = height / 100
+  const finalScale = [scale, scale * heightScale, scale]
+
+  if (!modelUrl) {
+    // Render a fallback cylinder while loading
+    return (
+      <group position={position} scale={finalScale}>
+        <Cylinder args={[0.02, 0.02, height / 1000, 8]} rotation={[Math.PI / 2, 0, 0]}>
+          <meshStandardMaterial
+            color={colorMap[color as keyof typeof colorMap] || colorMap.gray}
+            metalness={color === "chrome" ? 0.8 : 0.2}
+            roughness={color === "chrome" ? 0.1 : 0.8}
+          />
+        </Cylinder>
+      </group>
+    )
+  }
+
+  return (
+    <Suspense
+      fallback={
+        <group position={position} scale={finalScale}>
+          <Cylinder args={[0.02, 0.02, height / 1000, 8]} rotation={[Math.PI / 2, 0, 0]}>
+            <meshStandardMaterial color="#888888" />
+          </Cylinder>
+        </group>
+      }
+    >
+      <LegModel url={modelUrl} position={position} scale={finalScale} color={color} />
+    </Suspense>
+  )
+}
+
+function LegModel({
+  url,
+  position,
+  scale,
+  color = "gray",
+}: {
+  url: string
+  position: [number, number, number]
+  scale: [number, number, number]
+  color?: string
+}) {
+  const colorMap = {
+    gray: "#8B8B8B",
+    black: "#2D2D2D",
+    white: "#F5F5F5",
+    chrome: "#C0C0C0",
+  }
+
+  const { scene } = useGLTF(url)
+
+  return (
+    <group position={position} scale={scale}>
+      <primitive object={scene.clone()}>
+        <meshStandardMaterial
+          color={colorMap[color as keyof typeof colorMap] || colorMap.gray}
+          metalness={color === "chrome" ? 0.8 : 0.2}
+          roughness={color === "chrome" ? 0.1 : 0.8}
+        />
+      </primitive>
+    </group>
+  )
+}
+
+const FURNITURE_TYPES = {
+  table: { hasModel3D: false },
+  closet: { hasModel3D: false },
+  cabinet: { hasModel3D: false },
+  desk: { hasModel3D: false },
+  sideboard: { hasModel3D: false },
+  wardrobe: { hasModel3D: false, modelUrl: "/models/furniture/wardrobe.glb" },
+}
+
+function BasicWardrobeModel({
+  dimensions,
+  materialProps,
+  position = [0, 0, 0],
+  colorConfig,
+}: {
+  dimensions: { width: number; height: number; depth: number }
+  materialProps: any
+  position?: [number, number, number]
+  colorConfig?: {
+    bodyColor: string
+    frontColor: string
+    backColor: string
+  }
+}) {
+  const mainPanelThickness = 0.018 // 18mm thickness for left, right, upper, lower panels
+  const backPanelThickness = 0.003 // 3mm thickness for back panel
+
+  // Calculate panel dimensions based on user specifications
+  const leftRightPanelWidth = 0.6 // 60cm
+  const leftRightPanelHeight = 2.0 // 200cm
+
+  const upperLowerPanelWidth = 0.8 - mainPanelThickness * 2 // 80cm minus thickness of left/right panels (78.2cm)
+  const upperLowerPanelDepth = 0.6 // 60cm
+
+  const backPanelWidth = 0.8 // 80cm
+  const backPanelHeight = 2.0 // 200cm
+
+  const bodyMaterial = useMemo(
+    () => ({
+      ...materialProps,
+      roughness: 0.8,
+      metalness: 0.1,
+      color: colorConfig?.bodyColor || materialProps.color || "#D2B48C",
+    }),
+    [materialProps, colorConfig?.bodyColor],
+  )
+
+  const frontMaterial = useMemo(
+    () => ({
+      ...materialProps,
+      roughness: 0.8,
+      metalness: 0.1,
+      color: colorConfig?.frontColor || materialProps.color || "#8B4513",
+    }),
+    [materialProps, colorConfig?.frontColor],
+  )
+
+  const backMaterial = useMemo(
+    () => ({
+      ...materialProps,
+      roughness: 0.9,
+      metalness: 0.05,
+      color: colorConfig?.backColor || materialProps.color || "#F5F5DC",
+    }),
+    [materialProps, colorConfig?.backColor],
+  )
+
+  return (
+    <group position={position}>
+      {/* Left Panel - using body material */}
+      <RoundedBox
+        args={[mainPanelThickness, leftRightPanelHeight, leftRightPanelWidth]}
+        position={[-0.4 + mainPanelThickness / 2, 0, 0]}
+        radius={0.002}
+        smoothness={4}
+      >
+        <meshStandardMaterial {...bodyMaterial} />
+      </RoundedBox>
+
+      {/* Right Panel - using body material */}
+      <RoundedBox
+        args={[mainPanelThickness, leftRightPanelHeight, leftRightPanelWidth]}
+        position={[0.4 - mainPanelThickness / 2, 0, 0]}
+        radius={0.002}
+        smoothness={4}
+      >
+        <meshStandardMaterial {...bodyMaterial} />
+      </RoundedBox>
+
+      {/* Upper Panel - using body material */}
+      <RoundedBox
+        args={[upperLowerPanelWidth, mainPanelThickness, upperLowerPanelDepth]}
+        position={[0, 1.0 - mainPanelThickness / 2, 0]}
+        radius={0.002}
+        smoothness={4}
+      >
+        <meshStandardMaterial {...bodyMaterial} />
+      </RoundedBox>
+
+      {/* Lower Panel - using body material */}
+      <RoundedBox
+        args={[upperLowerPanelWidth, mainPanelThickness, upperLowerPanelDepth]}
+        position={[0, -1.0 + mainPanelThickness / 2, 0]}
+        radius={0.002}
+        smoothness={4}
+      >
+        <meshStandardMaterial {...bodyMaterial} />
+      </RoundedBox>
+
+      {/* Back Panel - using back material */}
+      <RoundedBox
+        args={[backPanelWidth, backPanelHeight, backPanelThickness]}
+        position={[0, 0, -0.3 + backPanelThickness / 2]}
+        radius={0.001}
+        smoothness={4}
+      >
+        <meshStandardMaterial {...backMaterial} />
+      </RoundedBox>
+
+      {/* Front Doors - using front material */}
+      <RoundedBox args={[0.35, 1.8, 0.018]} position={[-0.2, 0, 0.31]} radius={0.002} smoothness={4}>
+        <meshStandardMaterial {...frontMaterial} />
+      </RoundedBox>
+
+      <RoundedBox args={[0.35, 1.8, 0.018]} position={[0.2, 0, 0.31]} radius={0.002} smoothness={4}>
+        <meshStandardMaterial {...frontMaterial} />
+      </RoundedBox>
+    </group>
+  )
+}
+
 export function FurnitureModel({
   type,
   dimensions,
@@ -93,6 +351,7 @@ export function FurnitureModel({
   hasDoors = false,
   shelfCount,
   materialColor,
+  colorConfig,
   position = [0, 0, 0],
   doorsOpen = false,
   segments = 2,
@@ -865,18 +1124,56 @@ export function FurnitureModel({
   const renderBase = () => {
     const baseHeight = baseConfig.height / 100 // Convert from cm to meters
 
+    console.log("[v0] Base config:", baseConfig)
+    console.log("[v0] Base type:", baseConfig.type)
+    console.log("[v0] Leg style:", baseConfig.legStyle)
+    console.log("[v0] Furniture leg ID:", baseConfig.legId)
+
     switch (baseConfig.type) {
       case "legs":
-        // Render legs
         const legThickness = baseConfig.legStyle === "round" ? 0.04 : 0.05
         const legColor = baseConfig.legColor || "#222222"
+
+        console.log(
+          "[v0] Checking hardware leg condition:",
+          baseConfig.legStyle === "furniture-leg",
+          "&&",
+          !!baseConfig.furnitureLegId,
+        )
+
+        if (baseConfig.legStyle === "furniture-leg" && baseConfig.furnitureLegId) {
+          console.log("[v0] Rendering hardware legs with ID:", baseConfig.furnitureLegId)
+          return (
+            <>
+              {[
+                [-width / 2 + 0.05, -height / 2, -depth / 2 + 0.05] as [number, number, number],
+                [width / 2 - 0.05, -height / 2, -depth / 2 + 0.05] as [number, number, number],
+                [-width / 2 + 0.05, -height / 2, depth / 2 - 0.05] as [number, number, number],
+                [width / 2 - 0.05, -height / 2, depth / 2 - 0.05] as [number, number, number],
+              ].map((position, index) => (
+                <HardwareLegModel
+                  key={index}
+                  position={position}
+                  legId={baseConfig.furnitureLegId!}
+                  scale={1}
+                  color={baseConfig.legColor || "gray"}
+                  height={baseConfig.height || 100}
+                />
+              ))}
+            </>
+          )
+        }
+
+        console.log("[v0] Rendering default legs with style:", baseConfig.legStyle)
+
+        // Default leg rendering for other styles
         return (
           <>
             {[
-              [-width / 2 + legThickness, baseHeight / 2, -depth / 2 + legThickness] as [number, number, number],
-              [width / 2 - legThickness, baseHeight / 2, -depth / 2 + legThickness] as [number, number, number],
-              [-width / 2 + legThickness, baseHeight / 2, depth / 2 - legThickness] as [number, number, number],
-              [width / 2 - legThickness, baseHeight / 2, depth / 2 - legThickness] as [number, number, number],
+              [-width / 2 + legThickness, -height / 2, -depth / 2 + legThickness] as [number, number, number],
+              [width / 2 - legThickness, -height / 2, -depth / 2 + legThickness] as [number, number, number],
+              [-width / 2 + legThickness, -height / 2, depth / 2 - legThickness] as [number, number, number],
+              [width / 2 - legThickness, -height / 2, depth / 2 - legThickness] as [number, number, number],
             ].map((position, index) => (
               <group key={index} position={position}>
                 {baseConfig.legStyle === "round" ? (
@@ -1321,23 +1618,43 @@ export function FurnitureModel({
 
   // Render different furniture types
   const renderFurniture = () => {
-    switch (type) {
-      case "table":
-        return renderTable()
-      case "closet":
-        // For closets, we want them directly on the floor regardless of baseConfig
-        // So we use renderBookshelf but counteract any baseOffset with negative positioning
-        const baseOffset = baseConfig.type !== "standard" ? baseConfig.height / 100 : 0
-        return <group position={[0, -baseOffset, 0]}>{renderBookshelfInternals()}</group>
-      case "cabinet":
-        return renderCabinet()
-      case "desk":
-        return renderDesk()
-      case "sideboard":
-        return renderSideboard()
-      default:
-        return renderBookshelf()
+    const furnitureType = FURNITURE_TYPES[type as keyof typeof FURNITURE_TYPES]
+    const hasModel3D = furnitureType?.hasModel3D && furnitureType?.modelUrl
+
+    const GLBFurnitureModel = ({ modelUrl }: { modelUrl: string }) => {
+      const { scene } = useGLTF(modelUrl)
+
+      return (
+        <group position={[0, 0, 0]} scale={[width / 60, height / 200, depth / 50]}>
+          <primitive object={scene.clone()}>
+            <meshStandardMaterial {...materialProps} />
+          </primitive>
+        </group>
+      )
     }
+
+    if (type === "basic-wardrobe") {
+      return (
+        <BasicWardrobeModel
+          dimensions={dimensions}
+          materialProps={materialProps}
+          position={position}
+          colorConfig={colorConfig}
+        />
+      )
+    }
+
+    return (
+      <>
+        {type === "basic-wardrobe" ? (
+          <BasicWardrobeModel dimensions={dimensions} materialProps={materialProps} position={[0, 0, 0]} />
+        ) : (
+          <RoundedBox args={[width, height, depth]} radius={0.02} smoothness={4}>
+            <meshStandardMaterial {...materialProps} />
+          </RoundedBox>
+        )}
+      </>
+    )
   }
 
   // Extract the bookshelf internals for reuse

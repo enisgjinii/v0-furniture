@@ -2,70 +2,78 @@
 
 import { useState, useEffect } from "react"
 import { Loader2 } from "lucide-react"
-import { getAllPatterns } from "@/utils/pattern-service"
-import type { Pattern } from "@/types/pattern-types"
+import { getAllWoodMaterials } from "@/utils/wood-materials-service"
 
-interface MaterialSelectorProps {
-  onSelectPattern: (pattern: Pattern) => void
-  selectedPatternId: string | null
+interface Material {
+  id: string
+  name: string
+  wood_type: string
+  category: string
+  texture_url: string | null
+  images: string[] | null
+  color_hex: string
 }
 
-export function MaterialSelector({ onSelectPattern, selectedPatternId }: MaterialSelectorProps) {
-  const [patterns, setPatterns] = useState<Pattern[]>([])
+interface MaterialSelectorProps {
+  onSelectMaterial: (material: Material) => void
+  selectedMaterialId: string | null
+}
+
+export function MaterialSelector({ onSelectMaterial, selectedMaterialId }: MaterialSelectorProps) {
+  const [materials, setMaterials] = useState<Material[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    async function loadPatterns() {
+    async function loadMaterials() {
       try {
         setIsLoading(true)
         setError(null)
-        console.log("MaterialSelector: Loading all patterns")
+        console.log("MaterialSelector: Loading all materials")
 
-        const allPatterns = await getAllPatterns()
-        console.log(`MaterialSelector: Loaded ${allPatterns.length} patterns`)
+        const allMaterials = await getAllWoodMaterials()
+        console.log(`MaterialSelector: Loaded ${allMaterials.length} materials`)
 
-        if (allPatterns.length === 0) {
-          console.warn("No patterns found in the database")
-          setPatterns([])
+        if (allMaterials.length === 0) {
+          console.warn("No materials found in the database")
+          setMaterials([])
           return
         }
 
-        // Filter to get just 4 patterns (preferably one from each main category)
-        // This ensures we have a good variety of materials
-        const mainPatterns: Pattern[] = []
+        // Filter to get just 4 materials (preferably one from each main category)
+        const mainMaterials: Material[] = []
 
-        // Try to get one pattern from each of these categories if available
+        // Try to get one material from each of these categories if available
         const desiredCategories = ["wood", "marble", "solid", "metal"]
 
         // First, try to get one from each category
         desiredCategories.forEach((category) => {
-          const patternFromCategory = allPatterns.find((p) => p.finishType === category || p.category === category)
-          if (patternFromCategory && mainPatterns.length < 4) {
-            mainPatterns.push(patternFromCategory)
+          const materialFromCategory = allMaterials.find((m) => m.category === category || m.wood_type === category)
+          if (materialFromCategory && mainMaterials.length < 4) {
+            mainMaterials.push(materialFromCategory)
           }
         })
 
         // If we don't have 4 yet, add more from any category
-        if (mainPatterns.length < 4) {
-          allPatterns.forEach((pattern) => {
-            if (mainPatterns.length < 4 && !mainPatterns.includes(pattern)) {
-              mainPatterns.push(pattern)
+        if (mainMaterials.length < 4) {
+          allMaterials.forEach((material) => {
+            if (mainMaterials.length < 4 && !mainMaterials.includes(material)) {
+              mainMaterials.push(material)
             }
           })
         }
 
         // If we still don't have enough, just use what we have
-        setPatterns(mainPatterns.length > 0 ? mainPatterns : allPatterns.slice(0, 4))
+        setMaterials(mainMaterials.length > 0 ? mainMaterials : allMaterials.slice(0, 4))
       } catch (err) {
-        console.error("Error loading patterns:", err)
+        console.error("Error loading materials:", err)
         setError("Failed to load materials. Please try again.")
       } finally {
         setIsLoading(false)
       }
     }
 
-    loadPatterns()
+    loadMaterials()
   }, [])
 
   if (isLoading) {
@@ -85,18 +93,18 @@ export function MaterialSelector({ onSelectPattern, selectedPatternId }: Materia
     )
   }
 
-  if (patterns.length === 0) {
+  if (materials.length === 0) {
     return <div className="p-2 text-center text-muted-foreground text-sm">No materials found.</div>
   }
 
   return (
     <div className="grid grid-cols-2 gap-4">
-      {patterns.map((pattern) => (
+      {materials.map((material) => (
         <MaterialSquare
-          key={pattern.id}
-          pattern={pattern}
-          isSelected={pattern.id === selectedPatternId}
-          onSelect={() => onSelectPattern(pattern)}
+          key={material.id}
+          material={material}
+          isSelected={material.id === selectedMaterialId}
+          onSelect={() => onSelectMaterial(material)}
         />
       ))}
     </div>
@@ -104,13 +112,15 @@ export function MaterialSelector({ onSelectPattern, selectedPatternId }: Materia
 }
 
 interface MaterialSquareProps {
-  pattern: Pattern
+  material: Material
   isSelected: boolean
   onSelect: () => void
 }
 
-function MaterialSquare({ pattern, isSelected, onSelect }: MaterialSquareProps) {
+function MaterialSquare({ material, isSelected, onSelect }: MaterialSquareProps) {
   const [imageError, setImageError] = useState(false)
+
+  const imageUrl = material.images && material.images.length > 0 ? material.images[0] : material.texture_url
 
   return (
     <div
@@ -120,21 +130,21 @@ function MaterialSquare({ pattern, isSelected, onSelect }: MaterialSquareProps) 
       onClick={onSelect}
     >
       <div className="aspect-square relative">
-        {pattern.thumbnail_url && !imageError ? (
+        {imageUrl && !imageError ? (
           <img
-            src={pattern.thumbnail_url || "/placeholder.svg"}
-            alt={pattern.name}
+            src={imageUrl || "/placeholder.svg"}
+            alt={material.name}
             className="w-full h-full object-cover"
             onError={() => setImageError(true)}
           />
         ) : (
           <div
             className="w-full h-full flex items-center justify-center"
-            style={{ backgroundColor: pattern.color_hex }}
+            style={{ backgroundColor: material.color_hex }}
           />
         )}
         <div className="absolute bottom-0 left-0 right-0 bg-black/60 p-2 text-white text-center text-sm">
-          {pattern.name}
+          {material.name}
         </div>
       </div>
     </div>

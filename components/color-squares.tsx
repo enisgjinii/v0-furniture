@@ -6,12 +6,11 @@ import { getPatternsByCategory } from "@/utils/pattern-service"
 import type { Pattern } from "@/types/pattern-types"
 
 interface ColorSquaresProps {
-  selectedMaterial: string
-  onSelectMaterial: (materialId: string) => void
-  category: string
+  selectedPatternId: string | null
+  onSelectPattern: (pattern: Pattern) => void
 }
 
-export function ColorSquares({ selectedMaterial, onSelectMaterial, category }: ColorSquaresProps) {
+export function ColorSquares({ selectedPatternId, onSelectPattern }: ColorSquaresProps) {
   const [patterns, setPatterns] = useState<Pattern[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -20,6 +19,7 @@ export function ColorSquares({ selectedMaterial, onSelectMaterial, category }: C
     const loadPatterns = async () => {
       try {
         setLoading(true)
+        const category = "solid-wood"
         console.log(`Loading patterns for category: ${category}`)
 
         // We're passing category to getPatternsByCategory
@@ -109,7 +109,7 @@ export function ColorSquares({ selectedMaterial, onSelectMaterial, category }: C
     }
 
     loadPatterns()
-  }, [category])
+  }, [])
 
   if (loading) {
     return (
@@ -130,10 +130,10 @@ export function ColorSquares({ selectedMaterial, onSelectMaterial, category }: C
       {patterns.slice(0, 4).map((pattern) => (
         <button
           key={pattern.id}
-          onClick={() => onSelectMaterial(pattern.id)}
+          onClick={() => onSelectPattern(pattern)}
           className={cn(
             "w-16 h-16 rounded-md border-2 transition-all",
-            selectedMaterial === pattern.id ? "border-primary scale-105" : "border-gray-200 hover:border-gray-300",
+            selectedPatternId === pattern.id ? "border-primary scale-105" : "border-gray-200 hover:border-gray-300",
           )}
           aria-label={`Select ${pattern.name}`}
           title={pattern.name}

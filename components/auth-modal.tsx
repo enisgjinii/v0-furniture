@@ -79,7 +79,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
         {view === "login" ? (
           <div className="space-y-6">
-            <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={loading}>
+            <Button variant="outline" className="w-full bg-transparent" onClick={handleGoogleSignIn} disabled={loading}>
               {loading ? "Processing..." : "Continue with Google"}
             </Button>
 

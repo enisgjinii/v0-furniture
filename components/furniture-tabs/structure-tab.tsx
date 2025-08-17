@@ -283,12 +283,30 @@ export function StructureTab({
         </div>
 
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={resetDivisions} className="flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={resetDivisions}
+            className="flex items-center gap-1 bg-transparent"
+          >
             <RotateCcw className="h-3 w-3" />
             <span className="text-xs">Reset</span>
           </Button>
         </div>
       </div>
+
+      {/* Shelf Mounting Strip - available for bookshelves and cabinets */}
+      {/* {["bookshelf", "cabinet"].includes(furnitureType) && (
+        <div className="flex items-center justify-between mt-2 md:mt-4">
+          <div className="flex flex-col pr-4">
+            <Label htmlFor="has-mounting-strip" className="text-sm font-medium mb-0.5 md:mb-1">
+              Shelf Mounting Strip
+            </Label>
+            <span className="text-xs text-gray-500 max-w-[200px] md:max-w-none">Add strip with mounting holes for adjustable shelves</span>
+          </div>
+          <Switch id="has-mounting-strip" checked={hasMountingStrip} onCheckedChange={setHasMountingStrip} />
+        </div>
+      )} */}
 
       {/* 2D Furniture Visualizer */}
       <div className="border rounded-lg overflow-hidden bg-white">
@@ -484,7 +502,7 @@ export function StructureTab({
             </div>
 
             <div className="flex gap-2 mt-4">
-              <Button onClick={cancelDivision} variant="outline" className="flex-1">
+              <Button onClick={cancelDivision} variant="outline" className="flex-1 bg-transparent">
                 Cancel
               </Button>
             </div>

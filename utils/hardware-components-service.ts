@@ -6,12 +6,11 @@ export interface HardwareComponent {
   id: string
   name: string
   description?: string
-  type: string
-  manufacturer?: string
+  hardware_category: string
+  brand?: string
   model_number?: string
   price: number
-  inventory_count: number
-  min_stock_level: number
+  stock_quantity: number
   dimensions?: {
     width?: number
     height?: number
@@ -21,9 +20,7 @@ export interface HardwareComponent {
   weight?: number
   material?: string
   finish?: string
-  color?: string
-  installation_notes?: string
-  compatibility_notes?: string
+  specifications?: any // Using existing specifications JSONB field for additional data
   images: Array<{
     id: string
     url: string
@@ -38,9 +35,9 @@ export interface HardwareComponent {
     height: number
     depth: number
   }
-  datasheet_url?: string
-  wait_time_days: number
-  active: boolean
+  image_url?: string
+  model_3d_url?: string
+  is_active: boolean
   created_at: string
   updated_at: string
 }
@@ -48,12 +45,11 @@ export interface HardwareComponent {
 export interface HardwareComponentInput {
   name: string
   description?: string
-  type: string
-  manufacturer?: string
+  hardware_category: string
+  brand?: string
   model_number?: string
   price: number
-  inventory_count: number
-  min_stock_level: number
+  stock_quantity: number
   dimensions?: {
     width?: number
     height?: number
@@ -63,9 +59,7 @@ export interface HardwareComponentInput {
   weight?: number
   material?: string
   finish?: string
-  color?: string
-  installation_notes?: string
-  compatibility_notes?: string
+  specifications?: any
   model_url?: string
   model_format?: string
   default_scale?: number
@@ -74,9 +68,8 @@ export interface HardwareComponentInput {
     height: number
     depth: number
   }
-  datasheet_url?: string
-  wait_time_days: number
-  active?: boolean
+  image_url?: string
+  is_active?: boolean
 }
 
 /**
@@ -87,7 +80,7 @@ export async function getAllHardwareComponents(includeInactive = false): Promise
     let query = supabase.from("hardware_components").select("*").order("name", { ascending: true })
 
     if (!includeInactive) {
-      query = query.eq("active", true)
+      query = query.eq("is_active", true)
     }
 
     const { data, error } = await query
@@ -110,6 +103,11 @@ export async function getAllHardwareComponents(includeInactive = false): Promise
           ? typeof component.dimensions === "string"
             ? JSON.parse(component.dimensions)
             : component.dimensions
+          : undefined,
+        specifications: component.specifications
+          ? typeof component.specifications === "string"
+            ? JSON.parse(component.specifications)
+            : component.specifications
           : undefined,
       })) || []
     )
@@ -134,8 +132,8 @@ export async function getHardwareComponentsByType(type: string): Promise<Hardwar
     const { data, error } = await supabase
       .from("hardware_components")
       .select("*")
-      .eq("type", type)
-      .eq("active", true)
+      .eq("hardware_category", type)
+      .eq("is_active", true)
       .order("name", { ascending: true })
 
     if (error) {
@@ -156,6 +154,11 @@ export async function getHardwareComponentsByType(type: string): Promise<Hardwar
           ? typeof component.dimensions === "string"
             ? JSON.parse(component.dimensions)
             : component.dimensions
+          : undefined,
+        specifications: component.specifications
+          ? typeof component.specifications === "string"
+            ? JSON.parse(component.specifications)
+            : component.specifications
           : undefined,
       })) || []
     )
@@ -190,6 +193,11 @@ export async function getHardwareComponentById(id: string): Promise<HardwareComp
           ? JSON.parse(data.dimensions)
           : data.dimensions
         : undefined,
+      specifications: data.specifications
+        ? typeof data.specifications === "string"
+          ? JSON.parse(data.specifications)
+          : data.specifications
+        : undefined,
     }
   } catch (error) {
     console.error("Error fetching hardware component:", error)
@@ -202,19 +210,30 @@ export async function getHardwareComponentById(id: string): Promise<HardwareComp
  */
 export async function createHardwareComponent(input: HardwareComponentInput): Promise<HardwareComponent | null> {
   try {
-    const { data, error } = await supabase
-      .from("hardware_components")
-      .insert({
-        ...input,
-        model_3d_url: input.model_url,
-        dimensions: input.dimensions ? JSON.stringify(input.dimensions) : null,
-        bounding_box: input.bounding_box ? JSON.stringify(input.bounding_box) : null,
-        active: input.active !== undefined ? input.active : true,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .select()
-      .single()
+    const insertData = {
+      name: input.name,
+      description: input.description,
+      hardware_category: input.hardware_category,
+      brand: input.brand,
+      model_number: input.model_number,
+      price: input.price,
+      stock_quantity: input.stock_quantity,
+      weight: input.weight,
+      material: input.material,
+      finish: input.finish,
+      model_format: input.model_format,
+      default_scale: input.default_scale,
+      image_url: input.image_url,
+      model_3d_url: input.model_url,
+      dimensions: input.dimensions ? JSON.stringify(input.dimensions) : null,
+      bounding_box: input.bounding_box ? JSON.stringify(input.bounding_box) : null,
+      specifications: input.specifications ? JSON.stringify(input.specifications) : null,
+      is_active: input.is_active !== undefined ? input.is_active : true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }
+
+    const { data, error } = await supabase.from("hardware_components").insert(insertData).select().single()
 
     if (error) {
       throw error
@@ -233,6 +252,11 @@ export async function createHardwareComponent(input: HardwareComponentInput): Pr
         ? typeof data.dimensions === "string"
           ? JSON.parse(data.dimensions)
           : data.dimensions
+        : undefined,
+      specifications: data.specifications
+        ? typeof data.specifications === "string"
+          ? JSON.parse(data.specifications)
+          : data.specifications
         : undefined,
     }
   } catch (error) {
@@ -266,6 +290,10 @@ export async function updateHardwareComponent(
       updateData.bounding_box = input.bounding_box ? JSON.stringify(input.bounding_box) : null
     }
 
+    if (input.specifications !== undefined) {
+      updateData.specifications = input.specifications ? JSON.stringify(input.specifications) : null
+    }
+
     const { data, error } = await supabase.from("hardware_components").update(updateData).eq("id", id).select().single()
 
     if (error) {
@@ -286,6 +314,11 @@ export async function updateHardwareComponent(
           ? JSON.parse(data.dimensions)
           : data.dimensions
         : undefined,
+      specifications: data.specifications
+        ? typeof data.specifications === "string"
+          ? JSON.parse(data.specifications)
+          : data.specifications
+        : undefined,
     }
   } catch (error) {
     console.error("Error updating hardware component:", error)
@@ -301,7 +334,7 @@ export async function updateInventory(id: string, inventoryCount: number): Promi
     const { error } = await supabase
       .from("hardware_components")
       .update({
-        inventory_count: inventoryCount,
+        stock_quantity: inventoryCount,
         updated_at: new Date().toISOString(),
       })
       .eq("id", id)
@@ -325,7 +358,7 @@ export async function toggleHardwareComponentStatus(id: string): Promise<boolean
     // First get the current status
     const { data: current, error: fetchError } = await supabase
       .from("hardware_components")
-      .select("active")
+      .select("is_active")
       .eq("id", id)
       .single()
 
@@ -337,7 +370,7 @@ export async function toggleHardwareComponentStatus(id: string): Promise<boolean
     const { error: updateError } = await supabase
       .from("hardware_components")
       .update({
-        active: !current.active,
+        is_active: !current.is_active,
         updated_at: new Date().toISOString(),
       })
       .eq("id", id)
@@ -346,7 +379,7 @@ export async function toggleHardwareComponentStatus(id: string): Promise<boolean
       throw updateError
     }
 
-    return !current.active
+    return !current.is_active
   } catch (error) {
     console.error("Error toggling hardware component status:", error)
     return false
