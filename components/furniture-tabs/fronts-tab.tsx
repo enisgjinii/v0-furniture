@@ -11,6 +11,7 @@ import { Slider } from "@/components/ui/slider"
 import { DoorOpenIcon as Door } from "lucide-react"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Furniture2DStandardLayout } from "@/components/furniture-2d-base"
 
 interface FrontConfig {
   id: string
@@ -47,77 +48,129 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
     console.log("[v0] Existing dividers:", existingDividers)
     console.log("[v0] Dimensions:", dimensions)
 
-    const compartments = []
+    // Group dividers by compartmentId
+    const dividersByCompartment = existingDividers.reduce(
+      (acc, divider) => {
+        if (!acc[divider.compartmentId]) {
+          acc[divider.compartmentId] = []
+        }
+        acc[divider.compartmentId].push(divider)
+        return acc
+      },
+      {} as Record<string, typeof existingDividers>,
+    )
 
-    const verticalDividers = existingDividers
-      .filter((d) => d.type === "vertical")
-      .sort((a, b) => a.position - b.position)
+    // Initialize with root compartment
+    const compartments: Record<string, any> = {
+      root: {
+        id: "root",
+        x: 0,
+        y: 0,
+        width: dimensions.width,
+        height: dimensions.height,
+        level: 0,
+        children: [],
+        dividers: [],
+      },
+    }
 
-    const horizontalDividers = existingDividers
-      .filter((d) => d.type === "horizontal")
-      .sort((a, b) => a.position - b.position)
+    // Recursive function to rebuild compartments (same logic as Furniture2DStructureVisualizer)
+    const rebuildCompartment = (compartmentId: string, compartment: any) => {
+      const compartmentDividers = dividersByCompartment[compartmentId] || []
 
-    console.log("[v0] Vertical dividers:", verticalDividers)
-    console.log("[v0] Horizontal dividers:", horizontalDividers)
+      if (compartmentDividers.length > 0) {
+        // Handle single divider per compartment
+        const divider = compartmentDividers[0]
+        const child1Id = `${compartmentId}-1`
+        const child2Id = `${compartmentId}-2`
 
-    const columnBoundaries = [
-      0,
-      ...verticalDividers.map((d) => {
-        // If position is between 0 and 1, treat as percentage
-        const position = d.position <= 1 ? d.position * dimensions.width : d.position
-        console.log("[v0] Converting divider position:", d.position, "to:", position)
-        return position
-      }),
-      dimensions.width,
-    ]
+        let child1: any, child2: any
 
-    const rowBoundaries = [
-      0,
-      ...horizontalDividers.map((d) => {
-        // If position is between 0 and 1, treat as percentage
-        const position = d.position <= 1 ? d.position * dimensions.height : d.position
-        return position
-      }),
-      dimensions.height,
-    ]
+        if (divider.type === "horizontal") {
+          const splitY = compartment.y + compartment.height * divider.position
 
-    console.log("[v0] Column boundaries:", columnBoundaries)
-    console.log("[v0] Row boundaries:", rowBoundaries)
+          child1 = {
+            id: child1Id,
+            x: compartment.x,
+            y: compartment.y,
+            width: compartment.width,
+            height: compartment.height * divider.position,
+            level: compartment.level + 1,
+            children: [],
+            dividers: [],
+          }
 
-    for (let rowIndex = 0; rowIndex < rowBoundaries.length - 1; rowIndex++) {
-      for (let colIndex = 0; colIndex < columnBoundaries.length - 1; colIndex++) {
-        const id = `compartment-${rowIndex}-${colIndex}`
-        const x = columnBoundaries[colIndex]
-        const y = rowBoundaries[rowIndex]
-        const width = columnBoundaries[colIndex + 1] - x
-        const height = rowBoundaries[rowIndex + 1] - y
+          child2 = {
+            id: child2Id,
+            x: compartment.x,
+            y: splitY,
+            width: compartment.width,
+            height: compartment.height * (1 - divider.position),
+            level: compartment.level + 1,
+            children: [],
+            dividers: [],
+          }
+        } else {
+          const splitX = compartment.x + compartment.width * divider.position
 
-        if (width < 5 || height < 5) {
-          console.log("[v0] Skipping compartment with invalid dimensions:", { id, width, height })
-          continue
+          child1 = {
+            id: child1Id,
+            x: compartment.x,
+            y: compartment.y,
+            width: compartment.width * divider.position,
+            height: compartment.height,
+            level: compartment.level + 1,
+            children: [],
+            dividers: [],
+          }
+
+          child2 = {
+            id: child2Id,
+            x: splitX,
+            y: compartment.y,
+            width: compartment.width * (1 - divider.position),
+            height: compartment.height,
+            level: compartment.level + 1,
+            children: [],
+            dividers: [],
+          }
         }
 
-        compartments.push({
-          id,
-          row: rowIndex,
-          col: colIndex,
-          x,
-          y,
-          width,
-          height,
-          config: safeFrontConfigs.find((c) => c.id === id) || {
-            id,
-            type: "none" as const,
-            hingeType: "standard",
-            hingePosition: "left" as const,
-            openingAngle: 110,
-          },
-        })
+        // Update parent compartment
+        compartments[compartmentId] = {
+          ...compartment,
+          dividers: compartmentDividers,
+          children: [child1Id, child2Id],
+        }
+
+        // Add child compartments
+        compartments[child1Id] = child1
+        compartments[child2Id] = child2
+
+        // Recursively process children
+        rebuildCompartment(child1Id, child1)
+        rebuildCompartment(child2Id, child2)
       }
     }
 
-    console.log("[v0] Generated compartments:", compartments)
-    return compartments
+    rebuildCompartment("root", compartments.root)
+
+    // Return only leaf compartments (compartments without children) with proper config mapping
+    const leafCompartments = Object.values(compartments)
+      .filter((comp: any) => comp.children.length === 0)
+      .map((comp: any) => ({
+        ...comp,
+        config: safeFrontConfigs.find((c) => c.id === comp.id) || {
+          id: comp.id,
+          type: "none" as const,
+          hingeType: "standard",
+          hingePosition: "left" as const,
+          openingAngle: 110,
+        },
+      }))
+
+    console.log("[v0] Generated compartments:", leafCompartments)
+    return leafCompartments
   }
 
   const compartments = calculateCompartments()
@@ -190,238 +243,303 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
     }
   }
 
+  const renderCompartments = () => {
+    return (
+      <svg className="absolute inset-0 w-full h-full" viewBox="0 0 160 400" preserveAspectRatio="none">
+        {existingDividers.map((divider) => {
+          // Calculate the actual compartment bounds that this divider applies to
+          const findCompartmentBounds = (compartmentId: string) => {
+            if (compartmentId === "root") {
+              return { x: 0, y: 0, width: dimensions.width, height: dimensions.height }
+            }
+
+            // Parse the compartment ID to understand the hierarchy
+            const parts = compartmentId.split("-")
+            const currentBounds = { x: 0, y: 0, width: dimensions.width, height: dimensions.height }
+
+            // Traverse the hierarchy to find the correct bounds
+            for (let i = 1; i < parts.length; i++) {
+              const currentPath = parts.slice(0, i + 1).join("-")
+              const relevantDivider = existingDividers.find((d) => d.compartmentId === parts.slice(0, i).join("-"))
+
+              if (relevantDivider) {
+                if (relevantDivider.type === "vertical") {
+                  if (parts[i] === "1") {
+                    // Left side
+                    currentBounds.width = currentBounds.width * relevantDivider.position
+                  } else {
+                    // Right side
+                    const leftWidth = currentBounds.width * relevantDivider.position
+                    currentBounds.x += leftWidth
+                    currentBounds.width = currentBounds.width - leftWidth
+                  }
+                } else {
+                  // Horizontal divider
+                  if (parts[i] === "1") {
+                    // Top side
+                    currentBounds.height = currentBounds.height * relevantDivider.position
+                  } else {
+                    // Bottom side
+                    const topHeight = currentBounds.height * relevantDivider.position
+                    currentBounds.y += topHeight
+                    currentBounds.height = currentBounds.height - topHeight
+                  }
+                }
+              }
+            }
+
+            return currentBounds
+          }
+
+          const compartmentBounds = findCompartmentBounds(divider.compartmentId)
+
+          // Scale to SVG coordinates
+          const scaledX = (compartmentBounds.x / dimensions.width) * 160
+          const scaledY = (compartmentBounds.y / dimensions.height) * 400
+          const scaledWidth = (compartmentBounds.width / dimensions.width) * 160
+          const scaledHeight = (compartmentBounds.height / dimensions.height) * 400
+
+          if (divider.type === "vertical") {
+            const lineX = scaledX + scaledWidth * divider.position
+            return (
+              <line
+                key={divider.id}
+                x1={lineX}
+                y1={scaledY}
+                x2={lineX}
+                y2={scaledY + scaledHeight}
+                stroke="#666"
+                strokeWidth="2"
+              />
+            )
+          } else {
+            const lineY = scaledY + scaledHeight * divider.position
+            return (
+              <line
+                key={divider.id}
+                x1={scaledX}
+                y1={lineY}
+                x2={scaledX + scaledWidth}
+                y2={lineY}
+                stroke="#666"
+                strokeWidth="2"
+              />
+            )
+          }
+        })}
+
+        {compartments.map((compartment) => {
+          const { config } = compartment
+
+          const scaledX = (compartment.x / dimensions.width) * 160
+          const scaledY = (compartment.y / dimensions.height) * 400
+          const scaledWidth = (compartment.width / dimensions.width) * 160
+          const scaledHeight = (compartment.height / dimensions.height) * 400
+
+          console.log("[v0] Compartment click handler attached for:", compartment.id)
+
+          if (config.type === "none") {
+            return (
+              <g key={compartment.id}>
+                <rect
+                  x={scaledX}
+                  y={scaledY}
+                  width={scaledWidth}
+                  height={scaledHeight}
+                  fill="transparent"
+                  stroke="transparent"
+                  strokeWidth="2"
+                  className="cursor-pointer hover:fill-blue-100 hover:stroke-blue-300"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    console.log("[v0] Compartment clicked:", compartment.id)
+                    handleCompartmentSelect(compartment.id)
+                  }}
+                />
+                {/* Empty compartment indicator */}
+                <circle
+                  cx={scaledX + scaledWidth / 2}
+                  cy={scaledY + scaledHeight / 2}
+                  r="8"
+                  fill="none"
+                  stroke="#999"
+                  strokeWidth="1"
+                  strokeDasharray="2,2"
+                  className="pointer-events-none"
+                />
+                <text
+                  x={scaledX + scaledWidth / 2}
+                  y={scaledY + scaledHeight / 2}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fontSize="12"
+                  fill="#666"
+                  className="pointer-events-none"
+                >
+                  +
+                </text>
+              </g>
+            )
+          }
+
+          // Render doors with handles
+          return (
+            <g key={compartment.id}>
+              {/* Clickable area */}
+              <rect
+                x={scaledX}
+                y={scaledY}
+                width={scaledWidth}
+                height={scaledHeight}
+                fill="transparent"
+                stroke="transparent"
+                strokeWidth="2"
+                className="cursor-pointer hover:fill-blue-100 hover:stroke-blue-300"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  console.log("[v0] Compartment clicked:", compartment.id)
+                  handleCompartmentSelect(compartment.id)
+                }}
+              />
+
+              {config.type === "single-door" && (
+                <>
+                  {/* Single door panel */}
+                  <rect
+                    x={scaledX + 2}
+                    y={scaledY + 2}
+                    width={scaledWidth - 4}
+                    height={scaledHeight - 4}
+                    fill="white"
+                    stroke="#333"
+                    strokeWidth="1"
+                    className="pointer-events-none"
+                  />
+                  {/* Door handle - positioned on the right side */}
+                  <rect
+                    x={scaledX + scaledWidth - 12}
+                    y={scaledY + scaledHeight / 2 - 15}
+                    width="3"
+                    height="30"
+                    fill="#666"
+                    className="pointer-events-none"
+                  />
+                </>
+              )}
+
+              {config.type === "double-door" && (
+                <>
+                  {/* Left door panel */}
+                  <rect
+                    x={scaledX + 2}
+                    y={scaledY + 2}
+                    width={scaledWidth / 2 - 3}
+                    height={scaledHeight - 4}
+                    fill="white"
+                    stroke="#333"
+                    strokeWidth="1"
+                    className="pointer-events-none"
+                  />
+                  {/* Right door panel */}
+                  <rect
+                    x={scaledX + scaledWidth / 2 + 1}
+                    y={scaledY + 2}
+                    width={scaledWidth / 2 - 3}
+                    height={scaledHeight - 4}
+                    fill="white"
+                    stroke="#333"
+                    strokeWidth="1"
+                    className="pointer-events-none"
+                  />
+                  {/* Left door handle */}
+                  <rect
+                    x={scaledX + scaledWidth / 2 - 8}
+                    y={scaledY + scaledHeight / 2 - 15}
+                    width="3"
+                    height="30"
+                    fill="#666"
+                    className="pointer-events-none"
+                  />
+                  {/* Right door handle */}
+                  <rect
+                    x={scaledX + scaledWidth / 2 + 5}
+                    y={scaledY + scaledHeight / 2 - 15}
+                    width="3"
+                    height="30"
+                    fill="#666"
+                    className="pointer-events-none"
+                  />
+                </>
+              )}
+
+              {config.type === "sliding-door" && (
+                <>
+                  {/* Sliding door panel */}
+                  <rect
+                    x={scaledX + 2}
+                    y={scaledY + 2}
+                    width={scaledWidth - 4}
+                    height={scaledHeight - 4}
+                    fill="white"
+                    stroke="#333"
+                    strokeWidth="1"
+                    className="pointer-events-none"
+                  />
+                  {/* Sliding door track indicator */}
+                  <line
+                    x1={scaledX + 2}
+                    y1={scaledY + 2}
+                    x2={scaledX + scaledWidth - 2}
+                    y2={scaledY + 2}
+                    stroke="#999"
+                    strokeWidth="2"
+                    className="pointer-events-none"
+                  />
+                  {/* Sliding door handle - on the right edge */}
+                  <rect
+                    x={scaledX + scaledWidth - 8}
+                    y={scaledY + scaledHeight / 2 - 15}
+                    width="3"
+                    height="30"
+                    fill="#666"
+                    className="pointer-events-none"
+                  />
+                </>
+              )}
+            </g>
+          )
+        })}
+      </svg>
+    )
+  }
+
   return (
     <div className="space-y-6">
       {/* Front Configuration */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Door className="w-5 h-5" />
-            Front Configuration
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">Configure doors and fronts for each compartment</span>
-              <Badge variant="secondary">{totalCompartments} compartments</Badge>
-            </div>
-
-            <div
-              className="relative border-2 border-gray-300 bg-gray-50"
-              style={{ aspectRatio: `${dimensions.width}/${dimensions.height}` }}
-            >
-              {/* Furniture outline */}
-              <svg
-                className="absolute inset-0 w-full h-full"
-                viewBox={`0 0 ${dimensions.width} ${dimensions.height}`}
-                preserveAspectRatio="none"
-              >
-                {/* Draw existing dividers (read-only) */}
-                {existingDividers.map((divider) => (
-                  <line
-                    key={divider.id}
-                    x1={divider.type === "vertical" ? divider.position : 0}
-                    y1={divider.type === "horizontal" ? divider.position : 0}
-                    x2={divider.type === "vertical" ? divider.position : dimensions.width}
-                    y2={divider.type === "horizontal" ? divider.position : dimensions.height}
-                    stroke="#666"
-                    strokeWidth="2"
-                  />
-                ))}
-
-                {compartments.map((compartment) => {
-                  const { config } = compartment
-
-                  if (config.type === "none") {
-                    return (
-                      <g key={compartment.id}>
-                        <rect
-                          x={compartment.x}
-                          y={compartment.y}
-                          width={compartment.width}
-                          height={compartment.height}
-                          fill="transparent"
-                          stroke="transparent"
-                          strokeWidth="2"
-                          className="cursor-pointer hover:fill-blue-100 hover:stroke-blue-300"
-                          onClick={() => handleCompartmentSelect(compartment.id)}
-                        />
-                        {/* Empty compartment indicator */}
-                        <circle
-                          cx={compartment.x + compartment.width / 2}
-                          cy={compartment.y + compartment.height / 2}
-                          r="8"
-                          fill="none"
-                          stroke="#999"
-                          strokeWidth="1"
-                          strokeDasharray="2,2"
-                          className="pointer-events-none"
-                        />
-                        <text
-                          x={compartment.x + compartment.width / 2}
-                          y={compartment.y + compartment.height / 2}
-                          textAnchor="middle"
-                          dominantBaseline="middle"
-                          fontSize="12"
-                          fill="#666"
-                          className="pointer-events-none"
-                        >
-                          +
-                        </text>
-                      </g>
-                    )
-                  }
-
-                  // Render doors with handles
-                  return (
-                    <g key={compartment.id}>
-                      {/* Clickable area */}
-                      <rect
-                        x={compartment.x}
-                        y={compartment.y}
-                        width={compartment.width}
-                        height={compartment.height}
-                        fill="transparent"
-                        stroke="transparent"
-                        strokeWidth="2"
-                        className="cursor-pointer hover:fill-blue-100 hover:stroke-blue-300"
-                        onClick={() => handleCompartmentSelect(compartment.id)}
-                      />
-
-                      {config.type === "single-door" && (
-                        <>
-                          {/* Single door panel */}
-                          <rect
-                            x={compartment.x + 2}
-                            y={compartment.y + 2}
-                            width={compartment.width - 4}
-                            height={compartment.height - 4}
-                            fill="white"
-                            stroke="#333"
-                            strokeWidth="1"
-                            className="pointer-events-none"
-                          />
-                          {/* Door handle - positioned on the right side */}
-                          <rect
-                            x={compartment.x + compartment.width - 12}
-                            y={compartment.y + compartment.height / 2 - 15}
-                            width="3"
-                            height="30"
-                            fill="#666"
-                            className="pointer-events-none"
-                          />
-                        </>
-                      )}
-
-                      {config.type === "double-door" && (
-                        <>
-                          {/* Left door panel */}
-                          <rect
-                            x={compartment.x + 2}
-                            y={compartment.y + 2}
-                            width={compartment.width / 2 - 3}
-                            height={compartment.height - 4}
-                            fill="white"
-                            stroke="#333"
-                            strokeWidth="1"
-                            className="pointer-events-none"
-                          />
-                          {/* Right door panel */}
-                          <rect
-                            x={compartment.x + compartment.width / 2 + 1}
-                            y={compartment.y + 2}
-                            width={compartment.width / 2 - 3}
-                            height={compartment.height - 4}
-                            fill="white"
-                            stroke="#333"
-                            strokeWidth="1"
-                            className="pointer-events-none"
-                          />
-                          {/* Left door handle */}
-                          <rect
-                            x={compartment.x + compartment.width / 2 - 8}
-                            y={compartment.y + compartment.height / 2 - 15}
-                            width="3"
-                            height="30"
-                            fill="#666"
-                            className="pointer-events-none"
-                          />
-                          {/* Right door handle */}
-                          <rect
-                            x={compartment.x + compartment.width / 2 + 5}
-                            y={compartment.y + compartment.height / 2 - 15}
-                            width="3"
-                            height="30"
-                            fill="#666"
-                            className="pointer-events-none"
-                          />
-                        </>
-                      )}
-
-                      {config.type === "sliding-door" && (
-                        <>
-                          {/* Sliding door panel */}
-                          <rect
-                            x={compartment.x + 2}
-                            y={compartment.y + 2}
-                            width={compartment.width - 4}
-                            height={compartment.height - 4}
-                            fill="white"
-                            stroke="#333"
-                            strokeWidth="1"
-                            className="pointer-events-none"
-                          />
-                          {/* Sliding door track indicator */}
-                          <line
-                            x1={compartment.x + 2}
-                            y1={compartment.y + 2}
-                            x2={compartment.x + compartment.width - 2}
-                            y2={compartment.y + 2}
-                            stroke="#999"
-                            strokeWidth="2"
-                            className="pointer-events-none"
-                          />
-                          {/* Sliding door handle - on the right edge */}
-                          <rect
-                            x={compartment.x + compartment.width - 8}
-                            y={compartment.y + compartment.height / 2 - 15}
-                            width="3"
-                            height="30"
-                            fill="#666"
-                            className="pointer-events-none"
-                          />
-                        </>
-                      )}
-                    </g>
-                  )
-                })}
-
-                <rect
-                  x="0"
-                  y={dimensions.height - 8}
-                  width={dimensions.width}
-                  height="8"
-                  fill="#8B4513"
-                  className="pointer-events-none"
-                />
-              </svg>
-
-              {/* Dimensions display */}
-              <div className="absolute -top-6 left-1/2 transform -translate-x-1/2 text-xs text-blue-600 font-medium">
-                {dimensions.width} cm
-              </div>
-              <div className="absolute left-0 top-1/2 transform -translate-y-1/2 -rotate-90 text-xs text-blue-600 font-medium">
-                {dimensions.height} cm
-              </div>
-            </div>
-
-            <div className="text-xs text-gray-500 text-center">
-              Click on compartments to configure door types. Structure is defined in the Corpus section.
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <Furniture2DStandardLayout
+        title="Front Configuration"
+        instructions="Click compartments to configure door types • Structure is defined in the Corpus section"
+        dimensions={dimensions}
+        stats={{
+          horizontal: existingDividers.filter((d) => d.type === "horizontal").length,
+          vertical: existingDividers.filter((d) => d.type === "vertical").length,
+          compartments: totalCompartments,
+          baseType: selectedFurniture?.configuration?.baseType || "standard",
+        }}
+        onReset={() => {
+          // Reset all fronts to none
+          compartments.forEach((comp) => {
+            onFrontConfigChange(comp.id, {
+              id: comp.id,
+              type: "none",
+              hingeType: "standard",
+              hingePosition: "left",
+              openingAngle: 110,
+            })
+          })
+        }}
+        customContent={renderCompartments()}
+      />
 
       {/* Selected Compartment Configuration Dialog */}
       <Dialog open={showConfigDialog} onOpenChange={setShowConfigDialog}>

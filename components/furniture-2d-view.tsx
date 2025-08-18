@@ -2,6 +2,7 @@
 
 import { useMemo } from "react"
 import { cn } from "@/lib/utils"
+import { Furniture2DBase } from "./furniture-2d-base"
 
 interface Furniture2DViewProps {
   furnitureType: string
@@ -17,6 +18,11 @@ interface Furniture2DViewProps {
   showDimensions?: boolean
   interactive?: boolean
   scale?: number
+  baseConfig?: {
+    type: "standard" | "legs" | "plinth" | "floating"
+    height: number
+    legColor?: string
+  }
 }
 
 export function Furniture2DView({
@@ -29,13 +35,10 @@ export function Furniture2DView({
   showDimensions = true,
   interactive = false,
   scale = 1,
+  baseConfig,
 }: Furniture2DViewProps) {
-  // Calculate the aspect ratio to maintain proportions
-  const aspectRatio = dimensions.width / dimensions.height
-
   // Sort positions
   const sortedColumns = useMemo(() => [...columnPositions].sort((a, b) => a.position - b.position), [columnPositions])
-
   const sortedShelves = useMemo(() => [...shelfPositions].sort((a, b) => a.position - b.position), [shelfPositions])
 
   // Calculate compartment boundaries
@@ -65,21 +68,15 @@ export function Furniture2DView({
   }, [sortedShelves, dimensions.height])
 
   return (
-    <div
-      className={cn(
-        "relative border rounded-md overflow-hidden bg-white",
-        interactive && "cursor-pointer hover:border-primary",
-        className,
-      )}
-      style={{
-        width: `${100 * scale}%`,
-        paddingBottom: `${(1 / aspectRatio) * 100 * scale}%`,
-      }}
-    >
-      {/* Container with furniture proportions */}
-      <div className="absolute inset-0 border border-gray-300 m-1">
-        {/* Furniture body */}
-        <div className="absolute inset-0 border border-gray-400" style={{ backgroundColor: materialColor }}>
+    <div className={cn("p-4", className)}>
+      <Furniture2DBase
+        dimensions={dimensions}
+        showDimensions={showDimensions}
+        interactive={interactive}
+        scale={scale}
+        baseConfig={baseConfig}
+      >
+        <div className="absolute inset-0" style={{ backgroundColor: materialColor }}>
           {/* Column dividers */}
           {compartmentBoundaries.map((position, index) => (
             <div
@@ -97,25 +94,8 @@ export function Furniture2DView({
               style={{ top: `${position}%` }}
             />
           ))}
-
-          {/* Base/bottom panel */}
-          <div className="absolute bottom-0 left-0 right-0 h-1 bg-amber-800"></div>
         </div>
-      </div>
-
-      {/* Dimensions */}
-      {showDimensions && (
-        <>
-          <div className="absolute bottom-0 left-0 right-0 flex justify-center text-xs text-blue-600">
-            <span>{dimensions.width} cm</span>
-          </div>
-          <div className="absolute top-0 bottom-0 left-0 flex items-center">
-            <div className="transform -rotate-90 text-xs text-blue-600">
-              <span>{dimensions.height} cm</span>
-            </div>
-          </div>
-        </>
-      )}
+      </Furniture2DBase>
     </div>
   )
 }

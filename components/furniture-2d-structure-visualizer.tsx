@@ -762,6 +762,19 @@ export function Furniture2DStructureVisualizer({
 
   const leafCompartments = getLeafCompartments()
 
+  const stats = {
+    horizontal: Object.values(compartments).reduce(
+      (count, comp) => count + comp.dividers.filter((d) => d.type === "horizontal").length,
+      0,
+    ),
+    vertical: Object.values(compartments).reduce(
+      (count, comp) => count + comp.dividers.filter((d) => d.type === "vertical").length,
+      0,
+    ),
+    compartments: leafCompartments.length,
+    baseType: baseConfig?.type || "standard",
+  }
+
   // Render base based on type
   const renderBase = () => {
     if (!baseConfig || baseConfig.type === "standard") return null
@@ -1200,29 +1213,19 @@ export function Furniture2DStructureVisualizer({
       {/* Statistics */}
       <div className="grid grid-cols-4 gap-4 text-sm bg-gray-50 p-3 rounded-lg">
         <div className="text-center">
-          <div className="font-medium text-gray-900">
-            {Object.values(compartments).reduce(
-              (sum, comp) => sum + comp.dividers.filter((d) => d.type === "horizontal").length,
-              0,
-            )}
-          </div>
+          <div className="font-medium text-gray-900">{stats.horizontal}</div>
           <div className="text-xs text-gray-500">Horizontal</div>
         </div>
         <div className="text-center">
-          <div className="font-medium text-gray-900">
-            {Object.values(compartments).reduce(
-              (sum, comp) => sum + comp.dividers.filter((d) => d.type === "vertical").length,
-              0,
-            )}
-          </div>
+          <div className="font-medium text-gray-900">{stats.vertical}</div>
           <div className="text-xs text-gray-500">Vertical</div>
         </div>
         <div className="text-center">
-          <div className="font-medium text-gray-900">{leafCompartments.length}</div>
+          <div className="font-medium text-gray-900">{stats.compartments}</div>
           <div className="text-xs text-gray-500">Compartments</div>
         </div>
         <div className="text-center">
-          <div className="font-medium text-gray-900">{baseConfig?.type || "None"}</div>
+          <div className="font-medium text-gray-900">{stats.baseType}</div>
           <div className="text-xs text-gray-500">Base Type</div>
         </div>
       </div>

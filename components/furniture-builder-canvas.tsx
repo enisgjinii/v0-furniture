@@ -387,10 +387,10 @@ const MaterialTexture = React.memo(
             console.log(`[v0] Applied texture for material ${materialData?.name}:`, materialData.textureUrl)
           },
           (progress) => {
-            console.log(`[v0] Loading texture progress:`, progress)
+            // Loading progress
           },
           (error) => {
-            console.error(`[v0] Failed to load texture for material ${materialData?.name}:`, error)
+            console.error(`[v0] Failed to load texture for material ${materialId}:`, error)
             setTexture(null)
             setTextureLoading(false)
           },
@@ -399,42 +399,23 @@ const MaterialTexture = React.memo(
         setTexture(null)
         setTextureLoading(false)
       }
-    }, [hasValidTexture, materialData?.textureUrl, materialData?.name])
+    }, [hasValidTexture, materialData?.textureUrl, materialId])
 
-    // Return material with proper configuration
-    if (hasValidTexture && texture && !textureLoading) {
-      return (
-        <meshStandardMaterial
-          map={texture}
-          transparent={false}
-          side={THREE.FrontSide}
-          roughness={0.8}
-          metalness={0.1}
-        />
-      )
-    } else {
-      return (
-        <meshStandardMaterial
-          color={fallbackColor}
-          transparent={false}
-          side={THREE.FrontSide}
-          roughness={0.8}
-          metalness={0.1}
-        />
-      )
+    // Always return a material, even if texture loading fails
+    if (texture && !textureLoading) {
+      return <meshStandardMaterial map={texture} />
     }
-  },
-  (prevProps, nextProps) => {
-    return prevProps.materialId === nextProps.materialId && prevProps.fallbackColor === nextProps.fallbackColor
+
+    // Fallback to solid color material - ensure it's always visible
+    return <meshStandardMaterial color={fallbackColor} />
   },
 )
 
-// Detailed Furniture Model Component with proper panels and custom dividers
 function DetailedFurnitureModel({
   type,
   dimensions,
   position,
-  materialColor = "#FFFFFF",
+  materialColor = "#D2B48C", // Better default wood color
   colorConfig,
   baseConfig,
   isSelected = false,
@@ -504,9 +485,9 @@ function DetailedFurnitureModel({
     }
   }
 
-  const bodyColor = colorConfig?.bodyColor || materialColor
-  const frontColor = colorConfig?.frontColor || materialColor
-  const backColor = colorConfig?.backColor || materialColor
+  const bodyColor = colorConfig?.bodyColor || materialColor || "#D2B48C"
+  const frontColor = colorConfig?.frontColor || materialColor || "#D2B48C"
+  const backColor = colorConfig?.backColor || materialColor || "#D2B48C"
 
   const bodyMaterialId = colorConfig?.bodyMaterial
   const frontMaterialId = colorConfig?.frontMaterial
@@ -542,6 +523,7 @@ function DetailedFurnitureModel({
         <mesh
           position={[-width / 2 + panelThickness / 2, 0, 0]}
           castShadow
+          receiveShadow
           onClick={handleMeshInteraction}
           onPointerDown={handleMeshInteraction}
         >
@@ -553,6 +535,7 @@ function DetailedFurnitureModel({
         <mesh
           position={[width / 2 - panelThickness / 2, 0, 0]}
           castShadow
+          receiveShadow
           onClick={handleMeshInteraction}
           onPointerDown={handleMeshInteraction}
         >
@@ -564,6 +547,7 @@ function DetailedFurnitureModel({
         <mesh
           position={[0, height / 2 - panelThickness / 2, 0]}
           castShadow
+          receiveShadow
           onClick={handleMeshInteraction}
           onPointerDown={handleMeshInteraction}
         >
@@ -575,6 +559,7 @@ function DetailedFurnitureModel({
         <mesh
           position={[0, -height / 2 + panelThickness / 2, 0]}
           castShadow
+          receiveShadow
           onClick={handleMeshInteraction}
           onPointerDown={handleMeshInteraction}
         >
@@ -586,6 +571,7 @@ function DetailedFurnitureModel({
         <mesh
           position={[0, 0, -depth / 2 + panelThickness / 2]}
           castShadow
+          receiveShadow
           onClick={handleMeshInteraction}
           onPointerDown={handleMeshInteraction}
         >
@@ -601,6 +587,7 @@ function DetailedFurnitureModel({
               key={`shelf-${i}`}
               position={[0, shelfY, 0]}
               castShadow
+              receiveShadow
               onClick={handleMeshInteraction}
               onPointerDown={handleMeshInteraction}
             >
@@ -618,6 +605,7 @@ function DetailedFurnitureModel({
               key={`divider-${i}`}
               position={[dividerX, 0, 0]}
               castShadow
+              receiveShadow
               onClick={handleMeshInteraction}
               onPointerDown={handleMeshInteraction}
             >
@@ -652,11 +640,12 @@ function DetailedFurnitureModel({
                 key={divider.id}
                 position={[compartmentBounds.centerX, dividerY, compartmentBounds.centerZ]}
                 castShadow
+                receiveShadow
                 onClick={handleMeshInteraction}
                 onPointerDown={handleMeshInteraction}
               >
                 <boxGeometry args={[compartmentBounds.width, panelThickness, compartmentBounds.depth]} />
-                <meshStandardMaterial color={bodyColor} />
+                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
               </mesh>
             )
           } else {
@@ -668,21 +657,22 @@ function DetailedFurnitureModel({
                 key={divider.id}
                 position={[dividerX, compartmentBounds.centerY, compartmentBounds.centerZ]}
                 castShadow
+                receiveShadow
                 onClick={handleMeshInteraction}
                 onPointerDown={handleMeshInteraction}
               >
                 <boxGeometry args={[panelThickness, compartmentBounds.height, compartmentBounds.depth]} />
-                <meshStandardMaterial color={bodyColor} />
+                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
               </mesh>
             )
           }
         })}
 
-        {/* Selection indicator - subtle blue glow */}
+        {/* Selection outline for better visibility */}
         {isSelected && (
-          <mesh position={[0, 0, 0]}>
-            <boxGeometry args={[width + 0.02, height + 0.02, depth + 0.02]} />
-            <meshBasicMaterial color="#3b82f6" transparent opacity={0.15} />
+          <mesh>
+            <boxGeometry args={[width + 0.01, height + 0.01, depth + 0.01]} />
+            <meshBasicMaterial color="#00ff00" wireframe transparent opacity={0.3} />
           </mesh>
         )}
       </group>

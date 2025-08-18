@@ -12,6 +12,7 @@ import { Slider } from "@/components/ui/slider"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ShoppingBasket, Grid3X3, Plus } from "lucide-react"
 import { useFurnitureStore } from "@/store/furniture-store"
+import { Furniture2DStandardLayout } from "@/components/furniture-2d-base"
 
 interface CompartmentConfig {
   id: string
@@ -53,19 +54,11 @@ function calculateCompartmentsFromDividers(
   dimensions: { width: number; height: number; depth: number },
   dividers: Array<{ id: string; type: "horizontal" | "vertical"; position: number; compartmentId: string }>,
 ) {
-  const compartments = [
-    {
-      id: "root",
-      x: 0,
-      y: 0,
-      width: dimensions.width,
-      height: dimensions.height,
-      level: 0,
-    },
-  ]
+  console.log("[v0] Calculating compartments...")
+  console.log("[v0] Existing dividers:", dividers)
+  console.log("[v0] Dimensions:", dimensions)
 
-  const processedCompartments = [...compartments]
-
+  // Group dividers by compartmentId
   const dividersByCompartment = dividers.reduce(
     (acc, divider) => {
       if (!acc[divider.compartmentId]) {
@@ -77,62 +70,106 @@ function calculateCompartmentsFromDividers(
     {} as Record<string, typeof dividers>,
   )
 
-  Object.entries(dividersByCompartment).forEach(([compartmentId, compartmentDividers]) => {
-    const parentCompartment = processedCompartments.find((c) => c.id === compartmentId)
-    if (!parentCompartment) return
+  // Initialize with root compartment
+  const compartments: Record<string, any> = {
+    root: {
+      id: "root",
+      x: 0,
+      y: 0,
+      width: dimensions.width,
+      height: dimensions.height,
+      level: 0,
+      children: [],
+      dividers: [],
+    },
+  }
 
-    const sortedDividers = compartmentDividers.sort((a, b) => a.position - b.position)
+  // Recursive function to rebuild compartments (same logic as Furniture2DStructureVisualizer)
+  const rebuildCompartment = (compartmentId: string, compartment: any) => {
+    const compartmentDividers = dividersByCompartment[compartmentId] || []
 
-    sortedDividers.forEach((divider, index) => {
-      if (divider.type === "vertical") {
-        const leftWidth = parentCompartment.width * divider.position
-        const rightWidth = parentCompartment.width * (1 - divider.position)
+    if (compartmentDividers.length > 0) {
+      // Handle single divider per compartment
+      const divider = compartmentDividers[0]
+      const child1Id = `${compartmentId}-1`
+      const child2Id = `${compartmentId}-2`
 
-        processedCompartments.push(
-          {
-            id: `${compartmentId}-left-${index}`,
-            x: parentCompartment.x,
-            y: parentCompartment.y,
-            width: leftWidth,
-            height: parentCompartment.height,
-            level: parentCompartment.level + 1,
-          },
-          {
-            id: `${compartmentId}-right-${index}`,
-            x: parentCompartment.x + leftWidth,
-            y: parentCompartment.y,
-            width: rightWidth,
-            height: parentCompartment.height,
-            level: parentCompartment.level + 1,
-          },
-        )
-      } else if (divider.type === "horizontal") {
-        const topHeight = parentCompartment.height * divider.position
-        const bottomHeight = parentCompartment.height * (1 - divider.position)
+      let child1: any, child2: any
 
-        processedCompartments.push(
-          {
-            id: `${compartmentId}-top-${index}`,
-            x: parentCompartment.x,
-            y: parentCompartment.y,
-            width: parentCompartment.width,
-            height: topHeight,
-            level: parentCompartment.level + 1,
-          },
-          {
-            id: `${compartmentId}-bottom-${index}`,
-            x: parentCompartment.x,
-            y: parentCompartment.y + topHeight,
-            width: parentCompartment.width,
-            height: bottomHeight,
-            level: parentCompartment.level + 1,
-          },
-        )
+      if (divider.type === "horizontal") {
+        const splitY = compartment.y + compartment.height * divider.position
+
+        child1 = {
+          id: child1Id,
+          x: compartment.x,
+          y: compartment.y,
+          width: compartment.width,
+          height: compartment.height * divider.position,
+          level: compartment.level + 1,
+          children: [],
+          dividers: [],
+        }
+
+        child2 = {
+          id: child2Id,
+          x: compartment.x,
+          y: splitY,
+          width: compartment.width,
+          height: compartment.height * (1 - divider.position),
+          level: compartment.level + 1,
+          children: [],
+          dividers: [],
+        }
+      } else {
+        const splitX = compartment.x + compartment.width * divider.position
+
+        child1 = {
+          id: child1Id,
+          x: compartment.x,
+          y: compartment.y,
+          width: compartment.width * divider.position,
+          height: compartment.height,
+          level: compartment.level + 1,
+          children: [],
+          dividers: [],
+        }
+
+        child2 = {
+          id: child2Id,
+          x: splitX,
+          y: compartment.y,
+          width: compartment.width * (1 - divider.position),
+          height: compartment.height,
+          level: compartment.level + 1,
+          children: [],
+          dividers: [],
+        }
       }
-    })
-  })
 
-  return processedCompartments.filter((comp) => comp.level > 0 || processedCompartments.length === 1)
+      // Update parent compartment
+      compartments[compartmentId] = {
+        ...compartment,
+        dividers: compartmentDividers,
+        children: [child1Id, child2Id],
+      }
+
+      // Add child compartments
+      compartments[child1Id] = child1
+      compartments[child2Id] = child2
+
+      // Recursively process children
+      rebuildCompartment(child1Id, child1)
+      rebuildCompartment(child2Id, child2)
+    }
+  }
+
+  rebuildCompartment("root", compartments.root)
+
+  // Return only leaf compartments (compartments without children)
+  const leafCompartments = Object.values(compartments).filter((comp: any) => comp.children.length === 0)
+
+  console.log("[v0] Generated compartments:", leafCompartments)
+  return leafCompartments
 }
 
 export function InteriorTab({
@@ -274,6 +311,112 @@ export function InteriorTab({
     return elements
   }
 
+  const renderCompartmentsWithDividers = () => {
+    return (
+      <div className="relative w-full h-full">
+        {/* Render visual dividers */}
+        <svg className="absolute inset-0 w-full h-full" viewBox="0 0 160 400" preserveAspectRatio="none">
+          {corpusDividers.map((divider) => {
+            // Find the compartment that contains this divider
+            const parentCompartment = compartments.find((comp) => {
+              // Check if this compartment or its parent contains the divider
+              return (
+                divider.compartmentId === comp.id ||
+                divider.compartmentId.startsWith(comp.id.split("-").slice(0, -1).join("-")) ||
+                comp.id.startsWith(divider.compartmentId)
+              )
+            })
+
+            if (!parentCompartment) return null
+
+            // Calculate the actual compartment bounds that this divider applies to
+            let compartmentX = 0,
+              compartmentY = 0,
+              compartmentWidth = dimensions.width,
+              compartmentHeight = dimensions.height
+
+            // For dividers with specific compartmentIds, find the correct bounds
+            if (divider.compartmentId !== "root") {
+              // Find all compartments that could be the parent
+              const allCompartments = calculateCompartmentsFromDividers(
+                dimensions,
+                corpusDividers.filter((d) => d.id !== divider.id),
+              )
+              const targetCompartment = allCompartments.find((c) => c.id === divider.compartmentId)
+
+              if (targetCompartment) {
+                compartmentX = targetCompartment.x
+                compartmentY = targetCompartment.y
+                compartmentWidth = targetCompartment.width
+                compartmentHeight = targetCompartment.height
+              }
+            }
+
+            // Scale to SVG coordinates
+            const scaledX = (compartmentX / dimensions.width) * 160
+            const scaledY = (compartmentY / dimensions.height) * 400
+            const scaledWidth = (compartmentWidth / dimensions.width) * 160
+            const scaledHeight = (compartmentHeight / dimensions.height) * 400
+
+            if (divider.type === "vertical") {
+              const lineX = scaledX + scaledWidth * divider.position
+              return (
+                <line
+                  key={divider.id}
+                  x1={lineX}
+                  y1={scaledY}
+                  x2={lineX}
+                  y2={scaledY + scaledHeight}
+                  stroke="#666"
+                  strokeWidth="2"
+                />
+              )
+            } else {
+              const lineY = scaledY + scaledHeight * divider.position
+              return (
+                <line
+                  key={divider.id}
+                  x1={scaledX}
+                  y1={lineY}
+                  x2={scaledX + scaledWidth}
+                  y2={lineY}
+                  stroke="#666"
+                  strokeWidth="2"
+                />
+              )
+            }
+          })}
+        </svg>
+
+        {/* Render compartments */}
+        {compartments.map((compartment) => {
+          return (
+            <div
+              key={compartment.id}
+              className="absolute border border-gray-300 cursor-pointer hover:bg-blue-50 transition-colors"
+              style={{
+                left: `${(compartment.x / dimensions.width) * 100}%`,
+                top: `${(compartment.y / dimensions.height) * 100}%`,
+                width: `${(compartment.width / dimensions.width) * 100}%`,
+                height: `${(compartment.height / dimensions.height) * 100}%`,
+              }}
+              onClick={() => handleCompartmentClick(compartment.id)}
+            >
+              {renderCompartmentInterior(compartment.config)}
+            </div>
+          )
+        })}
+      </div>
+    )
+  }
+
+  const stats = {
+    horizontal: corpusDividers.filter((d) => d.type === "horizontal").length,
+    vertical: corpusDividers.filter((d) => d.type === "vertical").length,
+    compartments: totalCompartments,
+    baseType: baseConfig?.type || "standard",
+  }
+
   return (
     <div className="space-y-6">
       <Card>
@@ -293,49 +436,16 @@ export function InteriorTab({
               <Badge variant="secondary">{totalCompartments} compartments</Badge>
             </div>
 
-            <div className="relative bg-gray-50 rounded-lg p-4">
-              <div
-                className="relative border-2 border-gray-800 bg-white mx-auto"
-                style={{
-                  width: `${Math.min(400, dimensions.width * 2)}px`,
-                  height: `${Math.min(500, dimensions.height * 1.5)}px`,
-                }}
-              >
-                <div className="absolute -top-6 left-0 right-0 text-center text-sm text-blue-600 font-medium">
-                  {dimensions.width} cm
-                </div>
-                <div className="absolute -left-8 top-0 bottom-0 flex items-center">
-                  <div className="transform -rotate-90 text-sm text-blue-600 font-medium">{dimensions.height} cm</div>
-                </div>
-
-                {compartments.map((compartment) => {
-                  const containerWidth = Math.min(400, dimensions.width * 2)
-                  const containerHeight = Math.min(500, dimensions.height * 1.5)
-                  const scaleX = containerWidth / dimensions.width
-                  const scaleY = containerHeight / dimensions.height
-
-                  return (
-                    <div
-                      key={compartment.id}
-                      className="absolute border border-gray-300 cursor-pointer hover:bg-blue-50 transition-colors"
-                      style={{
-                        left: `${compartment.x * scaleX}px`,
-                        top: `${compartment.y * scaleY}px`,
-                        width: `${compartment.width * scaleX}px`,
-                        height: `${compartment.height * scaleY}px`,
-                      }}
-                      onClick={() => handleCompartmentClick(compartment.id)}
-                    >
-                      {renderCompartmentInterior(compartment.config)}
-                    </div>
-                  )
-                })}
-
-                {baseConfig.type !== "floating" && (
-                  <div className="absolute -bottom-3 left-0 right-0 h-3 bg-amber-800 rounded-b" />
-                )}
-              </div>
-            </div>
+            <Furniture2DStandardLayout
+              title=""
+              instructions=""
+              dimensions={dimensions}
+              stats={stats}
+              showStats={false}
+              className="relative bg-gray-50 rounded-lg p-4 pt-0"
+            >
+              {renderCompartmentsWithDividers()}
+            </Furniture2DStandardLayout>
           </div>
         </CardContent>
       </Card>

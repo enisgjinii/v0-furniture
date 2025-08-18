@@ -823,10 +823,10 @@ export default function HardwarePage() {
       console.log("[v0] Creating new Blazic leg component in database...")
 
       const blazicLegComponent = {
-        name: "Blazic Adjustable Furniture Leg D-40 H-100mm",
-        description:
-          "Professional adjustable furniture leg with precise engineering specifications. Features 60×60mm flange with R5 corners, Ø40mm body, and adjustable ring with 8 flutes. Powder-coated grey structure finish. Mount using 4× Ø5.5mm wood screws through corner holes. Central Ø10mm hole for cable management. Adjustable ±20mm range. Compatible with all furniture types. Flange: 60×60mm with R5 corners, 2.5mm thick. Body: Ø40mm × 93mm with R1.0 blend. Adjuster ring: Ø41mm × 7mm with 8 flutes. Tolerances: ±0.1mm holes, ±0.2mm plate, ±0.3mm height.",
-        hardware_category: "leg",
+        name: "Blazic Leg",
+        type: "leg",
+        category: "structural",
+        description: "Adjustable steel leg with powder-coated finish",
         brand: "Blazic",
         model_number: "NO40-100SSTR",
         price: 12.5,
@@ -835,7 +835,7 @@ export default function HardwarePage() {
         weight: 0.25,
         material: "Steel",
         finish: "Powder-coated grey structure (RAL 9006)",
-        model_url: "/models/hardware/blazic-leg-detailed.glb",
+        model_url: "/models/hardware/leg.glb",
         model_format: "glb",
         is_active: true,
       }

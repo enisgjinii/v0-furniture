@@ -119,11 +119,8 @@ function HardwareLegModel({
         if (component?.model_3d_url && component.model_3d_url.endsWith(".glb")) {
           setModelUrl(component.model_3d_url)
         } else {
-          // Fallback to default leg model paths
           const legModelPaths = [
-            "/models/hardware/blazic-leg-detailed.glb",
-            "/models/hardware/blazic-leg-new.glb",
-            "/models/hardware/leg.glb",
+            "/models/hardware/leg.glb", // Use the working fallback first
           ]
           setModelUrl(legModelPaths[0])
         }
@@ -197,7 +194,46 @@ function LegModel({
     chrome: "#C0C0C0",
   }
 
-  const { scene } = useGLTF(url)
+  const [loadError, setLoadError] = useState(false)
+  const [gltf, setGltf] = useState<any>(null)
+
+  useEffect(() => {
+    let isMounted = true
+
+    const loadModel = async () => {
+      try {
+        const loadedGltf = await useGLTF.preload(url)
+        if (isMounted) {
+          setGltf(loadedGltf)
+        }
+      } catch (error) {
+        console.error("[v0] Failed to load GLB model:", url, error)
+        setLoadError(true)
+      }
+    }
+
+    loadModel()
+
+    return () => {
+      isMounted = false
+    }
+  }, [url])
+
+  const scene = gltf?.scene
+
+  if (loadError || !scene) {
+    return (
+      <group position={position} scale={scale}>
+        <Cylinder args={[0.02, 0.02, 0.1, 8]} rotation={[Math.PI / 2, 0, 0]}>
+          <meshStandardMaterial
+            color={colorMap[color as keyof typeof colorMap] || colorMap.gray}
+            metalness={color === "chrome" ? 0.8 : 0.2}
+            roughness={color === "chrome" ? 0.1 : 0.8}
+          />
+        </Cylinder>
+      </group>
+    )
+  }
 
   return (
     <group position={position} scale={scale}>
@@ -246,7 +282,7 @@ function BasicWardrobeModel({
 
   // Upper and lower panels: 80cm (minus left/right panel thickness) x 60cm (minus back panel thickness)
   const upperLowerPanelWidth = 0.8 - mainPanelThickness * 2 // 80cm minus thickness of left/right panels (typically 18mm each)
-  const upperLowerPanelDepth = 0.6 - backPanelThickness // 60cm minus back panel thickness (typically 8mm)
+  const upperLowerPanelDepth = 0.6 - backPanelThickness // 60cm minus back panel thickness
 
   // Back panel dimensions
   const backPanelWidth = upperLowerPanelWidth // Same as upper/lower panel width

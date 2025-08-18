@@ -1,13 +1,13 @@
 "use client"
 
 import type React from "react"
-
 import { useState, useEffect } from "react"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { calculateCompartmentLayout } from "@/utils/compartment-utils"
 import { cn } from "@/lib/utils"
 import { Plus } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { Furniture2DStandardLayout } from "./furniture-2d-standard-layout"
 
 interface Furniture2DCustomizerProps {
   furnitureType: string
@@ -17,9 +17,19 @@ interface Furniture2DCustomizerProps {
     depth: number
   }
   columnCount: number
+  baseConfig?: {
+    type: "standard" | "legs" | "plinth" | "floating"
+    height: number
+    legColor?: string
+  }
 }
 
-export function Furniture2DCustomizer({ furnitureType, dimensions, columnCount }: Furniture2DCustomizerProps) {
+export function Furniture2DCustomizer({
+  furnitureType,
+  dimensions,
+  columnCount,
+  baseConfig,
+}: Furniture2DCustomizerProps) {
   const [compartments, setCompartments] = useState<{ id: number; width: number; position: number }[]>([])
 
   const columnPositions = useFurnitureStore((state) => state.columnPositions)
@@ -85,98 +95,95 @@ export function Furniture2DCustomizer({ furnitureType, dimensions, columnCount }
     }
   }
 
-  // Calculate the aspect ratio to maintain proportions
-  const aspectRatio = dimensions.width / dimensions.height
+  const stats = {
+    horizontal: 0, // No horizontal dividers in this view
+    vertical: columnPositions.length,
+    compartments: compartments.length,
+    baseType: baseConfig?.type || "standard",
+  }
 
   return (
     <div className="w-full border rounded-lg overflow-hidden bg-white">
       <div className="p-2 bg-gray-100 border-b flex justify-between items-center">
-        <h3 className="text-sm font-medium">Front View</h3>
+        <h3 className="text-sm font-medium">Corpus compartments</h3>
         <span className="text-xs text-gray-500">Click to select compartments</span>
       </div>
 
-      <div
-        className="relative w-full"
-        style={{
-          paddingBottom: `${(1 / aspectRatio) * 100}%`,
-          maxHeight: "400px",
-        }}
+      <Furniture2DStandardLayout
+        title=""
+        instructions=""
+        dimensions={dimensions}
+        stats={stats}
+        showStats={false}
+        className="p-4 pt-0"
       >
-        {/* Container with furniture proportions */}
-        <div className="absolute inset-0 border-2 border-gray-300 m-4">
-          {/* Render compartments */}
-          {compartments.map((compartment) => {
-            // Calculate relative width as percentage of total width
-            const relativeWidth = (compartment.width / dimensions.width) * 100
+        {/* Render compartments */}
+        {compartments.map((compartment) => {
+          // Calculate relative width as percentage of total width
+          const relativeWidth = (compartment.width / dimensions.width) * 100
 
-            // Calculate relative position from center
-            const centerOffset = compartment.position - dimensions.width / 2
-            const relativePosition = 50 + (centerOffset / dimensions.width) * 100
+          // Calculate relative position from center
+          const centerOffset = compartment.position - dimensions.width / 2
+          const relativePosition = 50 + (centerOffset / dimensions.width) * 100
 
-            return (
-              <div
-                key={compartment.id}
-                className={cn(
-                  "absolute top-0 bottom-0 border border-gray-400 cursor-pointer transition-colors",
-                  getCompartmentColor(compartment.id),
-                )}
-                style={{
-                  width: `${relativeWidth}%`,
-                  left: `${relativePosition - relativeWidth / 2}%`,
-                }}
-                onClick={(e) => handleCompartmentClick(compartment.id, e)}
-              >
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <div
+          return (
+            <div
+              key={compartment.id}
+              className={cn(
+                "absolute top-0 bottom-0 border border-gray-400 cursor-pointer transition-colors",
+                getCompartmentColor(compartment.id),
+              )}
+              style={{
+                width: `${relativeWidth}%`,
+                left: `${relativePosition - relativeWidth / 2}%`,
+              }}
+              onClick={(e) => handleCompartmentClick(compartment.id, e)}
+            >
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <div
+                        className={cn(
+                          "w-8 h-8 rounded-full flex items-center justify-center",
+                          selectedCompartment === compartment.id || selectedCompartments.includes(compartment.id)
+                            ? "bg-blue-200"
+                            : "bg-gray-100",
+                        )}
+                      >
+                        <Plus
                           className={cn(
-                            "w-8 h-8 rounded-full flex items-center justify-center",
+                            "w-5 h-5",
                             selectedCompartment === compartment.id || selectedCompartments.includes(compartment.id)
-                              ? "bg-blue-200"
-                              : "bg-gray-100",
+                              ? "text-blue-600"
+                              : "text-gray-400",
                           )}
-                        >
-                          <Plus
-                            className={cn(
-                              "w-5 h-5",
-                              selectedCompartment === compartment.id || selectedCompartments.includes(compartment.id)
-                                ? "text-blue-600"
-                                : "text-gray-400",
-                            )}
-                          />
-                        </div>
+                        />
                       </div>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p>Compartment {compartment.id + 1}</p>
-                      <p className="text-xs text-gray-500">Type: {getCompartmentType(compartment.id)}</p>
-                      <p className="text-xs text-gray-500">Width: {compartment.width.toFixed(1)} cm</p>
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>Compartment {compartment.id + 1}</p>
+                    <p className="text-xs text-gray-500">Type: {getCompartmentType(compartment.id)}</p>
+                    <p className="text-xs text-gray-500">Width: {compartment.width.toFixed(1)} cm</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
 
-                {/* Compartment number */}
-                <div className="absolute bottom-2 left-0 right-0 text-center">
-                  <span className="text-xs font-medium bg-white px-1 rounded">{compartment.id + 1}</span>
-                </div>
+              {/* Compartment number */}
+              <div className="absolute bottom-2 left-0 right-0 text-center">
+                <span className="text-xs font-medium bg-white px-1 rounded">{compartment.id + 1}</span>
               </div>
-            )
-          })}
+            </div>
+          )
+        })}
+      </Furniture2DStandardLayout>
 
-          {/* Base/bottom panel */}
-          <div className="absolute bottom-0 left-0 right-0 h-2 bg-amber-700"></div>
-        </div>
-
-        {/* Dimensions */}
-        <div className="absolute bottom-0 left-0 right-0 flex justify-center text-xs text-blue-600">
-          <span>{dimensions.width} cm</span>
-        </div>
-        <div className="absolute top-0 bottom-0 left-0 flex items-center">
-          <div className="transform -rotate-90 text-xs text-blue-600">
-            <span>{dimensions.height} cm</span>
-          </div>
+      <div className="p-4 pt-0">
+        <div className="text-center text-xs text-gray-500">
+          Click on compartments to configure door types.
+          <br />
+          Structure is defined in the Corpus section.
         </div>
       </div>
     </div>
