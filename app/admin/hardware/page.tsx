@@ -627,20 +627,19 @@ export default function HardwarePage() {
       const dbComponents = await getAllHardwareComponents()
       console.log("[v0] Database components loaded:", dbComponents.length)
 
-      const pickawoodExists = dbComponents.some((comp) => comp.brand === "Pickawood")
+      // const pickawoodExists = dbComponents.some((comp) => comp.brand === "Pickawood")
 
-      if (!pickawoodExists) {
-        console.log("[v0] No Pickawood components found, creating them...")
-        await createPickawoodComponents()
+      // if (!pickawoodExists) {
+      //   console.log("[v0] No Pickawood components found, creating them...")
+      //   await createPickawoodComponents()
 
-        // Reload components after creation
-        const updatedComponents = await getAllHardwareComponents()
-        setComponents(updatedComponents)
-        console.log("[v0] Total components after Pickawood creation:", updatedComponents.length)
-      } else {
-        setComponents(dbComponents)
-        console.log("[v0] Pickawood components already exist in database")
-      }
+      //   // Reload components after creation
+      //   const updatedComponents = await getAllHardwareComponents()
+      //   setComponents(updatedComponents)
+      //   console.log("[v0] Total components after Pickawood creation:", updatedComponents.length)
+      // } else {
+      setComponents(dbComponents)
+      // }
 
       setLoading(false)
     } catch (err) {
@@ -852,14 +851,13 @@ export default function HardwarePage() {
   }
 
   useEffect(() => {
-    const checkAndCreateBlazicLeg = async () => {
-      const existingBlazicLeg = components.find((c) => c.model_number === "NO40-100SSTR")
-      if (!existingBlazicLeg && components.length > 0) {
-        await createBlazicLegComponent()
-      }
-    }
-
-    checkAndCreateBlazicLeg()
+    // const checkAndCreateBlazicLeg = async () => {
+    //   const existingBlazicLeg = components.find((c) => c.model_number === "NO40-100SSTR")
+    //   if (!existingBlazicLeg && components.length > 0) {
+    //     await createBlazicLegComponent()
+    //   }
+    // }
+    // checkAndCreateBlazicLeg()
   }, [components])
 
   if (loading) {

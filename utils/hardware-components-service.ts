@@ -405,6 +405,27 @@ export async function deleteHardwareComponent(id: string): Promise<boolean> {
 }
 
 /**
+ * Delete all hardware components
+ */
+export async function deleteAllHardwareComponents(): Promise<boolean> {
+  try {
+    const { error } = await supabase
+      .from("hardware_components")
+      .delete()
+      .neq("id", "00000000-0000-0000-0000-000000000000") // Delete all rows
+
+    if (error) {
+      throw error
+    }
+
+    return true
+  } catch (error) {
+    console.error("Error deleting all hardware components:", error)
+    return false
+  }
+}
+
+/**
  * Upload hardware component image
  */
 export async function uploadHardwareComponentImage(componentId: string, file: File): Promise<string | null> {

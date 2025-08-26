@@ -109,6 +109,38 @@ export default function OperatorComponentsPage() {
     }
   }
 
+  const handleDeleteAllComponents = async () => {
+    try {
+      setLoading(true)
+
+      // Delete all components one by one
+      const deletePromises = components.map((component) => deleteHardwareComponent(component.id))
+      const results = await Promise.allSettled(deletePromises)
+
+      // Count successful deletions
+      const successCount = results.filter((result) => result.status === "fulfilled" && result.value === true).length
+      const failCount = results.length - successCount
+
+      // Clear the components list
+      setComponents([])
+
+      toast({
+        title: "Bulk Delete Complete",
+        description: `Successfully deleted ${successCount} components${failCount > 0 ? `, ${failCount} failed` : ""}`,
+        variant: successCount === results.length ? "default" : "destructive",
+      })
+    } catch (error) {
+      console.error("Error deleting all components:", error)
+      toast({
+        title: "Error",
+        description: "Failed to delete all components",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const handleImageError = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
     const target = e.target as HTMLImageElement
     target.src = "/placeholder.svg?height=100&width=100&text=No+Image"
@@ -118,11 +150,12 @@ export default function OperatorComponentsPage() {
     const matchesSearch =
       component.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (component.description || "").toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesType = selectedType === "all" || component.type === selectedType
+    const matchesType = selectedType === "all" || (component.type || "other") === selectedType
     return matchesSearch && matchesType
   })
 
   const getTypeIcon = (type: string) => {
+    if (!type) return <Package className="h-4 w-4" />
     switch (type) {
       case "hinge":
         return <Wrench className="h-4 w-4" />
@@ -136,6 +169,7 @@ export default function OperatorComponentsPage() {
   }
 
   const getTypeColor = (type: string) => {
+    if (!type) return "bg-gray-100 text-gray-800"
     switch (type) {
       case "hinge":
         return "bg-blue-100 text-blue-800"
@@ -157,10 +191,10 @@ export default function OperatorComponentsPage() {
 
   const componentsByType = {
     all: filteredComponents,
-    hinge: filteredComponents.filter((c) => c.type === "hinge"),
-    handle: filteredComponents.filter((c) => c.type === "handle"),
-    drawer_slide: filteredComponents.filter((c) => c.type === "drawer_slide"),
-    other: filteredComponents.filter((c) => c.type === "other"),
+    hinge: filteredComponents.filter((c) => (c.type || "other") === "hinge"),
+    handle: filteredComponents.filter((c) => (c.type || "other") === "handle"),
+    drawer_slide: filteredComponents.filter((c) => (c.type || "other") === "drawer_slide"),
+    other: filteredComponents.filter((c) => (c.type || "other") === "other"),
   }
 
   if (loading) {
@@ -183,10 +217,35 @@ export default function OperatorComponentsPage() {
           <h1 className="text-3xl font-bold">Hardware Components</h1>
           <p className="text-gray-600">Manage hardware component inventory</p>
         </div>
-        <Button>
-          <Plus className="h-4 w-4 mr-2" />
-          Add Component
-        </Button>
+        <div className="flex gap-2">
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive">
+                <Trash2 className="h-4 w-4 mr-2" />
+                Delete All
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete All Components</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Are you sure you want to delete ALL {components.length} hardware components? This action cannot be
+                  undone and will permanently remove all component data from the database.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDeleteAllComponents} className="bg-red-600 hover:bg-red-700">
+                  Delete All Components
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          <Button>
+            <Plus className="h-4 w-4 mr-2" />
+            Add Component
+          </Button>
+        </div>
       </div>
 
       <div className="flex gap-4 mb-6">
@@ -274,7 +333,9 @@ export default function OperatorComponentsPage() {
                           </DropdownMenu>
                         </div>
                         <div className="flex gap-2">
-                          <Badge className={getTypeColor(component.type)}>{component.type.replace("_", " ")}</Badge>
+                          <Badge className={getTypeColor(component.type)}>
+                            {(component.type || "unknown").replace("_", " ")}
+                          </Badge>
                           <Badge className={inventoryStatus.color}>{inventoryStatus.text}</Badge>
                         </div>
                       </CardHeader>
