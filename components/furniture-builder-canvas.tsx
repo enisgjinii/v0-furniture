@@ -51,6 +51,14 @@ interface FurnitureBuilderCanvasProps {
     softClose?: boolean
     fullExtension?: boolean
   }
+  colorConfig?: {
+    bodyMaterial: string
+    bodyColor: string
+    frontMaterial: string
+    frontColor: string
+    backMaterial: string
+    backColor: string
+  }
   showFasteners?: boolean
   showWalls?: boolean
   customDividers?: Array<{
@@ -354,13 +362,17 @@ const MaterialTexture = React.memo(
     const [texture, setTexture] = React.useState<THREE.Texture | null>(null)
     const [textureLoading, setTextureLoading] = React.useState(false)
 
-    const isValidMaterialId =
+    // Check if this is a UUID-based material ID (database materials)
+    const isValidDatabaseMaterialId =
       materialId &&
       materialId.trim() !== "" &&
       materialId !== "premium-decor" &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(materialId)
 
-    const { materialData, loading } = useMaterialTexture(isValidMaterialId ? materialId : undefined)
+    // Check if this is a static material ID (like "oak-natural", "premium-decor-white")
+    const isStaticMaterialId = materialId && !isValidDatabaseMaterialId && materialId.includes("-")
+
+    const { materialData, loading } = useMaterialTexture(isValidDatabaseMaterialId ? materialId : undefined)
 
     const hasValidTexture = materialData?.textureUrl && materialData.textureUrl !== "/placeholder.svg"
 
@@ -401,13 +413,46 @@ const MaterialTexture = React.memo(
       }
     }, [hasValidTexture, materialData?.textureUrl, materialId])
 
+    // Enhanced material properties for realistic wood appearance
+    const materialProps = React.useMemo(() => {
+      let roughness = 0.8 // Default wood roughness
+      let metalness = 0.0 // Wood is not metallic
+      
+      if (isStaticMaterialId) {
+        // Determine material properties based on static material ID
+        if (materialId?.includes("oak") || materialId?.includes("ash") || materialId?.includes("beech")) {
+          roughness = 0.9 // Natural wood is quite rough
+        } else if (materialId?.includes("walnut") || materialId?.includes("cherry")) {
+          roughness = 0.7 // Harder woods can be smoother
+        } else if (materialId?.includes("premium-decor") || materialId?.includes("high-gloss")) {
+          roughness = 0.1 // Very smooth laminate/gloss finish
+        }
+      }
+
+      return { roughness, metalness }
+    }, [materialId, isStaticMaterialId])
+
     // Always return a material, even if texture loading fails
     if (texture && !textureLoading) {
-      return <meshStandardMaterial map={texture} />
+      return (
+        <meshStandardMaterial 
+          map={texture} 
+          color={fallbackColor} 
+          roughness={materialProps.roughness}
+          metalness={materialProps.metalness}
+        />
+      )
     }
 
-    // Fallback to solid color material - ensure it's always visible
-    return <meshStandardMaterial color={fallbackColor} />
+    // Enhanced fallback for static materials - use more realistic colors and properties
+    console.log(`[v0] Using enhanced material: ${fallbackColor} for material ID: ${materialId}`)
+    return (
+      <meshStandardMaterial 
+        color={fallbackColor}
+        roughness={materialProps.roughness}
+        metalness={materialProps.metalness}
+      />
+    )
   },
 )
 
@@ -505,6 +550,12 @@ function DetailedFurnitureModel({
     bodyMaterialId,
     frontMaterialId,
     backMaterialId,
+  })
+
+  console.log("[v0] Component will render with colors:", {
+    bodyParts: `${bodyMaterialId} → ${bodyColor}`,
+    frontParts: `${frontMaterialId} → ${frontColor}`,
+    backParts: `${backMaterialId} → ${backColor}`,
   })
 
   return (
@@ -688,6 +739,7 @@ export function FurnitureBuilderCanvas({
   doorsOpen = false,
   doorConfig,
   drawerConfig,
+  colorConfig,
   showFasteners,
   showWalls = false,
   customDividers = [],
@@ -1416,7 +1468,7 @@ export function FurnitureBuilderCanvas({
                     dimensions={item.dimensions || { width: 80, height: 180, depth: 30 }}
                     position={[0, 0, 0]} // Position relative to group
                     materialColor={item.configuration?.materialColor || "#FFFFFF"}
-                    colorConfig={item.configuration?.colorConfig}
+                    colorConfig={isSelected ? colorConfig : item.configuration?.colorConfig}
                     baseConfig={item.configuration?.baseConfig}
                     isSelected={isSelected}
                     shelfCount={item.configuration?.shelfCount || 0}

@@ -1215,6 +1215,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             showWalls={showWalls}
             showFasteners={showFasteners}
             customDividers={customDividers}
+            colorConfig={colorConfig}
             onSelectionChange={(furnitureId) => {
               if (furnitureId) {
                 handleFurnitureSelectionChange(furnitureId)

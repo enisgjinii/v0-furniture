@@ -8,6 +8,7 @@ export interface Pattern {
   thumbnail_url: string | null
   texture_url?: string | null
   price_factor?: number
+  price?: number
   is_premium?: boolean
   created_at?: string
   updated_at?: string
@@ -16,6 +17,11 @@ export interface Pattern {
   thickness?: number
   texture_repeat_x?: number
   texture_repeat_y?: number
+  // Enhanced properties for improved functionality
+  description?: string
+  popularity?: number
+  subcategory?: string
+  imageUrl?: string // For backwards compatibility
 }
 
 export interface PatternWithFinishes extends Pattern {

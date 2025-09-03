@@ -790,39 +790,69 @@ export function FurnitureModel({
     }
   }
 
-  // Create a single consistent material for the entire furniture piece
-  const furnitureMaterial = useMemo(() => {
-    // Use pattern finishType directly
-    const properties = getMaterialPropertiesForFinishType(patternFinishType)
+  // Enhanced material creation system
+  const createMaterialForComponent = useMemo(() => {
+    return (componentType: 'body' | 'front' | 'back' = 'body') => {
+      const properties = getMaterialPropertiesForFinishType(patternFinishType)
+      
+      // Determine color based on component type and colorConfig
+      let componentColor = materialColor
+      if (colorConfig) {
+        switch (componentType) {
+          case 'body':
+            componentColor = colorConfig.bodyColor
+            break
+          case 'front':
+            componentColor = colorConfig.frontColor
+            break
+          case 'back':
+            componentColor = colorConfig.backColor
+            break
+        }
+      }
 
-    const materialConfig = {
-      map: textureRef.current || null,
-      color: textureRef.current ? "#F5E6D3" : "#E8D5B7", // Light oak/birch color when no texture, slightly warmer when texture is present
-      roughness: textureRef.current ? 0.7 : 0.8, // Natural wood roughness
-      metalness: 0.0, // Wood is not metallic
-      envMapIntensity: 0.3, // Subtle environment reflection for natural wood
-    }
+      const materialConfig = {
+        map: textureRef.current || null,
+        color: new THREE.Color(componentColor || materialColor || "#E8D5B7"),
+        roughness: properties.roughness,
+        metalness: properties.metalness,
+        envMapIntensity: properties.envMapIntensity,
+      }
 
-    console.log(`[v0] Creating furniture material with texture:`, {
-      hasTexture: !!textureRef.current,
-      textureUrl: thumbnailUrl,
-      materialColor,
-      properties,
-      defaultWoodColor: materialConfig.color,
-    })
+      // Apply texture blending if texture is present
+      if (textureRef.current && componentColor && componentColor !== "#E8D5B7") {
+        // Create a slight color tint over the texture
+        materialConfig.color = new THREE.Color(componentColor).lerp(new THREE.Color("#FFFFFF"), 0.3)
+      }
 
-    // For materials that need clearcoat, use MeshPhysicalMaterial
-    if (properties.clearcoat > 0) {
-      return new THREE.MeshPhysicalMaterial({
-        ...materialConfig,
-        clearcoat: properties.clearcoat,
-        clearcoatRoughness: properties.clearcoatRoughness,
+      console.log(`[v0] Creating ${componentType} material:`, {
+        componentType,
+        componentColor,
+        hasTexture: !!textureRef.current,
+        textureUrl: thumbnailUrl,
+        materialColor,
+        finalColor: materialConfig.color.getHexString(),
+        properties,
       })
-    }
 
-    // For other materials, use MeshStandardMaterial
-    return new THREE.MeshStandardMaterial(materialConfig)
-  }, [materialColor, patternFinishType, textureRef.current, thumbnailUrl])
+      // For materials that need clearcoat, use MeshPhysicalMaterial
+      if (properties.clearcoat > 0) {
+        return new THREE.MeshPhysicalMaterial({
+          ...materialConfig,
+          clearcoat: properties.clearcoat,
+          clearcoatRoughness: properties.clearcoatRoughness,
+        })
+      }
+
+      // For other materials, use MeshStandardMaterial
+      return new THREE.MeshStandardMaterial(materialConfig)
+    }
+  }, [materialColor, patternFinishType, textureRef.current, thumbnailUrl, colorConfig])
+
+  // Create specific materials for different components
+  const furnitureMaterial = useMemo(() => createMaterialForComponent('body'), [createMaterialForComponent])
+  const frontMaterial = useMemo(() => createMaterialForComponent('front'), [createMaterialForComponent])
+  const backMaterial = useMemo(() => createMaterialForComponent('back'), [createMaterialForComponent])
 
   // Create material properties based on finish and category
   const materialProps = useMemo(() => {
@@ -1452,14 +1482,14 @@ export function FurnitureModel({
 
     return (
       <group position={[0, -height / 2, 0]}>
-        {/* Basic cabinet structure */}
+        {/* Basic cabinet structure - Back Panel */}
         <RoundedBox
           args={[width, height, panelThickness]}
           radius={edgeRadius}
           position={[0, height / 2, -depth / 2 + panelThickness / 2]}
           smoothness={4}
         >
-          <primitive object={furnitureMaterial} attach="material" />
+          <primitive object={backMaterial} attach="material" />
         </RoundedBox>
 
         {/* Left side panel */}
