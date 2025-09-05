@@ -35,14 +35,15 @@ export function useMaterialTexture(materialId: string | undefined) {
         const material = await getWoodMaterialById(materialId)
 
         if (material) {
-          setMaterialData({
+          const materialData = {
             id: material.id,
             name: material.name,
             textureUrl: material.texture_url,
             thumbnailUrl: material.thumbnail_url,
             color: "#D2B48C", // Default wood color as fallback
-          })
-          console.log(`[v0] Material texture loaded:`, material.name, material.texture_url)
+          }
+          setMaterialData(materialData)
+          console.log(`[v0] Material texture loaded:`, material.name, material.texture_url, materialData)
         } else {
           console.log(`[v0] Material not found for ID: ${materialId}`)
           setMaterialData(null)

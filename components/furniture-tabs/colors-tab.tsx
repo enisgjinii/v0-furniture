@@ -12,8 +12,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { TreePine, Sparkles, AlertTriangle, Layers, Search, Grid3X3, List, Eye, Copy, Shuffle, Settings } from "lucide-react"
 import { getAllWoodMaterials, type WoodMaterial } from "@/utils/wood-materials-service"
 import { MaterialCard } from "@/components/material-card"
-import { ColorSquares } from "@/components/color-squares"
-import type { Pattern } from "@/types/pattern-types"
 import { cn } from "@/lib/utils"
 
 interface ColorConfig {
@@ -51,7 +49,7 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<string>("body")
-  const [materialTypeFilter, setMaterialTypeFilter] = useState<string>("wood-veneer")
+  const [materialTypeFilter, setMaterialTypeFilter] = useState<string>("all")
   const [viewMode, setViewMode] = useState<"grid" | "compact" | "list">("compact")
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
@@ -103,8 +101,14 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
       if (!hasRequiredThickness) return false
 
       // Apply material type filter
-      if (materialTypeFilter !== "all" && material.material_type !== materialTypeFilter) {
-        return false
+      if (materialTypeFilter !== "all") {
+        // More flexible matching for material types
+        const materialType = material.material_type || material.category || "unknown"
+        if (materialTypeFilter === "wood-veneer" && !materialType.includes("wood")) {
+          return false
+        } else if (materialTypeFilter !== "wood-veneer" && materialType !== materialTypeFilter) {
+          return false
+        }
       }
 
       // Apply search filter
@@ -123,9 +127,11 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
 
     // Advanced sorting logic
     return filtered.sort((a, b) => {
-      // First: prioritize wood materials
-      const aIsWood = a.material_type === "wood-veneer"
-      const bIsWood = b.material_type === "wood-veneer"
+      // First: prioritize wood materials (more flexible matching)
+      const aMaterialType = a.material_type || a.category || "unknown"
+      const bMaterialType = b.material_type || b.category || "unknown"
+      const aIsWood = aMaterialType.includes("wood")
+      const bIsWood = bMaterialType.includes("wood")
       
       if (aIsWood && !bIsWood) return -1
       if (!aIsWood && bIsWood) return 1
@@ -147,13 +153,27 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
     // Get the actual color from the material
     let actualColor = material?.color || "#DEB887" // Default to oak color
 
-    console.log("[v0] Material selection:", { part, materialId, actualColor, material })
+    console.log("[v0] Material selection:", {
+      part,
+      materialId,
+      actualColor,
+      material: {
+        id: material?.id,
+        name: material?.name,
+        texture_url: material?.texture_url,
+        thumbnail_url: material?.thumbnail_url,
+        color: material?.color
+      }
+    })
 
-    onColorConfigChange({
+    const newColorConfig = {
       ...safeColorConfig,
       [part]: materialId,
       [`${part.replace("Material", "Color")}`]: actualColor,
-    })
+    }
+    console.log("[v0] Updating colorConfig:", newColorConfig)
+    console.log("[v0] Material selected - ID:", materialId, "Name:", material?.name, "Texture URL:", material?.texture_url)
+    onColorConfigChange(newColorConfig)
   }
 
   const getMaterialById = (materialId: string) => {
@@ -191,7 +211,6 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
   const materialTypes = [...new Set(materials.map(m => m.material_type))]
   const woodMaterials = materials.filter(m => m.material_type === "wood-veneer")
   const popularMaterials = materials.filter(m => (m.popularity || 0) >= 80).slice(0, 6)
-  const [selectedPatterns, setSelectedPatterns] = useState<{ body?: string; front?: string; back?: string }>({})
 
   // Compact material selector with advanced features
   const renderCompactMaterialSelector = (
@@ -202,21 +221,13 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
     const selectedMaterial = getMaterialById(materialId || "")
     const filteredMaterials = getFilteredMaterials(componentType)
 
-    const setComponentTexture = (pattern: Pattern | null) => {
-      const textureKey = `${componentType}CustomTexture` as keyof ColorConfig
-      const updated: ColorConfig = {
-        ...safeColorConfig,
-        [textureKey]: pattern ? (pattern.texture_url || pattern.thumbnail_url || undefined) : undefined,
-      }
-      onColorConfigChange(updated)
-    }
 
     const renderMaterialGrid = () => {
       if (loading) {
         return (
-          <div className={`grid gap-2 ${viewMode === "compact" ? "grid-cols-8" : viewMode === "grid" ? "grid-cols-4" : "grid-cols-1"}`}>
-            {[...Array(viewMode === "compact" ? 8 : viewMode === "grid" ? 4 : 3)].map((_, i) => (
-              <Skeleton key={i} className={viewMode === "compact" ? "h-12 w-12" : viewMode === "grid" ? "aspect-[4/3]" : "h-16"} />
+          <div className={`grid gap-3 ${viewMode === "compact" ? "grid-cols-4" : viewMode === "grid" ? "grid-cols-4" : "grid-cols-1"}`}>
+            {[...Array(viewMode === "compact" ? 4 : viewMode === "grid" ? 4 : 3)].map((_, i) => (
+              <Skeleton key={i} className={viewMode === "compact" ? "aspect-[3/2]" : viewMode === "grid" ? "aspect-[4/3]" : "h-16"} />
             ))}
           </div>
         )
@@ -238,34 +249,17 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
 
       if (viewMode === "compact") {
         return (
-          <div className="grid grid-cols-8 gap-2">
+          <div className="grid grid-cols-4 gap-3">
             {filteredMaterials.slice(0, 16).map((material) => (
-              <button
+              <MaterialCard
                 key={material.id}
-                onClick={() => handleMaterialChange(materialKey, material.id)}
-                className={cn(
-                  "relative h-12 w-12 rounded-lg border-2 transition-all duration-200 hover:scale-105",
-                  materialId === material.id 
-                    ? "border-blue-500 ring-2 ring-blue-200" 
-                    : "border-gray-200 hover:border-gray-300"
-                )}
-                title={`${material.name} - €${material.price_per_sqm}/m²`}
-              >
-                <div 
-                  className="w-full h-full rounded-md" 
-                  style={{ backgroundColor: material.color }}
-                />
-                {materialId === material.id && (
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="w-3 h-3 bg-blue-500 rounded-full border border-white" />
-                      </div>
-                )}
-                {material.popularity && material.popularity >= 80 && (
-                  <span className="absolute -top-1 -right-1 text-yellow-500 text-xs">★</span>
-          )}
-              </button>
+                material={material}
+                isSelected={materialId === material.id}
+                onSelect={() => handleMaterialChange(materialKey, material.id)}
+                size="small"
+              />
             ))}
-        </div>
+          </div>
         )
       }
 
@@ -326,58 +320,25 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
         <div className="space-y-3">
           {/* Material selection */}
           {renderMaterialGrid()}
-
-          {/* Texture picker below colors (Supabase + static patterns) */}
-          <div className="mt-3">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium">Textures</span>
-              {selectedPatterns[componentType] && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => {
-                    setSelectedPatterns(prev => ({ ...prev, [componentType]: undefined }))
-                    setComponentTexture(null)
-                  }}
-                >
-                  Clear
-                </Button>
-              )}
-            </div>
-            <ColorSquares
-              selectedPatternId={selectedPatterns[componentType] || null}
-              onSelectPattern={(pattern) => {
-                setSelectedPatterns(prev => ({ ...prev, [componentType]: pattern.id }))
-                setComponentTexture(pattern)
-              }}
-              showPopularFirst
-            />
-          </div>
-          
-          {/* Selected material info */}
-          {selectedMaterial && (
-            <div className="flex items-center gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-              <div 
-                className="w-8 h-8 rounded-md border border-blue-300" 
-                style={{ backgroundColor: selectedMaterial.color }}
-              />
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="font-medium text-sm text-blue-900">{selectedMaterial.name}</span>
-                  <Badge variant="outline" className="text-xs">{getMaterialTypeName(selectedMaterial.material_type)}</Badge>
-                </div>
-                <div className="flex items-center gap-3 text-xs text-blue-700">
-                  <span>€{selectedMaterial.price_per_sqm}/m²</span>
-                  {selectedMaterial.wait_time_days && <span>{selectedMaterial.wait_time_days} days</span>}
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       )
     }
 
+  // Show loading state
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-3"></div>
+            <p className="text-gray-500">Loading materials...</p>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  // Show error state
   if (error) {
     return (
       <Card>
@@ -465,6 +426,8 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Types</SelectItem>
+                    <SelectItem value="wood">Wood</SelectItem>
+                    <SelectItem value="particleboard">Particleboard</SelectItem>
                     <SelectItem value="wood-veneer">Wood Veneer</SelectItem>
                     <SelectItem value="premium-decor">Premium Decor</SelectItem>
                     <SelectItem value="high-gloss">High Gloss</SelectItem>

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import { Canvas } from "@react-three/fiber"
 import { OrbitControls, Environment, Html } from "@react-three/drei"
 import { useMaterialTexture } from "@/utils/material-texture-loader"
+import { useWebGLContext } from "@/lib/webgl-context-manager"
 import * as THREE from "three"
 
 interface MaterialProps {
@@ -120,6 +121,26 @@ function CanvasLoader() {
       <div className="text-center">
         <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
         <p className="text-sm text-gray-600">Loading 3D view...</p>
+      </div>
+    </div>
+  )
+}
+
+function WebGLErrorFallback() {
+  return (
+    <div className="w-full h-full flex items-center justify-center bg-gray-50 rounded-lg">
+      <div className="text-center p-6">
+        <div className="text-4xl mb-4">⚠️</div>
+        <h3 className="text-lg font-semibold text-gray-800 mb-2">WebGL Not Available</h3>
+        <p className="text-sm text-gray-600 mb-4">
+          Your browser doesn't support WebGL or it has been disabled. Please try:
+        </p>
+        <ul className="text-sm text-gray-600 text-left space-y-1">
+          <li>• Enable WebGL in your browser settings</li>
+          <li>• Update your browser to the latest version</li>
+          <li>• Try using a different browser (Chrome, Firefox, Safari)</li>
+          <li>• Enable hardware acceleration if available</li>
+        </ul>
       </div>
     </div>
   )
@@ -378,6 +399,8 @@ const MaterialTexture = React.memo(
       materialId !== "premium-decor" &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(materialId)
 
+    console.log(`[v0] Material ID validation - ID: ${materialId}, isValidUUID: ${isValidDatabaseMaterialId}`)
+
     // Check if this is a static material ID (like "oak-natural", "premium-decor-white")
     const isStaticMaterialId = materialId && !isValidDatabaseMaterialId && materialId.includes("-")
     
@@ -390,7 +413,7 @@ const MaterialTexture = React.memo(
 
     React.useEffect(() => {
       // Priority: component-specific custom texture > general custom texture > database material texture > fallback
-      console.log(`[v0] MaterialTexture effect triggered - componentType:`, componentType, 'customTexture:', customTexture, 'materialId:', materialId)
+      console.log(`[v0] MaterialTexture effect triggered - componentType:`, componentType, 'customTexture:', customTexture, 'materialId:', materialId, 'isValidDatabaseMaterialId:', isValidDatabaseMaterialId)
       if (customTexture) {
         console.log(`[v0] Loading custom texture for ${componentType}:`, customTexture)
         setTextureLoading(true)
@@ -437,9 +460,16 @@ const MaterialTexture = React.memo(
             loadedTexture.flipY = false
             loadedTexture.needsUpdate = true
 
+            // Check if WebGL context is available
+            const canvas = document.querySelector('canvas')
+            if (canvas) {
+              const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl')
+              console.log(`[v0] WebGL context available:`, !!gl)
+            }
+
             setTexture(loadedTexture)
             setTextureLoading(false)
-            console.log(`[v0] Applied texture for material ${materialData?.name}:`, materialData.textureUrl)
+            console.log(`[v0] Applied texture for material ${materialData?.name}:`, materialData.textureUrl, 'Texture size:', loadedTexture.image?.width, 'x', loadedTexture.image?.height)
           },
           (progress) => {
             // Loading progress
@@ -481,10 +511,15 @@ const MaterialTexture = React.memo(
 
     // Always return a material, even if texture loading fails
     if (texture && !textureLoading) {
+      console.log(`[v0] Rendering texture for ${componentType}:`, {
+        hasTexture: !!texture,
+        textureUrl: materialData?.textureUrl,
+        componentType
+      })
       return (
-        <meshStandardMaterial 
-          map={texture} 
-          color={fallbackColor} 
+        <meshStandardMaterial
+          map={texture}
+          color={fallbackColor}
           roughness={materialProps.roughness}
           metalness={materialProps.metalness}
         />
@@ -492,9 +527,9 @@ const MaterialTexture = React.memo(
     }
 
     // Enhanced fallback for static materials - use more realistic colors and properties
-    console.log(`[v0] Using enhanced material: ${fallbackColor} for material ID: ${materialId}`)
+    console.log(`[v0] Using fallback material: ${fallbackColor} for material ID: ${materialId} (no texture loaded)`)
     return (
-      <meshStandardMaterial 
+      <meshStandardMaterial
         color={fallbackColor}
         roughness={materialProps.roughness}
         metalness={materialProps.metalness}
@@ -825,10 +860,16 @@ export function FurnitureBuilderCanvas({
   onSelectionChange,
 }: FurnitureBuilderCanvasProps) {
   const canvasRef = useRef<HTMLDivElement>(null)
+  const glRef = useRef<THREE.WebGLRenderer | null>(null)
+  const sceneRef = useRef<THREE.Scene | null>(null)
   const [isDraggingFurniture, setIsDraggingFurniture] = useState(false)
   const [showGrid] = useState(true)
   const [isOver, setIsOver] = useState(false)
   const [isClient, setIsClient] = useState(false)
+  const [webglSupported, setWebglSupported] = useState(true)
+  
+  // WebGL context management
+  const { registerContext, unregisterContext, hasRapidContextSwitching } = useWebGLContext()
   const [dragState, setDragState] = useState<{
     isDragging: boolean
     furnitureId: string | null
@@ -858,6 +899,22 @@ export function FurnitureBuilderCanvas({
   // Set client-side flag
   useEffect(() => {
     setIsClient(true)
+
+    // Check WebGL support
+    try {
+      const canvas = document.createElement('canvas')
+      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl')
+      if (!gl) {
+        console.warn('[v0] WebGL not supported')
+        setWebglSupported(false)
+      } else {
+        console.log('[v0] WebGL is supported')
+        setWebglSupported(true)
+      }
+    } catch (error) {
+      console.error('[v0] Error checking WebGL support:', error)
+      setWebglSupported(false)
+    }
   }, [])
 
   // Log when 3D model refreshes
@@ -870,6 +927,36 @@ export function FurnitureBuilderCanvas({
   }, [modelRefreshTrigger])
 
   console.log("🎨 FurnitureBuilderCanvas received custom dividers:", customDividers)
+
+  // Cleanup WebGL resources on unmount
+  useEffect(() => {
+    return () => {
+      if (glRef.current) {
+        console.log('[v0] Cleaning up WebGL renderer')
+        const canvas = glRef.current.domElement
+        unregisterContext(canvas)
+        glRef.current.dispose()
+      }
+      if (sceneRef.current) {
+        console.log('[v0] Cleaning up Three.js scene')
+        // Dispose of geometries and materials
+        sceneRef.current.traverse((object) => {
+          if (object instanceof THREE.Mesh) {
+            if (object.geometry) {
+              object.geometry.dispose()
+            }
+            if (object.material) {
+              if (Array.isArray(object.material)) {
+                object.material.forEach(material => material.dispose())
+              } else {
+                object.material.dispose()
+              }
+            }
+          }
+        })
+      }
+    }
+  }, [unregisterContext])
 
   // Handle furniture dragging state - disable camera controls during drag
   const handleFurnitureDragStart = useCallback(() => {
@@ -1482,6 +1569,33 @@ export function FurnitureBuilderCanvas({
     return true
   }
 
+  // Show WebGL error if not supported
+  if (!webglSupported) {
+    return <WebGLErrorFallback />
+  }
+
+  // Check for rapid context switching which could cause issues
+  if (hasRapidContextSwitching()) {
+    console.warn('[v0] Rapid WebGL context switching detected, showing warning')
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-yellow-50 rounded-lg">
+        <div className="text-center p-6">
+          <div className="text-4xl mb-4">⚠️</div>
+          <h3 className="text-lg font-semibold text-yellow-800 mb-2">Too Many 3D Views</h3>
+          <p className="text-sm text-yellow-700 mb-4">
+            Multiple 3D views are being opened rapidly. Please wait a moment before opening another view.
+          </p>
+          <button 
+            onClick={() => window.location.reload()} 
+            className="px-4 py-2 bg-yellow-600 text-white rounded hover:bg-yellow-700"
+          >
+            Refresh Page
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div
       ref={canvasRef}
@@ -1494,15 +1608,62 @@ export function FurnitureBuilderCanvas({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <ErrorBoundary fallback={<ErrorFallback error={null} />}>
+      <ErrorBoundary fallback={<WebGLErrorFallback />}>
         <Suspense fallback={<CanvasLoader />}>
           <Canvas
-            key={`furniture-canvas-${modelRefreshTrigger}`}
+            key="furniture-canvas-main"
             shadows
             camera={{ position: [5, 5, 5], fov: 50 }}
-            gl={{ antialias: true, alpha: false }}
-            onCreated={({ camera }) => {
+            gl={{
+              antialias: true,
+              alpha: false,
+              powerPreference: "default",
+              failIfMajorPerformanceCaveat: false,
+              stencil: false,
+              depth: true
+            }}
+            onCreated={({ camera, gl, scene }) => {
               cameraRef.current = camera
+
+              // Store references for cleanup
+              glRef.current = gl
+              sceneRef.current = scene
+
+              console.log('[v0] WebGL context created successfully')
+
+              // Register with WebGL context manager
+              const canvas = gl.domElement
+              const success = registerContext(canvas, gl.getContext())
+              
+              if (!success) {
+                console.warn('[v0] Failed to register WebGL context - another context may be active')
+              }
+
+              // Handle WebGL context loss
+              const handleContextLost = (event: Event) => {
+                console.warn('[v0] WebGL context lost, attempting recovery...')
+                event.preventDefault()
+                unregisterContext(canvas)
+              }
+
+              const handleContextRestored = () => {
+                console.log('[v0] WebGL context restored')
+                registerContext(canvas, gl.getContext())
+              }
+
+              canvas.addEventListener('webglcontextlost', handleContextLost)
+              canvas.addEventListener('webglcontextrestored', handleContextRestored)
+
+              // Cleanup function
+              return () => {
+                console.log('[v0] Cleaning up WebGL context')
+                canvas.removeEventListener('webglcontextlost', handleContextLost)
+                canvas.removeEventListener('webglcontextrestored', handleContextRestored)
+                unregisterContext(canvas)
+              }
+            }}
+            onError={(error) => {
+              console.error('[v0] Canvas creation error:', error)
             }}
           >
             {/* Lighting */}

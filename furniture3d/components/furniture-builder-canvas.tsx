@@ -9,6 +9,7 @@ import DraggableFurniture from "./furniture-parts/DraggableFurniture"
 import GridToggleButton from "./ui/GridToggleButton"
 import { DoorToggleButton } from "./furniture-controls/door-toggle-button"
 import { Suspense } from "react"
+import { useWebGLContext } from "@/lib/webgl-context-manager"
 import * as THREE from "three"
 
 interface MaterialProps {
@@ -132,6 +133,9 @@ export function FurnitureBuilderCanvas({
   const orbitControlsRef = useRef<any>(null)
   const [isDraggingFurniture, setIsDraggingFurniture] = useState(false)
   const [isAltKeyPressed, setIsAltKeyPressed] = useState(false)
+  
+  // WebGL context management
+  const { registerContext, unregisterContext, hasRapidContextSwitching } = useWebGLContext()
   const roomFurniture = useFurnitureStore(state => state.roomFurniture)
   const selectedFurnitureId = useFurnitureStore(state => state.selectedFurnitureId)
   const modelRefreshTrigger = useFurnitureStore(state => state.modelRefreshTrigger)
@@ -371,6 +375,28 @@ export function FurnitureBuilderCanvas({
     );
   }, [selectedFurnitureId, roomFurniture, doorConfig]);
 
+  // Check for rapid context switching which could cause issues
+  if (hasRapidContextSwitching()) {
+    console.warn('[furniture3d] Rapid WebGL context switching detected, showing warning')
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-yellow-50 rounded-lg">
+        <div className="text-center p-6">
+          <div className="text-4xl mb-4">⚠️</div>
+          <h3 className="text-lg font-semibold text-yellow-800 mb-2">Too Many 3D Views</h3>
+          <p className="text-sm text-yellow-700 mb-4">
+            Multiple 3D views are being opened rapidly. Please wait a moment before opening another view.
+          </p>
+          <button 
+            onClick={() => window.location.reload()} 
+            className="px-4 py-2 bg-yellow-600 text-white rounded hover:bg-yellow-700"
+          >
+            Refresh Page
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div 
       ref={canvasRef}
@@ -404,6 +430,20 @@ export function FurnitureBuilderCanvas({
             onCreated={({ gl }) => {
               // Set pixel ratio cap to prevent excessive resolution
               gl.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+              
+              // Register with WebGL context manager
+              const canvas = gl.domElement
+              const success = registerContext(canvas, gl.getContext())
+              
+              if (!success) {
+                console.warn('[furniture3d] Failed to register WebGL context - another context may be active')
+              }
+              
+              // Return cleanup function
+              return () => {
+                console.log('[furniture3d] Cleaning up WebGL context')
+                unregisterContext(canvas)
+              }
             }}
             legacy={false}
           >
