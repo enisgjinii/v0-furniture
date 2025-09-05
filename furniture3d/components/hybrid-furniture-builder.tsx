@@ -11,6 +11,8 @@ import { StructureTab } from "@/components/furniture-tabs/structure-tab"
 import { CompartmentTab } from "@/components/furniture-tabs/compartment-tab"
 import { SizeTab } from "@/components/furniture-tabs/size-tab"
 import { MaterialTab } from "@/components/furniture-tabs/material-tab"
+import { MaterialTabWithPatterns } from "@/components/furniture-tabs/material-tab-with-patterns"
+import type { Pattern } from "@/types/pattern-types"
 import { BackTab } from "@/components/furniture-tabs/back-tab"
 import { BaseTab, type BaseConfig, type BaseType } from "@/components/furniture-tabs/base-tab"
 import { DoorsTab, type DoorConfig } from "@/components/furniture-tabs/doors-tab"
@@ -76,6 +78,10 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
     initialTemplate?.materialColor || MATERIAL_CATEGORIES[0].options[0].color
   )
   const [finish, setFinish] = useState<string>("natural")
+
+  // Texture/pattern selection state
+  const [selectedPattern, setSelectedPattern] = useState<string | null>(null)
+  const [currentPattern, setCurrentPattern] = useState<Pattern | null>(null)
   
   // Back panel configuration state
   const [backPanelConfig, setBackPanelConfig] = useState<BackPanelConfig>(
@@ -595,6 +601,10 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
     setMaterial("premium-decor")
     setMaterialColor(MATERIAL_CATEGORIES[0].options[0].color)
     setFinish("natural")
+
+    // Reset pattern/texture selection
+    setSelectedPattern(null)
+    setCurrentPattern(null)
     
     // Reset back panel
     setBackPanelConfig({
@@ -748,6 +758,32 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
           ...selectedItem.configuration,
           finish: newFinish
         });
+      }
+    }
+  }
+
+  // Handle selecting a texture/pattern; prefer texture over color if chosen
+  const handlePatternSelect = (pattern: Pattern) => {
+    setSelectedPattern(pattern.id)
+    setCurrentPattern(pattern)
+
+    // If pattern defines a finish type, align UI finish state to it
+    if (pattern.finishType) {
+      setFinish(pattern.finishType)
+    }
+
+    // Persist choice into selected furniture configuration (non-breaking extras)
+    if (selectedFurnitureId) {
+      const selectedItem = roomFurniture.find(item => item.id === selectedFurnitureId)
+      if (selectedItem) {
+        updateFurnitureConfiguration(selectedFurnitureId, {
+          ...selectedItem.configuration,
+          // keep existing material fields; add texture metadata for future use
+          textureUrl: pattern.texture_url || pattern.thumbnail_url || null,
+          textureRepeatX: pattern.texture_repeat_x || 1,
+          textureRepeatY: pattern.texture_repeat_y || 1,
+          patternId: pattern.id,
+        })
       }
     }
   }
@@ -1011,6 +1047,16 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
                   materialColor,
                   finish
                 }}
+                // If a texture/pattern is selected, pass it through for rendering
+                textureUrl={currentPattern?.texture_url || currentPattern?.thumbnail_url || null}
+                patternFinishType={finish}
+                patternDimensions={{
+                  thickness: currentPattern?.thickness,
+                  length: currentPattern?.length,
+                  width: currentPattern?.width,
+                  textureRepeatX: currentPattern?.texture_repeat_x || 1,
+                  textureRepeatY: currentPattern?.texture_repeat_y || 1,
+                }}
                 dimensions={dimensions}
                 furnitureType={furnitureType}
                 baseConfig={baseConfig}
@@ -1084,7 +1130,8 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
               </TabsContent>
               
               <TabsContent value="materials">
-                <MaterialTab
+                {/* Color-based materials (existing behavior) */}
+                <MaterialTab 
                   furnitureType={furnitureType}
                   material={material}
                   setMaterial={handleMaterialChange}
@@ -1093,6 +1140,18 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
                   finish={finish}
                   setFinish={handleFinishChange}
                 />
+
+                {/* Texture/Pattern selection */}
+                <div className="mt-6">
+                  <h3 className="text-sm font-medium mb-2">Textures</h3>
+                  <MaterialTabWithPatterns 
+                    selectedPattern={selectedPattern}
+                    setSelectedPattern={setSelectedPattern}
+                    finish={finish}
+                    setFinish={setFinish}
+                    onPatternSelect={handlePatternSelect}
+                  />
+                </div>
               </TabsContent>
               
               <TabsContent value="back">

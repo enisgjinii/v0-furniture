@@ -121,11 +121,12 @@ export function FurnitureBuilder({ initialConfigId = null }) {
     textureRepeatY: 1,
   })
 
-  // Update the handlePatternSelect function to use thumbnail_url instead of texture_url
+  // Update the handlePatternSelect function to prefer thumbnail_url with fallback to texture_url
   const handlePatternSelect = async (pattern: Pattern) => {
     console.log("Pattern selected in FurnitureBuilder:", pattern.name)
     console.log("Pattern finishType:", pattern.finishType)
     console.log("Pattern thumbnail URL:", pattern.thumbnail_url)
+    console.log("Pattern texture URL:", (pattern as any).texture_url)
     console.log("Pattern dimensions:", {
       length: pattern.length || 100,
       width: pattern.width || 100,
@@ -134,15 +135,18 @@ export function FurnitureBuilder({ initialConfigId = null }) {
       textureRepeatY: pattern.texture_repeat_y || 1,
     })
 
-    // Validate the thumbnail URL before setting it
-    if (pattern.thumbnail_url) {
+    // Pick best available image: thumbnail first, fallback to texture
+    const imageUrl = pattern.thumbnail_url || (pattern as any).texture_url || null
+
+    // Validate the chosen image URL before setting it
+    if (imageUrl) {
       try {
-        const response = await fetch(pattern.thumbnail_url, { method: "HEAD" })
+        const response = await fetch(imageUrl, { method: "HEAD" })
         if (!response.ok) {
-          console.error(`Thumbnail URL is not accessible: ${pattern.thumbnail_url}`)
+          console.error(`Pattern image URL is not accessible: ${imageUrl}`)
           // Continue anyway, the FurnitureModel will handle the error
         } else {
-          console.log(`Thumbnail URL is accessible: ${pattern.thumbnail_url}`)
+          console.log(`Pattern image URL is accessible: ${imageUrl}`)
         }
       } catch (error) {
         console.error(`Error checking thumbnail URL: ${error.message}`)
@@ -159,7 +163,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
     setSelectedPattern(pattern.id)
 
     // Update the current thumbnail URL
-    setCurrentThumbnailUrl(pattern.thumbnail_url || null)
+    setCurrentThumbnailUrl(imageUrl)
 
     // Update pattern dimensions
     setPatternDimensions({
@@ -444,17 +448,19 @@ export function FurnitureBuilder({ initialConfigId = null }) {
         if (pattern) {
           console.log(`Selected ${pattern.name}:`)
           console.log(`- Thumbnail URL: ${pattern.thumbnail_url || "none"}`)
+          console.log(`- Texture URL: ${(pattern as any).texture_url || "none"}`)
           console.log(`- Color Hex: ${pattern.color_hex}`)
           console.log(
             `- Dimensions: length=${pattern.length || 100}, width=${pattern.width || 100}, thickness=${pattern.thickness || 18}`,
           )
           console.log(`- Texture Repeat: X=${pattern.texture_repeat_x || 1}, Y=${pattern.texture_repeat_y || 1}`)
 
-          // Check if thumbnail URL exists and is accessible
-          if (pattern.thumbnail_url) {
+          // Choose the best available image URL and check accessibility
+          const imageUrl = pattern.thumbnail_url || (pattern as any).texture_url || null
+          if (imageUrl) {
             try {
-              const response = await fetch(pattern.thumbnail_url, { method: "HEAD" })
-              console.log(`Thumbnail URL check: ${pattern.thumbnail_url} - Status: ${response.status}`)
+              const response = await fetch(imageUrl, { method: "HEAD" })
+              console.log(`Pattern image URL check: ${imageUrl} - Status: ${response.status}`)
               console.log(`Thumbnail URL is accessible: ${response.ok}`)
             } catch (error) {
               console.error(`Error checking thumbnail URL: ${error.message}`)
@@ -476,7 +482,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
           })
 
           // Update the current thumbnail URL
-          setCurrentThumbnailUrl(pattern.thumbnail_url || null)
+          setCurrentThumbnailUrl(imageUrl)
         } else {
           console.warn(`Pattern not found for ID: ${patternId}`)
           setSelectedPattern(null)

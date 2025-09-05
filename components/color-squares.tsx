@@ -216,9 +216,9 @@ export function ColorSquares({
                 title={`${pattern.name} - ${pattern.description || 'Premium finish'}`}
               >
                 {/* Color/Pattern Display */}
-                {pattern.thumbnail_url ? (
+                {pattern.thumbnail_url || (pattern as any).texture_url ? (
                   <img
-                    src={pattern.thumbnail_url}
+                    src={(pattern.thumbnail_url || (pattern as any).texture_url) as string}
                     alt={pattern.name}
                     className="w-full h-full object-cover rounded-md"
                     onError={(e) => {
@@ -231,7 +231,7 @@ export function ColorSquares({
                 <div 
                   className={cn(
                     "w-full h-full rounded-md",
-                    pattern.thumbnail_url ? "hidden" : ""
+                    pattern.thumbnail_url || (pattern as any).texture_url ? "hidden" : ""
                   )}
                   style={{ backgroundColor: pattern.color || "#CCCCCC" }}
                 />

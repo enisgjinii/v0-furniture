@@ -612,8 +612,17 @@ export function FurnitureModel({
   // Door outset when closed (1cm)
   const doorOutset = 0.01
 
-  // Create a stable texture loader reference
-  const textureLoader = useMemo(() => new THREE.TextureLoader(), [])
+  // Create a stable texture loader reference (ensure CORS works for remote images)
+  const textureLoader = useMemo(() => {
+    const loader = new THREE.TextureLoader()
+    try {
+      // Allow loading textures from public Supabase/CDN domains
+      loader.setCrossOrigin('anonymous')
+    } catch (_) {
+      // Older three versions might not support setCrossOrigin
+    }
+    return loader
+  }, [])
 
   // Use a ref to track the current texture
   const textureRef = useRef<THREE.Texture | null>(null)
@@ -653,6 +662,12 @@ export function FurnitureModel({
         loadedTexture.wrapT = THREE.RepeatWrapping
         loadedTexture.magFilter = THREE.LinearFilter
         loadedTexture.minFilter = THREE.LinearMipmapLinearFilter
+        // Correct color space for image textures
+        try {
+          // three@>=0.152 uses colorSpace
+          // @ts-ignore
+          loadedTexture.colorSpace = (THREE as any).SRGBColorSpace || loadedTexture.colorSpace
+        } catch (_) {}
 
         // Set repeat values
         const repeatX = patternDimensions.textureRepeatX || 1
@@ -828,6 +843,7 @@ export function FurnitureModel({
       // Apply custom texture if provided
       if (customTexture) {
         const loader = new THREE.TextureLoader()
+        try { loader.setCrossOrigin('anonymous') } catch (_) {}
         const customTextureObj = loader.load(customTexture)
         customTextureObj.wrapS = THREE.RepeatWrapping
         customTextureObj.wrapT = THREE.RepeatWrapping

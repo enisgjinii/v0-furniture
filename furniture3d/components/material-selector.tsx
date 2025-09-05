@@ -120,9 +120,9 @@ function MaterialSquare({ pattern, isSelected, onSelect }: MaterialSquareProps) 
       onClick={onSelect}
     >
       <div className="aspect-square relative">
-        {pattern.thumbnail_url && !imageError ? (
+        {(pattern.thumbnail_url || (pattern as any).texture_url) && !imageError ? (
           <img
-            src={pattern.thumbnail_url || "/placeholder.svg"}
+            src={(pattern.thumbnail_url || (pattern as any).texture_url || "/placeholder.svg") as string}
             alt={pattern.name}
             className="w-full h-full object-cover"
             onError={() => setImageError(true)}

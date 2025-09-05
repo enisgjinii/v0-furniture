@@ -138,9 +138,9 @@ export function ColorSquares({ selectedMaterial, onSelectMaterial, category }: C
           aria-label={`Select ${pattern.name}`}
           title={pattern.name}
         >
-          {pattern.thumbnail_url ? (
+          {pattern.thumbnail_url || (pattern as any).texture_url ? (
             <img
-              src={pattern.thumbnail_url || "/placeholder.svg"}
+              src={(pattern.thumbnail_url || (pattern as any).texture_url || "/placeholder.svg") as string}
               alt={pattern.name}
               className="w-full h-full object-cover rounded-sm"
             />

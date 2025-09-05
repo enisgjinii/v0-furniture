@@ -9,9 +9,11 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { TreePine, Sparkles, AlertTriangle, Layers, Search, Grid3X3, List, Eye, Copy, Shuffle, Settings, Upload, Image as ImageIcon, X } from "lucide-react"
+import { TreePine, Sparkles, AlertTriangle, Layers, Search, Grid3X3, List, Eye, Copy, Shuffle, Settings } from "lucide-react"
 import { getAllWoodMaterials, type WoodMaterial } from "@/utils/wood-materials-service-simple"
 import { MaterialCard } from "@/components/material-card"
+import { ColorSquares } from "@/components/color-squares"
+import type { Pattern } from "@/types/pattern-types"
 import { cn } from "@/lib/utils"
 
 interface ColorConfig {
@@ -53,28 +55,11 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
   const [viewMode, setViewMode] = useState<"grid" | "compact" | "list">("compact")
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
-  const [customImage, setCustomImage] = useState<string | null>(null)
-  const [isUploading, setIsUploading] = useState(false)
-  const [selectedComponent, setSelectedComponent] = useState<"body" | "front" | "back">("body")
+  // Custom texture upload removed per product decision
 
   const safeColorConfig = colorConfig || DEFAULT_COLOR_CONFIG
 
-  // Sync customImage with component-specific custom texture
-  useEffect(() => {
-    const componentTextureKey = `${selectedComponent}CustomTexture` as keyof ColorConfig
-    const componentTexture = safeColorConfig[componentTextureKey] as string | undefined
-    
-    console.log('🎨 Component changed to:', selectedComponent)
-    console.log('🎨 Component texture key:', componentTextureKey)
-    console.log('🎨 Component texture value:', componentTexture)
-    console.log('🎨 Current custom image:', customImage)
-    
-    if (componentTexture && !customImage) {
-      setCustomImage(componentTexture)
-    } else if (!componentTexture && customImage) {
-      setCustomImage(null)
-    }
-  }, [safeColorConfig, selectedComponent, customImage])
+  // Custom texture sync removed
 
   useEffect(() => {
     const loadMaterials = async () => {
@@ -201,63 +186,12 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
     }
   }
 
-  // Handle image upload
-  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (!file) return
-
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
-      alert('Please select a valid image file')
-      return
-    }
-
-    // Validate file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      alert('Image size must be less than 5MB')
-      return
-    }
-
-    setIsUploading(true)
-    
-    // Create object URL for preview
-    const imageUrl = URL.createObjectURL(file)
-    setCustomImage(imageUrl)
-    
-    // Update color config with custom texture for selected component
-    const componentTextureKey = `${selectedComponent}CustomTexture` as keyof ColorConfig
-    const updatedConfig = {
-      ...safeColorConfig,
-      [componentTextureKey]: imageUrl
-    }
-    
-    console.log('🎨 Uploading custom texture for', selectedComponent, ':', imageUrl)
-    console.log('🎨 File details:', { name: file.name, size: file.size, type: file.type })
-    console.log('🎨 Component texture key:', componentTextureKey)
-    console.log('🎨 Updated color config:', updatedConfig)
-    
-    onColorConfigChange(updatedConfig)
-    
-    setIsUploading(false)
-  }
-
-  // Remove custom image
-  const removeCustomImage = () => {
-    if (customImage) {
-      URL.revokeObjectURL(customImage)
-    }
-    setCustomImage(null)
-    
-    const componentTextureKey = `${selectedComponent}CustomTexture` as keyof ColorConfig
-    onColorConfigChange({
-      ...safeColorConfig,
-      [componentTextureKey]: undefined
-    })
-  }
+  // Custom texture handlers removed
 
   const materialTypes = [...new Set(materials.map(m => m.material_type))]
   const woodMaterials = materials.filter(m => m.material_type === "wood-veneer")
   const popularMaterials = materials.filter(m => (m.popularity || 0) >= 80).slice(0, 6)
+  const [selectedPatterns, setSelectedPatterns] = useState<{ body?: string; front?: string; back?: string }>({})
 
   // Compact material selector with advanced features
   const renderCompactMaterialSelector = (
@@ -267,6 +201,15 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
     const materialId = safeColorConfig[materialKey]
     const selectedMaterial = getMaterialById(materialId || "")
     const filteredMaterials = getFilteredMaterials(componentType)
+
+    const setComponentTexture = (pattern: Pattern | null) => {
+      const textureKey = `${componentType}CustomTexture` as keyof ColorConfig
+      const updated: ColorConfig = {
+        ...safeColorConfig,
+        [textureKey]: pattern ? (pattern.texture_url || pattern.thumbnail_url || undefined) : undefined,
+      }
+      onColorConfigChange(updated)
+    }
 
     const renderMaterialGrid = () => {
       if (loading) {
@@ -375,37 +318,65 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
               size="small"
             />
           ))}
-              </div>
+        </div>
       )
     }
 
-    return (
-      <div className="space-y-3">
-        {/* Material selection */}
-        {renderMaterialGrid()}
-        
-        {/* Selected material info */}
-        {selectedMaterial && (
-          <div className="flex items-center gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-            <div 
-              className="w-8 h-8 rounded-md border border-blue-300" 
-              style={{ backgroundColor: selectedMaterial.color }}
+      return (
+        <div className="space-y-3">
+          {/* Material selection */}
+          {renderMaterialGrid()}
+
+          {/* Texture picker below colors (Supabase + static patterns) */}
+          <div className="mt-3">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium">Textures</span>
+              {selectedPatterns[componentType] && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => {
+                    setSelectedPatterns(prev => ({ ...prev, [componentType]: undefined }))
+                    setComponentTexture(null)
+                  }}
+                >
+                  Clear
+                </Button>
+              )}
+            </div>
+            <ColorSquares
+              selectedPatternId={selectedPatterns[componentType] || null}
+              onSelectPattern={(pattern) => {
+                setSelectedPatterns(prev => ({ ...prev, [componentType]: pattern.id }))
+                setComponentTexture(pattern)
+              }}
+              showPopularFirst
             />
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="font-medium text-sm text-blue-900">{selectedMaterial.name}</span>
-                <Badge variant="outline" className="text-xs">{getMaterialTypeName(selectedMaterial.material_type)}</Badge>
-              </div>
-              <div className="flex items-center gap-3 text-xs text-blue-700">
-                <span>€{selectedMaterial.price_per_sqm}/m²</span>
-                {selectedMaterial.wait_time_days && <span>{selectedMaterial.wait_time_days} days</span>}
+          </div>
+          
+          {/* Selected material info */}
+          {selectedMaterial && (
+            <div className="flex items-center gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <div 
+                className="w-8 h-8 rounded-md border border-blue-300" 
+                style={{ backgroundColor: selectedMaterial.color }}
+              />
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="font-medium text-sm text-blue-900">{selectedMaterial.name}</span>
+                  <Badge variant="outline" className="text-xs">{getMaterialTypeName(selectedMaterial.material_type)}</Badge>
+                </div>
+                <div className="flex items-center gap-3 text-xs text-blue-700">
+                  <span>€{selectedMaterial.price_per_sqm}/m²</span>
+                  {selectedMaterial.wait_time_days && <span>{selectedMaterial.wait_time_days} days</span>}
+                </div>
               </div>
             </div>
-          </div>
-        )}
-      </div>
-    )
-  }
+          )}
+        </div>
+      )
+    }
 
   if (error) {
     return (
@@ -430,118 +401,7 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
 
   return (
     <div className="space-y-4">
-      {/* Custom Image Upload */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <ImageIcon className="w-5 h-5 text-blue-600" />
-              <CardTitle className="text-base">Custom Texture</CardTitle>
-            </div>
-            <div className="flex gap-1">
-              <Button
-                variant={selectedComponent === "body" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setSelectedComponent("body")}
-                className="h-7 text-xs"
-              >
-                Body
-              </Button>
-              <Button
-                variant={selectedComponent === "front" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setSelectedComponent("front")}
-                className="h-7 text-xs"
-              >
-                Front
-              </Button>
-              <Button
-                variant={selectedComponent === "back" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setSelectedComponent("back")}
-                className="h-7 text-xs"
-              >
-                Back
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="pt-0">
-          <div className="space-y-4">
-            {customImage ? (
-              <div className="space-y-3">
-                <div className="relative">
-                  <img 
-                    src={customImage} 
-                    alt="Custom texture preview" 
-                    className="w-full h-32 object-cover rounded-lg border border-gray-200"
-                  />
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    className="absolute top-2 right-2 h-6 w-6 p-0"
-                    onClick={removeCustomImage}
-                  >
-                    <X className="w-3 h-3" />
-                  </Button>
-                </div>
-                <p className="text-sm text-gray-600">
-                  Custom texture applied to <span className="font-medium capitalize">{selectedComponent}</span> component
-                </p>
-                <p className="text-xs text-gray-500 mt-1">
-                  Make sure to select a furniture piece to see the texture applied
-                </p>
-                {selectedComponent === "back" && (
-                  <p className="text-xs text-orange-600 mt-1">
-                    💡 Tip: Rotate the 3D view to see the back panel
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
-                  <Upload className="w-8 h-8 mx-auto mb-2 text-gray-400" />
-                  <p className="text-sm text-gray-600 mb-2">Upload texture for <span className="font-medium capitalize">{selectedComponent}</span></p>
-                  <p className="text-xs text-gray-500 mb-3">JPG, PNG, or WebP (max 5MB)</p>
-                  <p className="text-xs text-blue-600 mb-3">Select a furniture piece to see the texture applied</p>
-                  {selectedComponent === "back" && (
-                    <p className="text-xs text-orange-600 mb-3">
-                      💡 Tip: Rotate the 3D view to see the back panel
-                    </p>
-                  )}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageUpload}
-                    className="hidden"
-                    id="texture-upload"
-                    disabled={isUploading}
-                  />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => document.getElementById('texture-upload')?.click()}
-                    disabled={isUploading}
-                    className="w-full"
-                  >
-                    {isUploading ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin mr-2" />
-                        Uploading...
-                      </>
-                    ) : (
-                      <>
-                        <Upload className="w-4 h-4 mr-2" />
-                        Choose Image
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      {/* Custom texture upload removed */}
 
       {/* Compact Header with Controls */}
       <Card>

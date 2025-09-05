@@ -19,6 +19,16 @@ interface MaterialProps {
 
 interface FurnitureBuilderCanvasProps {
   materialProps?: MaterialProps
+  // Optional texture/pattern inputs
+  textureUrl?: string | null
+  patternFinishType?: string
+  patternDimensions?: {
+    length?: number
+    width?: number
+    thickness?: number
+    textureRepeatX?: number
+    textureRepeatY?: number
+  }
   dimensions?: {
     width: number
     height: number
@@ -107,6 +117,9 @@ function CanvasLoader() {
 
 export function FurnitureBuilderCanvas({ 
   materialProps, 
+  textureUrl,
+  patternFinishType,
+  patternDimensions,
   dimensions, 
   furnitureType, 
   baseConfig,
@@ -444,6 +457,9 @@ export function FurnitureBuilderCanvas({
                       finish: materialProps?.finish || "matte",
                       baseConfig: baseConfig
                     }}
+                    textureUrl={textureUrl}
+                    patternFinishType={patternFinishType}
+                    patternDimensions={patternDimensions}
                     doorsOpen={selectedFurnitureId === item.id ? doorsOpen : item.configuration?.doorsOpen}
                     doorConfig={selectedFurnitureId === item.id ? doorConfig : item.configuration?.doorConfig}
                     drawerConfig={selectedFurnitureId === item.id ? drawerConfig : item.configuration?.drawerConfig}

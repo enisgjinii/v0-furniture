@@ -31,6 +31,15 @@ interface DraggableFurnitureProps {
   isSelected: boolean
   onSelect: () => void
   materialProps?: MaterialProps
+  textureUrl?: string | null
+  patternFinishType?: string
+  patternDimensions?: {
+    length?: number
+    width?: number
+    thickness?: number
+    textureRepeatX?: number
+    textureRepeatY?: number
+  }
   doorsOpen?: boolean
   doorConfig?: {
     hasDoors: boolean
@@ -62,6 +71,9 @@ export default function DraggableFurniture({
   isSelected,
   onSelect,
   materialProps,
+  textureUrl,
+  patternFinishType,
+  patternDimensions,
   doorsOpen,
   doorConfig,
   drawerConfig,
@@ -899,6 +911,15 @@ export default function DraggableFurniture({
           material={materialProps?.material || item.configuration?.material || "premium-decor"}
           materialColor={materialProps?.materialColor || item.configuration?.materialColor || "#FFFFFF"}
           finish={materialProps?.finish || item.configuration?.finish || "matte"}
+          thumbnailUrl={textureUrl || item.configuration?.textureUrl || null}
+          patternFinishType={patternFinishType || item.configuration?.patternFinishType || materialProps?.finish || "solid"}
+          patternDimensions={{
+            length: patternDimensions?.length,
+            width: patternDimensions?.width,
+            thickness: patternDimensions?.thickness,
+            textureRepeatX: patternDimensions?.textureRepeatX || (item.configuration as any)?.textureRepeatX,
+            textureRepeatY: patternDimensions?.textureRepeatY || (item.configuration as any)?.textureRepeatY,
+          }}
           hasDoors={item.configuration?.doorConfig?.hasDoors || item.configuration?.hasDoors || false}
           shelfCount={item.configuration?.shelfCount || 0}
           columnCount={item.configuration?.columnCount || 0}
