@@ -25,7 +25,12 @@ interface FurnitureModelProps {
     bodyColor: string
     frontColor: string
     backColor: string
+    customTexture?: string
+    bodyCustomTexture?: string
+    frontCustomTexture?: string
+    backCustomTexture?: string
   }
+  customTexture?: string
   position?: [number, number, number]
   doorsOpen?: boolean
   segments?: number
@@ -530,6 +535,7 @@ export function FurnitureModel({
   shelfCount,
   materialColor,
   colorConfig,
+  customTexture,
   position = [0, 0, 0],
   doorsOpen = false,
   segments = 2,
@@ -817,6 +823,17 @@ export function FurnitureModel({
         roughness: properties.roughness,
         metalness: properties.metalness,
         envMapIntensity: properties.envMapIntensity,
+      }
+
+      // Apply custom texture if provided
+      if (customTexture) {
+        const loader = new THREE.TextureLoader()
+        const customTextureObj = loader.load(customTexture)
+        customTextureObj.wrapS = THREE.RepeatWrapping
+        customTextureObj.wrapT = THREE.RepeatWrapping
+        customTextureObj.repeat.set(1, 1)
+        customTextureObj.flipY = false
+        materialConfig.map = customTextureObj
       }
 
       // Apply texture blending if texture is present

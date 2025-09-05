@@ -891,35 +891,45 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
   }, [initialTemplate])
 
   return (
-    <div className="container mx-auto px-2 sm:px-4 py-2 sm:py-4">
+    <div className="container mx-auto px-4 sm:px-6 py-4 sm:py-6">
       {/* Display debugging feedback */}
       {renderDebugFeedback()}
       
-      <h1 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">Furniture Builder</h1>
+      <div className="mb-6 sm:mb-8">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">Furniture Builder</h1>
+        <p className="text-sm sm:text-base text-gray-600">Design and customize your furniture pieces</p>
+      </div>
       
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 sm:gap-8">
         {/* Left Panel - Library and Current Furniture */}
-        <div className="lg:col-span-1 space-y-4 sm:space-y-6 max-h-[calc(100vh-2rem)] overflow-y-auto pb-4">
+        <div className="lg:col-span-1 space-y-6 sm:space-y-8 max-h-[calc(100vh-2rem)] overflow-y-auto pb-6">
           {/* Furniture Library */}
-          <FurnitureLibrary className="bg-white p-3 sm:p-4 rounded-lg shadow" />
+          <FurnitureLibrary className="bg-white p-4 sm:p-6 rounded-xl shadow-sm border border-gray-200" />
           
           {/* Current Furniture Display */}
-          <div className="bg-white p-3 sm:p-4 rounded-lg shadow">
-            <h2 className="text-base sm:text-lg font-medium mb-3 sm:mb-4">Current Furniture</h2>
-            <div className="space-y-2">
+          <div className="bg-white p-4 sm:p-6 rounded-xl shadow-sm border border-gray-200">
+            <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 sm:mb-6">Current Furniture</h2>
+            <div className="space-y-3">
               {roomFurniture.length === 0 ? (
-                <p className="text-sm text-gray-500">No furniture added yet. Drag items from the library above.</p>
+                <div className="text-center py-8">
+                  <p className="text-sm text-gray-500 mb-2">No furniture added yet</p>
+                  <p className="text-xs text-gray-400">Drag items from the library above to get started</p>
+                </div>
               ) : (
                 roomFurniture.map(item => (
                   <div 
                     key={item.id}
-                    className={`p-2 rounded-md cursor-pointer ${selectedFurnitureId === item.id ? 'bg-blue-50 border border-blue-200' : 'hover:bg-gray-50'}`}
+                    className={`p-4 rounded-lg cursor-pointer transition-all duration-200 ${
+                      selectedFurnitureId === item.id 
+                        ? 'bg-blue-50 border-2 border-blue-200 shadow-sm' 
+                        : 'hover:bg-gray-50 border-2 border-transparent hover:border-gray-200 hover:shadow-sm'
+                    }`}
                     onClick={() => selectFurniture(item.id)}
                   >
                     <div className="flex items-center justify-between">
-                      <div>
-                        <p className="font-medium capitalize text-sm">{item.type}</p>
-                        <p className="text-xs text-gray-500">
+                      <div className="flex-1">
+                        <p className="font-semibold capitalize text-sm text-gray-900 mb-1">{item.type}</p>
+                        <p className="text-xs text-gray-600">
                           {item.dimensions.width}x{item.dimensions.height}x{item.dimensions.depth} cm
                         </p>
                       </div>

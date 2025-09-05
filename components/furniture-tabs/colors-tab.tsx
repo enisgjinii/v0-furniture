@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { TreePine, Sparkles, AlertTriangle, Layers, Star, Search, Grid3X3, List, Eye, Zap, Copy, Shuffle, Settings } from "lucide-react"
+import { TreePine, Sparkles, AlertTriangle, Layers, Search, Grid3X3, List, Eye, Copy, Shuffle, Settings, Upload, Image as ImageIcon, X } from "lucide-react"
 import { getAllWoodMaterials, type WoodMaterial } from "@/utils/wood-materials-service-simple"
 import { MaterialCard } from "@/components/material-card"
 import { cn } from "@/lib/utils"
@@ -21,6 +21,10 @@ interface ColorConfig {
   frontColor: string
   backMaterial: string
   backColor: string
+  customTexture?: string
+  bodyCustomTexture?: string
+  frontCustomTexture?: string
+  backCustomTexture?: string
 }
 
 interface ColorsTabProps {
@@ -35,6 +39,9 @@ const DEFAULT_COLOR_CONFIG: ColorConfig = {
   frontColor: "#DEB887", // Natural oak color
   backMaterial: "",
   backColor: "#F5F5DC", // Light beige for back panel
+  bodyCustomTexture: undefined,
+  frontCustomTexture: undefined,
+  backCustomTexture: undefined,
 }
 
 export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) {
@@ -46,8 +53,28 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
   const [viewMode, setViewMode] = useState<"grid" | "compact" | "list">("compact")
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
+  const [customImage, setCustomImage] = useState<string | null>(null)
+  const [isUploading, setIsUploading] = useState(false)
+  const [selectedComponent, setSelectedComponent] = useState<"body" | "front" | "back">("body")
 
   const safeColorConfig = colorConfig || DEFAULT_COLOR_CONFIG
+
+  // Sync customImage with component-specific custom texture
+  useEffect(() => {
+    const componentTextureKey = `${selectedComponent}CustomTexture` as keyof ColorConfig
+    const componentTexture = safeColorConfig[componentTextureKey] as string | undefined
+    
+    console.log('🎨 Component changed to:', selectedComponent)
+    console.log('🎨 Component texture key:', componentTextureKey)
+    console.log('🎨 Component texture value:', componentTexture)
+    console.log('🎨 Current custom image:', customImage)
+    
+    if (componentTexture && !customImage) {
+      setCustomImage(componentTexture)
+    } else if (!componentTexture && customImage) {
+      setCustomImage(null)
+    }
+  }, [safeColorConfig, selectedComponent, customImage])
 
   useEffect(() => {
     const loadMaterials = async () => {
@@ -127,72 +154,7 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
     })
   }
 
-  // Smart material matching - suggest complementary materials
-  const getSmartRecommendations = (baseComponentType: "body" | "front" | "back") => {
-    const baseMaterialId = safeColorConfig[`${baseComponentType}Material` as keyof ColorConfig]
-    const baseMaterial = getMaterialById(baseMaterialId)
-    
-    if (!baseMaterial) return []
 
-    return materials.filter(material => {
-      // Exclude already selected materials
-      if (material.id === safeColorConfig.bodyMaterial || 
-          material.id === safeColorConfig.frontMaterial || 
-          material.id === safeColorConfig.backMaterial) {
-        return false
-      }
-
-      // Same material type for consistency
-      if (material.material_type === baseMaterial.material_type) return true
-      
-      // Similar price range (±30%)
-      const priceRatio = material.price_per_sqm / baseMaterial.price_per_sqm
-      if (priceRatio >= 0.7 && priceRatio <= 1.3) return true
-
-      return false
-    }).slice(0, 3)
-  }
-
-  // Quick preset combinations
-  const applyPreset = (presetName: string) => {
-    const presets = {
-      "modern-oak": {
-        bodyMaterial: "oak-natural",
-        frontMaterial: "oak-white", 
-        backMaterial: "premium-decor-off-white"
-      },
-      "classic-walnut": {
-        bodyMaterial: "walnut-dark",
-        frontMaterial: "walnut-dark",
-        backMaterial: "premium-decor-dark-grey"
-      },
-      "scandinavian": {
-        bodyMaterial: "ash-natural",
-        frontMaterial: "maple-light",
-        backMaterial: "premium-decor-white"
-      },
-      "warm-cherry": {
-        bodyMaterial: "cherry-natural",
-        frontMaterial: "cherry-natural", 
-        backMaterial: "premium-decor-cream"
-      }
-    }
-
-    const preset = presets[presetName as keyof typeof presets]
-    if (preset) {
-      const updatedConfig = { ...safeColorConfig }
-      
-      Object.entries(preset).forEach(([key, materialId]) => {
-        const material = getMaterialById(materialId)
-        if (material) {
-          updatedConfig[key as keyof ColorConfig] = materialId
-          updatedConfig[`${key.replace("Material", "Color")}` as keyof ColorConfig] = material.color || "#DEB887"
-        }
-      })
-      
-      onColorConfigChange(updatedConfig)
-    }
-  }
 
   const handleMaterialChange = (part: keyof ColorConfig, materialId: string) => {
     const material = materials.find((m) => m.id === materialId)
@@ -239,6 +201,60 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
     }
   }
 
+  // Handle image upload
+  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      alert('Please select a valid image file')
+      return
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Image size must be less than 5MB')
+      return
+    }
+
+    setIsUploading(true)
+    
+    // Create object URL for preview
+    const imageUrl = URL.createObjectURL(file)
+    setCustomImage(imageUrl)
+    
+    // Update color config with custom texture for selected component
+    const componentTextureKey = `${selectedComponent}CustomTexture` as keyof ColorConfig
+    const updatedConfig = {
+      ...safeColorConfig,
+      [componentTextureKey]: imageUrl
+    }
+    
+    console.log('🎨 Uploading custom texture for', selectedComponent, ':', imageUrl)
+    console.log('🎨 File details:', { name: file.name, size: file.size, type: file.type })
+    console.log('🎨 Component texture key:', componentTextureKey)
+    console.log('🎨 Updated color config:', updatedConfig)
+    
+    onColorConfigChange(updatedConfig)
+    
+    setIsUploading(false)
+  }
+
+  // Remove custom image
+  const removeCustomImage = () => {
+    if (customImage) {
+      URL.revokeObjectURL(customImage)
+    }
+    setCustomImage(null)
+    
+    const componentTextureKey = `${selectedComponent}CustomTexture` as keyof ColorConfig
+    onColorConfigChange({
+      ...safeColorConfig,
+      [componentTextureKey]: undefined
+    })
+  }
+
   const materialTypes = [...new Set(materials.map(m => m.material_type))]
   const woodMaterials = materials.filter(m => m.material_type === "wood-veneer")
   const popularMaterials = materials.filter(m => (m.popularity || 0) >= 80).slice(0, 6)
@@ -249,9 +265,8 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
   ) => {
     const materialKey = `${componentType}Material` as keyof ColorConfig
     const materialId = safeColorConfig[materialKey]
-    const selectedMaterial = getMaterialById(materialId)
+    const selectedMaterial = getMaterialById(materialId || "")
     const filteredMaterials = getFilteredMaterials(componentType)
-    const recommendations = getSmartRecommendations(componentType)
 
     const renderMaterialGrid = () => {
       if (loading) {
@@ -303,7 +318,7 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
                       </div>
                 )}
                 {material.popularity && material.popularity >= 80 && (
-                  <Star className="absolute -top-1 -right-1 w-3 h-3 text-yellow-500 fill-current" />
+                  <span className="absolute -top-1 -right-1 text-yellow-500 text-xs">★</span>
           )}
               </button>
             ))}
@@ -333,7 +348,7 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
                   <div className="flex items-center gap-2 mb-1">
                     <span className="font-medium text-sm">{material.name}</span>
                     {material.popularity && material.popularity >= 80 && (
-                      <Star className="w-3 h-3 text-yellow-500 fill-current" />
+                      <span className="text-yellow-500 text-xs">★</span>
                     )}
                   </div>
                   <div className="flex items-center gap-3 text-xs text-gray-500">
@@ -366,33 +381,6 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
 
     return (
       <div className="space-y-3">
-        {/* Smart recommendations */}
-        {recommendations.length > 0 && !searchTerm && (
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
-            <div className="flex items-center gap-2 mb-2">
-              <Zap className="w-4 h-4 text-amber-600" />
-              <span className="text-sm font-medium text-amber-800">Smart Suggestions</span>
-            </div>
-            <div className="flex gap-2">
-              {recommendations.map((material) => (
-                <button
-                  key={material.id}
-                  onClick={() => handleMaterialChange(materialKey, material.id)}
-                  className="flex items-center gap-2 px-3 py-1 bg-white border border-amber-300 rounded-md hover:bg-amber-50 transition-colors"
-                  title={material.description}
-                >
-                  <div 
-                    className="w-4 h-4 rounded border" 
-                    style={{ backgroundColor: material.color }}
-                  />
-                  <span className="text-xs font-medium">{material.name}</span>
-                  <span className="text-xs text-gray-500">€{material.price_per_sqm}</span>
-                </button>
-              ))}
-              </div>
-              </div>
-        )}
-
         {/* Material selection */}
         {renderMaterialGrid()}
         
@@ -442,6 +430,119 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
 
   return (
     <div className="space-y-4">
+      {/* Custom Image Upload */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <ImageIcon className="w-5 h-5 text-blue-600" />
+              <CardTitle className="text-base">Custom Texture</CardTitle>
+            </div>
+            <div className="flex gap-1">
+              <Button
+                variant={selectedComponent === "body" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setSelectedComponent("body")}
+                className="h-7 text-xs"
+              >
+                Body
+              </Button>
+              <Button
+                variant={selectedComponent === "front" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setSelectedComponent("front")}
+                className="h-7 text-xs"
+              >
+                Front
+              </Button>
+              <Button
+                variant={selectedComponent === "back" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setSelectedComponent("back")}
+                className="h-7 text-xs"
+              >
+                Back
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <div className="space-y-4">
+            {customImage ? (
+              <div className="space-y-3">
+                <div className="relative">
+                  <img 
+                    src={customImage} 
+                    alt="Custom texture preview" 
+                    className="w-full h-32 object-cover rounded-lg border border-gray-200"
+                  />
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="absolute top-2 right-2 h-6 w-6 p-0"
+                    onClick={removeCustomImage}
+                  >
+                    <X className="w-3 h-3" />
+                  </Button>
+                </div>
+                <p className="text-sm text-gray-600">
+                  Custom texture applied to <span className="font-medium capitalize">{selectedComponent}</span> component
+                </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Make sure to select a furniture piece to see the texture applied
+                </p>
+                {selectedComponent === "back" && (
+                  <p className="text-xs text-orange-600 mt-1">
+                    💡 Tip: Rotate the 3D view to see the back panel
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+                  <Upload className="w-8 h-8 mx-auto mb-2 text-gray-400" />
+                  <p className="text-sm text-gray-600 mb-2">Upload texture for <span className="font-medium capitalize">{selectedComponent}</span></p>
+                  <p className="text-xs text-gray-500 mb-3">JPG, PNG, or WebP (max 5MB)</p>
+                  <p className="text-xs text-blue-600 mb-3">Select a furniture piece to see the texture applied</p>
+                  {selectedComponent === "back" && (
+                    <p className="text-xs text-orange-600 mb-3">
+                      💡 Tip: Rotate the 3D view to see the back panel
+                    </p>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageUpload}
+                    className="hidden"
+                    id="texture-upload"
+                    disabled={isUploading}
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => document.getElementById('texture-upload')?.click()}
+                    disabled={isUploading}
+                    className="w-full"
+                  >
+                    {isUploading ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin mr-2" />
+                        Uploading...
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-4 h-4 mr-2" />
+                        Choose Image
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Compact Header with Controls */}
       <Card>
         <CardHeader className="pb-3">
@@ -512,22 +613,6 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
                 </Select>
               </div>
               
-              {/* Quick Presets */}
-              <div className="flex gap-2">
-                <span className="text-xs text-gray-500 self-center">Quick presets:</span>
-                <Button variant="outline" size="sm" onClick={() => applyPreset("modern-oak")} className="h-6 text-xs">
-                  Modern Oak
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => applyPreset("classic-walnut")} className="h-6 text-xs">
-                  Classic Walnut
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => applyPreset("scandinavian")} className="h-6 text-xs">
-                  Scandinavian
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => applyPreset("warm-cherry")} className="h-6 text-xs">
-                  Warm Cherry
-                </Button>
-              </div>
             </div>
           )}
         </CardHeader>
@@ -593,56 +678,6 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
         </TabsContent>
       </Tabs>
 
-      {/* Compact Summary */}
-      {(safeColorConfig.bodyMaterial || safeColorConfig.frontMaterial || safeColorConfig.backMaterial) && (
-        <Card className="border-green-200 bg-green-50">
-          <CardContent className="p-3">
-            <div className="flex items-center gap-4">
-              <Star className="w-4 h-4 text-green-600" />
-              <div className="flex-1 grid grid-cols-3 gap-4 text-xs">
-                {safeColorConfig.bodyMaterial && (
-                  <div className="flex items-center gap-2">
-                    <div 
-                      className="w-4 h-4 rounded border" 
-                      style={{ backgroundColor: getMaterialById(safeColorConfig.bodyMaterial)?.color }}
-                    />
-                    <span className="font-medium text-green-700">
-                      {getMaterialById(safeColorConfig.bodyMaterial)?.name}
-                    </span>
-                  </div>
-                )}
-                {safeColorConfig.frontMaterial && (
-                  <div className="flex items-center gap-2">
-                    <div 
-                      className="w-4 h-4 rounded border" 
-                      style={{ backgroundColor: getMaterialById(safeColorConfig.frontMaterial)?.color }}
-                    />
-                    <span className="font-medium text-green-700">
-                      {getMaterialById(safeColorConfig.frontMaterial)?.name}
-                    </span>
-            </div>
-                )}
-                {safeColorConfig.backMaterial && (
-                  <div className="flex items-center gap-2">
-                    <div 
-                      className="w-4 h-4 rounded border" 
-                      style={{ backgroundColor: getMaterialById(safeColorConfig.backMaterial)?.color }}
-                    />
-                    <span className="font-medium text-green-700">
-                      {getMaterialById(safeColorConfig.backMaterial)?.name}
-                    </span>
-                  </div>
-                )}
-              </div>
-              <div className="text-xs text-green-600 font-medium">
-                €{((getMaterialById(safeColorConfig.bodyMaterial)?.price_per_sqm || 0) + 
-                   (getMaterialById(safeColorConfig.frontMaterial)?.price_per_sqm || 0) + 
-                   (getMaterialById(safeColorConfig.backMaterial)?.price_per_sqm || 0)).toFixed(0)}/m²
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-      )}
     </div>
   )
 }

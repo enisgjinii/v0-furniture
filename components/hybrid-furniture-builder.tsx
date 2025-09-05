@@ -191,6 +191,7 @@ function FurnitureLibrary({ className }: { className?: string }) {
     const roomFurniture = useFurnitureStore.getState().furniture || []
 
     console.log("[v0] Room furniture count:", roomFurniture.length)
+    console.log("[v0] Adding furniture - triggering 3D model refresh")
 
     // Collision detection function (same as in furniture-builder-canvas.tsx)
     function checkFurnitureCollision(
@@ -325,6 +326,10 @@ function FurnitureLibrary({ className }: { className?: string }) {
 
     useFurnitureStore.getState().addFurniture(newFurniture)
     useFurnitureStore.getState().selectFurniture(newFurniture.id)
+    
+    // Force 3D model refresh by updating a refresh trigger
+    useFurnitureStore.getState().triggerModelRefresh()
+    
     toast({
       title: "Furniture added",
       description: `${model.name} has been added to your design.`,
@@ -513,6 +518,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     frontColor: "#FFFFFF",
     backMaterial: "premium-decor",
     backColor: "#FFFFFF",
+    bodyCustomTexture: undefined,
+    frontCustomTexture: undefined,
+    backCustomTexture: undefined,
   })
   const [globalHandleConfig, setGlobalHandleConfig] = useState<HandleConfig>({
     type: "bar",
@@ -1028,8 +1036,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           bodyColor: "#FFFFFF",
           frontMaterial: "premium-decor",
           frontColor: "#FFFFFF",
-          backMaterial: "#FFFFFF",
+          backMaterial: "premium-decor",
           backColor: "#FFFFFF",
+          bodyCustomTexture: undefined,
+          frontCustomTexture: undefined,
+          backCustomTexture: undefined,
         },
       )
       setGlobalHandleConfig(
@@ -1065,40 +1076,44 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       {/* Left Sidebar - Furniture Library & Current Furniture */}
       <div className="w-80 bg-white border-r border-gray-200 flex flex-col flex-shrink-0 min-h-0">
         {/* Furniture Library */}
-        <div className="flex-[0.6] overflow-y-auto min-h-0">
-          <FurnitureLibrary className="" />
+        <div className="flex-[0.6] overflow-y-auto min-h-0 p-4">
+          <FurnitureLibrary className="space-y-4" />
         </div>
 
-        <Separator />
+        <Separator className="mx-4" />
 
         {/* Current Furniture Display */}
         <div className="flex-[0.4] flex flex-col min-h-0">
-          <div className="p-4 pb-2 flex-shrink-0">
-            <h3 className="text-lg font-medium">Current Furniture</h3>
+          <div className="p-6 pb-4 flex-shrink-0">
+            <h3 className="text-lg font-semibold text-gray-900">Current Furniture</h3>
+            <p className="text-sm text-gray-600 mt-1">Manage your furniture pieces</p>
           </div>
-          <div className="flex-1 overflow-y-auto px-4 pb-4">
-            <div className="space-y-2">
+          <div className="flex-1 overflow-y-auto px-6 pb-6">
+            <div className="space-y-3">
               {roomFurniture.length === 0 ? (
-                <p className="text-sm text-gray-500">No furniture added yet. Drag items from the library above.</p>
+                <div className="text-center py-8">
+                  <p className="text-sm text-gray-500 mb-2">No furniture added yet</p>
+                  <p className="text-xs text-gray-400">Drag items from the library above to get started</p>
+                </div>
               ) : (
                 roomFurniture.map((item) => (
                   <div
                     key={item.id}
-                    className={`p-3 rounded-md cursor-pointer transition-colors ${
+                    className={`p-4 rounded-lg cursor-pointer transition-all duration-200 ${
                       selectedFurnitureId === item.id
-                        ? "bg-blue-50 border border-blue-200"
-                        : "hover:bg-gray-50 border border-transparent"
+                        ? "bg-blue-50 border-2 border-blue-200 shadow-sm"
+                        : "hover:bg-gray-50 border-2 border-transparent hover:border-gray-200 hover:shadow-sm"
                     }`}
                     onClick={() => handleFurnitureSelectionChange(item.id)}
                   >
                     <div className="flex items-center justify-between">
-                      <div>
-                        <p className="font-medium capitalize text-sm">{item.type}</p>
-                        <p className="text-xs text-gray-500">
+                      <div className="flex-1">
+                        <p className="font-semibold capitalize text-sm text-gray-900 mb-1">{item.type}</p>
+                        <p className="text-xs text-gray-600 mb-1">
                           {item.dimensions.width}×{item.dimensions.height}×{item.dimensions.depth} cm
                         </p>
                         {item.configuration?.customDividers?.length > 0 && (
-                          <p className="text-xs text-blue-500">
+                          <p className="text-xs text-blue-600 font-medium">
                             {item.configuration.customDividers.length} custom dividers
                           </p>
                         )}
@@ -1210,13 +1225,15 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         </div>
 
         {/* 3D Canvas */}
-        <div className="flex-1 relative min-h-0 h-full" ref={canvasRef}>
+        <div className="flex-1 relative min-h-0 h-full bg-gradient-to-br from-gray-50 to-gray-100" ref={canvasRef}>
           <FurnitureBuilderCanvas
             showWalls={showWalls}
             showFasteners={showFasteners}
             customDividers={customDividers}
             colorConfig={colorConfig}
+            customTexture={colorConfig?.customTexture}
             onSelectionChange={(furnitureId) => {
+              console.log('🎨 HybridFurnitureBuilder colorConfig:', colorConfig)
               if (furnitureId) {
                 handleFurnitureSelectionChange(furnitureId)
               } else {
@@ -1254,9 +1271,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
       {/* Right Sidebar - Configuration */}
       <div className="w-96 bg-white border-l border-gray-200 flex flex-col flex-shrink-0">
-        <div className="p-4 border-b border-gray-200">
-          <h2 className="text-lg font-medium">Configuration</h2>
-          <p className="text-sm text-gray-500 mt-1">
+        <div className="p-6 border-b border-gray-200">
+          <h2 className="text-lg font-semibold text-gray-900">Configuration</h2>
+          <p className="text-sm text-gray-600 mt-1">
             {selectedFurniture ? `Configuring: ${selectedFurniture.type}` : "Select furniture to configure"}
           </p>
         </div>
@@ -1264,7 +1281,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         {selectedFurniture ? (
           <div className="flex-1 overflow-y-auto">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full flex flex-col">
-              <TabsList className="grid w-full grid-cols-3 mx-4 mt-4">
+              <TabsList className="grid w-full grid-cols-3 mx-6 mt-6">
                 <TabsTrigger value="size" className="text-xs">
                   Size
                 </TabsTrigger>
@@ -1275,7 +1292,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   Interior
                 </TabsTrigger>
               </TabsList>
-              <TabsList className="grid w-full grid-cols-3 mx-4 mt-2">
+              <TabsList className="grid w-full grid-cols-3 mx-6 mt-3">
                 <TabsTrigger value="fronts" className="text-xs">
                   Fronts
                 </TabsTrigger>
@@ -1287,7 +1304,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 </TabsTrigger>
               </TabsList>
 
-              <div className="flex-1 overflow-y-auto p-4">
+              <div className="flex-1 overflow-y-auto p-6">
                 <TabsContent value="size" className="mt-0">
                   <DimensionsTab
                     dimensions={selectedFurniture.dimensions}

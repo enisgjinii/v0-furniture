@@ -451,15 +451,6 @@ export const MATERIAL_CATEGORIES = [
         subcategory: "dark-woods",
       },
       {
-        id: "european-walnut",
-        name: "European Walnut",
-        color: "#8B4513",
-        description: "Premium walnut with rich chocolate tones",
-        price: 1.7,
-        popularity: 85,
-        subcategory: "dark-woods",
-      },
-      {
         id: "aged-mahogany",
         name: "Aged Mahogany",
         color: "#722F37",

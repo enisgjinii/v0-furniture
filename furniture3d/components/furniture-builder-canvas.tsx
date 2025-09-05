@@ -121,12 +121,22 @@ export function FurnitureBuilderCanvas({
   const [isAltKeyPressed, setIsAltKeyPressed] = useState(false)
   const roomFurniture = useFurnitureStore(state => state.roomFurniture)
   const selectedFurnitureId = useFurnitureStore(state => state.selectedFurnitureId)
+  const modelRefreshTrigger = useFurnitureStore(state => state.modelRefreshTrigger)
   const updateFurniturePosition = useFurnitureStore(state => state.updateFurniturePosition)
   const updateFurnitureRotation = useFurnitureStore(state => state.updateFurnitureRotation)
   const updateFurnitureConfiguration = useFurnitureStore(state => state.updateFurnitureConfiguration)
   const selectFurniture = useFurnitureStore(state => state.selectFurniture)
   const isGridVisible = useFurnitureStore(state => state.isGridVisible)
   const [isOver, setIsOver] = useState(false)
+  
+  // Log when 3D model refreshes
+  useEffect(() => {
+    console.log("🔄 3D Model refresh triggered (furniture3d):", modelRefreshTrigger)
+    // Show a brief visual indicator that the model is refreshing
+    if (modelRefreshTrigger > 0) {
+      console.log("✨ 3D Model is refreshing - new furniture added!")
+    }
+  }, [modelRefreshTrigger])
   
   // Setup canvas interactions for furniture items
   const bind = useGesture({
@@ -364,6 +374,7 @@ export function FurnitureBuilderCanvas({
       >
         <Suspense fallback={<CanvasLoader />}>
           <Canvas 
+            key={`furniture3d-canvas-${modelRefreshTrigger}`}
             shadows
             dpr={[1, 1.5]} // Reduce from [1, 2] to improve performance
             gl={{ 

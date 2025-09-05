@@ -34,6 +34,9 @@ interface FurnitureState {
   roomFurniture: RoomFurnitureItem[];
   selectedFurnitureId: string | null;
   
+  // 3D Model refresh trigger
+  modelRefreshTrigger: number;
+  
   // Actions - Shelves and columns
   updateShelfPosition: (index: number, position: number) => void;
   updateColumnPosition: (index: number, position: number) => void;
@@ -63,6 +66,9 @@ interface FurnitureState {
   toggleGridVisibility: () => void;
   toggleMagnetization: () => void;
   setMagnetization: (enabled: boolean) => void;
+  
+  // Actions - 3D Model refresh
+  triggerModelRefresh: () => void;
 }
 
 export interface RoomFurnitureItem {
@@ -83,6 +89,7 @@ export const useFurnitureStore = create<FurnitureState>()(
     selectedCompartments: [], // Initialize as empty array
     roomFurniture: [],
     selectedFurnitureId: null,
+    modelRefreshTrigger: 0, // Initialize refresh trigger
     isGridVisible: true, // Grid is visible by default
     isMagnetizationEnabled: true, // Magnetization is enabled by default
     
@@ -360,6 +367,12 @@ export const useFurnitureStore = create<FurnitureState>()(
       })),
       
     setMagnetization: (enabled) =>
-      set({ isMagnetizationEnabled: enabled })
+      set({ isMagnetizationEnabled: enabled }),
+      
+    // 3D Model refresh action
+    triggerModelRefresh: () =>
+      set((state) => ({
+        modelRefreshTrigger: state.modelRefreshTrigger + 1
+      }))
   }))
 );

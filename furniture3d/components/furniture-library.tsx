@@ -126,6 +126,9 @@ const DraggableFurnitureItem = ({ type, details }: FurnitureItemProps) => {
         }
         
         addFurniture(newItem)
+        
+        // Force 3D model refresh by updating a refresh trigger
+        useFurnitureStore.getState().triggerModelRefresh()
       }
     }
   })

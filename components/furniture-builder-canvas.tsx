@@ -58,7 +58,12 @@ interface FurnitureBuilderCanvasProps {
     frontColor: string
     backMaterial: string
     backColor: string
+    customTexture?: string
+    bodyCustomTexture?: string
+    frontCustomTexture?: string
+    backCustomTexture?: string
   }
+  customTexture?: string
   showFasteners?: boolean
   showWalls?: boolean
   customDividers?: Array<{
@@ -355,9 +360,13 @@ const MaterialTexture = React.memo(
   ({
     materialId,
     fallbackColor = "#D2B48C",
+    customTexture,
+    componentType,
   }: {
     materialId?: string
     fallbackColor?: string
+    customTexture?: string
+    componentType?: "body" | "front" | "back"
   }) => {
     const [texture, setTexture] = React.useState<THREE.Texture | null>(null)
     const [textureLoading, setTextureLoading] = React.useState(false)
@@ -371,13 +380,47 @@ const MaterialTexture = React.memo(
 
     // Check if this is a static material ID (like "oak-natural", "premium-decor-white")
     const isStaticMaterialId = materialId && !isValidDatabaseMaterialId && materialId.includes("-")
+    
+    // Check if material ID is invalid (e.g., color value like "#FFFFFF")
+    const isInvalidMaterialId = materialId && materialId.startsWith("#")
 
     const { materialData, loading } = useMaterialTexture(isValidDatabaseMaterialId ? materialId : undefined)
 
     const hasValidTexture = materialData?.textureUrl && materialData.textureUrl !== "/placeholder.svg"
 
     React.useEffect(() => {
-      if (hasValidTexture && materialData?.textureUrl) {
+      // Priority: component-specific custom texture > general custom texture > database material texture > fallback
+      console.log(`[v0] MaterialTexture effect triggered - componentType:`, componentType, 'customTexture:', customTexture, 'materialId:', materialId)
+      if (customTexture) {
+        console.log(`[v0] Loading custom texture for ${componentType}:`, customTexture)
+        setTextureLoading(true)
+        const loader = new THREE.TextureLoader()
+        
+        loader.load(
+          customTexture,
+          (loadedTexture) => {
+            // Configure texture properties for proper rendering
+            loadedTexture.wrapS = THREE.RepeatWrapping
+            loadedTexture.wrapT = THREE.RepeatWrapping
+            loadedTexture.repeat.set(1, 1)
+            loadedTexture.flipY = false
+            loadedTexture.needsUpdate = true
+
+            setTexture(loadedTexture)
+            setTextureLoading(false)
+            console.log(`[v0] Applied custom texture:`, customTexture)
+            console.log(`✨ Custom texture successfully loaded for ${componentType} component!`)
+          },
+          (progress) => {
+            // Loading progress
+          },
+          (error) => {
+            console.error(`[v0] Failed to load custom texture:`, error)
+            setTexture(null)
+            setTextureLoading(false)
+          },
+        )
+      } else if (hasValidTexture && materialData?.textureUrl) {
         setTextureLoading(true)
         const loader = new THREE.TextureLoader()
 
@@ -411,14 +454,18 @@ const MaterialTexture = React.memo(
         setTexture(null)
         setTextureLoading(false)
       }
-    }, [hasValidTexture, materialData?.textureUrl, materialId])
+    }, [customTexture, hasValidTexture, materialData?.textureUrl, materialId])
 
     // Enhanced material properties for realistic wood appearance
     const materialProps = React.useMemo(() => {
       let roughness = 0.8 // Default wood roughness
       let metalness = 0.0 // Wood is not metallic
       
-      if (isStaticMaterialId) {
+      if (isInvalidMaterialId) {
+        // If material ID is invalid (like a color), use default properties
+        roughness = 0.5
+        metalness = 0.0
+      } else if (isStaticMaterialId) {
         // Determine material properties based on static material ID
         if (materialId?.includes("oak") || materialId?.includes("ash") || materialId?.includes("beech")) {
           roughness = 0.9 // Natural wood is quite rough
@@ -430,7 +477,7 @@ const MaterialTexture = React.memo(
       }
 
       return { roughness, metalness }
-    }, [materialId, isStaticMaterialId])
+    }, [materialId, isStaticMaterialId, isInvalidMaterialId])
 
     // Always return a material, even if texture loading fails
     if (texture && !textureLoading) {
@@ -467,6 +514,7 @@ function DetailedFurnitureModel({
   shelfCount = 0,
   columnCount = 0,
   customDividers = [],
+  customTexture,
   onPanelClick,
   onShelfClick,
   onDividerClick,
@@ -485,7 +533,12 @@ function DetailedFurnitureModel({
     bodyMaterial?: string
     frontMaterial?: string
     backMaterial?: string
+    customTexture?: string
+    bodyCustomTexture?: string
+    frontCustomTexture?: string
+    backCustomTexture?: string
   }
+  customTexture?: string
   baseConfig?: any
   isSelected?: boolean
   shelfCount?: number
@@ -538,6 +591,13 @@ function DetailedFurnitureModel({
   const frontMaterialId = colorConfig?.frontMaterial
   const backMaterialId = colorConfig?.backMaterial
 
+  // Debug back panel custom texture
+  React.useEffect(() => {
+    if (colorConfig?.backCustomTexture) {
+      console.log(`[v0] Back panel custom texture detected:`, colorConfig.backCustomTexture)
+    }
+  }, [colorConfig?.backCustomTexture])
+
   console.log("[v0] DetailedFurnitureModel colors:", {
     bodyColor,
     frontColor,
@@ -551,6 +611,11 @@ function DetailedFurnitureModel({
     frontMaterialId,
     backMaterialId,
   })
+
+  // Debug: Check if material IDs are valid
+  if (backMaterialId && backMaterialId.startsWith("#")) {
+    console.warn("⚠️ Invalid backMaterial ID detected (color value instead of material ID):", backMaterialId)
+  }
 
   console.log("[v0] Component will render with colors:", {
     bodyParts: `${bodyMaterialId} → ${bodyColor}`,
@@ -579,7 +644,7 @@ function DetailedFurnitureModel({
           onPointerDown={handleMeshInteraction}
         >
           <boxGeometry args={[panelThickness, height, depth]} />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
         </mesh>
 
         {/* Right side panel - using body material texture */}
@@ -591,7 +656,7 @@ function DetailedFurnitureModel({
           onPointerDown={handleMeshInteraction}
         >
           <boxGeometry args={[panelThickness, height, depth]} />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
         </mesh>
 
         {/* Top panel - using body material texture */}
@@ -603,7 +668,7 @@ function DetailedFurnitureModel({
           onPointerDown={handleMeshInteraction}
         >
           <boxGeometry args={[width - 2 * panelThickness, panelThickness, depth]} />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
         </mesh>
 
         {/* Bottom panel - using body material texture */}
@@ -615,20 +680,33 @@ function DetailedFurnitureModel({
           onPointerDown={handleMeshInteraction}
         >
           <boxGeometry args={[width - 2 * panelThickness, panelThickness, depth]} />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
         </mesh>
 
         {/* Back panel - using back material texture */}
         <mesh
-          position={[0, 0, -depth / 2 + panelThickness / 2]}
+          position={[0, 0, -depth / 2 + panelThickness / 2 + 0.001]}
           castShadow
           receiveShadow
           onClick={handleMeshInteraction}
           onPointerDown={handleMeshInteraction}
         >
           <boxGeometry args={[width - 2 * panelThickness, height - 2 * panelThickness, panelThickness]} />
-          <MaterialTexture materialId={backMaterialId} fallbackColor={backColor} />
+          <MaterialTexture 
+            materialId={backMaterialId} 
+            fallbackColor={backColor} 
+            customTexture={colorConfig?.backCustomTexture} 
+            componentType="back" 
+          />
         </mesh>
+        
+        {/* Back panel outline for visibility when custom texture is applied */}
+        {colorConfig?.backCustomTexture && (
+          <mesh position={[0, 0, -depth / 2 + panelThickness / 2]}>
+            <boxGeometry args={[width - 2 * panelThickness + 0.002, height - 2 * panelThickness + 0.002, 0.001]} />
+            <meshBasicMaterial color="#00ff00" transparent opacity={0.3} />
+          </mesh>
+        )}
 
         {/* Fixed horizontal shelves - using body material texture */}
         {Array.from({ length: shelfCount }, (_, i) => {
@@ -643,7 +721,7 @@ function DetailedFurnitureModel({
               onPointerDown={handleMeshInteraction}
             >
               <boxGeometry args={[width - panelThickness * 2, panelThickness, depth - panelThickness]} />
-              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
             </mesh>
           )
         })}
@@ -661,7 +739,7 @@ function DetailedFurnitureModel({
               onPointerDown={handleMeshInteraction}
             >
               <boxGeometry args={[panelThickness, height - panelThickness * 2, depth - panelThickness]} />
-              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
             </mesh>
           )
         })}
@@ -696,7 +774,7 @@ function DetailedFurnitureModel({
                 onPointerDown={handleMeshInteraction}
               >
                 <boxGeometry args={[compartmentBounds.width, panelThickness, compartmentBounds.depth]} />
-                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
               </mesh>
             )
           } else {
@@ -713,7 +791,7 @@ function DetailedFurnitureModel({
                 onPointerDown={handleMeshInteraction}
               >
                 <boxGeometry args={[panelThickness, compartmentBounds.height, compartmentBounds.depth]} />
-                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
               </mesh>
             )
           }
@@ -740,6 +818,7 @@ export function FurnitureBuilderCanvas({
   doorConfig,
   drawerConfig,
   colorConfig,
+  customTexture,
   showFasteners,
   showWalls = false,
   customDividers = [],
@@ -762,12 +841,13 @@ export function FurnitureBuilderCanvas({
     mouseStart: null,
   })
 
-  const cameraRef = useRef<THREE.Camera>()
-  const orbitControlsRef = useRef<any>()
+  const cameraRef = useRef<THREE.Camera>(null)
+  const orbitControlsRef = useRef<any>(null)
 
   // Get furniture data from store
   const roomFurniture = useFurnitureStore((state) => state.roomFurniture || [])
   const selectedFurnitureId = useFurnitureStore((state) => state.selectedFurnitureId)
+  const modelRefreshTrigger = useFurnitureStore((state) => state.modelRefreshTrigger)
   const updateFurniturePosition = useFurnitureStore((state) => state.updateFurniturePosition)
   const updateFurnitureRotation = useFurnitureStore((state) => state.updateFurnitureRotation)
   const selectFurniture = useFurnitureStore((state) => state.selectFurniture)
@@ -779,6 +859,15 @@ export function FurnitureBuilderCanvas({
   useEffect(() => {
     setIsClient(true)
   }, [])
+
+  // Log when 3D model refreshes
+  useEffect(() => {
+    console.log("🔄 3D Model refresh triggered:", modelRefreshTrigger)
+    // Show a brief visual indicator that the model is refreshing
+    if (modelRefreshTrigger > 0) {
+      console.log("✨ 3D Model is refreshing - new furniture added!")
+    }
+  }, [modelRefreshTrigger])
 
   console.log("🎨 FurnitureBuilderCanvas received custom dividers:", customDividers)
 
@@ -889,6 +978,10 @@ export function FurnitureBuilderCanvas({
 
         addFurniture(newItem)
         selectFurniture(newItem.id) // Auto-select the newly added furniture
+        
+        // Force 3D model refresh by updating a refresh trigger
+        useFurnitureStore.getState().triggerModelRefresh()
+        
         onSelectionChange?.(newItem.id)
         console.log("Furniture placed at safe position:", newItem)
       } catch (error) {
@@ -1404,6 +1497,7 @@ export function FurnitureBuilderCanvas({
       <ErrorBoundary fallback={<ErrorFallback error={null} />}>
         <Suspense fallback={<CanvasLoader />}>
           <Canvas
+            key={`furniture-canvas-${modelRefreshTrigger}`}
             shadows
             camera={{ position: [5, 5, 5], fov: 50 }}
             gl={{ antialias: true, alpha: false }}
@@ -1460,6 +1554,12 @@ export function FurnitureBuilderCanvas({
               const itemCustomDividers = item.configuration?.customDividers || []
 
               console.log(`🎨 Rendering furniture ${item.id} with custom dividers:`, itemCustomDividers)
+              console.log(`🎨 Custom texture for furniture ${item.id}:`, isSelected ? customTexture : item.configuration?.colorConfig?.customTexture)
+              console.log(`🎨 Component textures for furniture ${item.id}:`, {
+                body: isSelected ? colorConfig?.bodyCustomTexture : item.configuration?.colorConfig?.bodyCustomTexture,
+                front: isSelected ? colorConfig?.frontCustomTexture : item.configuration?.colorConfig?.frontCustomTexture,
+                back: isSelected ? colorConfig?.backCustomTexture : item.configuration?.colorConfig?.backCustomTexture
+              })
 
               return (
                 <group key={item.id} position={item.position} rotation={item.rotation || [0, 0, 0]}>
@@ -1469,6 +1569,7 @@ export function FurnitureBuilderCanvas({
                     position={[0, 0, 0]} // Position relative to group
                     materialColor={item.configuration?.materialColor || "#FFFFFF"}
                     colorConfig={isSelected ? colorConfig : item.configuration?.colorConfig}
+                    customTexture={isSelected ? customTexture : item.configuration?.colorConfig?.customTexture}
                     baseConfig={item.configuration?.baseConfig}
                     isSelected={isSelected}
                     shelfCount={item.configuration?.shelfCount || 0}
@@ -1664,6 +1765,16 @@ export function FurnitureBuilderCanvas({
       <div className="absolute top-4 left-4 bg-black/75 text-white px-3 py-1 rounded text-sm">
         Furniture: {roomFurniture.length} | Selected: {selectedFurnitureId || "none"}
       </div>
+      
+      {/* Camera control hint for back panel */}
+      {selectedFurnitureId && (
+        <div className="absolute top-4 right-4 bg-blue-600/90 text-white px-3 py-2 rounded text-sm">
+          <div className="flex items-center gap-2">
+            <span>💡</span>
+            <span>Drag to rotate • Scroll to zoom • Right-click to pan</span>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
