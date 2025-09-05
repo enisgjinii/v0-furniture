@@ -1,14 +1,25 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
-import { Canvas } from "@react-three/fiber"
-import { OrbitControls, Environment } from "@react-three/drei"
+import { useEffect, useMemo, useState, Suspense } from "react"
+import dynamic from "next/dynamic"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { FurnitureModel } from "@/components/furniture-model"
 import { getAllWoodMaterials, type WoodMaterial } from "@/utils/wood-materials-service"
+
+// Dynamically import the 3D preview component to avoid SSR issues
+const MaterialsPreview3D = dynamic(() => import("./materials-preview-3d"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-[520px] rounded-md overflow-hidden border flex items-center justify-center bg-gray-50">
+      <div className="text-center">
+        <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
+        <p className="text-sm text-gray-600">Loading 3D preview...</p>
+      </div>
+    </div>
+  )
+})
 
 export default function MaterialsPreviewPage() {
   const [materials, setMaterials] = useState<WoodMaterial[]>([])
@@ -133,37 +144,16 @@ export default function MaterialsPreviewPage() {
             ) : null}
           </CardHeader>
           <CardContent>
-            <div className="w-full h-[520px] rounded-md overflow-hidden border">
-              <Canvas camera={{ position: [4, 3, 4], fov: 45 }} shadows>
-                <ambientLight intensity={0.6} />
-                <directionalLight position={[5, 8, 3]} intensity={1} castShadow />
-
-                {/* Ground */}
-                <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
-                  <planeGeometry args={[20, 20]} />
-                  <meshStandardMaterial color="#efefef" />
-                </mesh>
-
-                {selected && (
-                  <FurnitureModel
-                    type="closet"
-                    dimensions={{ width: 100, height: 180, depth: 45 }}
-                    material={selected.material_type || "wood"}
-                    finish="natural"
-                    hasDoors={true}
-                    shelfCount={3}
-                    materialColor="#d2b48c"
-                    thumbnailUrl={textureUrl}
-                    patternFinishType={(selected as any).finish_type || selected.material_type || "wood"}
-                    baseConfig={{ type: "standard", height: 0, legStyle: "round", legColor: "#222222", hasAdjustableFeet: false }}
-                    showFasteners={false}
-                  />
-                )}
-
-                <OrbitControls enablePan enableRotate enableZoom />
-                <Environment preset="apartment" />
-              </Canvas>
-            </div>
+            <Suspense fallback={
+              <div className="w-full h-[520px] rounded-md overflow-hidden border flex items-center justify-center bg-gray-50">
+                <div className="text-center">
+                  <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
+                  <p className="text-sm text-gray-600">Loading 3D preview...</p>
+                </div>
+              </div>
+            }>
+              <MaterialsPreview3D selected={selected} textureUrl={textureUrl} />
+            </Suspense>
 
             <div className="flex items-center justify-end gap-2 mt-3">
               <Button variant="outline" onClick={() => selected && setSelected(selected)} disabled={!selected}>
