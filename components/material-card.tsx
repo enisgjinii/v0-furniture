@@ -3,7 +3,7 @@
 import React, { useState } from 'react'
 import { Check } from "lucide-react"
 import { WoodTexture } from "./wood-texture"
-import type { WoodMaterial } from "@/utils/wood-materials-service-simple"
+import type { WoodMaterial } from "@/utils/wood-materials-service"
 
 interface MaterialCardProps {
   material: WoodMaterial

@@ -37,6 +37,10 @@ export interface WoodMaterial {
   created_at?: string
   updated_at?: string
   created_by?: string
+  color?: string // Color for solid color materials or base color for wood
+  pattern_type?: string // Pattern type for wood texture generation
+  popularity?: number
+  subcategory?: string
 }
 
 export interface WoodMaterialInput {
@@ -105,7 +109,7 @@ async function userHasRole(roleName: string): Promise<boolean> {
 async function getAvailableColumns(): Promise<string[]> {
   try {
     // Try to get table schema information
-    const { data, error } = await supabase.from("materials").select("*").limit(1)
+    const { data, error } = await supabase.from("wood_materials").select("*").limit(1)
 
     if (error) {
       console.error("Error checking table schema:", error)
@@ -262,7 +266,7 @@ async function checkMaterialIdExists(materialId: string): Promise<boolean> {
       return false
     }
 
-    const { data, error } = await supabase.from("materials").select("id").eq("material_id", materialId).maybeSingle()
+    const { data, error } = await supabase.from("wood_materials").select("id").eq("material_id", materialId).maybeSingle()
 
     if (error && error.code !== "PGRST116") {
       console.error("Error checking material ID:", error)
@@ -276,13 +280,13 @@ async function checkMaterialIdExists(materialId: string): Promise<boolean> {
   }
 }
 
-// Get all wood materials from materials table
+// Get all wood materials from wood_materials table
 export async function getAllWoodMaterials(includeInactive = false): Promise<WoodMaterial[]> {
   try {
-    console.log("🔍 Fetching wood materials from materials table...")
+    console.log("🔍 Fetching wood materials from wood_materials table...")
 
     // First, try a simple query to see what works
-    let { data, error } = await supabase.from("materials").select("*").order("name", { ascending: true })
+    let { data, error } = await supabase.from("wood_materials").select("*").order("name", { ascending: true })
 
     if (error) {
       console.error("❌ Error fetching materials:", error)
@@ -329,6 +333,10 @@ function transformMaterialsToWoodMaterials(data: any[]): WoodMaterial[] {
     ]
     const waitTimeDays = safeGet(material, "wait_time_days") || 5
     const active = safeGet(material, "active", "is_active") !== false
+    const color = safeGet(material, "color")
+    const patternType = safeGet(material, "pattern_type")
+    const popularity = safeGet(material, "popularity")
+    const subcategory = safeGet(material, "subcategory")
 
     return {
       id: material.id,
@@ -349,6 +357,10 @@ function transformMaterialsToWoodMaterials(data: any[]): WoodMaterial[] {
       created_at: material.created_at,
       updated_at: material.updated_at,
       created_by: material.created_by,
+      color: color,
+      pattern_type: patternType,
+      popularity: popularity ? Number(popularity) : undefined,
+      subcategory: subcategory,
     }
   })
 }
@@ -358,7 +370,7 @@ export async function getWoodMaterialById(id: string): Promise<WoodMaterial | nu
   try {
     console.log(`🔍 Fetching material with ID: ${id}`)
 
-    const { data, error } = await supabase.from("materials").select("*").eq("id", id).single()
+    const { data, error } = await supabase.from("wood_materials").select("*").eq("id", id).single()
 
     if (error) {
       console.error("❌ Error fetching material:", error)
@@ -386,7 +398,7 @@ export async function getWoodMaterialByMaterialId(materialId: string): Promise<W
   try {
     console.log(`🔍 Fetching material with material_id: ${materialId}`)
 
-    const { data, error } = await supabase.from("materials").select("*").eq("material_id", materialId).single()
+    const { data, error } = await supabase.from("wood_materials").select("*").eq("material_id", materialId).single()
 
     if (error) {
       console.error("❌ Error fetching material by material_id:", error)
@@ -448,7 +460,7 @@ export async function createWoodMaterial(materialData: WoodMaterialInput): Promi
 
     // Check for duplicate names
     const { data: existingMaterial, error: checkError } = await supabase
-      .from("materials")
+      .from("wood_materials")
       .select("id")
       .eq("name", materialData.name)
       .maybeSingle()
@@ -518,7 +530,7 @@ export async function createWoodMaterial(materialData: WoodMaterialInput): Promi
     console.log("📝 Inserting material data:", materialDataForDB)
 
     // Insert the new material
-    const { data, error } = await supabase.from("materials").insert([materialDataForDB]).select().single()
+    const { data, error } = await supabase.from("wood_materials").insert([materialDataForDB]).select().single()
 
     if (error) {
       console.error("❌ Error creating material:", error)
@@ -539,7 +551,7 @@ export async function createWoodMaterial(materialData: WoodMaterialInput): Promi
 
         // Update the material with texture URL
         const { error: updateError } = await supabase
-          .from("materials")
+          .from("wood_materials")
           .update({ texture_url: textureUrl })
           .eq("id", data.id)
 
@@ -604,7 +616,7 @@ export async function updateWoodMaterial(id: string, updates: Partial<WoodMateri
       const materialIdExists = await checkMaterialIdExists(updates.material_id)
       if (materialIdExists) {
         // Check if it's the same material being updated
-        const { data: currentMaterial } = await supabase.from("materials").select("material_id").eq("id", id).single()
+        const { data: currentMaterial } = await supabase.from("wood_materials").select("material_id").eq("id", id).single()
 
         if (!currentMaterial || currentMaterial.material_id !== updates.material_id) {
           throw new Error(`A material with ID "${updates.material_id}" already exists`)
@@ -687,7 +699,7 @@ export async function updateWoodMaterial(id: string, updates: Partial<WoodMateri
 
     console.log("📝 Final update data:", updateData)
 
-    const { data, error } = await supabase.from("materials").update(updateData).eq("id", id).select().single()
+    const { data, error } = await supabase.from("wood_materials").update(updateData).eq("id", id).select().single()
 
     if (error) {
       console.error("❌ Error updating material:", error)
@@ -734,7 +746,7 @@ export async function toggleWoodMaterialStatus(id: string, active: boolean): Pro
       updateData.is_active = active
     }
 
-    const { error } = await supabase.from("materials").update(updateData).eq("id", id)
+    const { error } = await supabase.from("wood_materials").update(updateData).eq("id", id)
 
     if (error) {
       console.error("❌ Error toggling material status:", error)
@@ -759,7 +771,7 @@ export async function deleteWoodMaterial(id: string): Promise<void> {
       throw new Error("Admin privileges required to delete materials")
     }
 
-    const { error } = await supabase.from("materials").delete().eq("id", id)
+    const { error } = await supabase.from("wood_materials").delete().eq("id", id)
 
     if (error) {
       console.error("❌ Error deleting material:", error)
@@ -791,7 +803,7 @@ export async function getWoodMaterialsByType(materialType: string): Promise<Wood
 
     // Try both column names
     let { data, error } = await supabase
-      .from("materials")
+      .from("wood_materials")
       .select("*")
       .eq("wood_type", materialType)
       .order("name", { ascending: true })
@@ -799,7 +811,7 @@ export async function getWoodMaterialsByType(materialType: string): Promise<Wood
     if (error || !data || data.length === 0) {
       // Try with category column
       const { data: categoryData, error: categoryError } = await supabase
-        .from("materials")
+        .from("wood_materials")
         .select("*")
         .eq("category", materialType)
         .order("name", { ascending: true })
