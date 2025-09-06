@@ -13,7 +13,7 @@ import { toast } from "@/components/ui/use-toast"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Home, Grid3X3, RotateCcw, Save, ShoppingCart, FileText, Package } from "lucide-react"
+import { Home, Grid3X3, RotateCcw, Save, ShoppingCart, FileText, Package, Settings, Library } from "lucide-react"
 import { FurnitureBuilderCanvas } from "@/components/furniture-builder-canvas"
 import SaveDesignDialog, { type SaveDesignDialogValues } from "@/components/save-design-dialog"
 import SignInDialog from "@/components/sign-in-dialog"
@@ -572,6 +572,12 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   // State for cut list modal
   const [showCutListModal, setShowCutListModal] = useState(false)
 
+  // State for mobile configuration panel
+  const [showMobileConfig, setShowMobileConfig] = useState(false)
+
+  // State for mobile furniture library panel
+  const [showMobileLibrary, setShowMobileLibrary] = useState(false)
+
   // Keep track of previously-selected furniture
   const prevSelectedFurnitureIdRef = useRef<string | null>(null)
 
@@ -1074,7 +1080,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   return (
     <div className="h-screen w-screen flex bg-gray-50 overflow-hidden">
       {/* Left Sidebar - Furniture Library & Current Furniture */}
-      <div className="w-80 bg-white border-r border-gray-200 flex flex-col flex-shrink-0 min-h-0">
+      <div className="w-80 min-w-64 max-w-96 bg-white border-r border-gray-200 flex flex-col flex-shrink-0 min-h-0 hidden lg:flex">
         {/* Furniture Library */}
         <div className="flex-[0.6] overflow-y-auto min-h-0 p-4">
           <FurnitureLibrary className="space-y-4" />
@@ -1156,7 +1162,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       </div>
 
       {/* Main Canvas Area */}
-      <div className="flex-1 flex flex-col min-h-0">
+      <div className="flex-1 flex flex-col min-h-0 min-w-0">
         {/* Top Toolbar */}
         <div className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 flex-shrink-0">
           <div className="flex items-center gap-4">
@@ -1169,24 +1175,44 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               <Grid3X3 className="w-4 h-4 mr-2" />
               {showWalls ? "Hide Walls" : "Show Walls"}
             </Button>
+            {/* Mobile Furniture Library Button */}
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setShowMobileLibrary(!showMobileLibrary)}
+              className="lg:hidden"
+            >
+              <Library className="w-4 h-4 mr-2" />
+              Library
+            </Button>
           </div>
 
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handleReset}>
+            <Button variant="outline" size="sm" onClick={handleReset} className="hidden sm:flex">
               <RotateCcw className="w-4 h-4 mr-2" />
               Reset
             </Button>
             <Button variant="outline" size="sm" onClick={handleSaveClick}>
               <Save className="w-4 h-4 mr-2" />
-              Save
+              <span className="hidden sm:inline">Save</span>
             </Button>
-            <Button variant="outline" size="sm" onClick={handleCutList}>
+            <Button variant="outline" size="sm" onClick={handleCutList} className="hidden md:flex">
               <FileText className="w-4 h-4 mr-2" />
               Cut List
             </Button>
             <Button variant="default" size="sm" onClick={handleAddToCart}>
               <ShoppingCart className="w-4 h-4 mr-2" />
-              Add to Cart
+              <span className="hidden sm:inline">Add to Cart</span>
+            </Button>
+            {/* Mobile Configuration Button */}
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setShowMobileConfig(!showMobileConfig)}
+              className="xl:hidden"
+            >
+              <Settings className="w-4 h-4 mr-2" />
+              Config
             </Button>
             {selectedFurnitureId && (
               <Button
@@ -1214,7 +1240,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     selectFurniture(clonedFurniture.id)
                   }
                 }}
-                className="flex items-center gap-2"
+                className="flex items-center gap-2 hidden lg:flex"
                 title="Clone selected furniture (Ctrl+D)"
               >
                 <Package className="w-4 h-4" />
@@ -1269,7 +1295,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       </div>
 
       {/* Right Sidebar - Configuration */}
-      <div className="w-96 bg-white border-l border-gray-200 flex flex-col flex-shrink-0">
+      <div className="w-96 min-w-80 max-w-[28rem] bg-white border-l border-gray-200 flex flex-col flex-shrink-0 hidden xl:flex">
         <div className="p-6 border-b border-gray-200">
           <h2 className="text-lg font-semibold text-gray-900">Configuration</h2>
           <p className="text-sm text-gray-600 mt-1">
@@ -1402,6 +1428,229 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           </div>
         )}
       </div>
+
+      {/* Mobile Configuration Panel */}
+      {showMobileConfig && (
+        <div className="fixed inset-0 z-50 xl:hidden">
+          <div className="absolute inset-0 bg-black bg-opacity-50" onClick={() => setShowMobileConfig(false)} />
+          <div className="absolute right-0 top-0 h-full w-96 max-w-[90vw] bg-white shadow-xl overflow-y-auto">
+            <div className="p-6 border-b border-gray-200 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-gray-900">Configuration</h2>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowMobileConfig(false)}
+                className="text-gray-500 hover:text-gray-700"
+              >
+                ×
+              </Button>
+            </div>
+            {selectedFurniture ? (
+              <div className="p-6">
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full flex flex-col">
+                  <TabsList className="grid w-full grid-cols-3 mb-6">
+                    <TabsTrigger value="size" className="text-xs">
+                      Size
+                    </TabsTrigger>
+                    <TabsTrigger value="corpus" className="text-xs">
+                      Corpus
+                    </TabsTrigger>
+                    <TabsTrigger value="interior" className="text-xs">
+                      Interior
+                    </TabsTrigger>
+                  </TabsList>
+                  <TabsList className="grid w-full grid-cols-3 mb-6">
+                    <TabsTrigger value="fronts" className="text-xs">
+                      Fronts
+                    </TabsTrigger>
+                    <TabsTrigger value="colors" className="text-xs">
+                      Colors
+                    </TabsTrigger>
+                    <TabsTrigger value="handles" className="text-xs">
+                      Handles
+                    </TabsTrigger>
+                  </TabsList>
+
+                  <div className="flex-1 overflow-y-auto">
+                    <TabsContent value="size" className="mt-0">
+                      <DimensionsTab
+                        dimensions={selectedFurniture.dimensions}
+                        onDimensionsChange={handleDimensionsChange}
+                        furnitureType={selectedFurniture.type}
+                      />
+                    </TabsContent>
+
+                    <TabsContent value="corpus" className="mt-0">
+                      <CorpusTab
+                        furnitureType={selectedFurniture.type}
+                        baseConfig={baseConfig}
+                        onBaseConfigChange={handleBaseConfigChange}
+                        shelfCount={shelfCount}
+                        onShelfCountChange={(count) => setShelfCount(count, selectedFurniture.dimensions.height)}
+                        columnCount={columnCount}
+                        onColumnCountChange={(count) => setColumnCount(count, selectedFurniture.dimensions.width)}
+                        hasMountingStrip={hasMountingStrip}
+                        onMountingStripChange={setHasMountingStrip}
+                        dimensions={selectedFurniture.dimensions}
+                        onCustomDividersChange={handleCustomDividersChange}
+                      />
+                    </TabsContent>
+
+                    <TabsContent value="interior" className="mt-0">
+                      <InteriorTab
+                        shelfCount={shelfCount}
+                        columnCount={columnCount}
+                        compartmentConfigs={compartmentConfigs}
+                        onCompartmentConfigChange={(compartmentId, config) => {
+                          setCompartmentConfigs((prev) => {
+                            const existing = prev.find((c) => c.id === compartmentId)
+                            if (existing) {
+                              return prev.map((c) => (c.id === compartmentId ? config : c))
+                            } else {
+                              return [...prev, config]
+                            }
+                          })
+                        }}
+                        dimensions={selectedFurniture.dimensions}
+                        baseConfig={baseConfig}
+                        onCustomDividersChange={handleCustomDividersChange}
+                      />
+                    </TabsContent>
+
+                    <TabsContent value="fronts" className="mt-0">
+                      <FrontsTab
+                        shelfCount={shelfCount}
+                        columnCount={columnCount}
+                        frontConfigs={compartmentConfigs}
+                        onFrontConfigChange={(compartmentId, config) => {
+                          setCompartmentConfigs((prev) => {
+                            const existing = prev.find((c) => c.id === compartmentId)
+                            if (existing) {
+                              return prev.map((c) => (c.id === compartmentId ? config : c))
+                            } else {
+                              return [...prev, config]
+                            }
+                          })
+                        }}
+                        dimensions={selectedFurniture.dimensions}
+                        baseConfig={baseConfig}
+                        onCustomDividersChange={handleCustomDividersChange}
+                      />
+                    </TabsContent>
+
+                    <TabsContent value="colors" className="mt-0">
+                      <ColorsTab colorConfig={colorConfig} onColorConfigChange={setColorConfig} />
+                    </TabsContent>
+
+                    <TabsContent value="handles" className="mt-0">
+                      <HandlesTab />
+                    </TabsContent>
+                  </div>
+                </Tabs>
+              </div>
+            ) : (
+              <div className="flex-1 flex items-center justify-center text-gray-500 p-6">
+                <div className="text-center">
+                  <Package className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                  <p>Select furniture from the canvas to configure it.</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Furniture Library Panel */}
+      {showMobileLibrary && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 bg-black bg-opacity-50" onClick={() => setShowMobileLibrary(false)} />
+          <div className="absolute left-0 top-0 h-full w-80 max-w-[90vw] bg-white shadow-xl overflow-y-auto">
+            <div className="p-6 border-b border-gray-200 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-gray-900">Furniture Library</h2>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowMobileLibrary(false)}
+                className="text-gray-500 hover:text-gray-700"
+              >
+                ×
+              </Button>
+            </div>
+            <div className="p-4">
+              <FurnitureLibrary className="space-y-4" />
+            </div>
+            <Separator className="mx-4" />
+            <div className="p-6">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">Current Furniture</h3>
+              <div className="space-y-3">
+                {roomFurniture.length === 0 ? (
+                  <div className="text-center py-8">
+                    <p className="text-sm text-gray-500 mb-2">No furniture added yet</p>
+                    <p className="text-xs text-gray-400">Add items from the library above to get started</p>
+                  </div>
+                ) : (
+                  roomFurniture.map((item) => (
+                    <div
+                      key={item.id}
+                      className={`p-4 rounded-lg cursor-pointer transition-all duration-200 ${
+                        selectedFurnitureId === item.id
+                          ? "bg-blue-50 border-2 border-blue-200 shadow-sm"
+                          : "hover:bg-gray-50 border-2 border-transparent hover:border-gray-200 hover:shadow-sm"
+                      }`}
+                      onClick={() => {
+                        handleFurnitureSelectionChange(item.id)
+                        setShowMobileLibrary(false)
+                      }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <p className="font-semibold capitalize text-sm text-gray-900 mb-1">{item.type}</p>
+                          <p className="text-xs text-gray-600 mb-1">
+                            {item.dimensions.width}×{item.dimensions.height}×{item.dimensions.depth} cm
+                          </p>
+                          {item.configuration?.customDividers?.length > 0 && (
+                            <p className="text-xs text-blue-600 font-medium">
+                              {item.configuration.customDividers.length} custom dividers
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleCloneFurniture(item.id)
+                            }}
+                            className="text-blue-500 hover:text-blue-700 hover:bg-blue-50"
+                            aria-label="Clone furniture"
+                            title="Clone furniture"
+                          >
+                            ⧉
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              removeFurniture(item.id)
+                            }}
+                            className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                            aria-label="Remove furniture"
+                            title="Remove furniture"
+                          >
+                            ×
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modals */}
       <SaveDesignDialog
