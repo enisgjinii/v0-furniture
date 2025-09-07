@@ -1164,56 +1164,97 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       {/* Main Canvas Area */}
       <div className="flex-1 flex flex-col min-h-0 min-w-0">
         {/* Top Toolbar */}
-        <div className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 flex-shrink-0">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="sm" onClick={handleExitToHome}>
+        <div className="h-16 bg-white/95 backdrop-blur-sm border-b border-gray-200/80 shadow-sm flex items-center justify-between px-4 md:px-6 flex-shrink-0 relative">
+          {/* Subtle gradient overlay for depth */}
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-gray-50/20 to-transparent pointer-events-none"></div>
+          {/* Left Section - Navigation & View Controls */}
+          <div className="flex items-center gap-2 md:gap-4 relative z-10">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleExitToHome}
+              className="hover:bg-gray-100 transition-colors"
+            >
               <Home className="w-4 h-4 mr-2" />
-              Home
+              <span className="hidden sm:inline">Home</span>
             </Button>
-            <Separator orientation="vertical" className="h-6" />
-            <Button variant="outline" size="sm" onClick={toggleWalls}>
+            <Separator orientation="vertical" className="h-6 hidden sm:block" />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleWalls}
+              className="hover:bg-gray-50 transition-colors"
+            >
               <Grid3X3 className="w-4 h-4 mr-2" />
-              {showWalls ? "Hide Walls" : "Show Walls"}
+              <span className="hidden sm:inline">{showWalls ? "Hide Walls" : "Show Walls"}</span>
             </Button>
-            {/* Mobile Furniture Library Button */}
-            <Button 
-              variant="outline" 
-              size="sm" 
+            {/* Mobile Library Button */}
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => setShowMobileLibrary(!showMobileLibrary)}
-              className="lg:hidden"
+              className="lg:hidden hover:bg-gray-50 transition-colors"
             >
               <Library className="w-4 h-4 mr-2" />
-              Library
+              <span className="hidden sm:inline">Library</span>
             </Button>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handleReset} className="hidden sm:flex">
+          {/* Center Section - Furniture Info (visible on larger screens) */}
+          <div className="hidden lg:flex items-center gap-4 px-4 relative z-10">
+            {selectedFurnitureId && roomFurniture.length > 0 && (
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <Package className="w-4 h-4" />
+                <span className="font-medium">
+                  {roomFurniture.find(f => f.id === selectedFurnitureId)?.type || 'Unknown'}
+                </span>
+                <span className="text-gray-400">•</span>
+                <span>
+                  {roomFurniture.length} item{roomFurniture.length !== 1 ? 's' : ''} in room
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Right Section - Actions */}
+          <div className="flex items-center gap-1 md:gap-2 relative z-10">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleReset}
+              className="hidden sm:flex hover:bg-gray-50 transition-colors"
+            >
               <RotateCcw className="w-4 h-4 mr-2" />
               Reset
             </Button>
-            <Button variant="outline" size="sm" onClick={handleSaveClick}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleSaveClick}
+              className="hover:bg-gray-50 transition-colors"
+            >
               <Save className="w-4 h-4 mr-2" />
               <span className="hidden sm:inline">Save</span>
             </Button>
-            <Button variant="outline" size="sm" onClick={handleCutList} className="hidden md:flex">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleCutList}
+              className="hidden md:flex hover:bg-gray-50 transition-colors"
+            >
               <FileText className="w-4 h-4 mr-2" />
               Cut List
             </Button>
-            <Button variant="default" size="sm" onClick={handleAddToCart}>
+            <Button
+              variant="default"
+              size="sm"
+              onClick={handleAddToCart}
+              className="bg-primary hover:bg-primary/90 shadow-sm transition-colors"
+            >
               <ShoppingCart className="w-4 h-4 mr-2" />
               <span className="hidden sm:inline">Add to Cart</span>
             </Button>
-            {/* Mobile Configuration Button */}
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={() => setShowMobileConfig(!showMobileConfig)}
-              className="xl:hidden"
-            >
-              <Settings className="w-4 h-4 mr-2" />
-              Config
-            </Button>
+            {/* Clone Button */}
             {selectedFurnitureId && (
               <Button
                 variant="outline"
@@ -1240,13 +1281,23 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     selectFurniture(clonedFurniture.id)
                   }
                 }}
-                className="flex items-center gap-2 hidden lg:flex"
+                className="hidden lg:flex hover:bg-gray-50 transition-colors"
                 title="Clone selected furniture (Ctrl+D)"
               >
-                <Package className="w-4 h-4" />
+                <Package className="w-4 h-4 mr-2" />
                 Clone
               </Button>
             )}
+            {/* Mobile Configuration Button */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowMobileConfig(!showMobileConfig)}
+              className="xl:hidden hover:bg-gray-50 transition-colors"
+            >
+              <Settings className="w-4 h-4 mr-2" />
+              <span className="hidden sm:inline">Config</span>
+            </Button>
           </div>
         </div>
 
@@ -1432,15 +1483,15 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       {/* Mobile Configuration Panel */}
       {showMobileConfig && (
         <div className="fixed inset-0 z-50 xl:hidden">
-          <div className="absolute inset-0 bg-black bg-opacity-50" onClick={() => setShowMobileConfig(false)} />
-          <div className="absolute right-0 top-0 h-full w-96 max-w-[90vw] bg-white shadow-xl overflow-y-auto">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setShowMobileConfig(false)} />
+          <div className="absolute right-0 top-0 h-full w-96 max-w-[90vw] bg-white shadow-2xl overflow-y-auto">
             <div className="p-6 border-b border-gray-200 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-gray-900">Configuration</h2>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowMobileConfig(false)}
-                className="text-gray-500 hover:text-gray-700"
+                className="text-gray-500 hover:text-gray-700 hover:bg-gray-100 h-8 w-8 p-0"
               >
                 ×
               </Button>
@@ -1563,15 +1614,15 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       {/* Mobile Furniture Library Panel */}
       {showMobileLibrary && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black bg-opacity-50" onClick={() => setShowMobileLibrary(false)} />
-          <div className="absolute left-0 top-0 h-full w-80 max-w-[90vw] bg-white shadow-xl overflow-y-auto">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setShowMobileLibrary(false)} />
+          <div className="absolute left-0 top-0 h-full w-80 max-w-[90vw] bg-white shadow-2xl overflow-y-auto">
             <div className="p-6 border-b border-gray-200 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-gray-900">Furniture Library</h2>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowMobileLibrary(false)}
-                className="text-gray-500 hover:text-gray-700"
+                className="text-gray-500 hover:text-gray-700 hover:bg-gray-100 h-8 w-8 p-0"
               >
                 ×
               </Button>
