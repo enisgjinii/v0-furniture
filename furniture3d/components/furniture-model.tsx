@@ -74,6 +74,12 @@ interface FurnitureModelProps {
     softClose?: boolean
     fullExtension?: boolean
   }
+  bevelConfig?: {
+    type: "none" | "left" | "right" | "back"
+    depth: number
+    material?: string
+    color?: string
+  }
   showFasteners?: boolean
 }
 
@@ -115,6 +121,12 @@ export function FurnitureModel({
   },
   doorConfig,
   drawerConfig,
+  bevelConfig = {
+    type: "none",
+    depth: 0,
+    material: material,
+    color: materialColor,
+  },
   showFasteners = true,
 }: FurnitureModelProps) {
   // Get the grid visibility state from the store
@@ -357,6 +369,42 @@ export function FurnitureModel({
       envMapIntensity,
     }
   }
+
+  // Create bevel material properties
+  const bevelMaterialProps = useMemo(() => {
+    if (!bevelConfig || bevelConfig.type === "none") {
+      return materialProps;
+    }
+
+    const bevelMaterial = bevelConfig.material || material;
+    const bevelColor = bevelConfig.color || materialColor;
+    const bevelFinishType = patternFinishType; // Use same finish as main material
+
+    const properties = getMaterialPropertiesForFinishType(bevelFinishType);
+
+    const baseProps = {
+      color: bevelColor,
+      roughness: properties.roughness,
+      metalness: properties.metalness,
+    };
+
+    // Add clearcoat if needed
+    if (properties.clearcoat > 0) {
+      Object.assign(baseProps, {
+        clearcoat: properties.clearcoat,
+        clearcoatRoughness: properties.clearcoatRoughness,
+      });
+    }
+
+    // Add environment map intensity if needed
+    if (properties.envMapIntensity !== 1.0) {
+      Object.assign(baseProps, {
+        envMapIntensity: properties.envMapIntensity,
+      });
+    }
+
+    return baseProps;
+  }, [bevelConfig, material, materialColor, patternFinishType]);
 
   // Create material properties based on finish and category
   const materialProps = useMemo(() => {
@@ -1000,13 +1048,99 @@ export function FurnitureModel({
       compartmentPositions.push(0)
     }
 
+    // Calculate bevel offsets based on configuration
+    const getBevelOffsets = () => {
+      if (!bevelConfig || bevelConfig.type === "none" || bevelConfig.depth <= 0) {
+        return {
+          leftOffset: 0,
+          rightOffset: 0,
+          backOffset: 0,
+          frontOffset: 0,
+        };
+      }
+
+      const depth = bevelConfig.depth / 100; // Convert mm to meters for 3D space
+      const bevelType = bevelConfig.type;
+
+      return {
+        leftOffset: bevelType === "left" ? depth : 0,
+        rightOffset: bevelType === "right" ? depth : 0,
+        backOffset: bevelType === "back" ? depth : 0,
+        frontOffset: 0, // Front bevel not implemented yet
+      };
+    };
+
+    const bevelOffsets = getBevelOffsets();
+
+    // Create bevel geometry components
+    const renderBevelGeometry = () => {
+      if (!bevelConfig || bevelConfig.type === "none" || bevelConfig.depth <= 0) {
+        return null;
+      }
+
+      const depth = bevelConfig.depth / 100; // Convert mm to meters
+      const bevelType = bevelConfig.type;
+
+      const bevelGeometry = [];
+
+      // Left bevel
+      if (bevelType === "left") {
+        bevelGeometry.push(
+          <RoundedBox
+            key="left-bevel"
+            args={[depth, height, depth]}
+            radius={edgeRadius}
+            position={[-width / 2 + depth / 2, height / 2, depth / 2]}
+            smoothness={4}
+          >
+            <meshStandardMaterial {...bevelMaterialProps} />
+          </RoundedBox>
+        );
+      }
+
+      // Right bevel
+      if (bevelType === "right") {
+        bevelGeometry.push(
+          <RoundedBox
+            key="right-bevel"
+            args={[depth, height, depth]}
+            radius={edgeRadius}
+            position={[width / 2 - depth / 2, height / 2, depth / 2]}
+            smoothness={4}
+          >
+            <meshStandardMaterial {...bevelMaterialProps} />
+          </RoundedBox>
+        );
+      }
+
+      // Back bevel
+      if (bevelType === "back") {
+        bevelGeometry.push(
+          <RoundedBox
+            key="back-bevel"
+            args={[width - 2 * sideThickness, height, depth]}
+            radius={edgeRadius}
+            position={[0, height / 2, depth / 2]}
+            smoothness={4}
+          >
+            <meshStandardMaterial {...bevelMaterialProps} />
+          </RoundedBox>
+        );
+      }
+
+      return bevelGeometry;
+    };
+
     return (
       <>
+        {/* Bevel geometry */}
+        {renderBevelGeometry()}
+
         {/* Left side panel - with notch for back panel */}
         <RoundedBox
-          args={[sideThickness, height, depth]}
+          args={[sideThickness, height, depth - bevelOffsets.leftOffset]}
           radius={edgeRadius}
-          position={[-width / 2 + sideThickness / 2, height / 2, 0]}
+          position={[-width / 2 + sideThickness / 2 + bevelOffsets.leftOffset / 2, height / 2, bevelOffsets.leftOffset / 2]}
           smoothness={4}
         >
           <meshStandardMaterial {...materialProps} />
@@ -1014,9 +1148,9 @@ export function FurnitureModel({
 
         {/* Right side panel - with notch for back panel */}
         <RoundedBox
-          args={[sideThickness, height, depth]}
+          args={[sideThickness, height, depth - bevelOffsets.rightOffset]}
           radius={edgeRadius}
-          position={[width / 2 - sideThickness / 2, height / 2, 0]}
+          position={[width / 2 - sideThickness / 2 - bevelOffsets.rightOffset / 2, height / 2, bevelOffsets.rightOffset / 2]}
           smoothness={4}
         >
           <meshStandardMaterial {...materialProps} />
@@ -1044,9 +1178,9 @@ export function FurnitureModel({
 
         {/* Top panel - inset between side panels with dynamic depth, aligned to front */}
         <RoundedBox
-          args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
+          args={[topBottomPanelWidth - bevelOffsets.leftOffset - bevelOffsets.rightOffset, sideThickness, topBottomPanelDepth - bevelOffsets.backOffset]}
           radius={edgeRadius}
-          position={[0, height - sideThickness / 2, panelZPosition]}
+          position={[0, height - sideThickness / 2, panelZPosition + bevelOffsets.backOffset / 2]}
           smoothness={4}
         >
           <meshStandardMaterial {...materialProps} />
@@ -1054,9 +1188,9 @@ export function FurnitureModel({
 
         {/* Bottom panel - inset between side panels with dynamic depth, aligned to front */}
         <RoundedBox
-          args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
+          args={[topBottomPanelWidth - bevelOffsets.leftOffset - bevelOffsets.rightOffset, sideThickness, topBottomPanelDepth - bevelOffsets.backOffset]}
           radius={edgeRadius}
-          position={[0, sideThickness / 2, panelZPosition]}
+          position={[0, sideThickness / 2, panelZPosition + bevelOffsets.backOffset / 2]}
           smoothness={4}
         >
           <meshStandardMaterial {...materialProps} />
@@ -1064,8 +1198,8 @@ export function FurnitureModel({
 
         {/* Back panel - wider to extend into side panels */}
         <Box
-          args={[adjustedInternalWidth, backPanelHeight, backPanelThickness]}
-          position={[0, height / 2, -depth / 2 + backPanelThickness / 2 + backPanelInset]}
+          args={[adjustedInternalWidth - bevelOffsets.leftOffset - bevelOffsets.rightOffset, backPanelHeight, backPanelThickness]}
+          position={[0, height / 2, -depth / 2 + backPanelThickness / 2 + backPanelInset + bevelOffsets.backOffset / 2]}
         >
           <meshStandardMaterial {...materialProps} />
         </Box>

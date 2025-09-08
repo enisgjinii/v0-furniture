@@ -934,6 +934,7 @@ export default function DraggableFurniture({
           baseConfig={item.configuration?.baseConfig}
           doorConfig={item.configuration?.doorConfig}
           drawerConfig={drawerConfig}
+          bevelConfig={item.configuration?.bevelConfig}
           hasMountingStrip={item.configuration?.hasMountingStrip || false}
           showFasteners={showFasteners}
         />

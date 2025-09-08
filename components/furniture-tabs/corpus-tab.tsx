@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Furniture2DStructureVisualizer } from "@/components/furniture-2d-structure-visualizer"
-import { Package, Grid3X3, Palette, Ruler, Settings } from "lucide-react"
+import { Package, Grid3X3, Palette, Ruler, Settings, Square } from "lucide-react"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { Button } from "@/components/ui/button"
 import { getHardwareComponentsByType, type HardwareComponent } from "@/utils/hardware-components-service"
@@ -25,10 +25,21 @@ export interface BaseConfig {
   furnitureLegId?: string
 }
 
+export type BevelType = "none" | "left" | "right" | "back"
+
+export interface BevelConfig {
+  type: BevelType
+  depth: number
+  material?: string
+  color?: string
+}
+
 interface CorpusTabProps {
   furnitureType: string
   baseConfig: BaseConfig
   onBaseConfigChange: (config: BaseConfig) => void
+  bevelConfig: BevelConfig
+  onBevelConfigChange: (config: BevelConfig) => void
   shelfCount: number
   onShelfCountChange: (count: number) => void
   columnCount: number
@@ -74,14 +85,36 @@ function LegModelPreview({ modelUrl, height = 100 }: { modelUrl?: string; height
 }
 
 function LegModel({ url }: { url: string }) {
-  const { scene } = useGLTF(url)
-  return <primitive object={scene} scale={[0.8, 0.8, 0.8]} />
+  // Validate URL before attempting to load
+  if (!url || !url.endsWith('.glb')) {
+    return (
+      <mesh>
+        <cylinderGeometry args={[0.2, 0.2, 1, 8]} />
+        <meshStandardMaterial color="#888888" />
+      </mesh>
+    )
+  }
+
+  try {
+    const { scene } = useGLTF(url)
+    return <primitive object={scene} scale={[0.8, 0.8, 0.8]} />
+  } catch (error) {
+    console.warn('Failed to load 3D model:', url, error)
+    return (
+      <mesh>
+        <cylinderGeometry args={[0.2, 0.2, 1, 8]} />
+        <meshStandardMaterial color="#ff6b6b" />
+      </mesh>
+    )
+  }
 }
 
 export function CorpusTab({
   furnitureType,
   baseConfig,
   onBaseConfigChange,
+  bevelConfig,
+  onBevelConfigChange,
   shelfCount,
   onShelfCountChange,
   columnCount,
@@ -215,6 +248,24 @@ export function CorpusTab({
     console.log("[v0] New baseConfig after leg selection:", newBaseConfig)
 
     onBaseConfigChange(newBaseConfig)
+  }
+
+  // Bevel configuration handlers
+  const handleBevelTypeChange = (type: BevelType) => {
+    const newBevelConfig = {
+      ...bevelConfig,
+      type,
+      depth: type === "none" ? 0 : bevelConfig.depth || 5, // Default depth of 5mm for bevels
+    }
+    onBevelConfigChange(newBevelConfig)
+  }
+
+  const handleBevelDepthChange = (depth: number) => {
+    const newBevelConfig = {
+      ...bevelConfig,
+      depth,
+    }
+    onBevelConfigChange(newBevelConfig)
   }
 
   return (
@@ -646,6 +697,123 @@ export function CorpusTab({
                   {baseConfig.hasAdjustableFeet && <span> • Adjustable feet</span>}
                 </div>
               )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Bevel Configuration */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Square className="w-5 h-5" />
+            Bevel Configuration
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div>
+            <Label className="mb-3 block text-sm font-medium">Bevel Options</Label>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant={bevelConfig.type === "none" ? "default" : "outline"}
+                size="sm"
+                className={`text-sm ${
+                  bevelConfig.type === "none" ? "bg-blue-600 hover:bg-blue-700" : ""
+                }`}
+                onClick={() => handleBevelTypeChange("none")}
+              >
+                Without bevel
+              </Button>
+              <Button
+                variant={bevelConfig.type === "left" ? "default" : "outline"}
+                size="sm"
+                className={`text-sm ${
+                  bevelConfig.type === "left" ? "bg-blue-600 hover:bg-blue-700" : ""
+                }`}
+                onClick={() => handleBevelTypeChange("left")}
+              >
+                Bevel left
+              </Button>
+              <Button
+                variant={bevelConfig.type === "right" ? "default" : "outline"}
+                size="sm"
+                className={`text-sm ${
+                  bevelConfig.type === "right" ? "bg-blue-600 hover:bg-blue-700" : ""
+                }`}
+                onClick={() => handleBevelTypeChange("right")}
+              >
+                Bevel right
+              </Button>
+              <Button
+                variant={bevelConfig.type === "back" ? "default" : "outline"}
+                size="sm"
+                className={`text-sm ${
+                  bevelConfig.type === "back" ? "bg-blue-600 hover:bg-blue-700" : ""
+                }`}
+                onClick={() => handleBevelTypeChange("back")}
+              >
+                Bevel back
+              </Button>
+            </div>
+          </div>
+
+          {bevelConfig.type !== "none" && (
+            <div>
+              <Label className="mb-3 block text-sm font-medium">Bevel Depth</Label>
+              <div className="flex gap-2">
+                <Button
+                  variant={bevelConfig.depth === 3 ? "default" : "outline"}
+                  size="sm"
+                  className="text-xs"
+                  onClick={() => handleBevelDepthChange(3)}
+                >
+                  3mm
+                </Button>
+                <Button
+                  variant={bevelConfig.depth === 5 ? "default" : "outline"}
+                  size="sm"
+                  className="text-xs"
+                  onClick={() => handleBevelDepthChange(5)}
+                >
+                  5mm
+                </Button>
+                <Button
+                  variant={bevelConfig.depth === 8 ? "default" : "outline"}
+                  size="sm"
+                  className="text-xs"
+                  onClick={() => handleBevelDepthChange(8)}
+                >
+                  8mm
+                </Button>
+                <Button
+                  variant={bevelConfig.depth === 10 ? "default" : "outline"}
+                  size="sm"
+                  className="text-xs"
+                  onClick={() => handleBevelDepthChange(10)}
+                >
+                  10mm
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-4 p-3 bg-gray-50 rounded-md">
+            <h3 className="text-xs font-medium mb-2 flex items-center gap-1">
+              <Square className="w-3 h-3" />
+              Current Bevel Selection
+            </h3>
+            <div className="text-xs text-gray-600 space-y-1">
+              <div>
+                <span className="font-medium">
+                  {bevelConfig.type === "none" ? "No bevel" :
+                   bevelConfig.type === "left" ? "Left bevel" :
+                   bevelConfig.type === "right" ? "Right bevel" :
+                   "Back bevel"}
+                </span>
+                {bevelConfig.type !== "none" && bevelConfig.depth > 0 && (
+                  <span> • {bevelConfig.depth}mm depth</span>
+                )}
+              </div>
             </div>
           </div>
         </CardContent>
