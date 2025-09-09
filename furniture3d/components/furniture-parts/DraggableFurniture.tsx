@@ -5,7 +5,7 @@ import type React from "react"
 import { useState, useRef, useEffect } from "react"
 import { useGesture } from "@use-gesture/react"
 import { useThree } from "@react-three/fiber"
-import { Box, Line, Sphere, Html } from "@react-three/drei"
+import { Box, Line, Sphere, Html, Edges } from "@react-three/drei"
 import { useFurnitureStore, type RoomFurnitureItem } from "@/store/furniture-store"
 import { FurnitureModel } from "@/components/furniture-model"
 import * as THREE from "three"
@@ -389,7 +389,8 @@ export default function DraggableFurniture({
           ]}
           position={[0, 0, 0]}
         >
-          <meshBasicMaterial color="#ff0000" wireframe transparent opacity={0.7} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          <Edges color="#ff0000" />
         </Box>
       </group>
     )
@@ -865,7 +866,9 @@ export default function DraggableFurniture({
             ]}
             position={[0, 0, 0]}
           >
-            <meshBasicMaterial color={isSelected ? "#4299e1" : "#ffea00"} wireframe transparent opacity={0.5} />
+            {/* Transparent base; show crisp outline edges only */}
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+            <Edges color={isSelected ? "#4299e1" : "#ffea00"} />
           </Box>
         )}
 

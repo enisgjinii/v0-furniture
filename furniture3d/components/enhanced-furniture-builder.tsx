@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react"
 import { Canvas, useThree } from "@react-three/fiber"
-import { OrbitControls, Environment, Grid, TransformControls } from "@react-three/drei"
+import { OrbitControls, Environment, Grid, TransformControls, Edges } from "@react-three/drei"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -136,7 +136,7 @@ function Scene({
 
           {/* Highlight selected object */}
           {selectedItemId === item.id && (
-            <mesh position={[0, 0, 0]}>
+            <mesh position={[0, 0, 0]} renderOrder={9999}>
               <boxGeometry
                 args={[
                   item.dimensions.width / 100 + 0.05,
@@ -144,7 +144,9 @@ function Scene({
                   item.dimensions.depth / 100 + 0.05,
                 ]}
               />
-              <meshBasicMaterial color="#2196f3" wireframe transparent opacity={0.5} />
+              {/* Hide base faces and render only outline edges */}
+              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              <Edges color="#2196f3" />
             </mesh>
           )}
         </group>

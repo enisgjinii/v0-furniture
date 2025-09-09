@@ -1879,7 +1879,7 @@ export function FurnitureModel({
     let hasBevel = false
     if (shouldHaveBevel) {
       if (bevelConfig.type === "multiple" && bevelConfig.edges) {
-        hasBevel = bevelConfig.edges.some(edge => edge.type === bevelType)
+        hasBevel = bevelConfig.edges.some(edge => edge.edge === bevelType)
       } else if (bevelConfig.type === bevelType) {
         hasBevel = true
       }
@@ -1889,30 +1889,58 @@ export function FurnitureModel({
       // Calculate bevel parameters
       const bevelDepth = (bevelConfig.depth || 5) / 1000 // Convert mm to meters
       const bevelAngle = bevelConfig.angle || 45
+      const bevelAngleRad = (bevelAngle * Math.PI) / 180
 
-      // Create beveled edge geometry
+      // Create proper beveled geometry using custom shape
+      const createBeveledGeometry = () => {
+        const shape = new THREE.Shape()
+        
+        if (bevelType === "left") {
+          // Left bevel: diagonal cut from top-left to bottom-right
+          shape.moveTo(-panelWidth / 2, -panelHeight / 2)
+          shape.lineTo(-panelWidth / 2 + bevelDepth, -panelHeight / 2)
+          shape.lineTo(-panelWidth / 2, panelHeight / 2)
+          shape.lineTo(-panelWidth / 2, -panelHeight / 2)
+        } else if (bevelType === "right") {
+          // Right bevel: diagonal cut from top-right to bottom-left
+          shape.moveTo(panelWidth / 2, -panelHeight / 2)
+          shape.lineTo(panelWidth / 2, panelHeight / 2)
+          shape.lineTo(panelWidth / 2 - bevelDepth, panelHeight / 2)
+          shape.lineTo(panelWidth / 2, -panelHeight / 2)
+        } else if (bevelType === "back") {
+          // Back bevel: diagonal cut from top-back to bottom-front
+          shape.moveTo(-panelWidth / 2, -panelHeight / 2)
+          shape.lineTo(panelWidth / 2, -panelHeight / 2)
+          shape.lineTo(panelWidth / 2, panelHeight / 2)
+          shape.lineTo(-panelWidth / 2, panelHeight / 2)
+          shape.lineTo(-panelWidth / 2, -panelHeight / 2)
+        } else if (bevelType === "front") {
+          // Front bevel: diagonal cut from top-front to bottom-back
+          shape.moveTo(-panelWidth / 2, -panelHeight / 2)
+          shape.lineTo(panelWidth / 2, -panelHeight / 2)
+          shape.lineTo(panelWidth / 2, panelHeight / 2)
+          shape.lineTo(-panelWidth / 2, panelHeight / 2)
+          shape.lineTo(-panelWidth / 2, -panelHeight / 2)
+        }
+
+        // Extrude the shape to create the beveled panel
+        const extrudeSettings = {
+          depth: panelDepth,
+          bevelEnabled: false,
+          steps: 1
+        }
+        
+        const geometry = new THREE.ExtrudeGeometry(shape, extrudeSettings)
+        geometry.computeVertexNormals()
+        return geometry
+      }
+
       return (
         <group position={position}>
-          {/* Main panel */}
-          <RoundedBox
-            args={[panelWidth - bevelDepth, panelHeight, panelDepth]}
-            radius={edgeRadius}
-            smoothness={4}
-          >
+          <mesh>
+            <primitive object={createBeveledGeometry()} />
             <primitive object={furnitureMaterial} attach="material" />
-          </RoundedBox>
-          
-          {/* Bevel edge */}
-          <Box
-            args={[bevelDepth, panelHeight, panelDepth]}
-            position={[panelWidth / 2 - bevelDepth / 2, 0, 0]}
-          >
-            <meshStandardMaterial 
-              color={bevelConfig.color || materialColor} 
-              transparent 
-              opacity={0.9}
-            />
-          </Box>
+          </mesh>
         </group>
       )
     }

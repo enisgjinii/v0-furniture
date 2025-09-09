@@ -4,14 +4,20 @@ import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Furniture2DStructureVisualizer } from "@/components/furniture-2d-structure-visualizer"
-import { Package, Grid3X3, Palette, Ruler, Settings } from "lucide-react"
+import { Package, Grid3X3, Palette, Ruler, Settings, Scissors } from "lucide-react"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { Button } from "@/components/ui/button"
+import { Slider } from "@/components/ui/slider"
+import { Input } from "@/components/ui/input"
 import { getHardwareComponentsByType, type HardwareComponent } from "@/utils/hardware-components-service"
 import { Badge } from "@/components/ui/badge"
 import { Canvas } from "@react-three/fiber"
 import { OrbitControls, useGLTF } from "@react-three/drei"
 import { Suspense } from "react"
+
+// Re-export bevel types to satisfy external imports
+export type { BevelConfig } from "@/store/furniture-store"
+export type BevelType = import("@/store/furniture-store").BevelConfig["type"]
 
 export type BaseType = "standard" | "legs" | "plinth" | "floating"
 
@@ -48,6 +54,9 @@ interface CorpusTabProps {
       compartmentId: string
     }>,
   ) => void
+  // Bevel controls
+  bevelConfig?: BevelConfig
+  onBevelConfigChange?: (config: BevelConfig) => void
 }
 
 function LegModelPreview({ modelUrl, height = 100 }: { modelUrl?: string; height?: number }) {
@@ -110,6 +119,8 @@ export function CorpusTab({
   onMountingStripChange,
   dimensions,
   onCustomDividersChange,
+  bevelConfig,
+  onBevelConfigChange,
 }: CorpusTabProps) {
   // Get existing custom dividers from the furniture store
   const selectedFurnitureId = useFurnitureStore((state) => state.selectedFurnitureId)
@@ -237,6 +248,49 @@ export function CorpusTab({
     onBaseConfigChange(newBaseConfig)
   }
 
+  // Bevel handlers
+  const handleBevelTypeChange = (type: BevelType) => {
+    if (!onBevelConfigChange || !bevelConfig) return
+    onBevelConfigChange({
+      ...bevelConfig,
+      type,
+      // If turning bevel off, keep depth but it won’t be used
+    })
+  }
+
+  const handleBevelDepthChange = (depthCm: number) => {
+    if (!onBevelConfigChange || !bevelConfig) return
+    // Clamp to a dynamic maximum based on dimensions and selected edge
+    const panelThicknessCm = 1.8 // 18mm
+    const maxDepthCm = (() => {
+      switch (bevelConfig.type) {
+        case "left":
+        case "right":
+          return Math.max(0, (dimensions?.width ?? 0) - 2 * panelThicknessCm)
+        case "back":
+          return Math.max(0, (dimensions?.depth ?? 0))
+        default:
+          return 0
+      }
+    })()
+
+    const clamped = Math.max(0, Math.min(depthCm, maxDepthCm))
+
+    // Depth is treated in centimeters to match the canvas conversion (cm -> m)
+    onBevelConfigChange({
+      ...bevelConfig,
+      depth: clamped,
+    })
+  }
+
+  const handleBevelAngleChange = (angleDeg: number) => {
+    if (!onBevelConfigChange || !bevelConfig) return
+    onBevelConfigChange({
+      ...bevelConfig,
+      angle: angleDeg,
+    })
+  }
+
   return (
     <div className="space-y-6">
       {/* 2D Structure Visualizer */}
@@ -260,6 +314,153 @@ export function CorpusTab({
             baseConfig={baseConfig}
             existingDividers={existingDividers}
           />
+        </CardContent>
+      </Card>
+
+      {/* Bevel Options */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Scissors className="w-5 h-5" />
+            Bevel
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div>
+            <Label className="mb-3 block text-sm font-medium">Bevel Edges</Label>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant={bevelConfig?.type === "none" || !bevelConfig ? "default" : "outline"}
+                size="sm"
+                className={`w-full justify-start text-sm ${
+                  bevelConfig?.type === "none" || !bevelConfig ? "bg-blue-600 hover:bg-blue-700" : ""
+                }`}
+                onClick={() => handleBevelTypeChange("none")}
+              >
+                Without bevel
+              </Button>
+
+              <Button
+                variant={bevelConfig?.type === "left" ? "default" : "outline"}
+                size="sm"
+                className={`w-full justify-start text-sm ${
+                  bevelConfig?.type === "left" ? "bg-blue-600 hover:bg-blue-700" : ""
+                }`}
+                onClick={() => handleBevelTypeChange("left")}
+              >
+                Bevel left
+              </Button>
+
+              <Button
+                variant={bevelConfig?.type === "right" ? "default" : "outline"}
+                size="sm"
+                className={`w-full justify-start text-sm ${
+                  bevelConfig?.type === "right" ? "bg-blue-600 hover:bg-blue-700" : ""
+                }`}
+                onClick={() => handleBevelTypeChange("right")}
+              >
+                Bevel right
+              </Button>
+
+              <Button
+                variant={bevelConfig?.type === "back" ? "default" : "outline"}
+                size="sm"
+                className={`w-full justify-start text-sm ${
+                  bevelConfig?.type === "back" ? "bg-blue-600 hover:bg-blue-700" : ""
+                }`}
+                onClick={() => handleBevelTypeChange("back")}
+              >
+                Bevel back
+              </Button>
+            </div>
+          </div>
+
+          {bevelConfig && (
+            <div className="mt-3 space-y-4">
+              {/* Depth */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="bevel-depth" className="text-sm font-medium">
+                    Depth
+                  </Label>
+                  <Badge variant="secondary" className="text-xs">
+                    {bevelConfig.depth ?? 0} cm
+                  </Badge>
+                </div>
+                <div className="flex items-center space-x-3">
+                  {/** Dynamic maximum based on selected bevel side */}
+                  {(() => {
+                    const panelThicknessCm = 1.8
+                    const maxDepth =
+                      bevelConfig.type === "left" || bevelConfig.type === "right"
+                        ? Math.max(0, (dimensions?.width ?? 0) - 2 * panelThicknessCm)
+                        : bevelConfig.type === "back"
+                          ? Math.max(0, (dimensions?.depth ?? 0))
+                          : 0
+                    const disabled = !onBevelConfigChange || bevelConfig.type === "none"
+                    return (
+                      <>
+                        <Input
+                          id="bevel-depth"
+                          type="number"
+                          value={bevelConfig.depth ?? 0}
+                          onChange={(e) => handleBevelDepthChange(Number.parseFloat(e.target.value) || 0)}
+                          className="w-20 text-sm"
+                          step="0.5"
+                          min="0"
+                          max={Math.max(0, Math.floor(maxDepth))}
+                          disabled={disabled}
+                        />
+                        <Slider
+                          value={[bevelConfig.depth ?? 0]}
+                          onValueChange={([value]) => handleBevelDepthChange(value)}
+                          min={0}
+                          max={Math.max(0, Math.floor(maxDepth))}
+                          step={0.5}
+                          className="flex-1"
+                          disabled={disabled}
+                        />
+                      </>
+                    )
+                  })()}
+                </div>
+              </div>
+
+              {/* Angle */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="bevel-angle" className="text-sm font-medium">
+                    Angle
+                  </Label>
+                  <Badge variant="secondary" className="text-xs">
+                    {bevelConfig.angle ?? 45}°
+                  </Badge>
+                </div>
+                <div className="flex items-center space-x-3">
+                  <Input
+                    id="bevel-angle"
+                    type="number"
+                    value={bevelConfig.angle ?? 45}
+                    onChange={(e) => handleBevelAngleChange(Number.parseInt(e.target.value) || 0)}
+                    className="w-20 text-sm"
+                    min="0"
+                    max="60"
+                    step="1"
+                    disabled={!onBevelConfigChange || bevelConfig.type === "none"}
+                  />
+                  <Slider
+                    value={[bevelConfig.angle ?? 45]}
+                    onValueChange={([value]) => handleBevelAngleChange(value)}
+                    min={0}
+                    max={60}
+                    step={1}
+                    className="flex-1"
+                    disabled={bevelConfig.type === "none"}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
