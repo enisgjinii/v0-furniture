@@ -4,16 +4,14 @@ import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Furniture2DStructureVisualizer } from "@/components/furniture-2d-structure-visualizer"
-import { Package, Grid3X3, Palette, Ruler, Settings, Square } from "lucide-react"
-import { useFurnitureStore, type BevelConfig, type BevelEdge } from "@/store/furniture-store"
+import { Package, Grid3X3, Palette, Ruler, Settings } from "lucide-react"
+import { useFurnitureStore } from "@/store/furniture-store"
 import { Button } from "@/components/ui/button"
 import { getHardwareComponentsByType, type HardwareComponent } from "@/utils/hardware-components-service"
 import { Badge } from "@/components/ui/badge"
 import { Canvas } from "@react-three/fiber"
 import { OrbitControls, useGLTF } from "@react-three/drei"
 import { Suspense } from "react"
-import { BevelPreview } from "@/components/furniture-parts/BevelPreview"
-import { validateBevelConfig } from "@/utils/bevel-utils"
 
 export type BaseType = "standard" | "legs" | "plinth" | "floating"
 
@@ -113,15 +111,6 @@ export function CorpusTab({
   dimensions,
   onCustomDividersChange,
 }: CorpusTabProps) {
-  // Get bevel configuration from furniture store
-  const bevelConfig = useFurnitureStore((state) => state.bevelConfig)
-  const setBevelConfig = useFurnitureStore((state) => state.setBevelConfig)
-  const updateBevelType = useFurnitureStore((state) => state.updateBevelType)
-  const updateBevelAngle = useFurnitureStore((state) => state.updateBevelAngle)
-  const updateBevelDepth = useFurnitureStore((state) => state.updateBevelDepth)
-  const addBevelEdge = useFurnitureStore((state) => state.addBevelEdge)
-  const removeBevelEdge = useFurnitureStore((state) => state.removeBevelEdge)
-
   // Get existing custom dividers from the furniture store
   const selectedFurnitureId = useFurnitureStore((state) => state.selectedFurnitureId)
   const roomFurniture = useFurnitureStore((state) => state.roomFurniture || [])
@@ -247,41 +236,6 @@ export function CorpusTab({
 
     onBaseConfigChange(newBaseConfig)
   }
-
-  // Bevel configuration handlers
-  const handleBevelTypeChange = (type: BevelConfig["type"]) => {
-    updateBevelType(type)
-    if (type === "none") {
-      updateBevelDepth(0)
-    } else if (bevelConfig.depth === 0 || !bevelConfig.depth) {
-      updateBevelDepth(5) // Default depth
-    }
-  }
-
-  const handleBevelDepthChange = (depth: number) => {
-    updateBevelDepth(depth)
-  }
-
-  const handleBevelAngleChange = (angle: number) => {
-    updateBevelAngle(angle)
-  }
-
-  const handleMultipleBevelChange = (edges: BevelEdge[]) => {
-    setBevelConfig({
-      ...bevelConfig,
-      edges,
-    })
-  }
-
-  // Validate bevel configuration
-  const bevelValidation = validateBevelConfig(
-    {
-      ...bevelConfig,
-      depth: bevelConfig.depth || 0
-    } as any, 
-    dimensions, 
-    18
-  )
 
   return (
     <div className="space-y-6">
@@ -710,265 +664,6 @@ export function CorpusTab({
                 <div>
                   <span> • {baseConfig.legColor} color</span>
                   {baseConfig.hasAdjustableFeet && <span> • Adjustable feet</span>}
-                </div>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Bevel Configuration */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Square className="w-5 h-5" />
-            Bevel Configuration
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div>
-            <Label className="mb-3 block text-sm font-medium">Bevel Options</Label>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant={bevelConfig.type === "none" ? "default" : "outline"}
-                size="sm"
-                className={`text-sm ${
-                  bevelConfig.type === "none" ? "bg-blue-600 hover:bg-blue-700" : ""
-                }`}
-                onClick={() => handleBevelTypeChange("none")}
-              >
-                Without bevel
-              </Button>
-              <Button
-                variant={bevelConfig.type === "left" ? "default" : "outline"}
-                size="sm"
-                className={`text-sm ${
-                  bevelConfig.type === "left" ? "bg-blue-600 hover:bg-blue-700" : ""
-                }`}
-                onClick={() => handleBevelTypeChange("left")}
-              >
-                Bevel left
-              </Button>
-              <Button
-                variant={bevelConfig.type === "right" ? "default" : "outline"}
-                size="sm"
-                className={`text-sm ${
-                  bevelConfig.type === "right" ? "bg-blue-600 hover:bg-blue-700" : ""
-                }`}
-                onClick={() => handleBevelTypeChange("right")}
-              >
-                Bevel right
-              </Button>
-              <Button
-                variant={bevelConfig.type === "back" ? "default" : "outline"}
-                size="sm"
-                className={`text-sm ${
-                  bevelConfig.type === "back" ? "bg-blue-600 hover:bg-blue-700" : ""
-                }`}
-                onClick={() => handleBevelTypeChange("back")}
-              >
-                Bevel back
-              </Button>
-              <Button
-                variant={bevelConfig.type === "front" ? "default" : "outline"}
-                size="sm"
-                className={`text-sm ${
-                  bevelConfig.type === "front" ? "bg-blue-600 hover:bg-blue-700" : ""
-                }`}
-                onClick={() => handleBevelTypeChange("front")}
-              >
-                Bevel front
-              </Button>
-              <Button
-                variant={bevelConfig.type === "multiple" ? "default" : "outline"}
-                size="sm"
-                className={`text-sm ${
-                  bevelConfig.type === "multiple" ? "bg-blue-600 hover:bg-blue-700" : ""
-                }`}
-                onClick={() => handleBevelTypeChange("multiple")}
-              >
-                Multiple bevels
-              </Button>
-            </div>
-          </div>
-
-          {bevelConfig.type !== "none" && (
-            <>
-              <div>
-                <Label className="mb-3 block text-sm font-medium">Bevel Depth</Label>
-                <div className="flex gap-2">
-                  <Button
-                    variant={bevelConfig.depth === 3 ? "default" : "outline"}
-                    size="sm"
-                    className="text-xs"
-                    onClick={() => handleBevelDepthChange(3)}
-                  >
-                    3mm
-                  </Button>
-                  <Button
-                    variant={bevelConfig.depth === 5 ? "default" : "outline"}
-                    size="sm"
-                    className="text-xs"
-                    onClick={() => handleBevelDepthChange(5)}
-                  >
-                    5mm
-                  </Button>
-                  <Button
-                    variant={bevelConfig.depth === 8 ? "default" : "outline"}
-                    size="sm"
-                    className="text-xs"
-                    onClick={() => handleBevelDepthChange(8)}
-                  >
-                    8mm
-                  </Button>
-                  <Button
-                    variant={bevelConfig.depth === 10 ? "default" : "outline"}
-                    size="sm"
-                    className="text-xs"
-                    onClick={() => handleBevelDepthChange(10)}
-                  >
-                    10mm
-                  </Button>
-                </div>
-              </div>
-
-              <div>
-                <Label className="mb-3 block text-sm font-medium">Bevel Angle</Label>
-                <div className="flex gap-2">
-                  <Button
-                    variant={bevelConfig.angle === 30 ? "default" : "outline"}
-                    size="sm"
-                    className="text-xs"
-                    onClick={() => handleBevelAngleChange(30)}
-                  >
-                    30°
-                  </Button>
-                  <Button
-                    variant={bevelConfig.angle === 45 ? "default" : "outline"}
-                    size="sm"
-                    className="text-xs"
-                    onClick={() => handleBevelAngleChange(45)}
-                  >
-                    45°
-                  </Button>
-                  <Button
-                    variant={bevelConfig.angle === 60 ? "default" : "outline"}
-                    size="sm"
-                    className="text-xs"
-                    onClick={() => handleBevelAngleChange(60)}
-                  >
-                    60°
-                  </Button>
-                </div>
-              </div>
-            </>
-          )}
-
-          {bevelConfig.type === "multiple" && (
-            <div>
-              <Label className="mb-3 block text-sm font-medium">Select Edges to Bevel</Label>
-              <div className="grid grid-cols-2 gap-2">
-                {["left", "right", "back", "front"].map((edge) => {
-                  const edgeConfig = bevelConfig.edges?.find(e => e.edge === edge)
-                  const isSelected = !!edgeConfig
-                  
-                  return (
-                    <Button
-                      key={edge}
-                      variant={isSelected ? "default" : "outline"}
-                      size="sm"
-                      className={`text-xs ${
-                        isSelected ? "bg-blue-600 hover:bg-blue-700" : ""
-                      }`}
-                      onClick={() => {
-                        const currentEdges = bevelConfig.edges || []
-                        let newEdges: BevelEdgeConfig[]
-                        
-                        if (isSelected) {
-                          // Remove edge
-                          newEdges = currentEdges.filter(e => e.edge !== edge)
-                        } else {
-                          // Add edge with default values
-                          newEdges = [...currentEdges, {
-                            edge: edge as "left" | "right" | "back" | "front",
-                            depth: bevelConfig.depth || 5,
-                            angle: bevelConfig.angle || 45,
-                          }]
-                        }
-                        
-                        handleMultipleBevelChange(newEdges)
-                      }}
-                    >
-                      {edge.charAt(0).toUpperCase() + edge.slice(1)} {isSelected && '✓'}
-                    </Button>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Bevel Preview */}
-          {bevelConfig.type !== "none" && (
-            <div>
-              <BevelPreview
-                bevelConfig={bevelConfig}
-                dimensions={dimensions}
-                materialColor="#D2B48C"
-              />
-            </div>
-          )}
-
-          {/* Bevel Validation Messages */}
-          {!bevelValidation.isValid && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-md">
-              <h4 className="text-sm font-medium text-red-800 mb-2">Bevel Configuration Issues:</h4>
-              <ul className="text-xs text-red-700 space-y-1">
-                {bevelValidation.errors.map((error, index) => (
-                  <li key={index}>• {error}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {bevelValidation.warnings.length > 0 && (
-            <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-md">
-              <h4 className="text-sm font-medium text-yellow-800 mb-2">Bevel Configuration Warnings:</h4>
-              <ul className="text-xs text-yellow-700 space-y-1">
-                {bevelValidation.warnings.map((warning, index) => (
-                  <li key={index}>• {warning}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div className="mt-4 p-3 bg-gray-50 rounded-md">
-            <h3 className="text-xs font-medium mb-2 flex items-center gap-1">
-              <Square className="w-3 h-3" />
-              Current Bevel Selection
-            </h3>
-            <div className="text-xs text-gray-600 space-y-1">
-              <div>
-                <span className="font-medium">
-                  {bevelConfig.type === "none" ? "No bevel" :
-                   bevelConfig.type === "left" ? "Left bevel" :
-                   bevelConfig.type === "right" ? "Right bevel" :
-                   bevelConfig.type === "back" ? "Back bevel" :
-                   bevelConfig.type === "front" ? "Front bevel" :
-                   bevelConfig.type === "multiple" ? 
-                     `Multiple bevels (${bevelConfig.edges?.length || 0} edges)` :
-                     "Unknown bevel type"}
-                </span>
-                {bevelConfig.type !== "none" && bevelConfig.depth > 0 && (
-                  <span> • {bevelConfig.depth}mm depth</span>
-                )}
-                {bevelConfig.type !== "none" && bevelConfig.angle && (
-                  <span> • {bevelConfig.angle}° angle</span>
-                )}
-              </div>
-              {bevelConfig.type === "multiple" && bevelConfig.edges && bevelConfig.edges.length > 0 && (
-                <div className="mt-2">
-                  <span className="font-medium">Beveled edges: </span>
-                  {bevelConfig.edges.map(edge => edge.edge).join(", ")}
                 </div>
               )}
             </div>

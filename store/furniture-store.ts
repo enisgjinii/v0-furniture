@@ -8,13 +8,13 @@ export interface ShelfPosition {
 }
 
 export interface BevelEdge {
-  type: "left" | "right" | "back" | "front"
+  type: "left" | "right" | "back" | "front" | "top" | "bottom"
   angle: number
   depth: number
 }
 
 export interface BevelConfig {
-  type: "none" | "left" | "right" | "back" | "front" | "multiple"
+  type: "none" | "left" | "right" | "back" | "front" | "top" | "bottom" | "multiple"
   angle?: number
   depth?: number
   material?: string
