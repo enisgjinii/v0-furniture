@@ -1891,39 +1891,37 @@ export function FurnitureModel({
       const bevelAngle = bevelConfig.angle || 45
       const bevelAngleRad = (bevelAngle * Math.PI) / 180
 
-      // Create proper beveled geometry using custom shape
-      const createBeveledGeometry = () => {
+      // Create triangular wedge geometry for the bevel
+      const createWedgeGeometry = () => {
         const shape = new THREE.Shape()
         
         if (bevelType === "left") {
-          // Left bevel: diagonal cut from top-left to bottom-right
-          shape.moveTo(-panelWidth / 2, -panelHeight / 2)
-          shape.lineTo(-panelWidth / 2 + bevelDepth, -panelHeight / 2)
-          shape.lineTo(-panelWidth / 2, panelHeight / 2)
-          shape.lineTo(-panelWidth / 2, -panelHeight / 2)
+          // Left bevel: triangular wedge
+          shape.moveTo(0, 0)
+          shape.lineTo(bevelDepth, 0)
+          shape.lineTo(0, panelHeight)
+          shape.closePath()
         } else if (bevelType === "right") {
-          // Right bevel: diagonal cut from top-right to bottom-left
-          shape.moveTo(panelWidth / 2, -panelHeight / 2)
-          shape.lineTo(panelWidth / 2, panelHeight / 2)
-          shape.lineTo(panelWidth / 2 - bevelDepth, panelHeight / 2)
-          shape.lineTo(panelWidth / 2, -panelHeight / 2)
+          // Right bevel: triangular wedge
+          shape.moveTo(0, 0)
+          shape.lineTo(0, panelHeight)
+          shape.lineTo(-bevelDepth, panelHeight)
+          shape.closePath()
         } else if (bevelType === "back") {
-          // Back bevel: diagonal cut from top-back to bottom-front
-          shape.moveTo(-panelWidth / 2, -panelHeight / 2)
-          shape.lineTo(panelWidth / 2, -panelHeight / 2)
-          shape.lineTo(panelWidth / 2, panelHeight / 2)
-          shape.lineTo(-panelWidth / 2, panelHeight / 2)
-          shape.lineTo(-panelWidth / 2, -panelHeight / 2)
+          // Back bevel: triangular wedge
+          shape.moveTo(0, 0)
+          shape.lineTo(panelWidth, 0)
+          shape.lineTo(panelWidth, panelHeight)
+          shape.closePath()
         } else if (bevelType === "front") {
-          // Front bevel: diagonal cut from top-front to bottom-back
-          shape.moveTo(-panelWidth / 2, -panelHeight / 2)
-          shape.lineTo(panelWidth / 2, -panelHeight / 2)
-          shape.lineTo(panelWidth / 2, panelHeight / 2)
-          shape.lineTo(-panelWidth / 2, panelHeight / 2)
-          shape.lineTo(-panelWidth / 2, -panelHeight / 2)
+          // Front bevel: triangular wedge
+          shape.moveTo(0, 0)
+          shape.lineTo(panelWidth, 0)
+          shape.lineTo(panelWidth, panelHeight)
+          shape.closePath()
         }
 
-        // Extrude the shape to create the beveled panel
+        // Extrude the shape to create the wedge
         const extrudeSettings = {
           depth: panelDepth,
           bevelEnabled: false,
@@ -1935,10 +1933,33 @@ export function FurnitureModel({
         return geometry
       }
 
+      // Calculate positioning offsets to keep non-beveled edges flush
+      const xOffset = bevelType === "left" ? bevelDepth / 2 : bevelType === "right" ? -bevelDepth / 2 : 0
+      const zOffset = bevelType === "back" ? bevelDepth / 2 : bevelType === "front" ? -bevelDepth / 2 : 0
+
       return (
         <group position={position}>
-          <mesh>
-            <primitive object={createBeveledGeometry()} />
+          {/* Main panel - shortened to make room for bevel */}
+          <RoundedBox
+            args={[
+              panelWidth - (bevelType === "left" || bevelType === "right" ? bevelDepth : 0),
+              panelHeight,
+              panelDepth - (bevelType === "back" || bevelType === "front" ? bevelDepth : 0)
+            ]}
+            radius={edgeRadius}
+            position={[xOffset, 0, zOffset]}
+            smoothness={4}
+          >
+            <primitive object={furnitureMaterial} attach="material" />
+          </RoundedBox>
+          
+          {/* Beveled edge as triangular wedge */}
+          <mesh position={[
+            bevelType === "left" ? -panelWidth / 2 + bevelDepth : bevelType === "right" ? panelWidth / 2 - bevelDepth : 0,
+            0,
+            bevelType === "back" ? -panelDepth / 2 + bevelDepth : bevelType === "front" ? panelDepth / 2 - bevelDepth : 0
+          ]} rotation={bevelType === "back" || bevelType === "front" ? [0, Math.PI / 2, 0] : [0, 0, 0]}>
+            <primitive object={createWedgeGeometry()} />
             <primitive object={furnitureMaterial} attach="material" />
           </mesh>
         </group>

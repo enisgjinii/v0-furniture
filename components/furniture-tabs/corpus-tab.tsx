@@ -268,6 +268,7 @@ export function CorpusTab({
         case "right":
           return Math.max(0, (dimensions?.width ?? 0) - 2 * panelThicknessCm)
         case "back":
+        case "front":
           return Math.max(0, (dimensions?.depth ?? 0))
         default:
           return 0
@@ -372,6 +373,17 @@ export function CorpusTab({
               >
                 Bevel back
               </Button>
+
+              <Button
+                variant={bevelConfig?.type === "front" ? "default" : "outline"}
+                size="sm"
+                className={`w-full justify-start text-sm ${
+                  bevelConfig?.type === "front" ? "bg-blue-600 hover:bg-blue-700" : ""
+                }`}
+                onClick={() => handleBevelTypeChange("front")}
+              >
+                Bevel front
+              </Button>
             </div>
           </div>
 
@@ -394,7 +406,7 @@ export function CorpusTab({
                     const maxDepth =
                       bevelConfig.type === "left" || bevelConfig.type === "right"
                         ? Math.max(0, (dimensions?.width ?? 0) - 2 * panelThicknessCm)
-                        : bevelConfig.type === "back"
+                        : bevelConfig.type === "back" || bevelConfig.type === "front"
                           ? Math.max(0, (dimensions?.depth ?? 0))
                           : 0
                     const disabled = !onBevelConfigChange || bevelConfig.type === "none"
