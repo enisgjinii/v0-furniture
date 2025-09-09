@@ -4,7 +4,7 @@ import { useRef, useMemo, useEffect, useState, Suspense } from "react"
 import { useFrame } from "@react-three/fiber"
 import { Box, RoundedBox, Cylinder } from "@react-three/drei"
 import * as THREE from "three"
-import { useFurnitureStore } from "@/store/furniture-store"
+import { useFurnitureStore, type BevelConfig } from "@/store/furniture-store"
 import { DraggableShelf } from "@/components/furniture-parts/DraggableShelf"
 import { DraggableColumn } from "@/components/furniture-parts/DraggableColumn"
 import { useGLTF } from "@react-three/drei"
@@ -569,6 +569,8 @@ export function FurnitureModel({
   showFasteners = true,
   hardwareComponents = [],
 }: FurnitureModelProps) {
+  // Get bevel configuration from the furniture store
+  const bevelConfig = useFurnitureStore((state) => state.bevelConfig)
   // Get the grid visibility state from the store
   const isGridVisible = useFurnitureStore((state) => state.isGridVisible)
 
@@ -1864,6 +1866,70 @@ export function FurnitureModel({
     )
   }
 
+  // Helper function to create beveled panels
+  const createBeveledPanel = (
+    args: [number, number, number],
+    position: [number, number, number],
+    bevelType: "left" | "right" | "back" | "front"
+  ) => {
+    const [panelWidth, panelHeight, panelDepth] = args
+    const shouldHaveBevel = bevelConfig && bevelConfig.type !== "none" && bevelConfig.depth && bevelConfig.depth > 0
+
+    // Check if this panel should have a bevel based on configuration
+    let hasBevel = false
+    if (shouldHaveBevel) {
+      if (bevelConfig.type === "multiple" && bevelConfig.edges) {
+        hasBevel = bevelConfig.edges.some(edge => edge.type === bevelType)
+      } else if (bevelConfig.type === bevelType) {
+        hasBevel = true
+      }
+    }
+
+    if (hasBevel) {
+      // Calculate bevel parameters
+      const bevelDepth = (bevelConfig.depth || 5) / 1000 // Convert mm to meters
+      const bevelAngle = bevelConfig.angle || 45
+
+      // Create beveled edge geometry
+      return (
+        <group position={position}>
+          {/* Main panel */}
+          <RoundedBox
+            args={[panelWidth - bevelDepth, panelHeight, panelDepth]}
+            radius={edgeRadius}
+            smoothness={4}
+          >
+            <primitive object={furnitureMaterial} attach="material" />
+          </RoundedBox>
+          
+          {/* Bevel edge */}
+          <Box
+            args={[bevelDepth, panelHeight, panelDepth]}
+            position={[panelWidth / 2 - bevelDepth / 2, 0, 0]}
+          >
+            <meshStandardMaterial 
+              color={bevelConfig.color || materialColor} 
+              transparent 
+              opacity={0.9}
+            />
+          </Box>
+        </group>
+      )
+    }
+
+    // Return normal panel if no bevel
+    return (
+      <RoundedBox
+        args={args}
+        radius={edgeRadius}
+        position={position}
+        smoothness={4}
+      >
+        <primitive object={furnitureMaterial} attach="material" />
+      </RoundedBox>
+    )
+  }
+
   // Render different furniture types
   const renderFurniture = () => {
     const furnitureType = FURNITURE_TYPES[type as keyof typeof FURNITURE_TYPES]
@@ -1946,25 +2012,19 @@ export function FurnitureModel({
 
     return (
       <>
-        {/* Left side panel - with notch for back panel */}
-        <RoundedBox
-          args={[sideThickness, height, depth]}
-          radius={edgeRadius}
-          position={[-width / 2 + sideThickness / 2, height / 2, 0]}
-          smoothness={4}
-        >
-          <primitive object={furnitureMaterial} attach="material" />
-        </RoundedBox>
+        {/* Left side panel - with bevel support */}
+        {createBeveledPanel(
+          [sideThickness, height, depth],
+          [-width / 2 + sideThickness / 2, height / 2, 0],
+          "left"
+        )}
 
-        {/* Right side panel - with notch for back panel */}
-        <RoundedBox
-          args={[sideThickness, height, depth]}
-          radius={edgeRadius}
-          position={[width / 2 - sideThickness / 2, height / 2, 0]}
-          smoothness={4}
-        >
-          <primitive object={furnitureMaterial} attach="material" />
-        </RoundedBox>
+        {/* Right side panel - with bevel support */}
+        {createBeveledPanel(
+          [sideThickness, height, depth],
+          [width / 2 - sideThickness / 2, height / 2, 0],
+          "right"
+        )}
 
         {/* Left side panel notch fill */}
         <RoundedBox
@@ -1986,25 +2046,19 @@ export function FurnitureModel({
           <meshStandardMaterial {...materialProps} />
         </RoundedBox>
 
-        {/* Top panel - inset between side panels with dynamic depth, aligned to front */}
-        <RoundedBox
-          args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
-          radius={edgeRadius}
-          position={[0, height - sideThickness / 2, panelZPosition]}
-          smoothness={4}
-        >
-          <primitive object={furnitureMaterial} attach="material" />
-        </RoundedBox>
+        {/* Top panel - inset between side panels with dynamic depth, aligned to front - with bevel support */}
+        {createBeveledPanel(
+          [topBottomPanelWidth, sideThickness, topBottomPanelDepth],
+          [0, height - sideThickness / 2, panelZPosition],
+          "back"
+        )}
 
-        {/* Bottom panel - inset between side panels with dynamic depth, aligned to front */}
-        <RoundedBox
-          args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
-          radius={edgeRadius}
-          position={[0, sideThickness / 2, panelZPosition]}
-          smoothness={4}
-        >
-          <primitive object={furnitureMaterial} attach="material" />
-        </RoundedBox>
+        {/* Bottom panel - inset between side panels with dynamic depth, aligned to front - with bevel support */}
+        {createBeveledPanel(
+          [topBottomPanelWidth, sideThickness, topBottomPanelDepth],
+          [0, sideThickness / 2, panelZPosition],
+          "front"
+        )}
 
         {/* Back panel - wider to extend into side panels */}
         <Box

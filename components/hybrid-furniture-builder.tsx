@@ -513,6 +513,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     initialTemplate?.configuration?.bevelConfig || {
       type: "none" as BevelType,
       depth: 0,
+      angle: 45,
       material: initialTemplate?.material || "premium-decor",
       color: initialTemplate?.materialColor || MATERIAL_CATEGORIES[0].options[0].color,
     },
@@ -1349,6 +1350,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             showFasteners={showFasteners}
             customDividers={customDividers}
             colorConfig={colorConfig}
+            bevelConfig={bevelConfig}
             onSelectionChange={(furnitureId) => {
               console.log('🎨 HybridFurnitureBuilder colorConfig:', colorConfig, 'bodyMaterial:', colorConfig?.bodyMaterial)
               if (furnitureId) {
@@ -1436,8 +1438,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     furnitureType={selectedFurniture.type}
                     baseConfig={baseConfig}
                     onBaseConfigChange={handleBaseConfigChange}
-                    bevelConfig={bevelConfig}
-                    onBevelConfigChange={handleBevelConfigChange}
                     shelfCount={shelfCount}
                     onShelfCountChange={(count) => setShelfCount(count, selectedFurniture.dimensions.height)}
                     columnCount={columnCount}
@@ -1580,8 +1580,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                         furnitureType={selectedFurniture.type}
                         baseConfig={baseConfig}
                         onBaseConfigChange={handleBaseConfigChange}
-                        bevelConfig={bevelConfig}
-                        onBevelConfigChange={handleBevelConfigChange}
                         shelfCount={shelfCount}
                         onShelfCountChange={(count) => setShelfCount(count, selectedFurniture.dimensions.height)}
                         columnCount={columnCount}

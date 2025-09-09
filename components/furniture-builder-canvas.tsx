@@ -52,6 +52,20 @@ interface FurnitureBuilderCanvasProps {
     softClose?: boolean
     fullExtension?: boolean
   }
+  bevelConfig?: {
+    type: "none" | "left" | "right" | "back" | "front" | "multiple"
+    depth: number
+    material?: string
+    color?: string
+    angle?: number
+    edges?: Array<{
+      edge: "left" | "right" | "back" | "front"
+      depth: number
+      angle?: number
+      material?: string
+      color?: string
+    }>
+  }
   colorConfig?: {
     bodyMaterial: string
     bodyColor: string
@@ -545,6 +559,7 @@ function DetailedFurnitureModel({
   materialColor = "#D2B48C", // Better default wood color
   colorConfig,
   baseConfig,
+  bevelConfig,
   isSelected = false,
   shelfCount = 0,
   columnCount = 0,
@@ -575,6 +590,20 @@ function DetailedFurnitureModel({
   }
   customTexture?: string
   baseConfig?: any
+  bevelConfig?: {
+    type: "none" | "left" | "right" | "back" | "front" | "multiple"
+    depth: number
+    material?: string
+    color?: string
+    angle?: number
+    edges?: Array<{
+      edge: "left" | "right" | "back" | "front"
+      depth: number
+      angle?: number
+      material?: string
+      color?: string
+    }>
+  }
   isSelected?: boolean
   shelfCount?: number
   columnCount?: number
@@ -598,6 +627,33 @@ function DetailedFurnitureModel({
   const panelThickness = 0.018 // 18mm panels
 
   const baseHeight = baseConfig?.height ? baseConfig.height / 100 : 0
+
+  // Bevel configuration
+  const bevelDepth = bevelConfig?.depth ? bevelConfig.depth / 100 : 0 // Convert mm to meters
+  const bevelType = bevelConfig?.type || "none"
+
+  // Helper function to check if an edge should be beveled
+  const shouldBevelEdge = (edge: "left" | "right" | "back" | "front") => {
+    if (!bevelConfig || bevelConfig.type === "none") return false;
+    
+    if (bevelConfig.type === "multiple") {
+      return bevelConfig.edges?.some(e => e.edge === edge) || false;
+    }
+    
+    return bevelConfig.type === edge;
+  };
+
+  // Helper function to get bevel depth for a specific edge
+  const getBevelDepthForEdge = (edge: "left" | "right" | "back" | "front") => {
+    if (!bevelConfig || bevelConfig.type === "none") return 0;
+    
+    if (bevelConfig.type === "multiple") {
+      const edgeConfig = bevelConfig.edges?.find(e => e.edge === edge);
+      return edgeConfig ? edgeConfig.depth / 100 : 0;
+    }
+    
+    return bevelConfig.type === edge ? bevelConfig.depth / 100 : 0;
+  };
 
   // Fix positioning - furniture should sit on ground (y=0) plus base height
   const furnitureY = baseHeight + height / 2
@@ -670,41 +726,125 @@ function DetailedFurnitureModel({
 
       {/* Main furniture structure - positioned above base */}
       <group position={[0, furnitureY, 0]}>
-        {/* Left side panel - using body material texture */}
-        <mesh
-          position={[-width / 2 + panelThickness / 2, 0, 0]}
-          castShadow
-          receiveShadow
-          onClick={handleMeshInteraction}
-          onPointerDown={handleMeshInteraction}
-        >
-          <boxGeometry args={[panelThickness, height, depth]} />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
-        </mesh>
+        {/* Left side panel - using body material texture with bevel support */}
+        {bevelType !== "left" ? (
+          <mesh
+            position={[-width / 2 + panelThickness / 2, 0, 0]}
+            castShadow
+            receiveShadow
+            onClick={handleMeshInteraction}
+            onPointerDown={handleMeshInteraction}
+          >
+            <boxGeometry args={[panelThickness, height, depth]} />
+            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+          </mesh>
+        ) : (
+          <group>
+            {/* Main left side panel body - shortened for bevel */}
+            <mesh
+              position={[-width / 2 + panelThickness / 2, -bevelDepth / 2, 0]}
+              castShadow
+              receiveShadow
+              onClick={handleMeshInteraction}
+              onPointerDown={handleMeshInteraction}
+            >
+              <boxGeometry args={[panelThickness, height - bevelDepth, depth]} />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+            </mesh>
+            {/* Angled bevel section */}
+            <mesh position={[-width / 2 + panelThickness / 2, height / 2 - bevelDepth / 2, 0]}>
+              <boxGeometry args={[panelThickness, bevelDepth, depth]} />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+            </mesh>
+          </group>
+        )}
 
-        {/* Right side panel - using body material texture */}
-        <mesh
-          position={[width / 2 - panelThickness / 2, 0, 0]}
-          castShadow
-          receiveShadow
-          onClick={handleMeshInteraction}
-          onPointerDown={handleMeshInteraction}
-        >
-          <boxGeometry args={[panelThickness, height, depth]} />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
-        </mesh>
+        {/* Right side panel - using body material texture with bevel support */}
+        {bevelType !== "right" ? (
+          <mesh
+            position={[width / 2 - panelThickness / 2, 0, 0]}
+            castShadow
+            receiveShadow
+            onClick={handleMeshInteraction}
+            onPointerDown={handleMeshInteraction}
+          >
+            <boxGeometry args={[panelThickness, height, depth]} />
+            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+          </mesh>
+        ) : (
+          <group>
+            {/* Main right side panel body - shortened for bevel */}
+            <mesh
+              position={[width / 2 - panelThickness / 2, -bevelDepth / 2, 0]}
+              castShadow
+              receiveShadow
+              onClick={handleMeshInteraction}
+              onPointerDown={handleMeshInteraction}
+            >
+              <boxGeometry args={[panelThickness, height - bevelDepth, depth]} />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+            </mesh>
+            {/* Angled bevel section */}
+            <mesh position={[width / 2 - panelThickness / 2, height / 2 - bevelDepth / 2, 0]}>
+              <boxGeometry args={[panelThickness, bevelDepth, depth]} />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+            </mesh>
+          </group>
+        )}
 
-        {/* Top panel - using body material texture */}
-        <mesh
-          position={[0, height / 2 - panelThickness / 2, 0]}
-          castShadow
-          receiveShadow
-          onClick={handleMeshInteraction}
-          onPointerDown={handleMeshInteraction}
-        >
-          <boxGeometry args={[width - 2 * panelThickness, panelThickness, depth]} />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
-        </mesh>
+        {/* Top panel - using body material texture with bevel support */}
+        {bevelType === "none" ? (
+          <mesh
+            position={[0, height / 2 - panelThickness / 2, 0]}
+            castShadow
+            receiveShadow
+            onClick={handleMeshInteraction}
+            onPointerDown={handleMeshInteraction}
+          >
+            <boxGeometry args={[width - 2 * panelThickness, panelThickness, depth]} />
+            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+          </mesh>
+        ) : (
+          <group>
+            {/* Main top panel body - shortened for bevel */}
+            <mesh
+              position={[0, height / 2 - panelThickness / 2, 0]}
+              castShadow
+              receiveShadow
+              onClick={handleMeshInteraction}
+              onPointerDown={handleMeshInteraction}
+            >
+              <boxGeometry args={[
+                width - 2 * panelThickness - (bevelType === "left" || bevelType === "right" ? bevelDepth : 0),
+                panelThickness,
+                depth - (bevelType === "back" ? bevelDepth : 0)
+              ]} />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+            </mesh>
+
+            {/* Beveled edge sections */}
+            {bevelType === "left" && (
+              <mesh position={[-width / 2 + panelThickness + bevelDepth / 2, height / 2 - panelThickness / 2, 0]}>
+                <boxGeometry args={[bevelDepth, panelThickness, depth]} />
+                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+              </mesh>
+            )}
+
+            {bevelType === "right" && (
+              <mesh position={[width / 2 - panelThickness - bevelDepth / 2, height / 2 - panelThickness / 2, 0]}>
+                <boxGeometry args={[bevelDepth, panelThickness, depth]} />
+                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+              </mesh>
+            )}
+
+            {bevelType === "back" && (
+              <mesh position={[0, height / 2 - panelThickness / 2, -depth / 2 + bevelDepth / 2]}>
+                <boxGeometry args={[width - 2 * panelThickness, panelThickness, bevelDepth]} />
+                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+              </mesh>
+            )}
+          </group>
+        )}
 
         {/* Bottom panel - using body material texture */}
         <mesh
@@ -852,6 +992,7 @@ export function FurnitureBuilderCanvas({
   doorsOpen = false,
   doorConfig,
   drawerConfig,
+  bevelConfig,
   colorConfig,
   customTexture,
   showFasteners,
@@ -1732,6 +1873,7 @@ export function FurnitureBuilderCanvas({
                     colorConfig={isSelected ? colorConfig : item.configuration?.colorConfig}
                     customTexture={isSelected ? customTexture : item.configuration?.colorConfig?.customTexture}
                     baseConfig={item.configuration?.baseConfig}
+                    bevelConfig={isSelected ? bevelConfig : item.configuration?.bevelConfig}
                     isSelected={isSelected}
                     shelfCount={item.configuration?.shelfCount || 0}
                     columnCount={item.configuration?.columnCount || 0}
