@@ -717,22 +717,6 @@ function DetailedFurnitureModel({
   // Bevel geometry helpers
   const bevelAngleDegGlobal = Math.max(0, Math.min(60, bevelConfig?.angle ?? 45))
 
-  const makeExtrudedTriangle = React.useCallback((base: number, heightV: number, length: number, mirrorX = false) => {
-    const shape = new THREE.Shape()
-    if (!mirrorX) {
-      shape.moveTo(0, 0)
-      shape.lineTo(base, 0)
-      shape.lineTo(0, heightV)
-    } else {
-      shape.moveTo(0, 0)
-      shape.lineTo(-base, 0)
-      shape.lineTo(0, heightV)
-    }
-    shape.closePath()
-    const geom = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0, length), bevelEnabled: false, steps: 1 })
-    geom.computeVertexNormals()
-    return geom
-  }, [])
 
   // Normalize edges specified in config
   type EdgeName = "left" | "right" | "back" | "front"
@@ -765,28 +749,213 @@ function DetailedFurnitureModel({
   const anyBevel = baseLeft > 0 || baseRight > 0 || baseBack > 0 || baseFront > 0
   const maxH = Math.max(hLeft, hRight, hBack, hFront)
 
-  // Prebuild wedge geometries for top panel edges (memoized)
-  const leftWedgeGeom = React.useMemo(() => {
-    if (baseLeft <= 0 || hLeft <= 0) return null
-    return makeExtrudedTriangle(baseLeft, hLeft, depth, false)
-  }, [baseLeft, hLeft, depth, makeExtrudedTriangle])
+  // Enhanced beveled panel geometry with proper angle calculations
+  const createBeveledPanelGeometry = React.useCallback((
+    panelWidth: number, 
+    panelHeight: number, 
+    panelDepth: number,
+    bevelConfig: { left?: number, right?: number, front?: number, back?: number },
+    bevelAngles: { left?: number, right?: number, front?: number, back?: number } = {}
+  ) => {
+    const geometry = new THREE.BufferGeometry()
+    
+    const w = panelWidth / 2
+    const h = panelHeight / 2
+    const d = panelDepth / 2
+    
+    // Define bevel depths and angles
+    const bevelLeft = bevelConfig.left || 0
+    const bevelRight = bevelConfig.right || 0
+    const bevelFront = bevelConfig.front || 0
+    const bevelBack = bevelConfig.back || 0
+    
+    const angleLeft = (bevelAngles.left || 45) * Math.PI / 180
+    const angleRight = (bevelAngles.right || 45) * Math.PI / 180
+    const angleFront = (bevelAngles.front || 45) * Math.PI / 180
+    const angleBack = (bevelAngles.back || 45) * Math.PI / 180
+    
+    // Calculate bevel heights based on depth and angle
+    const heightLeft = bevelLeft > 0 ? Math.tan(angleLeft) * bevelLeft : 0
+    const heightRight = bevelRight > 0 ? Math.tan(angleRight) * bevelRight : 0
+    const heightFront = bevelFront > 0 ? Math.tan(angleFront) * bevelFront : 0
+    const heightBack = bevelBack > 0 ? Math.tan(angleBack) * bevelBack : 0
+    
+    // Clamp heights to panel thickness
+    const clampedHeightLeft = Math.min(heightLeft, panelDepth)
+    const clampedHeightRight = Math.min(heightRight, panelDepth)
+    const clampedHeightFront = Math.min(heightFront, panelDepth)
+    const clampedHeightBack = Math.min(heightBack, panelDepth)
+    
+    const vertices: number[] = []
+    const indices: number[] = []
+    const uvs: number[] = []
+    
+    // Create vertices for the main panel with beveled edges
+    // Front face vertices (with bevels)
+    const frontVertices = [
+      // Bottom-left
+      -w + bevelLeft, -h, d - clampedHeightFront,
+      // Bottom-right  
+      w - bevelRight, -h, d - clampedHeightFront,
+      // Top-right
+      w - bevelRight, h, d - clampedHeightFront,
+      // Top-left
+      -w + bevelLeft, h, d - clampedHeightFront,
+    ]
+    
+    // Back face vertices (with bevels)
+    const backVertices = [
+      // Bottom-left
+      -w + bevelLeft, -h, -d + clampedHeightBack,
+      // Bottom-right
+      w - bevelRight, -h, -d + clampedHeightBack,
+      // Top-right
+      w - bevelRight, h, -d + clampedHeightBack,
+      // Top-left
+      -w + bevelLeft, h, -d + clampedHeightBack,
+    ]
+    
+    // Add bevel vertices for each edge
+    const bevelVertices: number[] = []
+    let vertexOffset = 8 // Start after main panel vertices
+    
+    // Left bevel vertices
+    if (bevelLeft > 0) {
+      const bevelZ = d - clampedHeightFront
+      const bevelZBack = -d + clampedHeightBack
+      
+      bevelVertices.push(
+        // Front face bevel vertices
+        -w, -h, d,                    // Original corner
+        -w + bevelLeft, -h, bevelZ,   // Beveled corner
+        -w + bevelLeft, h, bevelZ,    // Top beveled corner
+        -w, h, d,                     // Original top corner
+        
+        // Back face bevel vertices
+        -w, -h, -d,                   // Original back corner
+        -w + bevelLeft, -h, bevelZBack, // Beveled back corner
+        -w + bevelLeft, h, bevelZBack,  // Top beveled back corner
+        -w, h, -d                     // Original top back corner
+      )
+    }
+    
+    // Right bevel vertices
+    if (bevelRight > 0) {
+      const bevelZ = d - clampedHeightFront
+      const bevelZBack = -d + clampedHeightBack
+      
+      bevelVertices.push(
+        // Front face bevel vertices
+        w - bevelRight, -h, bevelZ,   // Beveled corner
+        w, -h, d,                     // Original corner
+        w, h, d,                      // Original top corner
+        w - bevelRight, h, bevelZ,    // Top beveled corner
+        
+        // Back face bevel vertices
+        w - bevelRight, -h, bevelZBack, // Beveled back corner
+        w, -h, -d,                    // Original back corner
+        w, h, -d,                     // Original top back corner
+        w - bevelRight, h, bevelZBack   // Top beveled back corner
+      )
+    }
+    
+    // Combine all vertices
+    const allVertices = [...frontVertices, ...backVertices, ...bevelVertices]
+    
+    // Create faces (triangles)
+    let vertexIndex = 0
+    
+    // Front face
+    indices.push(0, 1, 2, 0, 2, 3)
+    vertexIndex += 4
+    
+    // Back face  
+    indices.push(4, 6, 5, 4, 7, 6)
+    vertexIndex += 4
+    
+    // Left face (with bevel if present)
+    if (bevelLeft > 0) {
+      const startIndex = vertexIndex
+      // Left bevel front face
+      indices.push(startIndex, startIndex + 1, startIndex + 2, startIndex, startIndex + 2, startIndex + 3)
+      // Left bevel back face
+      indices.push(startIndex + 4, startIndex + 6, startIndex + 5, startIndex + 4, startIndex + 7, startIndex + 6)
+      // Left bevel connecting faces
+      indices.push(startIndex, startIndex + 3, startIndex + 7, startIndex, startIndex + 7, startIndex + 4)
+      indices.push(startIndex + 1, startIndex + 5, startIndex + 6, startIndex + 1, startIndex + 6, startIndex + 2)
+      vertexIndex += 8
+    } else {
+      // Regular left face
+      indices.push(0, 4, 7, 0, 7, 3)
+    }
+    
+    // Right face (with bevel if present)
+    if (bevelRight > 0) {
+      const startIndex = vertexIndex
+      // Right bevel front face
+      indices.push(startIndex, startIndex + 2, startIndex + 1, startIndex, startIndex + 3, startIndex + 2)
+      // Right bevel back face
+      indices.push(startIndex + 4, startIndex + 5, startIndex + 6, startIndex + 4, startIndex + 6, startIndex + 7)
+      // Right bevel connecting faces
+      indices.push(startIndex + 1, startIndex + 5, startIndex + 4, startIndex + 1, startIndex + 4, startIndex)
+      indices.push(startIndex + 2, startIndex + 3, startIndex + 7, startIndex + 2, startIndex + 7, startIndex + 6)
+    } else {
+      // Regular right face
+      indices.push(1, 2, 6, 1, 6, 5)
+    }
+    
+    // Top face
+    indices.push(3, 2, 6, 3, 6, 7)
+    
+    // Bottom face
+    indices.push(0, 4, 5, 0, 5, 1)
+    
+    // Set geometry data
+    geometry.setIndex(indices)
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(allVertices, 3))
+    
+    // Calculate normals for better lighting
+    geometry.computeVertexNormals()
+    
+    // Generate proper UVs for texture mapping
+    const uvCount = allVertices.length / 3
+    for (let i = 0; i < uvCount; i++) {
+      const x = allVertices[i * 3]
+      const y = allVertices[i * 3 + 1]
+      const z = allVertices[i * 3 + 2]
+      
+      // Simple UV mapping based on position
+      const u = (x + w) / panelWidth
+      const v = (y + h) / panelHeight
+      uvs.push(u, v)
+    }
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+    
+    return geometry
+  }, [])
 
-  const rightWedgeGeom = React.useMemo(() => {
-    if (baseRight <= 0 || hRight <= 0) return null
-    return makeExtrudedTriangle(baseRight, hRight, depth, true)
-  }, [baseRight, hRight, depth, makeExtrudedTriangle])
-
-  const backWedgeGeom = React.useMemo(() => {
-    if (baseBack <= 0 || hBack <= 0) return null
-    const length = Math.max(0, width - 2 * panelThickness)
-    return makeExtrudedTriangle(baseBack, hBack, length, false)
-  }, [baseBack, hBack, width, panelThickness, makeExtrudedTriangle])
-
-  const frontWedgeGeom = React.useMemo(() => {
-    if (baseFront <= 0 || hFront <= 0) return null
-    const length = Math.max(0, width - 2 * panelThickness)
-    return makeExtrudedTriangle(baseFront, hFront, length, true)
-  }, [baseFront, hFront, width, panelThickness, makeExtrudedTriangle])
+  // Create beveled top panel geometry
+  const topPanelGeometry = React.useMemo(() => {
+    if (!anyBevel) return null
+    
+    return createBeveledPanelGeometry(
+      width - 2 * panelThickness,
+      panelThickness,
+      depth,
+      {
+        left: baseLeft,
+        right: baseRight,
+        front: baseFront,
+        back: baseBack
+      },
+      {
+        left: getEdgeConfig("left").angleDeg,
+        right: getEdgeConfig("right").angleDeg,
+        front: getEdgeConfig("front").angleDeg,
+        back: getEdgeConfig("back").angleDeg
+      }
+    )
+  }, [width, depth, panelThickness, baseLeft, baseRight, baseFront, baseBack, anyBevel, createBeveledPanelGeometry, getEdgeConfig])
 
   return (
     <group position={position}>
@@ -837,98 +1006,16 @@ function DetailedFurnitureModel({
             <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
           </mesh>
         ) : (
-          <group>
-            {/* Top panel body: preserve lower slab for connection; trim only upper cap across active edges */}
-            {(() => {
-              if (maxH > 0 && maxH < panelThickness) {
-                const lowerThickness = panelThickness - maxH
-                const lowerY = height / 2 - lowerThickness / 2 - maxH
-                const upperThickness = maxH
-                const upperY = height / 2 - upperThickness / 2
-
-                const upperXOffset = (baseLeft - baseRight) / 2
-                const upperZOffset = (baseBack - baseFront) / 2
-
-                const upperWidth = Math.max(0, width - 2 * panelThickness - (baseLeft + baseRight))
-                const upperDepth = Math.max(0, depth - (baseBack + baseFront))
-
-                return (
-                  <group>
-                    {/* Lower part: full footprint to keep contact with side/back/front panels */}
-                    <mesh
-                      position={[0, lowerY, 0]}
-                      castShadow
-                      receiveShadow
-                      onClick={handleMeshInteraction}
-                      onPointerDown={handleMeshInteraction}
-                    >
-                      <boxGeometry args={[width - 2 * panelThickness, lowerThickness, depth]} />
-                      <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
-                    </mesh>
-
-                    {/* Upper cap: trimmed on all active bevel edges */}
-                    <mesh
-                      position={[upperXOffset, upperY, upperZOffset]}
-                      castShadow
-                      receiveShadow
-                      onClick={handleMeshInteraction}
-                      onPointerDown={handleMeshInteraction}
-                    >
-                      <boxGeometry args={[upperWidth, upperThickness, upperDepth]} />
-                      <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
-                    </mesh>
-                  </group>
-                )
-              }
-
-              // Bevel spans full thickness on at least one edge: shorten entire top along those axes
-              const xOffset = (baseLeft - baseRight) / 2
-              const zOffset = (baseBack - baseFront) / 2
-              const newWidth = Math.max(0, width - 2 * panelThickness - (baseLeft + baseRight))
-              const newDepth = Math.max(0, depth - (baseBack + baseFront))
-              return (
-                <mesh
-                  position={[xOffset, height / 2 - panelThickness / 2, zOffset]}
-                  castShadow
-                  receiveShadow
-                  onClick={handleMeshInteraction}
-                  onPointerDown={handleMeshInteraction}
-                >
-                  <boxGeometry args={[newWidth, panelThickness, newDepth]} />
-                  <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
-                </mesh>
-              )
-            })()}
-
-            {/* Beveled edge sections as triangular wedges */}
-            {leftWedgeGeom && (
-              <mesh position={[-width / 2 + panelThickness, height / 2 - hLeft, -depth / 2]} castShadow receiveShadow>
-                <primitive attach="geometry" object={leftWedgeGeom} />
-                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
-              </mesh>
-            )}
-
-            {rightWedgeGeom && (
-              <mesh position={[width / 2 - panelThickness, height / 2 - hRight, -depth / 2]} castShadow receiveShadow>
-                <primitive attach="geometry" object={rightWedgeGeom} />
-                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
-              </mesh>
-            )}
-
-            {backWedgeGeom && (
-              <mesh position={[-width / 2 + panelThickness, height / 2 - hBack, -depth / 2]} rotation={[0, Math.PI / 2, 0]} castShadow receiveShadow>
-                <primitive attach="geometry" object={backWedgeGeom} />
-                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
-              </mesh>
-            )}
-
-            {frontWedgeGeom && (
-              <mesh position={[-width / 2 + panelThickness, height / 2 - hFront, depth / 2]} rotation={[0, Math.PI / 2, 0]} castShadow receiveShadow>
-                <primitive attach="geometry" object={frontWedgeGeom} />
-                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
-              </mesh>
-            )}
-          </group>
+          <mesh
+            position={[0, height / 2 - panelThickness / 2, 0]}
+            castShadow
+            receiveShadow
+            onClick={handleMeshInteraction}
+            onPointerDown={handleMeshInteraction}
+          >
+            <primitive attach="geometry" object={topPanelGeometry} />
+            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+          </mesh>
         )}
 
         {/* Bottom panel - using body material texture */}

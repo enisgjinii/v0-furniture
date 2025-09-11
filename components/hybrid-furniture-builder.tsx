@@ -771,7 +771,36 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const handleAddToCart = () => {}
   const toggleDoors = () => setDoorsOpen(!doorsOpen)
   const toggleFasteners = () => setShowFasteners(!showFasteners)
-  const calculatePrice = () => BASE_PRICES[selectedFurniture?.type || "closet"]
+  const calculatePrice = () => {
+    const basePrice = BASE_PRICES[selectedFurniture?.type || "closet"] || 199
+    
+    // Get bevel configuration from selected furniture
+    const bevelConfig = selectedFurniture?.configuration?.bevelConfig
+    
+    // Calculate bevel cost
+    let bevelCost = 0
+    if (bevelConfig && bevelConfig.type !== "none") {
+      if (bevelConfig.type === "multiple") {
+        // Multiple edges - cost per edge
+        const edgeCount = bevelConfig.edges?.length || 0
+        bevelCost = edgeCount * 15 // $15 per beveled edge
+      } else {
+        // Single edge bevel
+        bevelCost = 15 // $15 for single edge bevel
+      }
+      
+      // Additional cost for complex angles (non-45 degree angles)
+      const hasComplexAngles = bevelConfig.edges?.some(edge => 
+        edge.angle && (edge.angle < 30 || edge.angle > 60)
+      ) || (bevelConfig.angle && (bevelConfig.angle < 30 || bevelConfig.angle > 60))
+      
+      if (hasComplexAngles) {
+        bevelCost *= 1.5 // 50% premium for complex angles
+      }
+    }
+    
+    return basePrice + bevelCost
+  }
   const handleOrderNow = () => {}
 
   const handleCloneFurniture = (furnitureId: string) => {

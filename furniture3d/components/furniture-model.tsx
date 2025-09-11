@@ -9,6 +9,7 @@ import { useFurnitureStore } from "@/store/furniture-store"
 import { SelectableCompartment } from "@/components/furniture-parts/SelectableCompartment"
 import { DraggableShelf } from "@/components/furniture-parts/DraggableShelf"
 import { DraggableColumn } from "@/components/furniture-parts/DraggableColumn"
+import BeveledPanel from "./furniture-parts/BeveledPanel"
 
 interface FurnitureModelProps {
   type: string
@@ -117,6 +118,7 @@ export function FurnitureModel({
   drawerConfig,
   showFasteners = true,
 }: FurnitureModelProps) {
+  const bevelConfig = useFurnitureStore(state => state.bevelConfig);
   // Get the grid visibility state from the store
   const isGridVisible = useFurnitureStore(state => state.isGridVisible)
 
@@ -398,6 +400,42 @@ export function FurnitureModel({
 
     return baseProps
   }, [materialColor, patternFinishType, textureRef.current])
+
+  // Create bevel material properties
+  const bevelMaterialProps = useMemo(() => {
+    if (!bevelConfig || bevelConfig.type === "none") {
+      return materialProps;
+    }
+
+    const bevelMaterial = bevelConfig.material || material;
+    const bevelColor = bevelConfig.color || materialColor;
+    const bevelFinishType = patternFinishType; // Use same finish as main material
+
+    const properties = getMaterialPropertiesForFinishType(bevelFinishType);
+
+    const baseProps = {
+      color: bevelColor,
+      roughness: properties.roughness,
+      metalness: properties.metalness,
+    };
+
+    // Add clearcoat if needed
+    if (properties.clearcoat > 0) {
+      Object.assign(baseProps, {
+        clearcoat: properties.clearcoat,
+        clearcoatRoughness: properties.clearcoatRoughness,
+      });
+    }
+
+    // Add environment map intensity if needed
+    if (properties.envMapIntensity !== 1.0) {
+      Object.assign(baseProps, {
+        envMapIntensity: properties.envMapIntensity,
+      });
+    }
+
+    return baseProps;
+  }, [bevelConfig, material, materialColor, patternFinishType, materialProps]);
 
   // Create a single consistent material for the entire furniture piece
   const furnitureMaterial = useMemo(() => {
@@ -1000,37 +1038,155 @@ export function FurnitureModel({
       compartmentPositions.push(0)
     }
 
-    const createPanel = (
+    const createBeveledPanel = (
+      panelType: 'top' | 'bottom' | 'left' | 'right',
       args: [number, number, number],
       position: [number, number, number],
       rotation: [number, number, number] = [0, 0, 0]
     ) => {
+      const useBevel = bevelConfig && bevelConfig.type !== 'none' && bevelConfig.depth && bevelConfig.depth > 0;
+
+      // Get bevel actions from store
+      const updateBevelType = useFurnitureStore(state => state.updateBevelType);
+      const updateBevelDepth = useFurnitureStore(state => state.updateBevelDepth);
+      const addBevelEdge = useFurnitureStore(state => state.addBevelEdge);
+
+      // Check if this panel currently has a bevel
+      const hasBevel = React.useMemo(() => {
+        if (bevelConfig.type === 'multiple') {
+          return bevelConfig.edges?.some(edge => edge.type === panelType) || false;
+        }
+        return bevelConfig.type === panelType && bevelConfig.depth && bevelConfig.depth > 0;
+      }, [bevelConfig, panelType]);
+
+      const handlePanelClick = (event: any) => {
+        event.stopPropagation();
+        console.log(`Clicked on ${panelType} panel, current bevel config:`, bevelConfig);
+        
+        // Simple logic: toggle bevel for this panel
+        if (hasBevel) {
+          // Remove bevel from this panel
+          if (bevelConfig.type === 'multiple') {
+            const removeBevelEdge = useFurnitureStore.getState().removeBevelEdge;
+            removeBevelEdge(panelType as any);
+            console.log(`Removed bevel from ${panelType} panel`);
+          } else {
+            // Switch to no bevel
+            updateBevelType('none');
+            console.log(`Disabled all bevels`);
+          }
+        } else {
+          // Add bevel to this panel
+          if (bevelConfig.type === 'none') {
+            // First bevel - set single panel bevel
+            updateBevelType(panelType as any);
+            updateBevelDepth(5);
+            console.log(`Added ${panelType} bevel`);
+          } else if (bevelConfig.type !== 'multiple') {
+            // Convert to multiple bevels and add this panel
+            updateBevelType('multiple');
+            // Add existing bevel as edge
+            addBevelEdge({
+              type: bevelConfig.type as any,
+              angle: bevelConfig.angle || 45,
+              depth: bevelConfig.depth || 5
+            });
+            // Add new bevel edge
+            addBevelEdge({
+              type: panelType as any,
+              angle: bevelConfig.angle || 45,
+              depth: bevelConfig.depth || 5
+            });
+            console.log(`Converted to multiple bevels, added ${panelType}`);
+          } else {
+            // Already in multiple mode, just add this edge
+            addBevelEdge({
+              type: panelType as any,
+              angle: bevelConfig.angle || 45,
+              depth: bevelConfig.depth || 5
+            });
+            console.log(`Added ${panelType} to existing multiple bevels`);
+          }
+        }
+      };
+
+      if (!useBevel) {
+        return (
+          <group>
+            <RoundedBox 
+              args={args} 
+              radius={edgeRadius} 
+              smoothness={4} 
+              position={position} 
+              rotation={rotation}
+              onClick={handlePanelClick}
+              onPointerOver={(event: any) => {
+                event.stopPropagation();
+                document.body.style.cursor = 'pointer';
+              }}
+              onPointerOut={(event: any) => {
+                event.stopPropagation();
+                document.body.style.cursor = 'default';
+              }}
+            >
+              <meshStandardMaterial {...materialProps} />
+            </RoundedBox>
+            {/* Add visual hint that panel can be beveled - only if no bevel is currently active */}
+            {bevelConfig.type === 'none' && (
+              <RoundedBox 
+                args={args} 
+                radius={edgeRadius} 
+                smoothness={4} 
+                position={position} 
+                rotation={rotation}
+              >
+                <meshBasicMaterial 
+                  color={0x4CAF50} 
+                  transparent 
+                  opacity={0.03} 
+                  depthWrite={false}
+                />
+              </RoundedBox>
+            )}
+          </group>
+        );
+      }
+    
+      let beveledPanelArgs: [number, number, number];
+      
+      if (panelType === 'left' || panelType === 'right') {
+          beveledPanelArgs = [args[1], args[2], args[0]];
+      } else {
+          beveledPanelArgs = [args[0], args[2], args[1]];
+      }
+
       return (
-        <RoundedBox 
-          args={args} 
-          radius={edgeRadius} 
-          smoothness={4} 
-          position={position} 
+        <BeveledPanel
+          args={beveledPanelArgs}
+          panelType={panelType}
+          bevelConfig={bevelConfig}
+          position={position}
           rotation={rotation}
+          onClick={handlePanelClick}
         >
-          <meshStandardMaterial {...materialProps} />
-        </RoundedBox>
+            <meshStandardMaterial {...materialProps} />
+        </BeveledPanel>
       );
     };
 
     return (
       <>
         {/* Left side panel */}
-        {createPanel([sideThickness, height, depth], [-width / 2 + sideThickness / 2, height / 2, 0])}
+        {createBeveledPanel('left', [sideThickness, height, depth], [-width / 2 + sideThickness / 2, height / 2, 0])}
 
         {/* Right side panel */}
-        {createPanel([sideThickness, height, depth], [width / 2 - sideThickness / 2, height / 2, 0])}
+        {createBeveledPanel('right', [sideThickness, height, depth], [width / 2 - sideThickness / 2, height / 2, 0])}
 
         {/* Top panel */}
-        {createPanel([topBottomPanelWidth, sideThickness, topBottomPanelDepth], [0, height - sideThickness / 2, panelZPosition])}
+        {createBeveledPanel('top', [topBottomPanelWidth, sideThickness, topBottomPanelDepth], [0, height - sideThickness / 2, panelZPosition])}
 
         {/* Bottom panel */}
-        {createPanel([topBottomPanelWidth, sideThickness, topBottomPanelDepth], [0, sideThickness / 2, panelZPosition])}
+        {createBeveledPanel('bottom', [topBottomPanelWidth, sideThickness, topBottomPanelDepth], [0, sideThickness / 2, panelZPosition])}
 
         {/* Back panel - wider to extend into side panels */}
         <Box

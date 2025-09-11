@@ -579,6 +579,28 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
                      baseConfig.type === "legs" ? 60 :
                      baseConfig.type === "plinth" ? 40 : 50
     
+    // Calculate bevel cost
+    let bevelCost = 0
+    if (bevelConfig && bevelConfig.type !== "none") {
+      if (bevelConfig.type === "multiple") {
+        // Multiple edges - cost per edge
+        const edgeCount = bevelConfig.edges?.length || 0
+        bevelCost = edgeCount * 15 // $15 per beveled edge
+      } else {
+        // Single edge bevel
+        bevelCost = 15 // $15 for single edge bevel
+      }
+      
+      // Additional cost for complex angles (non-45 degree angles)
+      const hasComplexAngles = bevelConfig.edges?.some(edge => 
+        edge.angle && (edge.angle < 30 || edge.angle > 60)
+      ) || (bevelConfig.angle && (bevelConfig.angle < 30 || bevelConfig.angle > 60))
+      
+      if (hasComplexAngles) {
+        bevelCost *= 1.5 // 50% premium for complex angles
+      }
+    }
+    
     // Calculate total price
     const totalPrice = basePrice + 
                       (volume * 1000 * materialFactor * finishFactor) +
@@ -587,7 +609,8 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
                       shelfCost + 
                       columnCost + 
                       backCost + 
-                      baseCost
+                      baseCost +
+                      bevelCost
     
     return Math.round(totalPrice)
   }
