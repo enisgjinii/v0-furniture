@@ -1879,7 +1879,7 @@ export function FurnitureModel({
     let hasBevel = false
     if (shouldHaveBevel) {
       if (bevelConfig.type === "multiple" && bevelConfig.edges) {
-        hasBevel = bevelConfig.edges.some(edge => edge.edge === bevelType)
+        hasBevel = bevelConfig.edges.some(edge => (edge as any).type === bevelType || (edge as any).edge === bevelType)
       } else if (bevelConfig.type === bevelType) {
         hasBevel = true
       }

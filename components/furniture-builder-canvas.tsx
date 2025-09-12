@@ -59,7 +59,7 @@ interface FurnitureBuilderCanvasProps {
     color?: string
     angle?: number
     edges?: Array<{
-      edge: "left" | "right" | "back" | "front"
+      type: "left" | "right" | "back" | "front"
       depth: number
       angle?: number
       material?: string

@@ -869,7 +869,7 @@ export function CorpusTab({
               <Label className="mb-3 block text-sm font-medium">Select Edges to Bevel</Label>
               <div className="grid grid-cols-2 gap-2">
                 {["left", "right", "back", "front"].map((edge) => {
-                  const edgeConfig = bevelConfig.edges?.find(e => e.edge === edge)
+                  const edgeConfig = bevelConfig.edges?.find(e => e.type === edge)
                   const isSelected = !!edgeConfig
                   
                   return (
@@ -882,15 +882,15 @@ export function CorpusTab({
                       }`}
                       onClick={() => {
                         const currentEdges = bevelConfig.edges || []
-                        let newEdges: BevelEdgeConfig[]
+                        let newEdges: BevelEdge[]
                         
                         if (isSelected) {
                           // Remove edge
-                          newEdges = currentEdges.filter(e => e.edge !== edge)
+                          newEdges = currentEdges.filter(e => e.type !== edge)
                         } else {
                           // Add edge with default values
                           newEdges = [...currentEdges, {
-                            edge: edge as "left" | "right" | "back" | "front",
+                            type: edge as "left" | "right" | "back" | "front",
                             depth: bevelConfig.depth || 5,
                             angle: bevelConfig.angle || 45,
                           }]
@@ -968,7 +968,7 @@ export function CorpusTab({
               {bevelConfig.type === "multiple" && bevelConfig.edges && bevelConfig.edges.length > 0 && (
                 <div className="mt-2">
                   <span className="font-medium">Beveled edges: </span>
-                  {bevelConfig.edges.map(edge => edge.edge).join(", ")}
+                  {bevelConfig.edges.map(edge => edge.type).join(", ")}
                 </div>
               )}
             </div>
