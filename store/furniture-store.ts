@@ -7,20 +7,6 @@ export interface ShelfPosition {
   position: number
 }
 
-export interface BevelEdge {
-  type: "left" | "right" | "back" | "front" | "top" | "bottom"
-  angle: number
-  depth: number
-}
-
-export interface BevelConfig {
-  type: "none" | "left" | "right" | "back" | "front" | "top" | "bottom" | "multiple"
-  angle?: number
-  depth?: number
-  material?: string
-  color?: string
-  edges?: BevelEdge[]
-}
 
 interface CompartmentOption {
   id: string
@@ -66,8 +52,6 @@ interface FurnitureState {
   selectedCompartment: number | null
   selectedCompartments: number[] // Array of selected compartment indices
 
-  // Bevel configuration
-  bevelConfig: BevelConfig
 
   // Compartment divisions
   compartmentDivisions: CompartmentDivision[]
@@ -129,13 +113,6 @@ interface FurnitureState {
   toggleMagnetization: () => void
   setMagnetization: (enabled: boolean) => void
   
-  // Actions - Bevel configuration
-  setBevelConfig: (config: BevelConfig) => void
-  updateBevelType: (type: BevelConfig["type"]) => void
-  updateBevelAngle: (angle: number) => void
-  updateBevelDepth: (depth: number) => void
-  addBevelEdge: (edge: BevelEdge) => void
-  removeBevelEdge: (type: BevelEdge["type"]) => void
   
   // Actions - 3D Model refresh
   triggerModelRefresh: () => void
@@ -148,12 +125,6 @@ export const useFurnitureStore = create<FurnitureState>()(
     compartmentOptions: [],
     selectedCompartment: null,
     selectedCompartments: [], // Initialize as empty array
-    bevelConfig: {
-      type: "none",
-      angle: 45,
-      depth: 5,
-      edges: []
-    },
     compartmentDivisions: [], // Initialize as empty array
     hardwareComponents: [],
     selectedHardware: [],
@@ -481,44 +452,6 @@ export const useFurnitureStore = create<FurnitureState>()(
 
     setMagnetization: (enabled) => set({ isMagnetizationEnabled: enabled }),
 
-    // Bevel configuration actions
-    setBevelConfig: (config) => set({ bevelConfig: config }),
-    
-    updateBevelType: (type) =>
-      set((state) => ({
-        bevelConfig: {
-          ...state.bevelConfig,
-          type,
-          // Clear edges if switching from multiple to single bevel
-          edges: type === "multiple" ? state.bevelConfig.edges : []
-        },
-      })),
-    
-    updateBevelAngle: (angle) =>
-      set((state) => ({
-        bevelConfig: { ...state.bevelConfig, angle },
-      })),
-    
-    updateBevelDepth: (depth) =>
-      set((state) => ({
-        bevelConfig: { ...state.bevelConfig, depth },
-      })),
-    
-    addBevelEdge: (edge) =>
-      set((state) => ({
-        bevelConfig: {
-          ...state.bevelConfig,
-          edges: [...(state.bevelConfig.edges || []).filter(e => e.type !== edge.type), edge]
-        },
-      })),
-    
-    removeBevelEdge: (type) =>
-      set((state) => ({
-        bevelConfig: {
-          ...state.bevelConfig,
-          edges: (state.bevelConfig.edges || []).filter(e => e.type !== type)
-        },
-      })),
 
     // 3D Model refresh action
     triggerModelRefresh: () =>

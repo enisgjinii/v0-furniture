@@ -22,7 +22,7 @@ import { CutListModal } from "@/components/cut-list-modal"
 
 // Import new configuration tabs
 import { DimensionsTab } from "@/components/furniture-tabs/dimensions-tab"
-import { CorpusTab, type BevelConfig, type BevelType } from "@/components/furniture-tabs/corpus-tab"
+import { CorpusTab } from "@/components/furniture-tabs/corpus-tab"
 import { InteriorTab } from "@/components/furniture-tabs/interior-tab"
 import { FrontsTab } from "@/components/furniture-tabs/fronts-tab"
 import { ColorsTab } from "@/components/furniture-tabs/colors-tab"
@@ -508,16 +508,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     },
   )
 
-  // Bevel configuration state
-  const [bevelConfig, setBevelConfig] = useState<BevelConfig>(
-    initialTemplate?.configuration?.bevelConfig || {
-      type: "none" as BevelType,
-      depth: 0,
-      angle: 45,
-      material: initialTemplate?.material || "premium-decor",
-      color: initialTemplate?.materialColor || MATERIAL_CATEGORIES[0].options[0].color,
-    },
-  )
 
   // New configuration states
   const [compartmentConfigs, setCompartmentConfigs] = useState<CompartmentConfig[]>([])
@@ -637,18 +627,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     [selectedFurnitureId, selectedFurniture, updateFurnitureConfiguration],
   )
 
-  const handleBevelConfigChange = useCallback(
-    (newBevelConfig: BevelConfig) => {
-      setBevelConfig(newBevelConfig)
-      if (selectedFurnitureId && selectedFurniture) {
-        updateFurnitureConfiguration(selectedFurnitureId, {
-          ...selectedFurniture.configuration,
-          bevelConfig: newBevelConfig,
-        })
-      }
-    },
-    [selectedFurnitureId, selectedFurniture, updateFurnitureConfiguration],
-  )
 
   // Handle custom dividers change
   const handleCustomDividersChange = useCallback(
@@ -686,7 +664,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             finish,
             backPanelConfig,
             baseConfig,
-            bevelConfig,
             doorConfig,
             drawerConfig,
             doorsOpen,
@@ -715,7 +692,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       finish,
       backPanelConfig,
       baseConfig,
-      bevelConfig,
       doorConfig,
       drawerConfig,
       doorsOpen,
@@ -743,7 +719,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         finish,
         backPanelConfig,
         baseConfig,
-        bevelConfig,
         doorConfig,
         drawerConfig,
         doorsOpen,
@@ -773,33 +748,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const toggleFasteners = () => setShowFasteners(!showFasteners)
   const calculatePrice = () => {
     const basePrice = BASE_PRICES[selectedFurniture?.type || "closet"] || 199
-    
-    // Get bevel configuration from selected furniture
-    const bevelConfig = selectedFurniture?.configuration?.bevelConfig
-    
-    // Calculate bevel cost
-    let bevelCost = 0
-    if (bevelConfig && bevelConfig.type !== "none") {
-      if (bevelConfig.type === "multiple") {
-        // Multiple edges - cost per edge
-        const edgeCount = bevelConfig.edges?.length || 0
-        bevelCost = edgeCount * 15 // $15 per beveled edge
-      } else {
-        // Single edge bevel
-        bevelCost = 15 // $15 for single edge bevel
-      }
-      
-      // Additional cost for complex angles (non-45 degree angles)
-      const hasComplexAngles = bevelConfig.edges?.some(edge => 
-        edge.angle && (edge.angle < 30 || edge.angle > 60)
-      ) || (bevelConfig.angle && (bevelConfig.angle < 30 || bevelConfig.angle > 60))
-      
-      if (hasComplexAngles) {
-        bevelCost *= 1.5 // 50% premium for complex angles
-      }
-    }
-    
-    return basePrice + bevelCost
+    return basePrice
   }
   const handleOrderNow = () => {}
 
@@ -935,7 +884,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           finish,
           backPanelConfig,
           baseConfig,
-          bevelConfig,
           doorConfig,
           drawerConfig,
           doorsOpen,
@@ -1023,12 +971,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           finish: "natural",
           backPanelConfig: initialTemplate.configuration?.backPanelConfig,
           baseConfig: initialTemplate.configuration?.baseConfig,
-          bevelConfig: initialTemplate.configuration?.bevelConfig || {
-            type: "none",
-            depth: 0,
-            material: initialTemplate.material || "premium-decor",
-            color: initialTemplate.materialColor || "#FFFFFF",
-          },
           doorConfig: initialTemplate.configuration?.doorConfig,
           drawerConfig: initialTemplate.configuration?.drawerConfig,
           doorsOpen: initialTemplate.configuration?.doorsOpen || false,
@@ -1070,14 +1012,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           legStyle: "round",
           legColor: "#222222",
           hasAdjustableFeet: false,
-        },
-      )
-      setBevelConfig(
-        config.bevelConfig || {
-          type: "none" as BevelType,
-          depth: 0,
-          material: config.material || "premium-decor",
-          color: config.materialColor || "#FFFFFF",
         },
       )
       setDoorConfig(
@@ -1379,7 +1313,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             showFasteners={showFasteners}
             customDividers={customDividers}
             colorConfig={colorConfig}
-            bevelConfig={bevelConfig}
             onSelectionChange={(furnitureId) => {
               console.log('🎨 HybridFurnitureBuilder colorConfig:', colorConfig, 'bodyMaterial:', colorConfig?.bodyMaterial)
               if (furnitureId) {
@@ -1393,7 +1326,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     finish,
                     backPanelConfig,
                     baseConfig,
-                    bevelConfig,
                     doorConfig,
                     drawerConfig,
                     doorsOpen,
@@ -1475,8 +1407,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     onMountingStripChange={setHasMountingStrip}
                     dimensions={selectedFurniture.dimensions}
                     onCustomDividersChange={handleCustomDividersChange}
-                    bevelConfig={bevelConfig}
-                    onBevelConfigChange={handleBevelConfigChange}
                   />
                 </TabsContent>
 
@@ -1619,8 +1549,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                         onMountingStripChange={setHasMountingStrip}
                         dimensions={selectedFurniture.dimensions}
                         onCustomDividersChange={handleCustomDividersChange}
-                        bevelConfig={bevelConfig}
-                        onBevelConfigChange={handleBevelConfigChange}
                       />
                     </TabsContent>
 

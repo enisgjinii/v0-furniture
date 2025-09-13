@@ -9,7 +9,6 @@ import { useFurnitureStore } from "@/store/furniture-store"
 import { SelectableCompartment } from "@/components/furniture-parts/SelectableCompartment"
 import { DraggableShelf } from "@/components/furniture-parts/DraggableShelf"
 import { DraggableColumn } from "@/components/furniture-parts/DraggableColumn"
-import BeveledPanel from "./furniture-parts/BeveledPanel"
 
 interface FurnitureModelProps {
   type: string
@@ -118,7 +117,6 @@ export function FurnitureModel({
   drawerConfig,
   showFasteners = true,
 }: FurnitureModelProps) {
-  const bevelConfig = useFurnitureStore(state => state.bevelConfig);
   // Get the grid visibility state from the store
   const isGridVisible = useFurnitureStore(state => state.isGridVisible)
 

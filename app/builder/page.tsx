@@ -125,12 +125,6 @@ export default function BuilderPage() {
                   softClose: true,
                   fullExtension: false,
                 },
-                bevelConfig: configData.configuration?.bevelConfig || {
-                  type: "none",
-                  depth: 0,
-                  material: configData.materials?.material || "premium-decor",
-                  color: configData.materials?.materialColor || "#FFFFFF",
-                },
               },
             }
 

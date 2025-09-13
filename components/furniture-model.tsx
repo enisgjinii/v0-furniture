@@ -4,9 +4,10 @@ import { useRef, useMemo, useEffect, useState, Suspense } from "react"
 import { useFrame } from "@react-three/fiber"
 import { Box, RoundedBox, Cylinder } from "@react-three/drei"
 import * as THREE from "three"
-import { useFurnitureStore, type BevelConfig } from "@/store/furniture-store"
+import { useFurnitureStore } from "@/store/furniture-store"
 import { DraggableShelf } from "@/components/furniture-parts/DraggableShelf"
 import { DraggableColumn } from "@/components/furniture-parts/DraggableColumn"
+import { EnhancedBaseRenderer } from "@/components/furniture-parts/EnhancedBaseRenderer"
 import { useGLTF } from "@react-three/drei"
 
 interface FurnitureModelProps {
@@ -569,8 +570,6 @@ export function FurnitureModel({
   showFasteners = true,
   hardwareComponents = [],
 }: FurnitureModelProps) {
-  // Get bevel configuration from the furniture store
-  const bevelConfig = useFurnitureStore((state) => state.bevelConfig)
   // Get the grid visibility state from the store
   const isGridVisible = useFurnitureStore((state) => state.isGridVisible)
 
@@ -1370,129 +1369,23 @@ export function FurnitureModel({
     )
   }
 
-  // Helper to render furniture base based on baseConfig
+  // Enhanced base renderer using new 3D models
   const renderBase = () => {
-    const baseHeight = baseConfig.height / 100 // Convert from cm to meters
-
-    console.log("[v0] Base config:", baseConfig)
-    console.log("[v0] Base type:", baseConfig.type)
-    console.log("[v0] Leg style:", baseConfig.legStyle)
-    console.log("[v0] Furniture leg ID:", baseConfig.legId)
-
-    switch (baseConfig.type) {
-      case "legs":
-        const legThickness = baseConfig.legStyle === "round" ? 0.04 : 0.05
-        const legColor = baseConfig.legColor || "#222222"
-
-        console.log(
-          "[v0] Checking hardware leg condition:",
-          baseConfig.legStyle === "furniture-leg",
-          "&&",
-          !!baseConfig.furnitureLegId,
-        )
-
-        if (baseConfig.legStyle === "furniture-leg" && baseConfig.furnitureLegId) {
-          console.log("[v0] Rendering hardware legs with ID:", baseConfig.furnitureLegId)
-          return (
-            <>
-              {[
-                [-width / 2 + 0.05, -height / 2, -depth / 2 + 0.05] as [number, number, number],
-                [width / 2 - 0.05, -height / 2, -depth / 2 + 0.05] as [number, number, number],
-                [-width / 2 + 0.05, -height / 2, depth / 2 - 0.05] as [number, number, number],
-                [width / 2 - 0.05, -height / 2, depth / 2 - 0.05] as [number, number, number],
-              ].map((position, index) => (
-                <HardwareLegModel
-                  key={index}
-                  position={position}
-                  legId={baseConfig.furnitureLegId!}
-                  scale={1}
-                  color={baseConfig.legColor || "gray"}
-                  height={baseConfig.height || 100}
-                />
-              ))}
-            </>
-          )
-        }
-
-        console.log("[v0] Rendering default legs with style:", baseConfig.legStyle)
-
-        // Default leg rendering for other styles
-        return (
-          <>
-            {[
-              [-width / 2 + legThickness, -height / 2, -depth / 2 + legThickness] as [number, number, number],
-              [width / 2 - legThickness, -height / 2, -depth / 2 + legThickness] as [number, number, number],
-              [-width / 2 + legThickness, -height / 2, depth / 2 - legThickness] as [number, number, number],
-              [width / 2 - legThickness, -height / 2, depth / 2 - legThickness] as [number, number, number],
-            ].map((position, index) => (
-              <group key={index} position={position}>
-                {baseConfig.legStyle === "round" ? (
-                  <Cylinder args={[legThickness / 2, legThickness / 2, baseHeight, 16]} rotation={[Math.PI / 2, 0, 0]}>
-                    <meshStandardMaterial color={legColor} metalness={0.2} roughness={0.8} />
-                  </Cylinder>
-                ) : (
-                  <Box args={[legThickness, baseHeight, legThickness]}>
-                    <meshStandardMaterial color={legColor} metalness={0.2} roughness={0.8} />
-                  </Box>
-                )}
-                {/* Add adjustable feet if enabled */}
-                {baseConfig.hasAdjustableFeet && (
-                  <Cylinder
-                    args={[0.015, 0.02, 0.01, 16]}
-                    position={[0, -baseHeight / 2 - 0.005, 0]}
-                    rotation={[Math.PI / 2, 0, 0]}
-                  >
-                    <meshStandardMaterial color="#444" metalness={0.7} roughness={0.3} />
-                  </Cylinder>
-                )}
-              </group>
-            ))}
-          </>
-        )
-
-      case "plinth":
-        // Render plinth base
-        return (
-          <RoundedBox
-            args={[width - 0.05, baseHeight, depth - 0.05]}
-            radius={edgeRadius}
-            position={[0, baseHeight / 2, 0]}
-            smoothness={4}
-          >
-            <meshStandardMaterial {...materialProps} />
-          </RoundedBox>
-        )
-
-      case "raised":
-        // Render raised base (thicker plinth with recessed area)
-        return (
-          <>
-            {/* Outer frame */}
-            <RoundedBox
-              args={[width, baseHeight, depth]}
-              radius={edgeRadius}
-              position={[0, baseHeight / 2, 0]}
-              smoothness={4}
-            >
-              <meshStandardMaterial {...materialProps} />
-            </RoundedBox>
-
-            {/* Recessed area */}
-            <RoundedBox
-              args={[width - 0.1, baseHeight - 0.02, depth - 0.1]}
-              radius={edgeRadius}
-              position={[0, baseHeight / 2, 0]}
-              smoothness={4}
-            >
-              <meshStandardMaterial color="#222222" />
-            </RoundedBox>
-          </>
-        )
-
-      default:
-        // For standard base, we don't render anything
-        return null
+    if (baseConfig.type === "standard") {
+      return null
     }
+
+    console.log("[v0] Enhanced base config:", baseConfig)
+
+    return (
+      <EnhancedBaseRenderer
+        baseConfig={baseConfig}
+        width={width * 100} // Convert to cm
+        depth={depth * 100} // Convert to cm
+        materialProps={materialProps}
+        position={[0, -height / 2, 0]} // Position at bottom of furniture
+      />
+    )
   }
 
   // Render a basic bookshelf
@@ -1866,107 +1759,11 @@ export function FurnitureModel({
     )
   }
 
-  // Helper function to create beveled panels
-  const createBeveledPanel = (
+  // Helper function to create panels
+  const createPanel = (
     args: [number, number, number],
-    position: [number, number, number],
-    bevelType: "left" | "right" | "back" | "front"
+    position: [number, number, number]
   ) => {
-    const [panelWidth, panelHeight, panelDepth] = args
-    const shouldHaveBevel = bevelConfig && bevelConfig.type !== "none" && bevelConfig.depth && bevelConfig.depth > 0
-
-    // Check if this panel should have a bevel based on configuration
-    let hasBevel = false
-    if (shouldHaveBevel) {
-      if (bevelConfig.type === "multiple" && bevelConfig.edges) {
-        hasBevel = bevelConfig.edges.some(edge => (edge as any).type === bevelType || (edge as any).edge === bevelType)
-      } else if (bevelConfig.type === bevelType) {
-        hasBevel = true
-      }
-    }
-
-    if (hasBevel) {
-      // Calculate bevel parameters
-      const bevelDepth = (bevelConfig.depth || 5) / 1000 // Convert mm to meters
-      const bevelAngle = bevelConfig.angle || 45
-      const bevelAngleRad = (bevelAngle * Math.PI) / 180
-
-      // Create triangular wedge geometry for the bevel
-      const createWedgeGeometry = () => {
-        const shape = new THREE.Shape()
-        
-        if (bevelType === "left") {
-          // Left bevel: triangular wedge
-          shape.moveTo(0, 0)
-          shape.lineTo(bevelDepth, 0)
-          shape.lineTo(0, panelHeight)
-          shape.closePath()
-        } else if (bevelType === "right") {
-          // Right bevel: triangular wedge
-          shape.moveTo(0, 0)
-          shape.lineTo(0, panelHeight)
-          shape.lineTo(-bevelDepth, panelHeight)
-          shape.closePath()
-        } else if (bevelType === "back") {
-          // Back bevel: triangular wedge
-          shape.moveTo(0, 0)
-          shape.lineTo(panelWidth, 0)
-          shape.lineTo(panelWidth, panelHeight)
-          shape.closePath()
-        } else if (bevelType === "front") {
-          // Front bevel: triangular wedge
-          shape.moveTo(0, 0)
-          shape.lineTo(panelWidth, 0)
-          shape.lineTo(panelWidth, panelHeight)
-          shape.closePath()
-        }
-
-        // Extrude the shape to create the wedge
-        const extrudeSettings = {
-          depth: panelDepth,
-          bevelEnabled: false,
-          steps: 1
-        }
-        
-        const geometry = new THREE.ExtrudeGeometry(shape, extrudeSettings)
-        geometry.computeVertexNormals()
-        return geometry
-      }
-
-      // Calculate positioning offsets to keep non-beveled edges flush
-      const xOffset = bevelType === "left" ? bevelDepth / 2 : bevelType === "right" ? -bevelDepth / 2 : 0
-      const zOffset = bevelType === "back" ? bevelDepth / 2 : bevelType === "front" ? -bevelDepth / 2 : 0
-
-      return (
-        <group position={position}>
-          {/* Main panel - shortened to make room for bevel */}
-          <RoundedBox
-            args={[
-              panelWidth - (bevelType === "left" || bevelType === "right" ? bevelDepth : 0),
-              panelHeight,
-              panelDepth - (bevelType === "back" || bevelType === "front" ? bevelDepth : 0)
-            ]}
-            radius={edgeRadius}
-            position={[xOffset, 0, zOffset]}
-            smoothness={4}
-          >
-            <primitive object={furnitureMaterial} attach="material" />
-          </RoundedBox>
-          
-          {/* Beveled edge as triangular wedge */}
-          <mesh position={[
-            bevelType === "left" ? -panelWidth / 2 + bevelDepth : bevelType === "right" ? panelWidth / 2 - bevelDepth : 0,
-            0,
-            bevelType === "back" ? -panelDepth / 2 + bevelDepth : bevelType === "front" ? panelDepth / 2 - bevelDepth : 0
-          ]} rotation={bevelType === "back" || bevelType === "front" ? [0, Math.PI / 2, 0] : [0, 0, 0]}>
-            <primitive object={createWedgeGeometry()} />
-            <primitive object={furnitureMaterial} attach="material" />
-          </mesh>
-        </group>
-      )
-    }
-
-    // Return normal panel if no bevel
     return (
       <RoundedBox
         args={args}
@@ -2061,18 +1858,16 @@ export function FurnitureModel({
 
     return (
       <>
-        {/* Left side panel - with bevel support */}
-        {createBeveledPanel(
+        {/* Left side panel */}
+        {createPanel(
           [sideThickness, height, depth],
           [-width / 2 + sideThickness / 2, height / 2, 0],
-          "left"
         )}
 
-        {/* Right side panel - with bevel support */}
-        {createBeveledPanel(
+        {/* Right side panel */}
+        {createPanel(
           [sideThickness, height, depth],
           [width / 2 - sideThickness / 2, height / 2, 0],
-          "right"
         )}
 
         {/* Left side panel notch fill */}
@@ -2095,18 +1890,16 @@ export function FurnitureModel({
           <meshStandardMaterial {...materialProps} />
         </RoundedBox>
 
-        {/* Top panel - inset between side panels with dynamic depth, aligned to front - with bevel support */}
-        {createBeveledPanel(
+        {/* Top panel - inset between side panels with dynamic depth, aligned to front */}
+        {createPanel(
           [topBottomPanelWidth, sideThickness, topBottomPanelDepth],
           [0, height - sideThickness / 2, panelZPosition],
-          "back"
         )}
 
-        {/* Bottom panel - inset between side panels with dynamic depth, aligned to front - with bevel support */}
-        {createBeveledPanel(
+        {/* Bottom panel - inset between side panels with dynamic depth, aligned to front */}
+        {createPanel(
           [topBottomPanelWidth, sideThickness, topBottomPanelDepth],
           [0, sideThickness / 2, panelZPosition],
-          "front"
         )}
 
         {/* Back panel - wider to extend into side panels */}

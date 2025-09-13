@@ -9,6 +9,7 @@ import { Canvas } from "@react-three/fiber"
 import { OrbitControls, Environment, Html, Edges } from "@react-three/drei"
 import { useMaterialTexture } from "@/utils/material-texture-loader"
 import { useWebGLContext } from "@/lib/webgl-context-manager"
+import { EnhancedBaseRenderer } from "@/components/furniture-parts/EnhancedBaseRenderer"
 import * as THREE from "three"
 
 interface MaterialProps {
@@ -51,20 +52,6 @@ interface FurnitureBuilderCanvasProps {
     handleColor?: string
     softClose?: boolean
     fullExtension?: boolean
-  }
-  bevelConfig?: {
-    type: "none" | "left" | "right" | "back" | "front" | "multiple"
-    depth: number
-    material?: string
-    color?: string
-    angle?: number
-    edges?: Array<{
-      type: "left" | "right" | "back" | "front"
-      depth: number
-      angle?: number
-      material?: string
-      color?: string
-    }>
   }
   colorConfig?: {
     bodyMaterial: string
@@ -531,11 +518,14 @@ const MaterialTexture = React.memo(
         componentType
       })
       return (
-        <meshStandardMaterial
-          map={texture}
-          color={fallbackColor}
-          roughness={materialProps.roughness}
-          metalness={materialProps.metalness}
+        <primitive 
+          object={new THREE.MeshStandardMaterial({
+            map: texture,
+            color: fallbackColor,
+            roughness: materialProps.roughness,
+            metalness: materialProps.metalness
+          })} 
+          attach="material" 
         />
       )
     }
@@ -543,10 +533,13 @@ const MaterialTexture = React.memo(
     // Enhanced fallback for static materials - use more realistic colors and properties
     console.log(`[v0] Using fallback material: ${fallbackColor} for material ID: ${materialId} (no texture loaded)`)
     return (
-      <meshStandardMaterial
-        color={fallbackColor}
-        roughness={materialProps.roughness}
-        metalness={materialProps.metalness}
+      <primitive 
+        object={new THREE.MeshStandardMaterial({
+          color: fallbackColor,
+          roughness: materialProps.roughness,
+          metalness: materialProps.metalness
+        })} 
+        attach="material" 
       />
     )
   },
@@ -559,7 +552,6 @@ function DetailedFurnitureModel({
   materialColor = "#D2B48C", // Better default wood color
   colorConfig,
   baseConfig,
-  bevelConfig,
   isSelected = false,
   shelfCount = 0,
   columnCount = 0,
@@ -590,20 +582,6 @@ function DetailedFurnitureModel({
   }
   customTexture?: string
   baseConfig?: any
-  bevelConfig?: {
-    type: "none" | "left" | "right" | "back" | "front" | "multiple"
-    depth: number
-    material?: string
-    color?: string
-    angle?: number
-    edges?: Array<{
-      edge: "left" | "right" | "back" | "front"
-      depth: number
-      angle?: number
-      material?: string
-      color?: string
-    }>
-  }
   isSelected?: boolean
   shelfCount?: number
   columnCount?: number
@@ -628,32 +606,6 @@ function DetailedFurnitureModel({
 
   const baseHeight = baseConfig?.height ? baseConfig.height / 100 : 0
 
-  // Bevel configuration
-  const bevelDepth = bevelConfig?.depth ? bevelConfig.depth / 100 : 0 // Convert cm to meters
-  const bevelType = bevelConfig?.type || "none"
-
-  // Helper function to check if an edge should be beveled
-  const shouldBevelEdge = (edge: "left" | "right" | "back" | "front") => {
-    if (!bevelConfig || bevelConfig.type === "none") return false;
-    
-    if (bevelConfig.type === "multiple") {
-      return bevelConfig.edges?.some(e => e.edge === edge) || false;
-    }
-    
-    return bevelConfig.type === edge;
-  };
-
-  // Helper function to get bevel depth for a specific edge
-  const getBevelDepthForEdge = (edge: "left" | "right" | "back" | "front") => {
-    if (!bevelConfig || bevelConfig.type === "none") return 0;
-    
-    if (bevelConfig.type === "multiple") {
-      const edgeConfig = bevelConfig.edges?.find(e => e.edge === edge);
-      return edgeConfig ? edgeConfig.depth / 100 : 0;
-    }
-    
-    return bevelConfig.type === edge ? bevelConfig.depth / 100 : 0;
-  };
 
   // Fix positioning - furniture should sit on ground (y=0) plus base height
   const furnitureY = baseHeight + height / 2
@@ -714,262 +666,29 @@ function DetailedFurnitureModel({
     backParts: `${backMaterialId} → ${backColor}`,
   })
 
-  // Bevel geometry helpers
-  const bevelAngleDegGlobal = Math.max(0, Math.min(60, bevelConfig?.angle ?? 45))
 
 
-  // Normalize edges specified in config
-  type EdgeName = "left" | "right" | "back" | "front"
-  const getEdgeConfig = (edge: EdgeName) => {
-    if (!bevelConfig || bevelType === "none") return { depthM: 0, angleDeg: bevelAngleDegGlobal }
-    if (bevelType === "multiple") {
-      const entry = bevelConfig.edges?.find((e: any) => (e?.edge || e?.type) === edge)
-      const angleDeg = entry?.angle ?? bevelAngleDegGlobal
-      const depthCm = entry?.depth ?? 0
-      return { depthM: Math.max(0, (depthCm || 0) / 100), angleDeg: Math.max(0, Math.min(60, angleDeg)) }
-    }
-    if (bevelType === edge) {
-      return { depthM: Math.max(0, bevelDepth), angleDeg: bevelAngleDegGlobal }
-    }
-    return { depthM: 0, angleDeg: bevelAngleDegGlobal }
-  }
-
-  // Bases along panel surface (clamped to available span)
-  const baseLeft = Math.min(getEdgeConfig("left").depthM, Math.max(0, width - 2 * panelThickness - 0.001))
-  const baseRight = Math.min(getEdgeConfig("right").depthM, Math.max(0, width - 2 * panelThickness - 0.001))
-  const baseBack = Math.min(getEdgeConfig("back").depthM, Math.max(0, depth - 0.001))
-  const baseFront = Math.min(getEdgeConfig("front").depthM, Math.max(0, depth - 0.001))
-
-  // Wedge heights per edge (limited to panel thickness)
-  const hLeft = Math.min(panelThickness, Math.max(0, Math.tan((getEdgeConfig("left").angleDeg * Math.PI) / 180) * baseLeft))
-  const hRight = Math.min(panelThickness, Math.max(0, Math.tan((getEdgeConfig("right").angleDeg * Math.PI) / 180) * baseRight))
-  const hBack = Math.min(panelThickness, Math.max(0, Math.tan((getEdgeConfig("back").angleDeg * Math.PI) / 180) * baseBack))
-  const hFront = Math.min(panelThickness, Math.max(0, Math.tan((getEdgeConfig("front").angleDeg * Math.PI) / 180) * baseFront))
-
-  const anyBevel = baseLeft > 0 || baseRight > 0 || baseBack > 0 || baseFront > 0
-  const maxH = Math.max(hLeft, hRight, hBack, hFront)
-
-  // Enhanced beveled panel geometry with proper angle calculations
-  const createBeveledPanelGeometry = React.useCallback((
-    panelWidth: number, 
-    panelHeight: number, 
-    panelDepth: number,
-    bevelConfig: { left?: number, right?: number, front?: number, back?: number },
-    bevelAngles: { left?: number, right?: number, front?: number, back?: number } = {}
-  ) => {
-    const geometry = new THREE.BufferGeometry()
-    
-    const w = panelWidth / 2
-    const h = panelHeight / 2
-    const d = panelDepth / 2
-    
-    // Define bevel depths and angles
-    const bevelLeft = bevelConfig.left || 0
-    const bevelRight = bevelConfig.right || 0
-    const bevelFront = bevelConfig.front || 0
-    const bevelBack = bevelConfig.back || 0
-    
-    const angleLeft = (bevelAngles.left || 45) * Math.PI / 180
-    const angleRight = (bevelAngles.right || 45) * Math.PI / 180
-    const angleFront = (bevelAngles.front || 45) * Math.PI / 180
-    const angleBack = (bevelAngles.back || 45) * Math.PI / 180
-    
-    // Calculate bevel heights based on depth and angle
-    const heightLeft = bevelLeft > 0 ? Math.tan(angleLeft) * bevelLeft : 0
-    const heightRight = bevelRight > 0 ? Math.tan(angleRight) * bevelRight : 0
-    const heightFront = bevelFront > 0 ? Math.tan(angleFront) * bevelFront : 0
-    const heightBack = bevelBack > 0 ? Math.tan(angleBack) * bevelBack : 0
-    
-    // Clamp heights to panel thickness
-    const clampedHeightLeft = Math.min(heightLeft, panelDepth)
-    const clampedHeightRight = Math.min(heightRight, panelDepth)
-    const clampedHeightFront = Math.min(heightFront, panelDepth)
-    const clampedHeightBack = Math.min(heightBack, panelDepth)
-    
-    const vertices: number[] = []
-    const indices: number[] = []
-    const uvs: number[] = []
-    
-    // Create vertices for the main panel with beveled edges
-    // Front face vertices (with bevels)
-    const frontVertices = [
-      // Bottom-left
-      -w + bevelLeft, -h, d - clampedHeightFront,
-      // Bottom-right  
-      w - bevelRight, -h, d - clampedHeightFront,
-      // Top-right
-      w - bevelRight, h, d - clampedHeightFront,
-      // Top-left
-      -w + bevelLeft, h, d - clampedHeightFront,
-    ]
-    
-    // Back face vertices (with bevels)
-    const backVertices = [
-      // Bottom-left
-      -w + bevelLeft, -h, -d + clampedHeightBack,
-      // Bottom-right
-      w - bevelRight, -h, -d + clampedHeightBack,
-      // Top-right
-      w - bevelRight, h, -d + clampedHeightBack,
-      // Top-left
-      -w + bevelLeft, h, -d + clampedHeightBack,
-    ]
-    
-    // Add bevel vertices for each edge
-    const bevelVertices: number[] = []
-    let vertexOffset = 8 // Start after main panel vertices
-    
-    // Left bevel vertices
-    if (bevelLeft > 0) {
-      const bevelZ = d - clampedHeightFront
-      const bevelZBack = -d + clampedHeightBack
-      
-      bevelVertices.push(
-        // Front face bevel vertices
-        -w, -h, d,                    // Original corner
-        -w + bevelLeft, -h, bevelZ,   // Beveled corner
-        -w + bevelLeft, h, bevelZ,    // Top beveled corner
-        -w, h, d,                     // Original top corner
-        
-        // Back face bevel vertices
-        -w, -h, -d,                   // Original back corner
-        -w + bevelLeft, -h, bevelZBack, // Beveled back corner
-        -w + bevelLeft, h, bevelZBack,  // Top beveled back corner
-        -w, h, -d                     // Original top back corner
-      )
-    }
-    
-    // Right bevel vertices
-    if (bevelRight > 0) {
-      const bevelZ = d - clampedHeightFront
-      const bevelZBack = -d + clampedHeightBack
-      
-      bevelVertices.push(
-        // Front face bevel vertices
-        w - bevelRight, -h, bevelZ,   // Beveled corner
-        w, -h, d,                     // Original corner
-        w, h, d,                      // Original top corner
-        w - bevelRight, h, bevelZ,    // Top beveled corner
-        
-        // Back face bevel vertices
-        w - bevelRight, -h, bevelZBack, // Beveled back corner
-        w, -h, -d,                    // Original back corner
-        w, h, -d,                     // Original top back corner
-        w - bevelRight, h, bevelZBack   // Top beveled back corner
-      )
-    }
-    
-    // Combine all vertices
-    const allVertices = [...frontVertices, ...backVertices, ...bevelVertices]
-    
-    // Create faces (triangles)
-    let vertexIndex = 0
-    
-    // Front face
-    indices.push(0, 1, 2, 0, 2, 3)
-    vertexIndex += 4
-    
-    // Back face  
-    indices.push(4, 6, 5, 4, 7, 6)
-    vertexIndex += 4
-    
-    // Left face (with bevel if present)
-    if (bevelLeft > 0) {
-      const startIndex = vertexIndex
-      // Left bevel front face
-      indices.push(startIndex, startIndex + 1, startIndex + 2, startIndex, startIndex + 2, startIndex + 3)
-      // Left bevel back face
-      indices.push(startIndex + 4, startIndex + 6, startIndex + 5, startIndex + 4, startIndex + 7, startIndex + 6)
-      // Left bevel connecting faces
-      indices.push(startIndex, startIndex + 3, startIndex + 7, startIndex, startIndex + 7, startIndex + 4)
-      indices.push(startIndex + 1, startIndex + 5, startIndex + 6, startIndex + 1, startIndex + 6, startIndex + 2)
-      vertexIndex += 8
-    } else {
-      // Regular left face
-      indices.push(0, 4, 7, 0, 7, 3)
-    }
-    
-    // Right face (with bevel if present)
-    if (bevelRight > 0) {
-      const startIndex = vertexIndex
-      // Right bevel front face
-      indices.push(startIndex, startIndex + 2, startIndex + 1, startIndex, startIndex + 3, startIndex + 2)
-      // Right bevel back face
-      indices.push(startIndex + 4, startIndex + 5, startIndex + 6, startIndex + 4, startIndex + 6, startIndex + 7)
-      // Right bevel connecting faces
-      indices.push(startIndex + 1, startIndex + 5, startIndex + 4, startIndex + 1, startIndex + 4, startIndex)
-      indices.push(startIndex + 2, startIndex + 3, startIndex + 7, startIndex + 2, startIndex + 7, startIndex + 6)
-    } else {
-      // Regular right face
-      indices.push(1, 2, 6, 1, 6, 5)
-    }
-    
-    // Top face
-    indices.push(3, 2, 6, 3, 6, 7)
-    
-    // Bottom face
-    indices.push(0, 4, 5, 0, 5, 1)
-    
-    // Set geometry data
-    geometry.setIndex(indices)
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(allVertices, 3))
-    
-    // Calculate normals for better lighting
-    geometry.computeVertexNormals()
-    
-    // Generate proper UVs for texture mapping
-    const uvCount = allVertices.length / 3
-    for (let i = 0; i < uvCount; i++) {
-      const x = allVertices[i * 3]
-      const y = allVertices[i * 3 + 1]
-      const z = allVertices[i * 3 + 2]
-      
-      // Simple UV mapping based on position
-      const u = (x + w) / panelWidth
-      const v = (y + h) / panelHeight
-      uvs.push(u, v)
-    }
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
-    
-    return geometry
-  }, [])
-
-  // Create beveled top panel geometry
-  const topPanelGeometry = React.useMemo(() => {
-    if (!anyBevel) return null
-    
-    return createBeveledPanelGeometry(
-      width - 2 * panelThickness,
-      panelThickness,
-      depth,
-      {
-        left: baseLeft,
-        right: baseRight,
-        front: baseFront,
-        back: baseBack
-      },
-      {
-        left: getEdgeConfig("left").angleDeg,
-        right: getEdgeConfig("right").angleDeg,
-        front: getEdgeConfig("front").angleDeg,
-        back: getEdgeConfig("back").angleDeg
-      }
-    )
-  }, [width, depth, panelThickness, baseLeft, baseRight, baseFront, baseBack, anyBevel, createBeveledPanelGeometry, getEdgeConfig])
 
   return (
     <group position={position}>
-      {/* Base/Plinth - positioned on ground */}
-      {baseConfig?.type !== "standard" && baseHeight > 0 && (
-        <mesh position={[0, baseHeight / 2, 0]} castShadow>
-          <boxGeometry args={[width, baseHeight, depth]} />
-          <meshStandardMaterial color={baseConfig.legColor || "#8B4513"} />
-        </mesh>
+      {/* Enhanced Base/Plinth - positioned on ground */}
+      {baseConfig?.type !== "standard" && (
+        <EnhancedBaseRenderer
+          baseConfig={baseConfig}
+          width={width * 100} // Convert to cm
+          depth={depth * 100} // Convert to cm
+          materialProps={{
+            color: "#8B4513",
+            metalness: 0.1,
+            roughness: 0.8
+          }}
+          position={[0, 0, 0]}
+        />
       )}
 
       {/* Main furniture structure - positioned above base */}
       <group position={[0, furnitureY, 0]}>
-        {/* Left side panel - unaffected by top bevel */}
+        {/* Left side panel */}
         <mesh
           position={[-width / 2 + panelThickness / 2, 0, 0]}
           castShadow
@@ -981,7 +700,7 @@ function DetailedFurnitureModel({
           <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
         </mesh>
 
-        {/* Right side panel - unaffected by top bevel */}
+        {/* Right side panel */}
         <mesh
           position={[width / 2 - panelThickness / 2, 0, 0]}
           castShadow
@@ -993,30 +712,17 @@ function DetailedFurnitureModel({
           <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
         </mesh>
 
-        {/* Top panel - using body material texture with bevel support */}
-        {!anyBevel ? (
-          <mesh
-            position={[0, height / 2 - panelThickness / 2, 0]}
-            castShadow
-            receiveShadow
-            onClick={handleMeshInteraction}
-            onPointerDown={handleMeshInteraction}
-          >
-            <boxGeometry args={[width - 2 * panelThickness, panelThickness, depth]} />
-            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
-          </mesh>
-        ) : (
-          <mesh
-            position={[0, height / 2 - panelThickness / 2, 0]}
-            castShadow
-            receiveShadow
-            onClick={handleMeshInteraction}
-            onPointerDown={handleMeshInteraction}
-          >
-            <primitive attach="geometry" object={topPanelGeometry} />
-            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
-          </mesh>
-        )}
+        {/* Top panel - using body material texture */}
+        <mesh
+          position={[0, height / 2 - panelThickness / 2, 0]}
+          castShadow
+          receiveShadow
+          onClick={handleMeshInteraction}
+          onPointerDown={handleMeshInteraction}
+        >
+          <boxGeometry args={[width - 2 * panelThickness, panelThickness, depth]} />
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+        </mesh>
 
         {/* Bottom panel - using body material texture */}
         <mesh
@@ -1167,7 +873,6 @@ export function FurnitureBuilderCanvas({
   doorsOpen = false,
   doorConfig,
   drawerConfig,
-  bevelConfig,
   colorConfig,
   customTexture,
   showFasteners,
@@ -2048,7 +1753,6 @@ export function FurnitureBuilderCanvas({
                     colorConfig={isSelected ? colorConfig : item.configuration?.colorConfig}
                     customTexture={isSelected ? customTexture : item.configuration?.colorConfig?.customTexture}
                     baseConfig={item.configuration?.baseConfig}
-                    bevelConfig={isSelected ? bevelConfig : item.configuration?.bevelConfig}
                     isSelected={isSelected}
                     shelfCount={item.configuration?.shelfCount || 0}
                     columnCount={item.configuration?.columnCount || 0}
