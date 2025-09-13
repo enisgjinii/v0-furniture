@@ -1,6 +1,12 @@
 import { create } from "zustand"
 import { subscribeWithSelector } from "zustand/middleware"
 import type { Dimensions } from "@/types/furniture-types"
+import { 
+  scaleShelfPositions, 
+  scaleColumnPositions, 
+  applyComprehensiveScaling,
+  type ScalingResult 
+} from "@/utils/dimension-scaling-utils"
 
 export interface ShelfPosition {
   index: number
@@ -104,6 +110,7 @@ interface FurnitureState {
   updateFurniturePosition: (id: string, position: [number, number, number]) => void
   updateFurnitureRotation: (id: string, rotation: [number, number, number]) => void
   updateFurnitureDimensions: (id: string, dimensions: Dimensions) => void
+  updateFurnitureDimensionsWithScaling: (id: string, dimensions: Dimensions, enableScaling?: boolean) => void
   updateFurnitureConfiguration: (id: string, configuration: any) => void
   removeFurniture: (id: string) => void
   selectFurniture: (id: string | null) => void
@@ -425,6 +432,41 @@ export const useFurnitureStore = create<FurnitureState>()(
       set((state) => ({
         roomFurniture: state.roomFurniture.map((item) => (item.id === id ? { ...item, dimensions } : item)),
       })),
+
+    updateFurnitureDimensionsWithScaling: (id, dimensions, enableScaling = true) =>
+      set((state) => {
+        const furniture = state.roomFurniture.find((item) => item.id === id)
+        if (!furniture) return state
+
+        const updatedFurniture = { ...furniture, dimensions }
+        
+        if (enableScaling) {
+          // Apply comprehensive scaling to connected elements
+          const scalingResult = applyComprehensiveScaling(
+            furniture.dimensions,
+            dimensions,
+            state.shelfPositions,
+            state.columnPositions,
+            { scaleConnectedElements: true }
+          )
+          
+          return {
+            roomFurniture: state.roomFurniture.map((item) => 
+              item.id === id ? updatedFurniture : item
+            ),
+            shelfPositions: scalingResult.adjustedShelfPositions || state.shelfPositions,
+            columnPositions: scalingResult.adjustedColumnPositions || state.columnPositions,
+            modelRefreshTrigger: state.modelRefreshTrigger + 1, // Trigger 3D refresh
+          }
+        }
+
+        return {
+          roomFurniture: state.roomFurniture.map((item) => 
+            item.id === id ? updatedFurniture : item
+          ),
+          modelRefreshTrigger: state.modelRefreshTrigger + 1, // Trigger 3D refresh
+        }
+      }),
 
     updateFurnitureConfiguration: (id, configuration) =>
       set((state) => ({

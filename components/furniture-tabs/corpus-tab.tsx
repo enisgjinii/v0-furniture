@@ -1,10 +1,10 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Furniture2DStructureVisualizer } from "@/components/furniture-2d-structure-visualizer"
-import { Package, Grid3X3, Palette, Ruler, Settings, Square } from "lucide-react"
+import { Package, Grid3X3, Palette, Ruler, Settings, Square, Zap } from "lucide-react"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { Button } from "@/components/ui/button"
 import { getHardwareComponentsByType, type HardwareComponent } from "@/utils/hardware-components-service"
@@ -12,6 +12,12 @@ import { Badge } from "@/components/ui/badge"
 import { Canvas } from "@react-three/fiber"
 import { OrbitControls, useGLTF } from "@react-three/drei"
 import { Suspense } from "react"
+import { 
+  scaleShelfPositions, 
+  scaleColumnPositions,
+  calculateOptimalShelfSpacing,
+  calculateOptimalColumnSpacing
+} from "@/utils/dimension-scaling-utils"
 
 export type BaseType = "standard" | "legs" | "plinth" | "floating"
 export type LegStyle = "round" | "square" | "angled" | "tapered" | "hairpin" | "hairpin-modern"
@@ -45,6 +51,11 @@ interface CorpusTabProps {
     height: number
     depth: number
   }
+  previousDimensions?: {
+    width: number
+    height: number
+    depth: number
+  }
   onCustomDividersChange?: (
     dividers: Array<{
       id: string
@@ -53,6 +64,8 @@ interface CorpusTabProps {
       compartmentId: string
     }>,
   ) => void
+  enableAutoScaling?: boolean
+  onAutoScalingChange?: (enabled: boolean) => void
 }
 
 function LegModelPreview({ modelUrl, height = 100 }: { modelUrl?: string; height?: number }) {
@@ -114,14 +127,24 @@ export function CorpusTab({
   hasMountingStrip,
   onMountingStripChange,
   dimensions,
+  previousDimensions,
   onCustomDividersChange,
+  enableAutoScaling = true,
+  onAutoScalingChange,
 }: CorpusTabProps) {
-
   // Get existing custom dividers from the furniture store
   const selectedFurnitureId = useFurnitureStore((state) => state.selectedFurnitureId)
   const roomFurniture = useFurnitureStore((state) => state.roomFurniture || [])
   const selectedFurniture = selectedFurnitureId ? roomFurniture.find((item) => item.id === selectedFurnitureId) : null
   const existingDividers = selectedFurniture?.configuration?.customDividers || []
+
+  // Get store actions for shelf and column scaling
+  const shelfPositions = useFurnitureStore((state) => state.shelfPositions)
+  const columnPositions = useFurnitureStore((state) => state.columnPositions)
+  const updateShelfPosition = useFurnitureStore((state) => state.updateShelfPosition)
+  const updateColumnPosition = useFurnitureStore((state) => state.updateColumnPosition)
+  const setShelfCount = useFurnitureStore((state) => state.setShelfCount)
+  const setColumnCount = useFurnitureStore((state) => state.setColumnCount)
 
   // Initialize divisions from existing custom dividers if available
   const [divisions, setDivisions] = useState<Array<{ type: "horizontal" | "vertical"; position: number; id: string }>>(

@@ -51,43 +51,17 @@ export function EnhancedBaseRenderer({
     const widthM = width / 100
     const depthM = depth / 100
     
-    // Calculate optimal leg spacing
-    const minLegSpacing = 0.3 // 30cm minimum spacing
-    const maxLegSpacing = 0.8 // 80cm maximum spacing
-    const legSpacing = Math.min(maxLegSpacing, Math.max(minLegSpacing, widthM / 3))
-    
-    // Calculate number of legs needed
-    const legCount = Math.max(2, Math.min(4, Math.floor(widthM / legSpacing) + 1))
-    
-    // Calculate leg positions
+    // Calculate leg positions (always 4 legs for furniture stability)
     const positions: [number, number, number][] = []
     
-    if (legCount === 2) {
-      // Two legs at the front corners
-      // Position legs so their bottom is at Y=0 and they extend to baseConfig.height
-      const legY = baseConfig.height / 100 / 2 // Center the legs vertically between ground and furniture
-      positions.push(
-        [-widthM / 2 + 0.05, legY, -depthM / 2 + 0.05],
-        [widthM / 2 - 0.05, legY, -depthM / 2 + 0.05]
-      )
-    } else if (legCount === 3) {
-      // Three legs - two at front, one at center back
-      const legY = baseConfig.height / 100 / 2
-      positions.push(
-        [-widthM / 2 + 0.05, legY, -depthM / 2 + 0.05],
-        [widthM / 2 - 0.05, legY, -depthM / 2 + 0.05],
-        [0, legY, depthM / 2 - 0.05]
-      )
-    } else {
-      // Four legs at all corners
-      const legY = baseConfig.height / 100 / 2
-      positions.push(
-        [-widthM / 2 + 0.05, legY, -depthM / 2 + 0.05],
-        [widthM / 2 - 0.05, legY, -depthM / 2 + 0.05],
-        [-widthM / 2 + 0.05, legY, depthM / 2 - 0.05],
-        [widthM / 2 - 0.05, legY, depthM / 2 - 0.05]
-      )
-    }
+    // Four legs at all corners (standard furniture configuration)
+    const legY = baseConfig.height / 100 / 2
+    positions.push(
+      [-widthM / 2 + 0.05, legY, -depthM / 2 + 0.05],
+      [widthM / 2 - 0.05, legY, -depthM / 2 + 0.05],
+      [-widthM / 2 + 0.05, legY, depthM / 2 - 0.05],
+      [widthM / 2 - 0.05, legY, depthM / 2 - 0.05]
+    )
     
     return positions
   }, [baseConfig.type, baseConfig.height, width, depth])

@@ -960,21 +960,29 @@ export function FurnitureBuilderCanvas({
       }
       if (sceneRef.current) {
         console.log('[v0] Cleaning up Three.js scene')
-        // Dispose of geometries and materials
-        sceneRef.current.traverse((object) => {
-          if (object instanceof THREE.Mesh) {
-            if (object.geometry) {
-              object.geometry.dispose()
-            }
-            if (object.material) {
-              if (Array.isArray(object.material)) {
-                object.material.forEach(material => material.dispose())
-              } else {
-                object.material.dispose()
+        try {
+          // Dispose of geometries and materials
+          sceneRef.current.traverse((object) => {
+            if (object instanceof THREE.Mesh) {
+              if (object.geometry) {
+                object.geometry.dispose()
+              }
+              if (object.material) {
+                if (Array.isArray(object.material)) {
+                  object.material.forEach(material => {
+                    if (material && typeof material.dispose === 'function') {
+                      material.dispose()
+                    }
+                  })
+                } else if (object.material && typeof object.material.dispose === 'function') {
+                  object.material.dispose()
+                }
               }
             }
-          }
-        })
+          })
+        } catch (error) {
+          console.warn('[v0] Error during scene cleanup:', error)
+        }
       }
     }
   }, [unregisterContext])

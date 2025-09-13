@@ -555,6 +555,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const roomFurniture = useFurnitureStore((state) => state.roomFurniture || [])
   const removeFurniture = useFurnitureStore((state) => state.removeFurniture)
   const updateFurnitureDimensions = useFurnitureStore((state) => state.updateFurnitureDimensions)
+  const updateFurnitureDimensionsWithScaling = useFurnitureStore((state) => state.updateFurnitureDimensionsWithScaling)
   const updateFurnitureConfiguration = useFurnitureStore((state) => state.updateFurnitureConfiguration)
   const selectFurniture = useFurnitureStore((state) => state.selectFurniture)
   const addFurniture = useFurnitureStore((state) => state.addFurniture)
@@ -608,10 +609,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     (newDimensions: { width: number; height: number; depth: number }) => {
       setDimensions(newDimensions)
       if (selectedFurnitureId) {
-        updateFurnitureDimensions(selectedFurnitureId, newDimensions)
+        // Use scaling-aware dimension update
+        updateFurnitureDimensionsWithScaling(selectedFurnitureId, newDimensions, true)
       }
     },
-    [selectedFurnitureId, updateFurnitureDimensions],
+    [selectedFurnitureId, updateFurnitureDimensionsWithScaling],
   )
 
   const handleBaseConfigChange = useCallback(
