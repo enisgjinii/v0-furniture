@@ -347,15 +347,17 @@ function FurnitureLibrary({ className }: { className?: string }) {
         {furnitureModels.map((model) => (
           <div
             key={model.id}
-            className="border border-gray-200 rounded-lg p-3 cursor-pointer hover:bg-gray-50 transition-colors"
+            className="border border-gray-200 rounded-lg p-2 sm:p-3 cursor-pointer hover:bg-gray-50 transition-colors"
             draggable
             onDragStart={(e) => handleDragStart(e, model)}
             onClick={() => handleAddFurniture(model)}
           >
-            <div className="flex items-center gap-3">
-              <div className="text-gray-600 flex-shrink-0">{model.icon}</div>
+            <div className="flex items-center gap-2 sm:gap-3">
+              <div className="text-gray-600 flex-shrink-0 w-12 h-12 sm:w-auto sm:h-auto flex items-center justify-center">
+                {model.icon}
+              </div>
               <div className="flex-1 min-w-0">
-                <p className="font-medium text-sm text-gray-900 truncate">{model.name}</p>
+                <p className="font-medium text-xs sm:text-sm text-gray-900 truncate">{model.name}</p>
                 <p className="text-xs text-gray-500 mt-1">
                   W/H/D (cm): {model.width} / {model.height} / {model.depth}
                 </p>
@@ -1085,11 +1087,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   }, [selectedFurnitureId, selectedFurniture, setShelfCount, setColumnCount])
 
   return (
-    <div className="h-screen w-screen flex bg-gray-50 overflow-hidden">
+    <div className="h-screen w-screen flex bg-gray-50 overflow-hidden touch-pan-y">
       {/* Left Sidebar - Furniture Library & Current Furniture */}
       <div className="w-80 min-w-64 max-w-96 bg-white border-r border-gray-200 flex flex-col flex-shrink-0 min-h-0 hidden lg:flex">
         {/* Furniture Library */}
-        <div className="flex-[0.6] overflow-y-auto min-h-0 p-4">
+        <div className="flex-[0.6] overflow-y-auto min-h-0 p-3 lg:p-4 touch-pan-y">
           <FurnitureLibrary className="space-y-4" />
         </div>
 
@@ -1097,11 +1099,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
         {/* Current Furniture Display */}
         <div className="flex-[0.4] flex flex-col min-h-0">
-          <div className="p-6 pb-4 flex-shrink-0">
+          <div className="p-4 lg:p-6 pb-4 flex-shrink-0">
             <h3 className="text-lg font-semibold text-gray-900">Current Furniture</h3>
             <p className="text-sm text-gray-600 mt-1">Manage your furniture pieces</p>
           </div>
-          <div className="flex-1 overflow-y-auto px-6 pb-6">
+          <div className="flex-1 overflow-y-auto px-4 lg:px-6 pb-4 lg:pb-6 touch-pan-y">
             <div className="space-y-3">
               {roomFurniture.length === 0 ? (
                 <div className="text-center py-8">
@@ -1171,18 +1173,18 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       {/* Main Canvas Area */}
       <div className="flex-1 flex flex-col min-h-0 min-w-0">
         {/* Top Toolbar */}
-        <div className="h-16 bg-white/95 backdrop-blur-sm border-b border-gray-200/80 shadow-sm flex items-center justify-between px-4 md:px-6 flex-shrink-0 relative">
+        <div className="h-14 sm:h-16 bg-white/95 backdrop-blur-sm border-b border-gray-200/80 shadow-sm flex items-center justify-between px-2 sm:px-4 md:px-6 flex-shrink-0 relative">
           {/* Subtle gradient overlay for depth */}
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-gray-50/20 to-transparent pointer-events-none"></div>
           {/* Left Section - Navigation & View Controls */}
-          <div className="flex items-center gap-2 md:gap-4 relative z-10">
+          <div className="flex items-center gap-1 sm:gap-2 md:gap-4 relative z-10">
             <Button
               variant="ghost"
               size="sm"
               onClick={handleExitToHome}
-              className="hover:bg-gray-100 transition-colors"
+              className="hover:bg-gray-100 transition-colors h-8 w-8 sm:h-9 sm:w-auto p-1 sm:px-3"
             >
-              <Home className="w-4 h-4 mr-2" />
+              <Home className="w-4 h-4 sm:mr-2" />
               <span className="hidden sm:inline">Home</span>
             </Button>
             <Separator orientation="vertical" className="h-6 hidden sm:block" />
@@ -1190,33 +1192,34 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               variant="outline"
               size="sm"
               onClick={toggleWalls}
-              className="hover:bg-gray-50 transition-colors"
+              className="hover:bg-gray-50 transition-colors h-8 w-8 sm:h-9 sm:w-auto p-1 sm:px-3"
             >
-              <Grid3X3 className="w-4 h-4 mr-2" />
-              <span className="hidden sm:inline">{showWalls ? "Hide Walls" : "Show Walls"}</span>
+              <Grid3X3 className="w-4 h-4 sm:mr-2" />
+              <span className="hidden md:inline">{showWalls ? "Hide Walls" : "Show Walls"}</span>
+              <span className="hidden sm:inline md:hidden">{showWalls ? "Walls" : "Walls"}</span>
             </Button>
             {/* Mobile Library Button */}
             <Button
               variant="outline"
               size="sm"
               onClick={() => setShowMobileLibrary(!showMobileLibrary)}
-              className="lg:hidden hover:bg-gray-50 transition-colors"
+              className="lg:hidden hover:bg-gray-50 transition-colors h-8 w-8 sm:h-9 sm:w-auto p-1 sm:px-3"
             >
-              <Library className="w-4 h-4 mr-2" />
+              <Library className="w-4 h-4 sm:mr-2" />
               <span className="hidden sm:inline">Library</span>
             </Button>
           </div>
 
           {/* Center Section - Furniture Info (visible on larger screens) */}
-          <div className="hidden lg:flex items-center gap-4 px-4 relative z-10">
+          <div className="hidden md:flex items-center gap-2 lg:gap-4 px-2 lg:px-4 relative z-10">
             {selectedFurnitureId && roomFurniture.length > 0 && (
               <div className="flex items-center gap-2 text-sm text-gray-600">
                 <Package className="w-4 h-4" />
-                <span className="font-medium">
+                <span className="font-medium text-xs sm:text-sm">
                   {roomFurniture.find(f => f.id === selectedFurnitureId)?.type || 'Unknown'}
                 </span>
-                <span className="text-gray-400">•</span>
-                <span>
+                <span className="text-gray-400 hidden lg:inline">•</span>
+                <span className="hidden lg:inline">
                   {roomFurniture.length} item{roomFurniture.length !== 1 ? 's' : ''} in room
                 </span>
               </div>
@@ -1224,41 +1227,41 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           </div>
 
           {/* Right Section - Actions */}
-          <div className="flex items-center gap-1 md:gap-2 relative z-10">
+          <div className="flex items-center gap-1 sm:gap-2 relative z-10">
             <Button
               variant="outline"
               size="sm"
               onClick={handleReset}
-              className="hidden sm:flex hover:bg-gray-50 transition-colors"
+              className="hidden md:flex hover:bg-gray-50 transition-colors h-8 w-8 sm:h-9 sm:w-auto p-1 sm:px-3"
             >
-              <RotateCcw className="w-4 h-4 mr-2" />
-              Reset
+              <RotateCcw className="w-4 h-4 sm:mr-2" />
+              <span className="hidden sm:inline">Reset</span>
             </Button>
             <Button
               variant="outline"
               size="sm"
               onClick={handleSaveClick}
-              className="hover:bg-gray-50 transition-colors"
+              className="hover:bg-gray-50 transition-colors h-8 w-8 sm:h-9 sm:w-auto p-1 sm:px-3"
             >
-              <Save className="w-4 h-4 mr-2" />
+              <Save className="w-4 h-4 sm:mr-2" />
               <span className="hidden sm:inline">Save</span>
             </Button>
             <Button
               variant="outline"
               size="sm"
               onClick={handleCutList}
-              className="hidden md:flex hover:bg-gray-50 transition-colors"
+              className="hidden lg:flex hover:bg-gray-50 transition-colors h-8 w-8 sm:h-9 sm:w-auto p-1 sm:px-3"
             >
-              <FileText className="w-4 h-4 mr-2" />
-              Cut List
+              <FileText className="w-4 h-4 sm:mr-2" />
+              <span className="hidden sm:inline">Cut List</span>
             </Button>
             <Button
               variant="default"
               size="sm"
               onClick={handleAddToCart}
-              className="bg-primary hover:bg-primary/90 shadow-sm transition-colors"
+              className="bg-primary hover:bg-primary/90 shadow-sm transition-colors h-8 w-8 sm:h-9 sm:w-auto p-1 sm:px-3"
             >
-              <ShoppingCart className="w-4 h-4 mr-2" />
+              <ShoppingCart className="w-4 h-4 sm:mr-2" />
               <span className="hidden sm:inline">Add to Cart</span>
             </Button>
             {/* Clone Button */}
@@ -1300,16 +1303,16 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               variant="outline"
               size="sm"
               onClick={() => setShowMobileConfig(!showMobileConfig)}
-              className="xl:hidden hover:bg-gray-50 transition-colors"
+              className="xl:hidden hover:bg-gray-50 transition-colors h-8 w-8 sm:h-9 sm:w-auto p-1 sm:px-3"
             >
-              <Settings className="w-4 h-4 mr-2" />
+              <Settings className="w-4 h-4 sm:mr-2" />
               <span className="hidden sm:inline">Config</span>
             </Button>
           </div>
         </div>
 
         {/* 3D Canvas */}
-        <div className="flex-1 relative min-h-0 h-full bg-gradient-to-br from-gray-50 to-gray-100" ref={canvasRef}>
+        <div className="flex-1 relative min-h-0 h-full bg-gradient-to-br from-gray-50 to-gray-100 touch-pan-x touch-pan-y" ref={canvasRef}>
           <FurnitureBuilderCanvas
             showWalls={showWalls}
             showFasteners={showFasteners}
@@ -1354,7 +1357,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
       {/* Right Sidebar - Configuration */}
       <div className="w-96 min-w-80 max-w-[28rem] bg-white border-l border-gray-200 flex flex-col flex-shrink-0 hidden xl:flex">
-        <div className="p-6 border-b border-gray-200">
+        <div className="p-4 lg:p-6 border-b border-gray-200">
           <h2 className="text-lg font-semibold text-gray-900">Configuration</h2>
           <p className="text-sm text-gray-600 mt-1">
             {selectedFurniture ? `Configuring: ${selectedFurniture.type}` : "Select furniture to configure"}
@@ -1364,7 +1367,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         {selectedFurniture ? (
           <div className="flex-1 overflow-y-auto">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full flex flex-col">
-              <TabsList className="grid w-full grid-cols-3 mx-6 mt-6">
+              <TabsList className="grid w-full grid-cols-3 mx-4 lg:mx-6 mt-4 lg:mt-6">
                 <TabsTrigger value="size" className="text-xs">
                   Size
                 </TabsTrigger>
@@ -1375,7 +1378,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   Interior
                 </TabsTrigger>
               </TabsList>
-              <TabsList className="grid w-full grid-cols-3 mx-6 mt-3">
+              <TabsList className="grid w-full grid-cols-3 mx-4 lg:mx-6 mt-3">
                 <TabsTrigger value="fronts" className="text-xs">
                   Fronts
                 </TabsTrigger>
@@ -1387,7 +1390,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 </TabsTrigger>
               </TabsList>
 
-              <div className="flex-1 overflow-y-auto p-6">
+              <div className="flex-1 overflow-y-auto p-4 lg:p-6 touch-pan-y">
                 <TabsContent value="size" className="mt-0">
                   <DimensionsTab
                     dimensions={selectedFurniture.dimensions}
@@ -1491,8 +1494,8 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       {showMobileConfig && (
         <div className="fixed inset-0 z-50 xl:hidden">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setShowMobileConfig(false)} />
-          <div className="absolute right-0 top-0 h-full w-96 max-w-[90vw] bg-white shadow-2xl overflow-y-auto">
-            <div className="p-6 border-b border-gray-200 flex items-center justify-between">
+          <div className="absolute right-0 top-0 h-full w-full max-w-md sm:w-96 bg-white shadow-2xl overflow-y-auto touch-pan-y">
+            <div className="p-4 sm:p-6 border-b border-gray-200 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-gray-900">Configuration</h2>
               <Button
                 variant="ghost"
@@ -1504,9 +1507,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               </Button>
             </div>
             {selectedFurniture ? (
-              <div className="p-6">
+              <div className="p-4 sm:p-6">
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full flex flex-col">
-                  <TabsList className="grid w-full grid-cols-3 mb-6">
+                  <TabsList className="grid w-full grid-cols-3 mb-4 sm:mb-6">
                     <TabsTrigger value="size" className="text-xs">
                       Size
                     </TabsTrigger>
@@ -1517,7 +1520,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                       Interior
                     </TabsTrigger>
                   </TabsList>
-                  <TabsList className="grid w-full grid-cols-3 mb-6">
+                  <TabsList className="grid w-full grid-cols-3 mb-4 sm:mb-6">
                     <TabsTrigger value="fronts" className="text-xs">
                       Fronts
                     </TabsTrigger>
@@ -1607,10 +1610,10 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 </Tabs>
               </div>
             ) : (
-              <div className="flex-1 flex items-center justify-center text-gray-500 p-6">
+              <div className="flex-1 flex items-center justify-center text-gray-500 p-4 sm:p-6">
                 <div className="text-center">
                   <Package className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                  <p>Select furniture from the canvas to configure it.</p>
+                  <p className="text-sm">Select furniture from the canvas to configure it.</p>
                 </div>
               </div>
             )}
@@ -1622,8 +1625,8 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       {showMobileLibrary && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setShowMobileLibrary(false)} />
-          <div className="absolute left-0 top-0 h-full w-80 max-w-[90vw] bg-white shadow-2xl overflow-y-auto">
-            <div className="p-6 border-b border-gray-200 flex items-center justify-between">
+          <div className="absolute left-0 top-0 h-full w-full max-w-sm sm:w-80 bg-white shadow-2xl overflow-y-auto touch-pan-y">
+            <div className="p-4 sm:p-6 border-b border-gray-200 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-gray-900">Furniture Library</h2>
               <Button
                 variant="ghost"
@@ -1634,11 +1637,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 ×
               </Button>
             </div>
-            <div className="p-4">
+            <div className="p-3 sm:p-4">
               <FurnitureLibrary className="space-y-4" />
             </div>
             <Separator className="mx-4" />
-            <div className="p-6">
+            <div className="p-4 sm:p-6">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Current Furniture</h3>
               <div className="space-y-3">
                 {roomFurniture.length === 0 ? (
