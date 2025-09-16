@@ -51,7 +51,7 @@ export function EnhancedLegModel({
           return new THREE.BoxGeometry(thicknessM, heightM, thicknessM)
         
         case "angled":
-          // Create angled leg with slight taper
+          // Create angled leg with slight taper - fixed positioning
           const shape = new THREE.Shape()
           const legWidth = thicknessM
           const legDepth = thicknessM * 0.8
@@ -59,14 +59,20 @@ export function EnhancedLegModel({
           // Create angled profile
           shape.moveTo(-legWidth / 2, 0)
           shape.lineTo(legWidth / 2, 0)
-          shape.lineTo(legWidth / 2 - legWidth * 0.1, heightM)
-          shape.lineTo(-legWidth / 2 + legWidth * 0.1, heightM)
+          shape.lineTo(legWidth / 2 - legWidth * 0.1, 1)
+          shape.lineTo(-legWidth / 2 + legWidth * 0.1, 1)
           shape.lineTo(-legWidth / 2, 0)
           
-          return new THREE.ExtrudeGeometry(shape, {
+          const extrudeGeometry = new THREE.ExtrudeGeometry(shape, {
             depth: legDepth,
             bevelEnabled: false
           })
+          
+          // Scale the geometry to proper height and center it
+          extrudeGeometry.scale(1, heightM, 1)
+          extrudeGeometry.translate(0, -heightM / 2, -legDepth / 2)
+          
+          return extrudeGeometry
         
         case "tapered":
           // Create tapered leg (wider at top, narrower at bottom)
@@ -75,38 +81,44 @@ export function EnhancedLegModel({
           return new THREE.CylinderGeometry(topRadius, bottomRadius, heightM, 16)
         
         case "hairpin":
-          // Create hairpin leg (V-shaped)
-          const hairpinShape = new THREE.Shape()
-          const hairpinWidth = thicknessM * 2
-          const hairpinDepth = thicknessM * 0.3
+          // Create hairpin leg (V-shaped) - fixed positioning
+          const hairpinCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-thicknessM, -heightM / 2, 0),
+            new THREE.Vector3(-thicknessM * 0.5, heightM * 0.1, 0),
+            new THREE.Vector3(0, heightM / 2, 0),
+            new THREE.Vector3(thicknessM * 0.5, heightM * 0.1, 0),
+            new THREE.Vector3(thicknessM, -heightM / 2, 0)
+          ])
           
-          hairpinShape.moveTo(-hairpinWidth / 2, 0)
-          hairpinShape.lineTo(0, heightM)
-          hairpinShape.lineTo(hairpinWidth / 2, 0)
-          hairpinShape.lineTo(-hairpinWidth / 2, 0)
+          const tubeGeometry = new THREE.TubeGeometry(
+            hairpinCurve,
+            32, // path segments
+            thicknessM * 0.1, // tube radius
+            8, // radial segments
+            false // closed
+          )
           
-          return new THREE.ExtrudeGeometry(hairpinShape, {
-            depth: hairpinDepth,
-            bevelEnabled: false
-          })
+          return tubeGeometry
         
         case "hairpin-modern":
-          // Create modern hairpin leg with rounded edges
-          const modernHairpinShape = new THREE.Shape()
-          const modernWidth = thicknessM * 1.5
-          const modernDepth = thicknessM * 0.4
+          // Create modern hairpin leg with rounded edges - fixed positioning
+          const modernHairpinCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-thicknessM * 0.8, -heightM / 2, 0),
+            new THREE.Vector3(-thicknessM * 0.3, heightM * 0.2, 0),
+            new THREE.Vector3(0, heightM / 2, 0),
+            new THREE.Vector3(thicknessM * 0.3, heightM * 0.2, 0),
+            new THREE.Vector3(thicknessM * 0.8, -heightM / 2, 0)
+          ])
           
-          modernHairpinShape.moveTo(-modernWidth / 2, 0)
-          modernHairpinShape.quadraticCurveTo(0, heightM * 0.3, 0, heightM)
-          modernHairpinShape.quadraticCurveTo(0, heightM * 0.3, modernWidth / 2, 0)
-          modernHairpinShape.lineTo(-modernWidth / 2, 0)
+          const modernTubeGeometry = new THREE.TubeGeometry(
+            modernHairpinCurve,
+            32, // path segments
+            thicknessM * 0.12, // slightly thicker tube radius
+            8, // radial segments
+            false // closed
+          )
           
-          return new THREE.ExtrudeGeometry(modernHairpinShape, {
-            depth: modernDepth,
-            bevelEnabled: true,
-            bevelThickness: 0.002,
-            bevelSize: 0.002
-          })
+          return modernTubeGeometry
         
         default:
           return new THREE.CylinderGeometry(thicknessM / 2, thicknessM / 2, heightM, 16)
