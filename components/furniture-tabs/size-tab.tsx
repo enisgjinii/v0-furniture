@@ -11,6 +11,11 @@ import { Slider } from "@/components/ui/slider"
 import { RotateCcw, Plus, Minus, Move, RotateCw } from "lucide-react"
 import { FURNITURE_TYPES } from "@/constants/furniture-constants"
 import { useFurnitureStore } from "@/store/furniture-store"
+import { 
+  applyComprehensiveScaling,
+  calculateScalingFactors,
+  type ScalingOptions 
+} from "@/utils/dimension-scaling-utils"
 
 interface SizeTabProps {
   furnitureId?: string
@@ -23,6 +28,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
   const updateFurniturePosition = useFurnitureStore((state) => state.updateFurniturePosition)
   const updateFurnitureRotation = useFurnitureStore((state) => state.updateFurnitureRotation)
   const updateFurnitureDimensions = useFurnitureStore((state) => state.updateFurnitureDimensions)
+  const updateFurnitureDimensionsWithScaling = useFurnitureStore((state) => state.updateFurnitureDimensionsWithScaling)
 
   // Use the provided furnitureId or fall back to selectedFurnitureId
   const activeFurnitureId = furnitureId || selectedFurnitureId
@@ -114,14 +120,30 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
 
   const adjustSize = (percentage: number) => {
     if (!selectedFurniture) return
+    
+    const scalingFactor = 1 + percentage / 100
     const newDimensions = {
-      width: Math.round(localDimensions.width * (1 + percentage / 100)),
-      height: Math.round(localDimensions.height * (1 + percentage / 100)),
-      depth: Math.round(localDimensions.depth * (1 + percentage / 100)),
+      width: Math.round(localDimensions.width * scalingFactor),
+      height: Math.round(localDimensions.height * scalingFactor),
+      depth: Math.round(localDimensions.depth * scalingFactor),
     }
+    
     setLocalDimensions(newDimensions)
     if (activeFurnitureId) {
-      updateFurnitureDimensions(activeFurnitureId, newDimensions)
+      // Use the scaling-aware update function
+      updateFurnitureDimensionsWithScaling(activeFurnitureId, newDimensions, true)
+    }
+  }
+
+  const adjustDimensionProportionally = (dimension: 'width' | 'height' | 'depth', factor: number) => {
+    if (!selectedFurniture) return
+    
+    const newDimensions = { ...localDimensions }
+    newDimensions[dimension] = Math.round(localDimensions[dimension] * factor)
+    
+    setLocalDimensions(newDimensions)
+    if (activeFurnitureId) {
+      updateFurnitureDimensionsWithScaling(activeFurnitureId, newDimensions, true)
     }
   }
 

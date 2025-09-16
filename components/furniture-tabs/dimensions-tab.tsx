@@ -14,7 +14,9 @@ import { FURNITURE_TYPES } from "@/constants/furniture-constants"
 import { 
   applyProportionalScaling, 
   validateDimensionConstraints,
-  type ScalingOptions 
+  applyAdvancedProportionalScaling,
+  type ScalingOptions,
+  type ConnectedElement 
 } from "@/utils/dimension-scaling-utils"
 
 interface DimensionsTabProps {
@@ -27,6 +29,13 @@ interface DimensionsTabProps {
   furnitureType: string
   enableProportionalScaling?: boolean
   onProportionalScalingChange?: (enabled: boolean) => void
+  connectedElements?: ConnectedElement[]
+  scalingHistory?: Array<{
+    timestamp: string
+    oldDimensions: { width: number; height: number; depth: number }
+    newDimensions: { width: number; height: number; depth: number }
+    scalingFactors: { width: number; height: number; depth: number }
+  }>
 }
 
 export function DimensionsTab({ 
@@ -34,12 +43,19 @@ export function DimensionsTab({
   onDimensionsChange, 
   furnitureType,
   enableProportionalScaling = false,
-  onProportionalScalingChange
+  onProportionalScalingChange,
+  connectedElements = [],
+  scalingHistory = []
 }: DimensionsTabProps) {
   const [localDimensions, setLocalDimensions] = useState(dimensions)
   const [isProportionalScaling, setIsProportionalScaling] = useState(enableProportionalScaling)
   const [referenceDimension, setReferenceDimension] = useState<'width' | 'height' | 'depth'>('width')
   const [validationErrors, setValidationErrors] = useState<string[]>([])
+  const [scalingPreview, setScalingPreview] = useState<{
+    scalingFactors: { width: number; height: number; depth: number }
+    affectedElements: string[]
+  } | null>(null)
+  const [isLiveScaling, setIsLiveScaling] = useState(false)
 
   // Get furniture type configuration with safe fallbacks
   const furnitureConfig = FURNITURE_TYPES[furnitureType as keyof typeof FURNITURE_TYPES] || FURNITURE_TYPES.closet
@@ -65,8 +81,29 @@ export function DimensionsTab({
 
   const handleDimensionChange = useCallback((dimension: "width" | "height" | "depth", value: number) => {
     let newDimensions: typeof dimensions
+    let scalingResult = null
     
-    if (isProportionalScaling && dimension === referenceDimension) {
+    if (isProportionalScaling && dimension === referenceDimension && connectedElements.length > 0) {
+      // Use advanced proportional scaling with connected elements
+      scalingResult = applyAdvancedProportionalScaling(
+        localDimensions, 
+        value, 
+        referenceDimension,
+        connectedElements,
+        { 
+          maintainAspectRatio: true,
+          preserveMinDistances: true,
+          scalingBounds: { min: 0.1, max: 5.0 }
+        }
+      )
+      newDimensions = scalingResult.newDimensions
+      
+      // Set scaling preview for UI feedback
+      setScalingPreview({
+        scalingFactors: scalingResult.scalingFactors,
+        affectedElements: scalingResult.scalingMetadata?.affectedElements || []
+      })
+    } else if (isProportionalScaling && dimension === referenceDimension) {
       // Apply proportional scaling based on reference dimension
       newDimensions = applyProportionalScaling(
         localDimensions, 
@@ -74,9 +111,21 @@ export function DimensionsTab({
         referenceDimension,
         { maintainAspectRatio: true }
       )
+      
+      const scalingFactors = {
+        width: newDimensions.width / localDimensions.width,
+        height: newDimensions.height / localDimensions.height,
+        depth: newDimensions.depth / localDimensions.depth
+      }
+      
+      setScalingPreview({
+        scalingFactors,
+        affectedElements: ['all dimensions']
+      })
     } else {
       // Single dimension change
       newDimensions = { ...localDimensions, [dimension]: value }
+      setScalingPreview(null)
     }
     
     // Validate constraints
@@ -89,7 +138,7 @@ export function DimensionsTab({
       // Still update local state for UI feedback, but don't propagate invalid changes
       setLocalDimensions(newDimensions)
     }
-  }, [localDimensions, isProportionalScaling, referenceDimension, onDimensionsChange, validateDimensions])
+  }, [localDimensions, isProportionalScaling, referenceDimension, onDimensionsChange, validateDimensions, connectedElements])
 
   const handleSliderChange = useCallback((dimension: "width" | "height" | "depth", values: number[]) => {
     handleDimensionChange(dimension, values[0])
@@ -140,6 +189,39 @@ export function DimensionsTab({
               {validationErrors.map((error, index) => (
                 <p key={index} className="text-xs text-red-600">{error}</p>
               ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Live Scaling Preview */}
+      {scalingPreview && (
+        <Card className="border-blue-200 bg-blue-50">
+          <CardContent className="pt-4">
+            <div className="space-y-2">
+              <h4 className="text-sm font-medium text-blue-800 flex items-center gap-2">
+                <Link className="w-4 h-4" />
+                Scaling Preview
+              </h4>
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                <div className="text-center p-2 bg-white rounded">
+                  <div className="font-medium">Width</div>
+                  <div className="text-blue-600">{(scalingPreview.scalingFactors.width * 100).toFixed(0)}%</div>
+                </div>
+                <div className="text-center p-2 bg-white rounded">
+                  <div className="font-medium">Height</div>
+                  <div className="text-blue-600">{(scalingPreview.scalingFactors.height * 100).toFixed(0)}%</div>
+                </div>
+                <div className="text-center p-2 bg-white rounded">
+                  <div className="font-medium">Depth</div>
+                  <div className="text-blue-600">{(scalingPreview.scalingFactors.depth * 100).toFixed(0)}%</div>
+                </div>
+              </div>
+              {scalingPreview.affectedElements.length > 0 && (
+                <div className="text-xs text-blue-600">
+                  Affected: {scalingPreview.affectedElements.join(', ')}
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -400,6 +482,56 @@ export function DimensionsTab({
           </div>
         </CardContent>
       </Card>
+
+      {/* Scaling History */}
+      {scalingHistory.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <RotateCcw className="w-5 h-5" />
+              Scaling History
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {scalingHistory.slice(-3).reverse().map((entry, index) => (
+              <div key={index} className="p-3 bg-gray-50 rounded-md text-sm">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="font-medium">Scaling Operation #{scalingHistory.length - index}</span>
+                  <span className="text-xs text-gray-500">
+                    {new Date(entry.timestamp).toLocaleTimeString()}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-4 text-xs">
+                  <div>
+                    <span className="text-gray-600">From:</span>
+                    <div>{entry.oldDimensions.width} × {entry.oldDimensions.height} × {entry.oldDimensions.depth} cm</div>
+                  </div>
+                  <div>
+                    <span className="text-gray-600">To:</span>
+                    <div>{entry.newDimensions.width} × {entry.newDimensions.height} × {entry.newDimensions.depth} cm</div>
+                  </div>
+                </div>
+                <div className="mt-2 flex gap-2">
+                  <Badge variant="outline" className="text-xs">
+                    W: {(entry.scalingFactors.width * 100).toFixed(0)}%
+                  </Badge>
+                  <Badge variant="outline" className="text-xs">
+                    H: {(entry.scalingFactors.height * 100).toFixed(0)}%
+                  </Badge>
+                  <Badge variant="outline" className="text-xs">
+                    D: {(entry.scalingFactors.depth * 100).toFixed(0)}%
+                  </Badge>
+                </div>
+              </div>
+            ))}
+            {scalingHistory.length > 3 && (
+              <div className="text-xs text-gray-500 text-center">
+                Showing last 3 of {scalingHistory.length} operations
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Furniture Type Info */}
       <Card>

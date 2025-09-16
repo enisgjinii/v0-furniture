@@ -447,12 +447,31 @@ export const useFurnitureStore = create<FurnitureState>()(
             dimensions,
             state.shelfPositions,
             state.columnPositions,
-            { scaleConnectedElements: true }
+            { 
+              scaleConnectedElements: true,
+              preserveMinDistances: true,
+              scalingBounds: { min: 0.1, max: 5.0 }
+            }
           )
+          
+          // Update furniture configuration with scaling metadata
+          const updatedConfiguration = {
+            ...furniture.configuration,
+            scalingHistory: [
+              ...(furniture.configuration?.scalingHistory || []),
+              {
+                timestamp: new Date().toISOString(),
+                oldDimensions: furniture.dimensions,
+                newDimensions: dimensions,
+                scalingFactors: scalingResult.scalingFactors,
+                affectedElements: scalingResult.scalingMetadata?.affectedElements || []
+              }
+            ].slice(-10) // Keep last 10 scaling operations
+          }
           
           return {
             roomFurniture: state.roomFurniture.map((item) => 
-              item.id === id ? updatedFurniture : item
+              item.id === id ? { ...updatedFurniture, configuration: updatedConfiguration } : item
             ),
             shelfPositions: scalingResult.adjustedShelfPositions || state.shelfPositions,
             columnPositions: scalingResult.adjustedColumnPositions || state.columnPositions,

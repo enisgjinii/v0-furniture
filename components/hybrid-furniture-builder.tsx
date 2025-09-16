@@ -1396,6 +1396,23 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     dimensions={selectedFurniture.dimensions}
                     onDimensionsChange={handleDimensionsChange}
                     furnitureType={selectedFurniture.type}
+                    enableProportionalScaling={true}
+                    scalingHistory={selectedFurniture?.configuration?.scalingHistory || []}
+                    connectedElements={[
+                      // Add connected elements based on current configuration
+                      ...shelfPositions.map((shelf, index) => ({
+                        id: `shelf-${index}`,
+                        type: 'shelf' as const,
+                        position: shelf.position,
+                        constraints: { minDistance: 2, maxDistance: selectedFurniture.dimensions.height - 2 }
+                      })),
+                      ...columnPositions.map((column, index) => ({
+                        id: `column-${index}`,
+                        type: 'column' as const,
+                        position: column.position,
+                        constraints: { minDistance: 2, maxDistance: selectedFurniture.dimensions.width - 2 }
+                      }))
+                    ]}
                   />
                 </TabsContent>
 
@@ -1538,6 +1555,23 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                         dimensions={selectedFurniture.dimensions}
                         onDimensionsChange={handleDimensionsChange}
                         furnitureType={selectedFurniture.type}
+                        enableProportionalScaling={true}
+                        scalingHistory={selectedFurniture?.configuration?.scalingHistory || []}
+                        connectedElements={[
+                          // Add connected elements based on current configuration
+                          ...shelfPositions.map((shelf, index) => ({
+                            id: `shelf-${index}`,
+                            type: 'shelf' as const,
+                            position: shelf.position,
+                            constraints: { minDistance: 2, maxDistance: selectedFurniture.dimensions.height - 2 }
+                          })),
+                          ...columnPositions.map((column, index) => ({
+                            id: `column-${index}`,
+                            type: 'column' as const,
+                            position: column.position,
+                            constraints: { minDistance: 2, maxDistance: selectedFurniture.dimensions.width - 2 }
+                          }))
+                        ]}
                       />
                     </TabsContent>
 
