@@ -1,9 +1,4 @@
-import { createClient } from "@supabase/supabase-js"
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-
-const supabase = createClient(supabaseUrl, supabaseKey)
+import { createClient } from "@/lib/supabase/client"
 
 export interface UploadResult {
   success: boolean
@@ -20,10 +15,23 @@ export interface FileInfo {
 }
 
 /**
- * Upload a file to Supabase storage
+ * Upload a file to Supabase storage with authentication
  */
-export async function uploadToStorage(file: File, bucket: string, path?: string): Promise<UploadResult> {
+export async function uploadToStorage(file: File, bucket = "uploads", path?: string): Promise<UploadResult> {
   try {
+    const supabase = createClient()
+
+    // Check if user is authenticated
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
+
+    if (authError || !user) {
+      console.error("Authentication error:", authError)
+      return { success: false, error: "User not authenticated" }
+    }
+
     const fileName = path || `${Date.now()}-${file.name}`
 
     const { data, error } = await supabase.storage.from(bucket).upload(fileName, file, {
@@ -32,7 +40,7 @@ export async function uploadToStorage(file: File, bucket: string, path?: string)
     })
 
     if (error) {
-      console.error("Upload error:", error)
+      console.error("Upload error:", error.message)
       return { success: false, error: error.message }
     }
 
@@ -55,12 +63,27 @@ export async function uploadToStorage(file: File, bucket: string, path?: string)
 /**
  * Delete a file from Supabase storage
  */
-export async function deleteFromStorage(bucket: string, path: string): Promise<{ success: boolean; error?: string }> {
+export async function deleteFromStorage(
+  bucket = "uploads",
+  path: string,
+): Promise<{ success: boolean; error?: string }> {
   try {
+    const supabase = createClient()
+
+    // Check if user is authenticated
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
+
+    if (authError || !user) {
+      return { success: false, error: "User not authenticated" }
+    }
+
     const { error } = await supabase.storage.from(bucket).remove([path])
 
     if (error) {
-      console.error("Delete error:", error)
+      console.error("Delete error:", error.message)
       return { success: false, error: error.message }
     }
 
@@ -78,17 +101,29 @@ export async function deleteFromStorage(bucket: string, path: string): Promise<{
  * List files in a storage bucket
  */
 export async function listFiles(
-  bucket: string,
+  bucket = "uploads",
   path?: string,
 ): Promise<{ success: boolean; files?: any[]; error?: string }> {
   try {
+    const supabase = createClient()
+
+    // Check if user is authenticated
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
+
+    if (authError || !user) {
+      return { success: false, error: "User not authenticated" }
+    }
+
     const { data, error } = await supabase.storage.from(bucket).list(path, {
       limit: 100,
       offset: 0,
     })
 
     if (error) {
-      console.error("List files error:", error)
+      console.error("List files error:", error.message)
       return { success: false, error: error.message }
     }
 
@@ -105,9 +140,9 @@ export async function listFiles(
 /**
  * Get public URL for a file
  */
-export function getPublicUrl(bucket: string, path: string): string {
+export function getPublicUrl(bucket = "uploads", path: string): string {
+  const supabase = createClient()
   const { data } = supabase.storage.from(bucket).getPublicUrl(path)
-
   return data.publicUrl
 }
 

@@ -13,7 +13,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Edit, Trash2, AlertTriangle, CheckCircle, RefreshCw } from "lucide-react"
+import { Edit, AlertTriangle, CheckCircle, RefreshCw } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -27,11 +27,13 @@ import {
   generateUniqueMaterialId,
   type WoodMaterial,
   type WoodMaterialInput,
-  type Dimension,
 } from "@/utils/wood-materials-service"
+import type { Category } from "@/utils/categories-service"
 
-// Material Types Options
+// Material Types Options - will be replaced with dynamic categories
 const MATERIAL_TYPES = ["plywood", "mdf", "particleboard", "solid_wood", "melamine", "veneer", "laminate"]
+
+const FINISH_TYPES = ["raw", "prefinished", "laminated", "veneered", "painted", "stained", "sealed"]
 
 interface MaterialEditorProps {
   material: WoodMaterial
@@ -43,36 +45,57 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isGeneratingId, setIsGeneratingId] = useState(false)
   const [storageWarning, setStorageWarning] = useState<string | null>(null)
-
-  const initializeDimensions = (dimensions: Dimension[] | undefined): Dimension[] => {
-    if (!dimensions || dimensions.length === 0) {
-      return [{ width: 2440, height: 1220, thickness: 18, base_price: 50, price_per_sqm: 25, wait_time_days: 5 }]
-    }
-
-    return dimensions.map((dim) => ({
-      width: dim.width || 2440,
-      height: dim.height || 1220,
-      thickness: dim.thickness || 18,
-      base_price: dim.base_price || 50, // Default to 50 instead of 0
-      price_per_sqm: dim.price_per_sqm || 25, // Default to 25 instead of 0
-      wait_time_days: dim.wait_time_days || 5, // Default to 5 instead of 0
-    }))
-  }
+  const [activeCategories, setActiveCategories] = useState<Category[]>([])
+  const [categoriesLoading, setCategoriesLoading] = useState(false)
 
   const [formState, setFormState] = useState<WoodMaterialInput>({
     material_id: material.material_id || "",
     name: material.name || "",
     description: material.description || "",
-    material_type: material.material_type || "plywood",
-    texture_url: material.texture_url || "",
-    thumbnail_url: material.thumbnail_url || "",
-    images: material.images || [],
-    available_dimensions: initializeDimensions(material.available_dimensions),
+    category: material.category || "plywood",
+    width: material.width || 2440,
+    length: material.length || 1220,
+    thickness: material.thickness || 18,
+    base_price: material.base_price || 50,
+    price_factor: material.price_factor || 1.0,
+    wait_time_days: material.wait_time_days || 5,
     active: material.active !== false,
     texture_upload: null,
+    company: material.company || "",
+    grain_direction: material.grain_direction || "0",
+    finish_type: material.finish_type || "raw", // Added finish_type field
   })
 
-  // Generate a new unique material ID
+  const loadActiveCategories = async () => {
+    try {
+      setCategoriesLoading(true)
+      const response = await fetch("/api/categories/active")
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch categories: ${response.statusText}`)
+      }
+
+      const categories = await response.json()
+      setActiveCategories(categories)
+
+      // Validate current category is still active
+      if (categories.length > 0 && !categories.some((cat: Category) => cat.abbreviation === formState.category)) {
+        console.log(`[v0] Current category '${formState.category}' is not active, keeping it but showing warning`)
+      }
+    } catch (error: any) {
+      console.error("Error loading active categories:", error)
+      toast({
+        title: "Categories Loading Failed",
+        description: "Could not load categories. Using current selection.",
+        variant: "destructive",
+      })
+      // Fallback to empty array if categories fail to load
+      setActiveCategories([])
+    } finally {
+      setCategoriesLoading(false)
+    }
+  }
+
   const generateNewMaterialId = async () => {
     try {
       setIsGeneratingId(true)
@@ -98,12 +121,21 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
     }
   }
 
-  // Handle input changes for form
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target
 
-    // Handle numeric values
-    if (name === "base_price" || name === "price_per_sqm" || name === "wait_time_days") {
+    if (name === "category") {
+      console.log("[v0] Setting category field to:", value)
+    }
+
+    if (
+      name === "base_price" ||
+      name === "price_factor" ||
+      name === "wait_time_days" ||
+      name === "width" ||
+      name === "length" ||
+      name === "thickness"
+    ) {
       const numValue = Number.parseFloat(value) || 0
       setFormState((prev) => ({
         ...prev,
@@ -117,7 +149,6 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
     }
   }
 
-  // Handle switch toggle for active status
   const handleActiveToggle = (checked: boolean) => {
     setFormState((prev) => ({
       ...prev,
@@ -125,70 +156,6 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
     }))
   }
 
-  const handleDimensionChange = (index: number, field: keyof Dimension, value: string) => {
-    const numValue = Number.parseFloat(value) || 0
-
-    setFormState((prev) => {
-      const newDimensions = [...(prev.available_dimensions || [])]
-
-      if (!newDimensions[index]) {
-        newDimensions[index] = {
-          width: 2440,
-          height: 1220,
-          thickness: 18,
-          base_price: 50,
-          price_per_sqm: 25,
-          wait_time_days: 5,
-        }
-      }
-
-      newDimensions[index] = {
-        ...newDimensions[index],
-        [field]: numValue,
-      }
-
-      console.log(`[v0] Dimension ${index} ${field} changed to:`, numValue)
-      console.log(`[v0] Updated dimensions:`, newDimensions)
-
-      return {
-        ...prev,
-        available_dimensions: newDimensions,
-      }
-    })
-  }
-
-  const addDimension = () => {
-    console.log("[v0] Adding new dimension")
-    setFormState((prev) => {
-      const newDimensions = [
-        ...(prev.available_dimensions || []),
-        { width: 2440, height: 1220, thickness: 18, base_price: 50, price_per_sqm: 25, wait_time_days: 5 },
-      ]
-      console.log("[v0] New dimensions array:", newDimensions)
-      return {
-        ...prev,
-        available_dimensions: newDimensions,
-      }
-    })
-  }
-
-  // Remove a dimension row
-  const removeDimension = (index: number) => {
-    setFormState((prev) => {
-      const newDimensions = [...(prev.available_dimensions || [])]
-      newDimensions.splice(index, 1)
-
-      return {
-        ...prev,
-        available_dimensions:
-          newDimensions.length > 0
-            ? newDimensions
-            : [{ width: 2440, height: 1220, thickness: 18, base_price: 50, price_per_sqm: 25, wait_time_days: 5 }],
-      }
-    })
-  }
-
-  // Handle file selection for texture upload
   const handleTextureFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const file = e.target.files[0]
@@ -222,24 +189,27 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
     }
   }
 
-  // Reset form to material values
   const resetForm = () => {
     setFormState({
       material_id: material.material_id || "",
       name: material.name || "",
       description: material.description || "",
-      material_type: material.material_type || "plywood",
-      texture_url: material.texture_url || "",
-      thumbnail_url: material.thumbnail_url || "",
-      images: material.images || [],
-      available_dimensions: initializeDimensions(material.available_dimensions),
+      category: material.category || "plywood",
+      width: material.width || 2440,
+      length: material.length || 1220,
+      thickness: material.thickness || 18,
+      base_price: material.base_price || 50,
+      price_factor: material.price_factor || 1.0,
+      wait_time_days: material.wait_time_days || 5,
       active: material.active !== false,
       texture_upload: null,
+      company: material.company || "",
+      grain_direction: material.grain_direction || "0",
+      finish_type: material.finish_type || "raw", // Added finish_type field
     })
     setStorageWarning(null)
   }
 
-  // Update material
   const updateMaterial = async () => {
     console.log("MaterialEditor: Update button clicked, formState:", formState)
 
@@ -261,22 +231,8 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
         throw new Error("Material name is required")
       }
 
-      // Validate each dimension has valid pricing
-      if (!formState.available_dimensions || formState.available_dimensions.length === 0) {
-        throw new Error("At least one dimension is required")
-      }
-
-      for (let i = 0; i < formState.available_dimensions.length; i++) {
-        const dim = formState.available_dimensions[i]
-        if (dim.base_price <= 0) {
-          throw new Error(`Base price must be greater than 0 for dimension ${i + 1}`)
-        }
-        if (dim.price_per_sqm <= 0) {
-          throw new Error(`Price per square meter must be greater than 0 for dimension ${i + 1}`)
-        }
-        if (dim.wait_time_days < 0) {
-          throw new Error(`Wait time cannot be negative for dimension ${i + 1}`)
-        }
+      if (formState.base_price <= 0) {
+        throw new Error("Base price must be greater than 0")
       }
 
       console.log("MaterialEditor: About to call updateWoodMaterial with:", formState)
@@ -318,28 +274,23 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
     }
   }
 
+  const handleCategoryChange = (value: string) => {
+    console.log("[v0] Category select changed to:", value)
+    setFormState((prev) => ({
+      ...prev,
+      category: value,
+    }))
+  }
+
   const isFormValid = () => {
-    // Check required fields
-    if (!formState.material_id.trim() || !formState.name.trim()) {
-      return false
-    }
-
-    // Check dimensions
-    if (!formState.available_dimensions || formState.available_dimensions.length === 0) {
-      return false
-    }
-
-    // Check each dimension for valid values
-    return formState.available_dimensions.every((dim) => {
-      return (
-        dim.width > 0 &&
-        dim.height > 0 &&
-        dim.thickness > 0 &&
-        dim.base_price > 0 &&
-        dim.price_per_sqm > 0 &&
-        dim.wait_time_days >= 0
-      )
-    })
+    return (
+      formState.material_id.trim() &&
+      formState.name.trim() &&
+      formState.base_price > 0 &&
+      formState.width > 0 &&
+      formState.length > 0 &&
+      formState.thickness > 0
+    )
   }
 
   return (
@@ -348,7 +299,10 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
       onOpenChange={(open) => {
         if (!isSubmitting) {
           setIsOpen(open)
-          if (open) resetForm()
+          if (open) {
+            resetForm()
+            loadActiveCategories()
+          }
         }
       }}
     >
@@ -428,25 +382,104 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="material_type">Material Type</Label>
+              <Label htmlFor="category">Category</Label>
               <Select
-                name="material_type"
-                value={formState.material_type}
-                onValueChange={(value) => setFormState((prev) => ({ ...prev, material_type: value }))}
-                disabled={isSubmitting}
+                name="category"
+                value={formState.category}
+                onValueChange={handleCategoryChange}
+                disabled={isSubmitting || categoriesLoading}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select material type" />
+                  <SelectValue placeholder={categoriesLoading ? "Loading categories..." : "Select category"} />
                 </SelectTrigger>
                 <SelectContent>
-                  {MATERIAL_TYPES.map((type) => (
-                    <SelectItem key={type} value={type} className="capitalize">
-                      {type.replace("_", " ")}
-                    </SelectItem>
-                  ))}
+                  {activeCategories.length > 0
+                    ? activeCategories.map((category) => (
+                        <SelectItem key={category.id} value={category.abbreviation}>
+                          {category.name}
+                        </SelectItem>
+                      ))
+                    : // Fallback to hardcoded types if no active categories
+                      MATERIAL_TYPES.map((type) => (
+                        <SelectItem key={type} value={type} className="capitalize">
+                          {type.replace("_", " ")}
+                        </SelectItem>
+                      ))}
+                  {activeCategories.length > 0 &&
+                    !activeCategories.some((cat) => cat.abbreviation === formState.category) &&
+                    formState.category && (
+                      <SelectItem key={formState.category} value={formState.category} className="text-orange-600">
+                        {formState.category} (inactive)
+                      </SelectItem>
+                    )}
                 </SelectContent>
               </Select>
+              <p className="text-xs text-gray-500">
+                {activeCategories.length > 0
+                  ? `${activeCategories.length} active categories available`
+                  : "No active categories found. Using current selection."}
+                {activeCategories.length > 0 &&
+                  !activeCategories.some((cat) => cat.abbreviation === formState.category) &&
+                  formState.category && (
+                    <span className="text-orange-600 block">Current category "{formState.category}" is inactive</span>
+                  )}
+              </p>
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="company">Material Producer/Company</Label>
+            <Input
+              id="company"
+              name="company"
+              value={formState.company}
+              onChange={handleInputChange}
+              placeholder="e.g., IKEA, West Fraser, Kronospan"
+              disabled={isSubmitting}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="grain_direction">Grain Direction</Label>
+            <Select
+              name="grain_direction"
+              value={formState.grain_direction}
+              onValueChange={(value) => setFormState((prev) => ({ ...prev, grain_direction: value }))}
+              disabled={isSubmitting}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select grain direction" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="0">Directional (0)</SelectItem>
+                <SelectItem value="1">One Colored (1)</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-gray-500">
+              Directional: grain pattern along the length. One Colored: uniform color without directional grain.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="finish_type">Finish Type</Label>
+            <Select
+              name="finish_type"
+              value={formState.finish_type}
+              onValueChange={(value) => setFormState((prev) => ({ ...prev, finish_type: value }))}
+              disabled={isSubmitting}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select finish type" />
+              </SelectTrigger>
+              <SelectContent>
+                {FINISH_TYPES.map((type) => (
+                  <SelectItem key={type} value={type} className="capitalize">
+                    {type}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-gray-500">The type of finish applied to the material surface.</p>
           </div>
 
           <div className="space-y-2">
@@ -463,124 +496,90 @@ export default function MaterialEditor({ material, onMaterialUpdated }: Material
           </div>
 
           <div className="space-y-4">
-            <div className="flex justify-between items-center">
-              <Label>Available Dimensions</Label>
-              <Button type="button" size="sm" variant="outline" onClick={addDimension} disabled={isSubmitting}>
-                <Edit className="h-3 w-3 mr-2" />
-                Add Size
-              </Button>
+            <Label className="text-base font-medium">Material Dimensions</Label>
+            <div className="grid grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="length">Length (mm) *</Label>
+                <Input
+                  id="length"
+                  name="length"
+                  type="number"
+                  min="0"
+                  value={formState.length}
+                  onChange={handleInputChange}
+                  disabled={isSubmitting}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="width">Width (mm) *</Label>
+                <Input
+                  id="width"
+                  name="width"
+                  type="number"
+                  min="0"
+                  value={formState.width}
+                  onChange={handleInputChange}
+                  disabled={isSubmitting}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="thickness">Thickness (mm) *</Label>
+                <Input
+                  id="thickness"
+                  name="thickness"
+                  type="number"
+                  min="0"
+                  value={formState.thickness}
+                  onChange={handleInputChange}
+                  disabled={isSubmitting}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="base_price">Base Price (€) *</Label>
+              <Input
+                id="base_price"
+                name="base_price"
+                type="number"
+                min="0"
+                step="0.01"
+                value={formState.base_price}
+                onChange={handleInputChange}
+                disabled={isSubmitting}
+              />
             </div>
 
-            {formState.available_dimensions?.map((dimension, index) => (
-              <div key={index} className="grid grid-cols-2 gap-4 p-4 border rounded-md bg-gray-50">
-                {/* Dimension fields */}
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="space-y-1">
-                    <Label htmlFor={`width-${index}`} className="text-xs">
-                      Width (mm)
-                    </Label>
-                    <Input
-                      id={`width-${index}`}
-                      type="number"
-                      min="0"
-                      value={dimension.width}
-                      onChange={(e) => handleDimensionChange(index, "width", e.target.value)}
-                      disabled={isSubmitting}
-                    />
-                  </div>
+            <div className="space-y-2">
+              <Label htmlFor="price_factor">Price Factor</Label>
+              <Input
+                id="price_factor"
+                name="price_factor"
+                type="number"
+                min="0"
+                step="0.1"
+                value={formState.price_factor}
+                onChange={handleInputChange}
+                disabled={isSubmitting}
+              />
+            </div>
 
-                  <div className="space-y-1">
-                    <Label htmlFor={`height-${index}`} className="text-xs">
-                      Height (mm)
-                    </Label>
-                    <Input
-                      id={`height-${index}`}
-                      type="number"
-                      min="0"
-                      value={dimension.height}
-                      onChange={(e) => handleDimensionChange(index, "height", e.target.value)}
-                      disabled={isSubmitting}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor={`thickness-${index}`} className="text-xs">
-                      Thickness (mm)
-                    </Label>
-                    <Input
-                      id={`thickness-${index}`}
-                      type="number"
-                      min="0"
-                      value={dimension.thickness}
-                      onChange={(e) => handleDimensionChange(index, "thickness", e.target.value)}
-                      disabled={isSubmitting}
-                    />
-                  </div>
-                </div>
-
-                {/* Pricing fields */}
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="space-y-1">
-                    <Label htmlFor={`base_price-${index}`} className="text-xs">
-                      Base Price (€)
-                    </Label>
-                    <Input
-                      id={`base_price-${index}`}
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={dimension.base_price}
-                      onChange={(e) => handleDimensionChange(index, "base_price", e.target.value)}
-                      disabled={isSubmitting}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor={`price_per_sqm-${index}`} className="text-xs">
-                      Price per m² (€)
-                    </Label>
-                    <Input
-                      id={`price_per_sqm-${index}`}
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={dimension.price_per_sqm}
-                      onChange={(e) => handleDimensionChange(index, "price_per_sqm", e.target.value)}
-                      disabled={isSubmitting}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor={`wait_time_days-${index}`} className="text-xs">
-                      Wait Time (days)
-                    </Label>
-                    <Input
-                      id={`wait_time_days-${index}`}
-                      type="number"
-                      min="0"
-                      value={dimension.wait_time_days}
-                      onChange={(e) => handleDimensionChange(index, "wait_time_days", e.target.value)}
-                      disabled={isSubmitting}
-                    />
-                  </div>
-                </div>
-
-                {/* Remove button */}
-                <div className="col-span-2 flex justify-end">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="text-red-500 hover:text-red-700"
-                    onClick={() => removeDimension(index)}
-                    disabled={(formState.available_dimensions?.length || 0) <= 1 || isSubmitting}
-                  >
-                    <Trash2 className="h-4 w-4 mr-1" />
-                    Remove Size
-                  </Button>
-                </div>
-              </div>
-            ))}
+            <div className="space-y-2">
+              <Label htmlFor="wait_time_days">Wait Time (days)</Label>
+              <Input
+                id="wait_time_days"
+                name="wait_time_days"
+                type="number"
+                min="0"
+                value={formState.wait_time_days}
+                onChange={handleInputChange}
+                disabled={isSubmitting}
+              />
+            </div>
           </div>
 
           <div className="flex items-center space-x-2">

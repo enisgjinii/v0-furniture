@@ -25,7 +25,6 @@ import { Slider } from "@/components/ui/slider"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
-import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
@@ -38,9 +37,9 @@ import { type SavedConfiguration, getConfigurationById } from "@/utils/supabase-
 import { MaterialTabWithPatterns } from "@/components/furniture-tabs/material-tab-with-patterns"
 import { getPatternById } from "@/utils/pattern-service"
 import type { Pattern } from "@/types/pattern-types"
-import { MATERIAL_CATEGORIES } from "@/constants/furniture-constants"
 import * as THREE from "three"
 import { CutListModal } from "@/components/cut-list-modal"
+import { SizeTab } from "@/components/furniture-tabs/size-tab"
 
 // Furniture types with their default dimensions and icons
 const FURNITURE_TYPES = {
@@ -51,7 +50,153 @@ const FURNITURE_TYPES = {
   sideboard: { name: "Sideboard", width: 160, height: 80, depth: 40, icon: Tv },
 }
 
-// Materials with their properties (imported from constants)
+// Materials with their properties
+const MATERIAL_CATEGORIES = [
+  {
+    id: "premium-decor",
+    name: "Premium Decor",
+    description: "Lighter, high-quality coated boards suitable for larger furniture",
+    info: "Premium Decor options are sourced from leading manufacturers like Egger and Kronospan, offering modern, durable finishes.",
+    options: [
+      {
+        id: "white",
+        name: "White",
+        color: "#FFFFFF",
+        description: "A crisp, clean finish (e.g., Egger U104 Alabaster White or Kronospan K101 PE White)",
+        price: 1.2,
+      },
+      {
+        id: "grey",
+        name: "Grey",
+        color: "#CCCCCC",
+        description: "A sleek, neutral tone (e.g., Egger U708 Light Grey or Kronospan 8534 BS Light Grey)",
+        price: 1.2,
+      },
+      {
+        id: "black",
+        name: "Black",
+        color: "#222222",
+        description: "A bold, sophisticated look (e.g., Egger U999 Black or Kronospan K019 PW Black)",
+        price: 1.3,
+      },
+      {
+        id: "beige",
+        name: "Beige",
+        color: "#E8D0A9",
+        description: "A warm, subtle hue (e.g., Egger U200 Beige or Kronospan 8548 SN Natural Beige)",
+        price: 1.2,
+      },
+    ],
+  },
+  {
+    id: "mdf",
+    name: "MDF",
+    description: "Medium-Density Fiberboard with lacquered or coated surfaces",
+    info: "MDF options provide a smooth, versatile surface ideal for painting or veneering.",
+    options: [
+      {
+        id: "white-matte",
+        name: "White",
+        color: "#F5F5F5",
+        description: "A soft, non-reflective white finish for a minimalist style",
+        price: 1.0,
+      },
+      {
+        id: "grey-matte",
+        name: "Grey",
+        color: "#AAAAAA",
+        description: "A muted, contemporary grey with a smooth, matte texture",
+        price: 1.0,
+      },
+      {
+        id: "black-matte",
+        name: "Black",
+        color: "#333333",
+        description: "A deep, understated black with a velvety matte finish",
+        price: 1.1,
+      },
+      {
+        id: "beige-matte",
+        name: "Beige",
+        color: "#D9C9B6",
+        description: "A gentle, earthy beige with a matte surface for warmth",
+        price: 1.0,
+      },
+    ],
+  },
+  {
+    id: "solid-wood",
+    name: "Solid Wood",
+    description: "Natural, sustainable wood with various treatments",
+    info: "Solid Wood options reflect Pickawood's use of twelve solid wood types, such as maple, oak, or walnut, with natural or oiled finishes.",
+    options: [
+      {
+        id: "oak",
+        name: "Oak",
+        color: "#D4BE9C",
+        description: "A light, durable wood with visible grain and a natural oil finish",
+        price: 1.8,
+      },
+      {
+        id: "walnut",
+        name: "Walnut",
+        color: "#5C4033",
+        description: "A rich, dark brown wood with a warm tone and smooth oil treatment",
+        price: 2.0,
+      },
+      {
+        id: "maple",
+        name: "Maple",
+        color: "#F0E0C0",
+        description: "A pale, creamy wood with a subtle white oil finish for brightness",
+        price: 1.7,
+      },
+      {
+        id: "beech",
+        name: "Beech",
+        color: "#C19A6B",
+        description: "A light reddish-brown wood with a uniform grain and natural oil",
+        price: 1.6,
+      },
+    ],
+  },
+  {
+    id: "plywood",
+    name: "Plywood",
+    description: "Layered birch wood with a modern, stable structure",
+    info: "Plywood options emphasize strength and the characteristic layered edge look.",
+    options: [
+      {
+        id: "birch-natural",
+        name: "Birch Plywood (Natural)",
+        color: "#F5DEB3",
+        description: "A light, blonde finish with visible layers and a natural coating",
+        price: 1.4,
+      },
+      {
+        id: "birch-white",
+        name: "Birch Plywood (White)",
+        color: "#F8F8F8",
+        description: "A bright, white-coated surface retaining the plywood edge aesthetic",
+        price: 1.5,
+      },
+      {
+        id: "birch-grey",
+        name: "Birch Plywood (Grey)",
+        color: "#B0B0B0",
+        description: "A modern grey finish highlighting the layered birch construction",
+        price: 1.5,
+      },
+      {
+        id: "birch-black",
+        name: "Birch Plywood (Black)",
+        color: "#2A2A2A",
+        description: "A striking black coating with the distinctive plywood edge visible",
+        price: 1.6,
+      },
+    ],
+  },
+]
 
 // Finishes with their properties
 const FINISHES = [
@@ -121,12 +266,11 @@ export function FurnitureBuilder({ initialConfigId = null }) {
     textureRepeatY: 1,
   })
 
-  // Update the handlePatternSelect function to prefer thumbnail_url with fallback to texture_url
+  // Update the handlePatternSelect function to use thumbnail_url instead of texture_url
   const handlePatternSelect = async (pattern: Pattern) => {
     console.log("Pattern selected in FurnitureBuilder:", pattern.name)
     console.log("Pattern finishType:", pattern.finishType)
     console.log("Pattern thumbnail URL:", pattern.thumbnail_url)
-    console.log("Pattern texture URL:", (pattern as any).texture_url)
     console.log("Pattern dimensions:", {
       length: pattern.length || 100,
       width: pattern.width || 100,
@@ -135,18 +279,15 @@ export function FurnitureBuilder({ initialConfigId = null }) {
       textureRepeatY: pattern.texture_repeat_y || 1,
     })
 
-    // Pick best available image: thumbnail first, fallback to texture
-    const imageUrl = pattern.thumbnail_url || (pattern as any).texture_url || null
-
-    // Validate the chosen image URL before setting it
-    if (imageUrl) {
+    // Validate the thumbnail URL before setting it
+    if (pattern.thumbnail_url) {
       try {
-        const response = await fetch(imageUrl, { method: "HEAD" })
+        const response = await fetch(pattern.thumbnail_url, { method: "HEAD" })
         if (!response.ok) {
-          console.error(`Pattern image URL is not accessible: ${imageUrl}`)
+          console.error(`Thumbnail URL is not accessible: ${pattern.thumbnail_url}`)
           // Continue anyway, the FurnitureModel will handle the error
         } else {
-          console.log(`Pattern image URL is accessible: ${imageUrl}`)
+          console.log(`Thumbnail URL is accessible: ${pattern.thumbnail_url}`)
         }
       } catch (error) {
         console.error(`Error checking thumbnail URL: ${error.message}`)
@@ -163,7 +304,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
     setSelectedPattern(pattern.id)
 
     // Update the current thumbnail URL
-    setCurrentThumbnailUrl(imageUrl)
+    setCurrentThumbnailUrl(pattern.thumbnail_url || null)
 
     // Update pattern dimensions
     setPatternDimensions({
@@ -448,19 +589,17 @@ export function FurnitureBuilder({ initialConfigId = null }) {
         if (pattern) {
           console.log(`Selected ${pattern.name}:`)
           console.log(`- Thumbnail URL: ${pattern.thumbnail_url || "none"}`)
-          console.log(`- Texture URL: ${(pattern as any).texture_url || "none"}`)
           console.log(`- Color Hex: ${pattern.color_hex}`)
           console.log(
             `- Dimensions: length=${pattern.length || 100}, width=${pattern.width || 100}, thickness=${pattern.thickness || 18}`,
           )
           console.log(`- Texture Repeat: X=${pattern.texture_repeat_x || 1}, Y=${pattern.texture_repeat_y || 1}`)
 
-          // Choose the best available image URL and check accessibility
-          const imageUrl = pattern.thumbnail_url || (pattern as any).texture_url || null
-          if (imageUrl) {
+          // Check if thumbnail URL exists and is accessible
+          if (pattern.thumbnail_url) {
             try {
-              const response = await fetch(imageUrl, { method: "HEAD" })
-              console.log(`Pattern image URL check: ${imageUrl} - Status: ${response.status}`)
+              const response = await fetch(pattern.thumbnail_url, { method: "HEAD" })
+              console.log(`Thumbnail URL check: ${pattern.thumbnail_url} - Status: ${response.status}`)
               console.log(`Thumbnail URL is accessible: ${response.ok}`)
             } catch (error) {
               console.error(`Error checking thumbnail URL: ${error.message}`)
@@ -482,7 +621,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
           })
 
           // Update the current thumbnail URL
-          setCurrentThumbnailUrl(imageUrl)
+          setCurrentThumbnailUrl(pattern.thumbnail_url || null)
         } else {
           console.warn(`Pattern not found for ID: ${patternId}`)
           setSelectedPattern(null)
@@ -730,7 +869,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
             <Tabs defaultValue="type" className="mb-6">
               <TabsList className="grid grid-cols-2 sm:grid-cols-4 mb-2">
                 <TabsTrigger value="type">Type</TabsTrigger>
-                <TabsTrigger value="dimensions">Size</TabsTrigger>
+                <TabsTrigger value="size">Size</TabsTrigger>
                 <TabsTrigger value="material">Material</TabsTrigger>
                 <TabsTrigger value="back">Back</TabsTrigger>
               </TabsList>
@@ -783,88 +922,8 @@ export function FurnitureBuilder({ initialConfigId = null }) {
               </TabsContent>
 
               {/* Dimensions Tab */}
-              <TabsContent value="dimensions" className="space-y-6">
-                <div className="space-y-4">
-                  <div>
-                    <div className="flex justify-between mb-2">
-                      <Label htmlFor="width">Width (cm)</Label>
-                      <span className="text-sm text-gray-500">{dimensions.width} cm</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        id="width"
-                        type="number"
-                        min={30}
-                        max={300}
-                        value={dimensions.width}
-                        onChange={(e) => setDimensions({ ...dimensions, width: Number.parseInt(e.target.value) || 30 })}
-                        className="w-20"
-                      />
-                      <Slider
-                        value={[dimensions.width]}
-                        min={30}
-                        max={300}
-                        step={1}
-                        onValueChange={(value) => setDimensions({ ...dimensions, width: value[0] })}
-                        className="flex-1"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between mb-2">
-                      <Label htmlFor="height">Height (cm)</Label>
-                      <span className="text-sm text-gray-500">{dimensions.height} cm</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        id="height"
-                        type="number"
-                        min={30}
-                        max={300}
-                        value={dimensions.height}
-                        onChange={(e) =>
-                          setDimensions({ ...dimensions, height: Number.parseInt(e.target.value) || 30 })
-                        }
-                        className="w-20"
-                      />
-                      <Slider
-                        value={[dimensions.height]}
-                        min={30}
-                        max={300}
-                        step={1}
-                        onValueChange={(value) => setDimensions({ ...dimensions, height: value[0] })}
-                        className="flex-1"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between mb-2">
-                      <Label htmlFor="depth">Depth (cm)</Label>
-                      <span className="text-sm text-gray-500">{dimensions.depth} cm</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        id="depth"
-                        type="number"
-                        min={20}
-                        max={150}
-                        value={dimensions.depth}
-                        onChange={(e) => setDimensions({ ...dimensions, depth: Number.parseInt(e.target.value) || 20 })}
-                        className="w-20"
-                      />
-                      <Slider
-                        value={[dimensions.depth]}
-                        min={20}
-                        max={150}
-                        step={1}
-                        onValueChange={(value) => setDimensions({ ...dimensions, depth: value[0] })}
-                        className="flex-1"
-                      />
-                    </div>
-                  </div>
-                </div>
+              <TabsContent value="size" className="space-y-4">
+                <SizeTab furnitureId={furnitureType} />
               </TabsContent>
 
               {/* Material Tab */}
@@ -1144,7 +1203,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
             </div>
 
             <div className="flex justify-between gap-2">
-              <Button variant="outline" className="w-full" onClick={handleReset}>
+              <Button variant="outline" className="w-full bg-transparent" onClick={handleReset}>
                 <RotateCcw className="w-4 h-4 mr-2" />
                 Reset
               </Button>

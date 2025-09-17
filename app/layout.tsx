@@ -6,13 +6,13 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toaster"
 import { CartProvider } from "@/contexts/cart-context"
 import { I18nProvider } from "@/contexts/i18n-context"
-import { ClientLayout } from "./clientLayout"
+import { ClientLayout } from "./ClientLayout"
 
 const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "FurniConfig - Custom Furniture Builder",
-  description: "Design and order custom furniture with our 3D builder",
+  title: "MojMizar - Custom Furniture Builder",
+  description: "Design and order custom furniture with MojMizar's 3D builder",
     generator: 'v0.app'
 }
 

@@ -43,7 +43,7 @@ export default function OperatorNav() {
     <nav className="w-64 flex-none border-e bg-secondary text-secondary-foreground">
       <div className="flex h-16 items-center justify-center">
         <Link href="/" className="font-bold">
-          Furniture 3D - Operator
+          MojMizar - Operator
         </Link>
       </div>
       <div className="flex flex-col gap-2 p-4">

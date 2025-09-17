@@ -46,6 +46,7 @@ type CartAction =
   | { type: "ADD_ITEM"; payload: CartItem }
   | { type: "REMOVE_ITEM"; payload: string }
   | { type: "UPDATE_QUANTITY"; payload: { id: string; quantity: number } }
+  | { type: "UPDATE_ITEM"; payload: CartItem }
   | { type: "CLEAR_CART" }
   | { type: "LOAD_CART"; payload: CartItem[] }
   | { type: "SET_LOADING"; payload: boolean }
@@ -125,6 +126,19 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       }
     }
 
+    case "UPDATE_ITEM": {
+      const newItems = state.items.map((item) => (item.id === action.payload.id ? action.payload : item))
+      const totalItems = newItems.reduce((sum, item) => sum + (item.summary.totalPlates || 1), 0)
+      const totalPrice = newItems.reduce((sum, item) => sum + item.summary.totalPrice, 0)
+
+      return {
+        ...state,
+        items: newItems,
+        totalItems,
+        totalPrice,
+      }
+    }
+
     case "CLEAR_CART":
       return {
         ...state,
@@ -160,6 +174,7 @@ interface CartContextType {
   addItem: (item: Omit<CartItem, "id" | "addedAt">) => void
   removeItem: (id: string) => void
   updateQuantity: (id: string, quantity: number) => void
+  updateItem: (item: CartItem) => void
   clearCart: () => void
   getCartItemCount: () => number
   formatPrice: (price: number) => string
@@ -236,6 +251,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: "UPDATE_QUANTITY", payload: { id, quantity } })
   }
 
+  const updateItem = (item: CartItem) => {
+    dispatch({ type: "UPDATE_ITEM", payload: item })
+
+    toast({
+      title: "Item Updated",
+      description: "Cart item has been updated successfully",
+    })
+  }
+
   const clearCart = () => {
     dispatch({ type: "CLEAR_CART" })
 
@@ -262,6 +286,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     addItem,
     removeItem,
     updateQuantity,
+    updateItem,
     clearCart,
     getCartItemCount,
     formatPrice,

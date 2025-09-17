@@ -1,0 +1,449 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { hasRole } from '@/utils/role-utils'
+import Link from 'next/link'
+import { 
+  getAllOrders, 
+  getMyAssignedOrders,
+  updateOrderStatus,
+  OrderWithDetails,
+  OrderStatus
+} from '@/utils/orders-service'
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from '@/components/ui/table'
+import { 
+  Card, 
+  CardContent, 
+  CardDescription, 
+  CardHeader, 
+  CardTitle 
+} from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { 
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu'
+import { 
+  Tabs, 
+  TabsContent, 
+  TabsList, 
+  TabsTrigger 
+} from "@/components/ui/tabs"
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { 
+  AlertCircle, 
+  MoreVertical, 
+  Search, 
+  Eye, 
+  ClipboardList, 
+  Clock, 
+  CheckCircle2, 
+  Truck, 
+  PackageCheck 
+} from 'lucide-react'
+
+export default function OrderManagement() {
+  const [loading, setLoading] = useState(true)
+  const [isAuthorized, setIsAuthorized] = useState(false)
+  const [orders, setOrders] = useState<OrderWithDetails[]>([])
+  const [filter, setFilter] = useState('')
+  const [activeTab, setActiveTab] = useState('all')
+  const [processingOrder, setProcessingOrder] = useState<string | null>(null)
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  
+  useEffect(() => {
+    async function checkAccess() {
+      const canAccess = await hasRole('operator') || await hasRole('admin')
+      setIsAuthorized(canAccess)
+      
+      if (canAccess) {
+        await loadOrders()
+      }
+      
+      setLoading(false)
+    }
+    
+    checkAccess()
+  }, [])
+  
+  async function loadOrders() {
+    try {
+      // Get orders assigned to the current operator
+      const operatorOrders = await getMyAssignedOrders()
+      
+      // If user is admin, get all orders
+      const isAdmin = await hasRole('admin')
+      let allOrders = operatorOrders
+      
+      if (isAdmin) {
+        allOrders = await getAllOrders()
+      }
+      
+      setOrders(allOrders)
+    } catch (error) {
+      console.error('Error loading orders:', error)
+    }
+  }
+  
+  // Get orders by status counts
+  const pendingCount = orders.filter(order => order.status === 'pending').length
+  const processingCount = orders.filter(order => order.status === 'processing').length
+  const readyCount = orders.filter(order => order.status === 'ready').length
+  const shippedCount = orders.filter(order => order.status === 'shipped').length
+  
+  // Filter orders based on search text and active tab
+  const filteredOrders = orders.filter(order => {
+    // Filter by search text
+    const matchesSearch = 
+      order.id.toLowerCase().includes(filter.toLowerCase()) ||
+      order.customer_name.toLowerCase().includes(filter.toLowerCase()) ||
+      order.email.toLowerCase().includes(filter.toLowerCase())
+    
+    // Filter by order status tab
+    const matchesTab = activeTab === 'all' || order.status === activeTab
+    
+    return matchesSearch && matchesTab
+  })
+  
+  // Handle order status update
+  const handleUpdateStatus = async (orderId: string, newStatus: OrderStatus, details?: string) => {
+    try {
+      setProcessingOrder(orderId)
+      setActionSuccess(null)
+      setActionError(null)
+      
+      const success = await updateOrderStatus(orderId, newStatus, details)
+      
+      if (success) {
+        setActionSuccess(`Order ${orderId} status updated to ${newStatus}`)
+        // Reload orders after update
+        await loadOrders()
+      } else {
+        setActionError('Failed to update order status')
+      }
+    } catch (error) {
+      console.error('Error updating order status:', error)
+      setActionError('An error occurred while updating order status')
+    } finally {
+      setProcessingOrder(null)
+    }
+  }
+  
+  // Get status badge styling
+  const getStatusBadge = (status: OrderStatus) => {
+    switch(status) {
+      case 'pending':
+        return <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100">Pending</Badge>
+      case 'processing':
+        return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">Processing</Badge>
+      case 'in_progress':
+        return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">In Progress</Badge>
+      case 'ready':
+        return <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">Ready</Badge>
+      case 'shipped':
+        return <Badge className="bg-indigo-100 text-indigo-800 hover:bg-indigo-100">Shipped</Badge>
+      case 'delivered':
+        return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Delivered</Badge>
+      case 'cancelled':
+        return <Badge className="bg-red-100 text-red-800 hover:bg-red-100">Cancelled</Badge>
+      default:
+        return <Badge>{status}</Badge>
+    }
+  }
+  
+  // Get status icon
+  const getStatusIcon = (status: OrderStatus) => {
+    switch(status) {
+      case 'pending':
+        return <Clock className="h-5 w-5 text-gray-500" />
+      case 'processing':
+      case 'in_progress':
+        return <ClipboardList className="h-5 w-5 text-blue-500" />
+      case 'ready':
+        return <PackageCheck className="h-5 w-5 text-yellow-500" />
+      case 'shipped':
+        return <Truck className="h-5 w-5 text-indigo-500" />
+      case 'delivered':
+        return <CheckCircle2 className="h-5 w-5 text-green-500" />
+      case 'cancelled':
+        return <AlertCircle className="h-5 w-5 text-red-500" />
+      default:
+        return null
+    }
+  }
+  
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="text-xl text-gray-600">Loading...</div>
+      </div>
+    )
+  }
+  
+  if (!isAuthorized) {
+    return (
+      <div className="bg-red-50 border-l-4 border-red-500 p-4 my-4">
+        <div className="flex">
+          <div className="flex-shrink-0">
+            <AlertCircle className="h-5 w-5 text-red-500" />
+          </div>
+          <div className="ml-3">
+            <p className="text-sm text-red-700">
+              You do not have permission to access this page.
+            </p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto">
+      <h1 className="text-3xl font-semibold text-gray-900 mb-6">Order Management</h1>
+      
+      {actionSuccess && (
+        <Alert className="mb-6 bg-green-50 border-green-600 text-green-700">
+          <AlertDescription>{actionSuccess}</AlertDescription>
+        </Alert>
+      )}
+      
+      {actionError && (
+        <Alert className="mb-6 bg-red-50 border-red-600 text-red-700">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
+      )}
+      
+      {/* Order Overview */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <Card className="border-blue-200">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-blue-700">Pending</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-blue-600">
+              {pendingCount}
+            </div>
+            <p className="text-sm text-gray-500 mt-1">Orders awaiting processing</p>
+          </CardContent>
+        </Card>
+        
+        <Card className="border-indigo-200">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-indigo-700">Processing</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-indigo-600">
+              {processingCount}
+            </div>
+            <p className="text-sm text-gray-500 mt-1">Orders in production</p>
+          </CardContent>
+        </Card>
+        
+        <Card className="border-yellow-200">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-yellow-700">Ready</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-yellow-600">
+              {readyCount}
+            </div>
+            <p className="text-sm text-gray-500 mt-1">Orders ready for shipping</p>
+          </CardContent>
+        </Card>
+        
+        <Card className="border-green-200">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-green-700">Shipped</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-green-600">
+              {shippedCount}
+            </div>
+            <p className="text-sm text-gray-500 mt-1">Orders in transit</p>
+          </CardContent>
+        </Card>
+      </div>
+      
+      {/* Quick Action Buttons */}
+      <div className="flex flex-wrap gap-4 mb-8">
+        <Button 
+          className="bg-blue-600 hover:bg-blue-700"
+          onClick={() => handleUpdateStatus(
+            orders.find(o => o.status === 'pending')?.id || '',
+            'processing',
+            'Order marked for processing'
+          )}
+          disabled={!orders.some(o => o.status === 'pending')}
+        >
+          Process Next Order
+        </Button>
+        <Button variant="outline" onClick={() => loadOrders()}>
+          Refresh Orders
+        </Button>
+      </div>
+      
+      {/* Orders List with Tabs */}
+      <div className="bg-white shadow rounded-lg">
+        <div className="p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-gray-200">
+          <div>
+            <h2 className="text-lg font-medium text-gray-900">Customer Orders</h2>
+            <p className="text-sm text-gray-500 mt-1">Manage and track customer orders</p>
+          </div>
+          <div className="mt-4 sm:mt-0">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Input
+                type="text"
+                placeholder="Search by order ID or customer..."
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                className="pl-10 w-[300px]"
+              />
+            </div>
+          </div>
+        </div>
+        
+        <Tabs defaultValue="all" value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <div className="border-b px-6">
+            <TabsList className="bg-transparent h-12">
+              <TabsTrigger 
+                value="all" 
+                className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
+              >
+                All Orders
+              </TabsTrigger>
+              <TabsTrigger 
+                value="pending" 
+                className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
+              >
+                Pending
+              </TabsTrigger>
+              <TabsTrigger 
+                value="processing" 
+                className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
+              >
+                Processing
+              </TabsTrigger>
+              <TabsTrigger 
+                value="ready" 
+                className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
+              >
+                Ready
+              </TabsTrigger>
+              <TabsTrigger 
+                value="shipped" 
+                className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
+              >
+                Shipped
+              </TabsTrigger>
+            </TabsList>
+          </div>
+          
+          <TabsContent value={activeTab} className="mt-0">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-[150px]">Order ID</TableHead>
+                    <TableHead>Customer</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Total</TableHead>
+                    <TableHead className="text-center">Status</TableHead>
+                    <TableHead className="w-[100px]">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredOrders.map(order => (
+                    <TableRow key={order.id}>
+                      <TableCell className="font-medium">{order.id.slice(0, 8)}</TableCell>
+                      <TableCell>
+                        <div>
+                          <div className="font-medium">{order.customer_name}</div>
+                          <div className="text-sm text-gray-500">{order.email}</div>
+                        </div>
+                      </TableCell>
+                      <TableCell>{new Date(order.created_at).toLocaleDateString()}</TableCell>
+                      <TableCell>{order.furniture_type}</TableCell>
+                      <TableCell className="font-medium">${Number(order.total).toFixed(2)}</TableCell>
+                      <TableCell className="text-center">
+                        <div className="flex flex-col items-center gap-1">
+                          {getStatusBadge(order.status as OrderStatus)}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" disabled={processingOrder === order.id}>
+                              {processingOrder === order.id ? (
+                                <span className="h-4 w-4 border-2 border-slate-600 border-t-transparent rounded-full animate-spin" />
+                              ) : (
+                                <MoreVertical className="h-4 w-4" />
+                              )}
+                              <span className="sr-only">Open menu</span>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuItem>
+                              <Link href={`/operator/orders/${order.id}`} className="flex items-center">
+                                <Eye className="mr-2 h-4 w-4" />
+                                <span>View Details</span>
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            {order.status === 'pending' && (
+                              <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'processing', 'Order marked for processing')}>
+                                <ClipboardList className="mr-2 h-4 w-4 text-blue-500" />
+                                <span>Process Order</span>
+                              </DropdownMenuItem>
+                            )}
+                            {(order.status === 'processing' || order.status === 'in_progress') && (
+                              <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'ready', 'Order is ready for shipping')}>
+                                <PackageCheck className="mr-2 h-4 w-4 text-yellow-500" />
+                                <span>Mark as Ready</span>
+                              </DropdownMenuItem>
+                            )}
+                            {order.status === 'ready' && (
+                              <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'shipped', 'Order has been shipped')}>
+                                <Truck className="mr-2 h-4 w-4 text-indigo-500" />
+                                <span>Ship Order</span>
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  
+                  {filteredOrders.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+                        No orders found matching your filter criteria.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  )
+}

@@ -1,12 +1,32 @@
 // Environment variable validation - strict mode, no fallbacks
 export const ENV_CONFIG = {
-  SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-  SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
+  SUPABASE_URL:
+    typeof window !== "undefined"
+      ? window.location.origin.includes("localhost")
+        ? process.env.NEXT_PUBLIC_SUPABASE_URL || ""
+        : process.env.NEXT_PUBLIC_SUPABASE_URL || ""
+      : process.env.NEXT_PUBLIC_SUPABASE_URL || "",
+  SUPABASE_ANON_KEY:
+    typeof window !== "undefined"
+      ? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""
+      : process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
   NODE_ENV: process.env.NODE_ENV || "development",
 } as const
 
 export const isSupabaseConfigured = () => {
-  return !!(ENV_CONFIG.SUPABASE_URL && ENV_CONFIG.SUPABASE_ANON_KEY)
+  const hasUrl = !!(ENV_CONFIG.SUPABASE_URL && ENV_CONFIG.SUPABASE_URL.length > 0)
+  const hasKey = !!(ENV_CONFIG.SUPABASE_ANON_KEY && ENV_CONFIG.SUPABASE_ANON_KEY.length > 0)
+
+  if (typeof window !== "undefined" && isDevelopment()) {
+    console.log("[env-check] Supabase configuration check:", {
+      hasUrl,
+      hasKey,
+      url: ENV_CONFIG.SUPABASE_URL ? "Set" : "Missing",
+      key: ENV_CONFIG.SUPABASE_ANON_KEY ? "Set" : "Missing",
+    })
+  }
+
+  return hasUrl && hasKey
 }
 
 export const isDevelopment = () => {

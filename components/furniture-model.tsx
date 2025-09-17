@@ -7,7 +7,6 @@ import * as THREE from "three"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { DraggableShelf } from "@/components/furniture-parts/DraggableShelf"
 import { DraggableColumn } from "@/components/furniture-parts/DraggableColumn"
-import { EnhancedBaseRenderer } from "@/components/furniture-parts/EnhancedBaseRenderer"
 import { useGLTF } from "@react-three/drei"
 
 interface FurnitureModelProps {
@@ -26,12 +25,7 @@ interface FurnitureModelProps {
     bodyColor: string
     frontColor: string
     backColor: string
-    customTexture?: string
-    bodyCustomTexture?: string
-    frontCustomTexture?: string
-    backCustomTexture?: string
   }
-  customTexture?: string
   position?: [number, number, number]
   doorsOpen?: boolean
   segments?: number
@@ -536,7 +530,6 @@ export function FurnitureModel({
   shelfCount,
   materialColor,
   colorConfig,
-  customTexture,
   position = [0, 0, 0],
   doorsOpen = false,
   segments = 2,
@@ -613,17 +606,8 @@ export function FurnitureModel({
   // Door outset when closed (1cm)
   const doorOutset = 0.01
 
-  // Create a stable texture loader reference (ensure CORS works for remote images)
-  const textureLoader = useMemo(() => {
-    const loader = new THREE.TextureLoader()
-    try {
-      // Allow loading textures from public Supabase/CDN domains
-      loader.setCrossOrigin('anonymous')
-    } catch (_) {
-      // Older three versions might not support setCrossOrigin
-    }
-    return loader
-  }, [])
+  // Create a stable texture loader reference
+  const textureLoader = useMemo(() => new THREE.TextureLoader(), [])
 
   // Use a ref to track the current texture
   const textureRef = useRef<THREE.Texture | null>(null)
@@ -663,12 +647,6 @@ export function FurnitureModel({
         loadedTexture.wrapT = THREE.RepeatWrapping
         loadedTexture.magFilter = THREE.LinearFilter
         loadedTexture.minFilter = THREE.LinearMipmapLinearFilter
-        // Correct color space for image textures
-        try {
-          // three@>=0.152 uses colorSpace
-          // @ts-ignore
-          loadedTexture.colorSpace = (THREE as any).SRGBColorSpace || loadedTexture.colorSpace
-        } catch (_) {}
 
         // Set repeat values
         const repeatX = patternDimensions.textureRepeatX || 1
@@ -812,81 +790,39 @@ export function FurnitureModel({
     }
   }
 
-  // Enhanced material creation system
-  const createMaterialForComponent = useMemo(() => {
-    return (componentType: 'body' | 'front' | 'back' = 'body') => {
-      const properties = getMaterialPropertiesForFinishType(patternFinishType)
-      
-      // Determine color based on component type and colorConfig
-      let componentColor = materialColor
-      if (colorConfig) {
-        switch (componentType) {
-          case 'body':
-            componentColor = colorConfig.bodyColor
-            break
-          case 'front':
-            componentColor = colorConfig.frontColor
-            break
-          case 'back':
-            componentColor = colorConfig.backColor
-            break
-        }
-      }
+  // Create a single consistent material for the entire furniture piece
+  const furnitureMaterial = useMemo(() => {
+    // Use pattern finishType directly
+    const properties = getMaterialPropertiesForFinishType(patternFinishType)
 
-      const materialConfig = {
-        map: textureRef.current || null,
-        color: new THREE.Color(componentColor || materialColor || "#E8D5B7"),
-        roughness: properties.roughness,
-        metalness: properties.metalness,
-        envMapIntensity: properties.envMapIntensity,
-      }
-
-      // Apply custom texture if provided
-      if (customTexture) {
-        const loader = new THREE.TextureLoader()
-        try { loader.setCrossOrigin('anonymous') } catch (_) {}
-        const customTextureObj = loader.load(customTexture)
-        customTextureObj.wrapS = THREE.RepeatWrapping
-        customTextureObj.wrapT = THREE.RepeatWrapping
-        customTextureObj.repeat.set(1, 1)
-        customTextureObj.flipY = false
-        materialConfig.map = customTextureObj
-      }
-
-      // Apply texture blending if texture is present
-      if (textureRef.current && componentColor && componentColor !== "#E8D5B7") {
-        // Create a slight color tint over the texture
-        materialConfig.color = new THREE.Color(componentColor).lerp(new THREE.Color("#FFFFFF"), 0.3)
-      }
-
-      console.log(`[v0] Creating ${componentType} material:`, {
-        componentType,
-        componentColor,
-        hasTexture: !!textureRef.current,
-        textureUrl: thumbnailUrl,
-        materialColor,
-        finalColor: materialConfig.color.getHexString(),
-        properties,
-      })
-
-      // For materials that need clearcoat, use MeshPhysicalMaterial
-      if (properties.clearcoat > 0) {
-        return new THREE.MeshPhysicalMaterial({
-          ...materialConfig,
-          clearcoat: properties.clearcoat,
-          clearcoatRoughness: properties.clearcoatRoughness,
-        })
-      }
-
-      // For other materials, use MeshStandardMaterial
-      return new THREE.MeshStandardMaterial(materialConfig)
+    const materialConfig = {
+      map: textureRef.current || null,
+      color: textureRef.current ? "#F5E6D3" : "#E8D5B7", // Light oak/birch color when no texture, slightly warmer when texture is present
+      roughness: textureRef.current ? 0.7 : 0.8, // Natural wood roughness
+      metalness: 0.0, // Wood is not metallic
+      envMapIntensity: 0.3, // Subtle environment reflection for natural wood
     }
-  }, [materialColor, patternFinishType, textureRef.current, thumbnailUrl, colorConfig])
 
-  // Create specific materials for different components
-  const furnitureMaterial = useMemo(() => createMaterialForComponent('body'), [createMaterialForComponent])
-  const frontMaterial = useMemo(() => createMaterialForComponent('front'), [createMaterialForComponent])
-  const backMaterial = useMemo(() => createMaterialForComponent('back'), [createMaterialForComponent])
+    console.log(`[v0] Creating furniture material with texture:`, {
+      hasTexture: !!textureRef.current,
+      textureUrl: thumbnailUrl,
+      materialColor,
+      properties,
+      defaultWoodColor: materialConfig.color,
+    })
+
+    // For materials that need clearcoat, use MeshPhysicalMaterial
+    if (properties.clearcoat > 0) {
+      return new THREE.MeshPhysicalMaterial({
+        ...materialConfig,
+        clearcoat: properties.clearcoat,
+        clearcoatRoughness: properties.clearcoatRoughness,
+      })
+    }
+
+    // For other materials, use MeshStandardMaterial
+    return new THREE.MeshStandardMaterial(materialConfig)
+  }, [materialColor, patternFinishType, textureRef.current, thumbnailUrl])
 
   // Create material properties based on finish and category
   const materialProps = useMemo(() => {
@@ -1369,23 +1305,129 @@ export function FurnitureModel({
     )
   }
 
-  // Enhanced base renderer using new 3D models
+  // Helper to render furniture base based on baseConfig
   const renderBase = () => {
-    if (baseConfig.type === "standard") {
-      return null
+    const baseHeight = baseConfig.height / 100 // Convert from cm to meters
+
+    console.log("[v0] Base config:", baseConfig)
+    console.log("[v0] Base type:", baseConfig.type)
+    console.log("[v0] Leg style:", baseConfig.legStyle)
+    console.log("[v0] Furniture leg ID:", baseConfig.legId)
+
+    switch (baseConfig.type) {
+      case "legs":
+        const legThickness = baseConfig.legStyle === "round" ? 0.04 : 0.05
+        const legColor = baseConfig.legColor || "#222222"
+
+        console.log(
+          "[v0] Checking hardware leg condition:",
+          baseConfig.legStyle === "furniture-leg",
+          "&&",
+          !!baseConfig.furnitureLegId,
+        )
+
+        if (baseConfig.legStyle === "furniture-leg" && baseConfig.furnitureLegId) {
+          console.log("[v0] Rendering hardware legs with ID:", baseConfig.furnitureLegId)
+          return (
+            <>
+              {[
+                [-width / 2 + 0.05, -height / 2, -depth / 2 + 0.05] as [number, number, number],
+                [width / 2 - 0.05, -height / 2, -depth / 2 + 0.05] as [number, number, number],
+                [-width / 2 + 0.05, -height / 2, depth / 2 - 0.05] as [number, number, number],
+                [width / 2 - 0.05, -height / 2, depth / 2 - 0.05] as [number, number, number],
+              ].map((position, index) => (
+                <HardwareLegModel
+                  key={index}
+                  position={position}
+                  legId={baseConfig.furnitureLegId!}
+                  scale={1}
+                  color={baseConfig.legColor || "gray"}
+                  height={baseConfig.height || 100}
+                />
+              ))}
+            </>
+          )
+        }
+
+        console.log("[v0] Rendering default legs with style:", baseConfig.legStyle)
+
+        // Default leg rendering for other styles
+        return (
+          <>
+            {[
+              [-width / 2 + legThickness, -height / 2, -depth / 2 + legThickness] as [number, number, number],
+              [width / 2 - legThickness, -height / 2, -depth / 2 + legThickness] as [number, number, number],
+              [-width / 2 + legThickness, -height / 2, depth / 2 - legThickness] as [number, number, number],
+              [width / 2 - legThickness, -height / 2, depth / 2 - legThickness] as [number, number, number],
+            ].map((position, index) => (
+              <group key={index} position={position}>
+                {baseConfig.legStyle === "round" ? (
+                  <Cylinder args={[legThickness / 2, legThickness / 2, baseHeight, 16]} rotation={[Math.PI / 2, 0, 0]}>
+                    <meshStandardMaterial color={legColor} metalness={0.2} roughness={0.8} />
+                  </Cylinder>
+                ) : (
+                  <Box args={[legThickness, baseHeight, legThickness]}>
+                    <meshStandardMaterial color={legColor} metalness={0.2} roughness={0.8} />
+                  </Box>
+                )}
+                {/* Add adjustable feet if enabled */}
+                {baseConfig.hasAdjustableFeet && (
+                  <Cylinder
+                    args={[0.015, 0.02, 0.01, 16]}
+                    position={[0, -baseHeight / 2 - 0.005, 0]}
+                    rotation={[Math.PI / 2, 0, 0]}
+                  >
+                    <meshStandardMaterial color="#444" metalness={0.7} roughness={0.3} />
+                  </Cylinder>
+                )}
+              </group>
+            ))}
+          </>
+        )
+
+      case "plinth":
+        // Render plinth base
+        return (
+          <RoundedBox
+            args={[width - 0.05, baseHeight, depth - 0.05]}
+            radius={edgeRadius}
+            position={[0, baseHeight / 2, 0]}
+            smoothness={4}
+          >
+            <meshStandardMaterial {...materialProps} />
+          </RoundedBox>
+        )
+
+      case "raised":
+        // Render raised base (thicker plinth with recessed area)
+        return (
+          <>
+            {/* Outer frame */}
+            <RoundedBox
+              args={[width, baseHeight, depth]}
+              radius={edgeRadius}
+              position={[0, baseHeight / 2, 0]}
+              smoothness={4}
+            >
+              <meshStandardMaterial {...materialProps} />
+            </RoundedBox>
+
+            {/* Recessed area */}
+            <RoundedBox
+              args={[width - 0.1, baseHeight - 0.02, depth - 0.1]}
+              radius={edgeRadius}
+              position={[0, baseHeight / 2, 0]}
+              smoothness={4}
+            >
+              <meshStandardMaterial color="#222222" />
+            </RoundedBox>
+          </>
+        )
+
+      default:
+        // For standard base, we don't render anything
+        return null
     }
-
-    console.log("[v0] Enhanced base config:", baseConfig)
-
-    return (
-      <EnhancedBaseRenderer
-        baseConfig={baseConfig}
-        width={width * 100} // Convert to cm
-        depth={depth * 100} // Convert to cm
-        materialProps={materialProps}
-        position={[0, -height / 2, 0]} // Position at bottom of furniture
-      />
-    )
   }
 
   // Render a basic bookshelf
@@ -1410,14 +1452,14 @@ export function FurnitureModel({
 
     return (
       <group position={[0, -height / 2, 0]}>
-        {/* Basic cabinet structure - Back Panel */}
+        {/* Basic cabinet structure */}
         <RoundedBox
           args={[width, height, panelThickness]}
           radius={edgeRadius}
           position={[0, height / 2, -depth / 2 + panelThickness / 2]}
           smoothness={4}
         >
-          <primitive object={backMaterial} attach="material" />
+          <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
         {/* Left side panel */}
@@ -1759,23 +1801,6 @@ export function FurnitureModel({
     )
   }
 
-  // Helper function to create panels
-  const createPanel = (
-    args: [number, number, number],
-    position: [number, number, number]
-  ) => {
-    return (
-      <RoundedBox
-        args={args}
-        radius={edgeRadius}
-        position={position}
-        smoothness={4}
-      >
-        <primitive object={furnitureMaterial} attach="material" />
-      </RoundedBox>
-    )
-  }
-
   // Render different furniture types
   const renderFurniture = () => {
     const furnitureType = FURNITURE_TYPES[type as keyof typeof FURNITURE_TYPES]
@@ -1858,17 +1883,25 @@ export function FurnitureModel({
 
     return (
       <>
-        {/* Left side panel */}
-        {createPanel(
-          [sideThickness, height, depth],
-          [-width / 2 + sideThickness / 2, height / 2, 0],
-        )}
+        {/* Left side panel - with notch for back panel */}
+        <RoundedBox
+          args={[sideThickness, height, depth]}
+          radius={edgeRadius}
+          position={[-width / 2 + sideThickness / 2, height / 2, 0]}
+          smoothness={4}
+        >
+          <primitive object={furnitureMaterial} attach="material" />
+        </RoundedBox>
 
-        {/* Right side panel */}
-        {createPanel(
-          [sideThickness, height, depth],
-          [width / 2 - sideThickness / 2, height / 2, 0],
-        )}
+        {/* Right side panel - with notch for back panel */}
+        <RoundedBox
+          args={[sideThickness, height, depth]}
+          radius={edgeRadius}
+          position={[width / 2 - sideThickness / 2, height / 2, 0]}
+          smoothness={4}
+        >
+          <primitive object={furnitureMaterial} attach="material" />
+        </RoundedBox>
 
         {/* Left side panel notch fill */}
         <RoundedBox
@@ -1891,16 +1924,24 @@ export function FurnitureModel({
         </RoundedBox>
 
         {/* Top panel - inset between side panels with dynamic depth, aligned to front */}
-        {createPanel(
-          [topBottomPanelWidth, sideThickness, topBottomPanelDepth],
-          [0, height - sideThickness / 2, panelZPosition],
-        )}
+        <RoundedBox
+          args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
+          radius={edgeRadius}
+          position={[0, height - sideThickness / 2, panelZPosition]}
+          smoothness={4}
+        >
+          <primitive object={furnitureMaterial} attach="material" />
+        </RoundedBox>
 
         {/* Bottom panel - inset between side panels with dynamic depth, aligned to front */}
-        {createPanel(
-          [topBottomPanelWidth, sideThickness, topBottomPanelDepth],
-          [0, sideThickness / 2, panelZPosition],
-        )}
+        <RoundedBox
+          args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
+          radius={edgeRadius}
+          position={[0, sideThickness / 2, panelZPosition]}
+          smoothness={4}
+        >
+          <primitive object={furnitureMaterial} attach="material" />
+        </RoundedBox>
 
         {/* Back panel - wider to extend into side panels */}
         <Box

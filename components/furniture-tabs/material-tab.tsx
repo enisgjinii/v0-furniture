@@ -8,8 +8,6 @@ import {
   MATERIAL_CATEGORIES, 
   FINISHES 
 } from "@/constants/furniture-constants"
-import { ColorSquares } from "@/components/color-squares"
-import type { Pattern } from "@/types/pattern-types"
 
 interface MaterialTabProps {
   furnitureType: string
@@ -19,9 +17,6 @@ interface MaterialTabProps {
   setMaterialColor: (color: string) => void
   finish: string
   setFinish: (finish: string) => void
-  // Optional: integrate texture picker below colors
-  selectedPatternId?: string | null
-  onPatternSelect?: (pattern: Pattern) => void
 }
 
 export const MaterialTab = ({
@@ -31,9 +26,7 @@ export const MaterialTab = ({
   materialColor,
   setMaterialColor,
   finish,
-  setFinish,
-  selectedPatternId = null,
-  onPatternSelect
+  setFinish
 }: MaterialTabProps) => {
   // Get the selected material category
   const selectedCategory = MATERIAL_CATEGORIES.find(category => category.id === material) 
@@ -94,21 +87,6 @@ export const MaterialTab = ({
               </div>
             ))}
         </div>
-
-          {/* Texture/Pattern picker from Supabase below colors */}
-          <div className="mt-5">
-            <Label className="mb-2 block">Textures</Label>
-            <ColorSquares
-              selectedPatternId={selectedPatternId}
-              onSelectPattern={(pattern) => {
-                // Propagate to parent if provided
-                onPatternSelect?.(pattern)
-                // If pattern suggests a finish, sync it
-                if (pattern.finishType) setFinish(pattern.finishType)
-              }}
-              showPopularFirst
-            />
-          </div>
         </TabsContent>
 
         {/* Finish options */}

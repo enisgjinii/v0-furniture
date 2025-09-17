@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
-import { Trash2, Plus, Minus, ShoppingBag, Palette, Hammer, Package } from "lucide-react"
+import { Trash2, ShoppingBag, Palette, Hammer, Package, Edit } from "lucide-react"
 import { useCart } from "@/contexts/cart-context"
 import Link from "next/link"
 
@@ -340,14 +339,24 @@ export default function CartPage() {
                           )}
                         </div>
 
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => removeItem(item.id)}
-                          className="text-red-600 hover:text-red-700 hover:bg-red-50 ml-4"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        <div className="flex items-center gap-2 ml-4">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => router.push(`/order-plates?edit=${item.id}`)}
+                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => removeItem(item.id)}
+                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </div>
 
                       <Separator className="my-4" />
@@ -355,37 +364,7 @@ export default function CartPage() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <span className="text-sm text-gray-500">Quantity:</span>
-                          <div className="flex items-center gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleQuantityChange(item.id, (item.summary.totalPlates || 1) - 1)}
-                              disabled={(item.summary.totalPlates || 1) <= 1}
-                              className="h-8 w-8 p-0"
-                            >
-                              <Minus className="w-3 h-3" />
-                            </Button>
-                            <Input
-                              type="number"
-                              min="1"
-                              value={item.summary.totalPlates || 1}
-                              onChange={(e) => {
-                                const newQuantity = Number.parseInt(e.target.value) || 1
-                                if (newQuantity >= 1) {
-                                  handleQuantityChange(item.id, newQuantity)
-                                }
-                              }}
-                              className="h-8 w-20 text-center"
-                            />
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleQuantityChange(item.id, (item.summary.totalPlates || 1) + 1)}
-                              className="h-8 w-8 p-0"
-                            >
-                              <Plus className="w-3 h-3" />
-                            </Button>
-                          </div>
+                          <span className="font-medium">{item.summary.totalPlates || 1}</span>
                         </div>
 
                         <div className="text-right">

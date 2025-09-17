@@ -1,46 +1,139 @@
-import { createClient } from "@supabase/supabase-js"
+import { createBrowserClient } from "@supabase/ssr"
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error("Missing Supabase environment variables")
-}
-
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
-
-export function getSupabaseClient() {
-  return supabase
-}
-
-// Interface for saved configuration
-export interface SavedConfiguration {
+// Declare SavedConfiguration type
+export type SavedConfiguration = {
   id?: string
-  user_id?: string
-  name: string
-  furniture_type?: string
-  model_config?: any
-  dimensions?: any
-  materials?: any
-  pattern_id?: string
-  preview_url?: string
+  user_id: string
+  furniture_type: string
+  configuration: object
   created_at?: string
   updated_at?: string
-  compartment_doors?: any[]
-  back_panel_config?: {
-    inset?: boolean
-    thickness?: number
-    noOffset?: boolean
-  }
-  configuration?: any
+  model_config?: { type?: string }
+  name?: string
 }
 
-// Helper function to get current user
+let supabaseClient: ReturnType<typeof createBrowserClient> | null = null
+
+export function createClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+  if (typeof window !== "undefined" && process.env.NODE_ENV === "development") {
+    console.log("[supabase-client] Environment check:", {
+      hasUrl: !!supabaseUrl,
+      hasKey: !!supabaseAnonKey,
+      urlLength: supabaseUrl?.length || 0,
+      keyLength: supabaseAnonKey?.length || 0,
+      nodeEnv: process.env.NODE_ENV,
+    })
+  }
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    console.warn("Supabase environment variables not found. Some features may not work.")
+    console.warn("Required variables: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY")
+
+    return {
+      auth: {
+        getUser: () =>
+          Promise.resolve({
+            data: { user: null },
+            error: new Error(
+              "Authentication unavailable - Supabase not configured. Please check environment variables.",
+            ),
+          }),
+        getSession: () =>
+          Promise.resolve({
+            data: { session: null },
+            error: new Error("Authentication unavailable - Supabase not configured"),
+          }),
+        signInWithPassword: () =>
+          Promise.resolve({
+            data: null,
+            error: new Error("Sign in unavailable - Supabase not configured"),
+          }),
+        signInWithOAuth: () =>
+          Promise.resolve({
+            error: new Error("OAuth sign in unavailable - Supabase not configured"),
+          }),
+        signUp: () =>
+          Promise.resolve({
+            data: null,
+            error: new Error("Sign up unavailable - Supabase not configured"),
+          }),
+        signOut: () =>
+          Promise.resolve({
+            error: new Error("Sign out unavailable - Supabase not configured"),
+          }),
+        onAuthStateChange: () => ({
+          data: { subscription: { unsubscribe: () => {} } },
+        }),
+      },
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            single: () =>
+              Promise.resolve({
+                data: null,
+                error: new Error("Database unavailable - Supabase not configured"),
+              }),
+            order: () =>
+              Promise.resolve({
+                data: [],
+                error: new Error("Database unavailable - Supabase not configured"),
+              }),
+          }),
+        }),
+        insert: () => ({
+          select: () => ({
+            single: () =>
+              Promise.resolve({
+                data: null,
+                error: new Error("Database unavailable - Supabase not configured"),
+              }),
+          }),
+        }),
+        update: () => ({
+          eq: () => ({
+            select: () => ({
+              single: () =>
+                Promise.resolve({
+                  data: null,
+                  error: new Error("Database unavailable - Supabase not configured"),
+                }),
+            }),
+          }),
+        }),
+        delete: () => ({
+          eq: () =>
+            Promise.resolve({
+              error: new Error("Database unavailable - Supabase not configured"),
+            }),
+        }),
+      }),
+    } as any
+  }
+
+  if (typeof window !== "undefined" && process.env.NODE_ENV === "development") {
+    console.log("[supabase-client] ✅ Supabase configured successfully")
+  }
+
+  return createBrowserClient(supabaseUrl, supabaseAnonKey)
+}
+
+export function getSupabaseClient() {
+  if (!supabaseClient) {
+    supabaseClient = createClient()
+  }
+  return supabaseClient
+}
+
+export const supabase = getSupabaseClient()
+
 export async function getCurrentUser() {
   const {
     data: { user },
     error,
-  } = await supabase.auth.getUser()
+  } = await getSupabaseClient().auth.getUser()
   if (error) {
     console.error("Error getting current user:", error)
     return null

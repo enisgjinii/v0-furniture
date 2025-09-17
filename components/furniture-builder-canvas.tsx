@@ -6,10 +6,8 @@ import { useFurnitureStore } from "@/store/furniture-store"
 import { Suspense } from "react"
 import { cn } from "@/lib/utils"
 import { Canvas } from "@react-three/fiber"
-import { OrbitControls, Environment, Html, Edges } from "@react-three/drei"
+import { OrbitControls, Environment, Html } from "@react-three/drei"
 import { useMaterialTexture } from "@/utils/material-texture-loader"
-import { useWebGLContext } from "@/lib/webgl-context-manager"
-import { EnhancedBaseRenderer } from "@/components/furniture-parts/EnhancedBaseRenderer"
 import * as THREE from "three"
 
 interface MaterialProps {
@@ -53,19 +51,6 @@ interface FurnitureBuilderCanvasProps {
     softClose?: boolean
     fullExtension?: boolean
   }
-  colorConfig?: {
-    bodyMaterial: string
-    bodyColor: string
-    frontMaterial: string
-    frontColor: string
-    backMaterial: string
-    backColor: string
-    customTexture?: string
-    bodyCustomTexture?: string
-    frontCustomTexture?: string
-    backCustomTexture?: string
-  }
-  customTexture?: string
   showFasteners?: boolean
   showWalls?: boolean
   customDividers?: Array<{
@@ -127,26 +112,6 @@ function CanvasLoader() {
   )
 }
 
-function WebGLErrorFallback() {
-  return (
-    <div className="w-full h-full flex items-center justify-center bg-gray-50 rounded-lg">
-      <div className="text-center p-6">
-        <div className="text-4xl mb-4">⚠️</div>
-        <h3 className="text-lg font-semibold text-gray-800 mb-2">WebGL Not Available</h3>
-        <p className="text-sm text-gray-600 mb-4">
-          Your browser doesn't support WebGL or it has been disabled. Please try:
-        </p>
-        <ul className="text-sm text-gray-600 text-left space-y-1">
-          <li>• Enable WebGL in your browser settings</li>
-          <li>• Update your browser to the latest version</li>
-          <li>• Try using a different browser (Chrome, Firefox, Safari)</li>
-          <li>• Enable hardware acceleration if available</li>
-        </ul>
-      </div>
-    </div>
-  )
-}
-
 // Room Walls Component
 function RoomWalls({ showWalls }: { showWalls: boolean }) {
   const wallHeight = 3
@@ -160,23 +125,46 @@ function RoomWalls({ showWalls }: { showWalls: boolean }) {
     const loader = new THREE.TextureLoader()
     loader.setCrossOrigin("anonymous")
 
-    loader.load(
-      "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/laminate_floor_02_diff_4k.jpg-UeGjCtgDBDn6ypyFWU0JGSIOopkiV6.jpeg",
-      (loadedTexture) => {
-        // Configure texture for realistic wood plank flooring
-        loadedTexture.wrapS = THREE.RepeatWrapping
-        loadedTexture.wrapT = THREE.RepeatWrapping
-        loadedTexture.repeat.set(8, 8) // Scale to show multiple planks
-        loadedTexture.flipY = false
-        loadedTexture.needsUpdate = true
-        setFloorTexture(loadedTexture)
-        console.log("[v0] Loaded laminate floor texture")
-      },
-      undefined,
-      (error) => {
-        console.error("[v0] Failed to load floor texture:", error)
-      },
-    )
+    // Create a simple wood-like pattern using canvas instead of loading external texture
+    const canvas = document.createElement("canvas")
+    canvas.width = 512
+    canvas.height = 512
+    const ctx = canvas.getContext("2d")
+
+    if (ctx) {
+      // Create a simple wood plank pattern
+      ctx.fillStyle = "#C4A373"
+      ctx.fillRect(0, 0, 512, 512)
+
+      // Add wood grain lines
+      ctx.strokeStyle = "#B8956A"
+      ctx.lineWidth = 1
+      for (let i = 0; i < 512; i += 64) {
+        ctx.beginPath()
+        ctx.moveTo(0, i)
+        ctx.lineTo(512, i)
+        ctx.stroke()
+      }
+
+      // Add vertical wood grain
+      ctx.strokeStyle = "#A68B5B"
+      ctx.lineWidth = 0.5
+      for (let i = 0; i < 10; i++) {
+        const x = Math.random() * 512
+        ctx.beginPath()
+        ctx.moveTo(x, 0)
+        ctx.lineTo(x + Math.random() * 20 - 10, 512)
+        ctx.stroke()
+      }
+
+      const texture = new THREE.CanvasTexture(canvas)
+      texture.wrapS = THREE.RepeatWrapping
+      texture.wrapT = THREE.RepeatWrapping
+      texture.repeat.set(8, 8)
+      texture.needsUpdate = true
+      setFloorTexture(texture)
+      console.log("[v0] Created procedural floor texture")
+    }
   }, [showWalls])
 
   if (!showWalls) return null
@@ -382,69 +370,25 @@ const MaterialTexture = React.memo(
   ({
     materialId,
     fallbackColor = "#D2B48C",
-    customTexture,
-    componentType,
   }: {
     materialId?: string
     fallbackColor?: string
-    customTexture?: string
-    componentType?: "body" | "front" | "back"
   }) => {
     const [texture, setTexture] = React.useState<THREE.Texture | null>(null)
     const [textureLoading, setTextureLoading] = React.useState(false)
 
-    // Check if this is a UUID-based material ID (database materials)
-    const isValidDatabaseMaterialId =
+    const isValidMaterialId =
       materialId &&
       materialId.trim() !== "" &&
       materialId !== "premium-decor" &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(materialId)
 
-    console.log(`[v0] Material ID validation - ID: ${materialId}, isValidUUID: ${isValidDatabaseMaterialId}`)
-
-    // Check if this is a static material ID (like "oak-natural", "premium-decor-white")
-    const isStaticMaterialId = materialId && !isValidDatabaseMaterialId && materialId.includes("-")
-    
-    // Check if material ID is invalid (e.g., color value like "#FFFFFF")
-    const isInvalidMaterialId = materialId && materialId.startsWith("#")
-
-    const { materialData, loading } = useMaterialTexture(isValidDatabaseMaterialId ? materialId : undefined)
+    const { materialData, loading } = useMaterialTexture(isValidMaterialId ? materialId : undefined)
 
     const hasValidTexture = materialData?.textureUrl && materialData.textureUrl !== "/placeholder.svg"
 
     React.useEffect(() => {
-      // Priority: component-specific custom texture > general custom texture > database material texture > fallback
-      console.log(`[v0] MaterialTexture effect triggered - componentType:`, componentType, 'customTexture:', customTexture, 'materialId:', materialId, 'isValidDatabaseMaterialId:', isValidDatabaseMaterialId)
-      if (customTexture) {
-        console.log(`[v0] Loading custom texture for ${componentType}:`, customTexture)
-        setTextureLoading(true)
-        const loader = new THREE.TextureLoader()
-        
-        loader.load(
-          customTexture,
-          (loadedTexture) => {
-            // Configure texture properties for proper rendering
-            loadedTexture.wrapS = THREE.RepeatWrapping
-            loadedTexture.wrapT = THREE.RepeatWrapping
-            loadedTexture.repeat.set(1, 1)
-            loadedTexture.flipY = false
-            loadedTexture.needsUpdate = true
-
-            setTexture(loadedTexture)
-            setTextureLoading(false)
-            console.log(`[v0] Applied custom texture:`, customTexture)
-            console.log(`✨ Custom texture successfully loaded for ${componentType} component!`)
-          },
-          (progress) => {
-            // Loading progress
-          },
-          (error) => {
-            console.error(`[v0] Failed to load custom texture:`, error)
-            setTexture(null)
-            setTextureLoading(false)
-          },
-        )
-      } else if (hasValidTexture && materialData?.textureUrl) {
+      if (hasValidTexture && materialData?.textureUrl) {
         setTextureLoading(true)
         const loader = new THREE.TextureLoader()
 
@@ -461,16 +405,9 @@ const MaterialTexture = React.memo(
             loadedTexture.flipY = false
             loadedTexture.needsUpdate = true
 
-            // Check if WebGL context is available
-            const canvas = document.querySelector('canvas')
-            if (canvas) {
-              const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl')
-              console.log(`[v0] WebGL context available:`, !!gl)
-            }
-
             setTexture(loadedTexture)
             setTextureLoading(false)
-            console.log(`[v0] Applied texture for material ${materialData?.name}:`, materialData.textureUrl, 'Texture size:', loadedTexture.image?.width, 'x', loadedTexture.image?.height)
+            console.log(`[v0] Applied texture for material ${materialData?.name}:`, materialData.textureUrl)
           },
           (progress) => {
             // Loading progress
@@ -485,63 +422,15 @@ const MaterialTexture = React.memo(
         setTexture(null)
         setTextureLoading(false)
       }
-    }, [customTexture, hasValidTexture, materialData?.textureUrl, materialId])
-
-    // Enhanced material properties for realistic wood appearance
-    const materialProps = React.useMemo(() => {
-      let roughness = 0.8 // Default wood roughness
-      let metalness = 0.0 // Wood is not metallic
-      
-      if (isInvalidMaterialId) {
-        // If material ID is invalid (like a color), use default properties
-        roughness = 0.5
-        metalness = 0.0
-      } else if (isStaticMaterialId) {
-        // Determine material properties based on static material ID
-        if (materialId?.includes("oak") || materialId?.includes("ash") || materialId?.includes("beech")) {
-          roughness = 0.9 // Natural wood is quite rough
-        } else if (materialId?.includes("walnut") || materialId?.includes("cherry")) {
-          roughness = 0.7 // Harder woods can be smoother
-        } else if (materialId?.includes("premium-decor") || materialId?.includes("high-gloss")) {
-          roughness = 0.1 // Very smooth laminate/gloss finish
-        }
-      }
-
-      return { roughness, metalness }
-    }, [materialId, isStaticMaterialId, isInvalidMaterialId])
+    }, [hasValidTexture, materialData?.textureUrl, materialId])
 
     // Always return a material, even if texture loading fails
     if (texture && !textureLoading) {
-      console.log(`[v0] Rendering texture for ${componentType}:`, {
-        hasTexture: !!texture,
-        textureUrl: materialData?.textureUrl,
-        componentType
-      })
-      return (
-        <primitive 
-          object={new THREE.MeshStandardMaterial({
-            map: texture,
-            color: fallbackColor,
-            roughness: materialProps.roughness,
-            metalness: materialProps.metalness
-          })} 
-          attach="material" 
-        />
-      )
+      return <meshStandardMaterial map={texture} />
     }
 
-    // Enhanced fallback for static materials - use more realistic colors and properties
-    console.log(`[v0] Using fallback material: ${fallbackColor} for material ID: ${materialId} (no texture loaded)`)
-    return (
-      <primitive 
-        object={new THREE.MeshStandardMaterial({
-          color: fallbackColor,
-          roughness: materialProps.roughness,
-          metalness: materialProps.metalness
-        })} 
-        attach="material" 
-      />
-    )
+    // Fallback to solid color material - ensure it's always visible
+    return <meshStandardMaterial color={fallbackColor} />
   },
 )
 
@@ -556,7 +445,6 @@ function DetailedFurnitureModel({
   shelfCount = 0,
   columnCount = 0,
   customDividers = [],
-  customTexture,
   onPanelClick,
   onShelfClick,
   onDividerClick,
@@ -575,12 +463,7 @@ function DetailedFurnitureModel({
     bodyMaterial?: string
     frontMaterial?: string
     backMaterial?: string
-    customTexture?: string
-    bodyCustomTexture?: string
-    frontCustomTexture?: string
-    backCustomTexture?: string
   }
-  customTexture?: string
   baseConfig?: any
   isSelected?: boolean
   shelfCount?: number
@@ -605,7 +488,6 @@ function DetailedFurnitureModel({
   const panelThickness = 0.018 // 18mm panels
 
   const baseHeight = baseConfig?.height ? baseConfig.height / 100 : 0
-
 
   // Fix positioning - furniture should sit on ground (y=0) plus base height
   const furnitureY = baseHeight + height / 2
@@ -634,13 +516,6 @@ function DetailedFurnitureModel({
   const frontMaterialId = colorConfig?.frontMaterial
   const backMaterialId = colorConfig?.backMaterial
 
-  // Debug back panel custom texture
-  React.useEffect(() => {
-    if (colorConfig?.backCustomTexture) {
-      console.log(`[v0] Back panel custom texture detected:`, colorConfig.backCustomTexture)
-    }
-  }, [colorConfig?.backCustomTexture])
-
   console.log("[v0] DetailedFurnitureModel colors:", {
     bodyColor,
     frontColor,
@@ -655,40 +530,19 @@ function DetailedFurnitureModel({
     backMaterialId,
   })
 
-  // Debug: Check if material IDs are valid
-  if (backMaterialId && backMaterialId.startsWith("#")) {
-    console.warn("⚠️ Invalid backMaterial ID detected (color value instead of material ID):", backMaterialId)
-  }
-
-  console.log("[v0] Component will render with colors:", {
-    bodyParts: `${bodyMaterialId} → ${bodyColor}`,
-    frontParts: `${frontMaterialId} → ${frontColor}`,
-    backParts: `${backMaterialId} → ${backColor}`,
-  })
-
-
-
-
   return (
     <group position={position}>
-      {/* Enhanced Base/Plinth - positioned on ground */}
-      {baseConfig?.type !== "standard" && (
-        <EnhancedBaseRenderer
-          baseConfig={baseConfig}
-          width={width * 100} // Convert to cm
-          depth={depth * 100} // Convert to cm
-          materialProps={{
-            color: "#8B4513",
-            metalness: 0.1,
-            roughness: 0.8
-          }}
-          position={[0, 0, 0]}
-        />
+      {/* Base/Plinth - positioned on ground */}
+      {baseConfig?.type !== "standard" && baseHeight > 0 && (
+        <mesh position={[0, baseHeight / 2, 0]} castShadow>
+          <boxGeometry args={[width, baseHeight, depth]} />
+          <meshStandardMaterial color={baseConfig.legColor || "#8B4513"} />
+        </mesh>
       )}
 
       {/* Main furniture structure - positioned above base */}
       <group position={[0, furnitureY, 0]}>
-        {/* Left side panel */}
+        {/* Left side panel - using body material texture */}
         <mesh
           position={[-width / 2 + panelThickness / 2, 0, 0]}
           castShadow
@@ -697,10 +551,10 @@ function DetailedFurnitureModel({
           onPointerDown={handleMeshInteraction}
         >
           <boxGeometry args={[panelThickness, height, depth]} />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
 
-        {/* Right side panel */}
+        {/* Right side panel - using body material texture */}
         <mesh
           position={[width / 2 - panelThickness / 2, 0, 0]}
           castShadow
@@ -709,7 +563,7 @@ function DetailedFurnitureModel({
           onPointerDown={handleMeshInteraction}
         >
           <boxGeometry args={[panelThickness, height, depth]} />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
 
         {/* Top panel - using body material texture */}
@@ -721,7 +575,7 @@ function DetailedFurnitureModel({
           onPointerDown={handleMeshInteraction}
         >
           <boxGeometry args={[width - 2 * panelThickness, panelThickness, depth]} />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
 
         {/* Bottom panel - using body material texture */}
@@ -733,33 +587,20 @@ function DetailedFurnitureModel({
           onPointerDown={handleMeshInteraction}
         >
           <boxGeometry args={[width - 2 * panelThickness, panelThickness, depth]} />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
 
         {/* Back panel - using back material texture */}
         <mesh
-          position={[0, 0, -depth / 2 + panelThickness / 2 + 0.001]}
+          position={[0, 0, -depth / 2 + panelThickness / 2]}
           castShadow
           receiveShadow
           onClick={handleMeshInteraction}
           onPointerDown={handleMeshInteraction}
         >
           <boxGeometry args={[width - 2 * panelThickness, height - 2 * panelThickness, panelThickness]} />
-          <MaterialTexture 
-            materialId={backMaterialId} 
-            fallbackColor={backColor} 
-            customTexture={colorConfig?.backCustomTexture} 
-            componentType="back" 
-          />
+          <MaterialTexture materialId={backMaterialId} fallbackColor={backColor} />
         </mesh>
-        
-        {/* Back panel outline for visibility when custom texture is applied */}
-        {colorConfig?.backCustomTexture && (
-          <mesh position={[0, 0, -depth / 2 + panelThickness / 2]}>
-            <boxGeometry args={[width - 2 * panelThickness + 0.002, height - 2 * panelThickness + 0.002, 0.001]} />
-            <meshBasicMaterial color="#00ff00" transparent opacity={0.3} />
-          </mesh>
-        )}
 
         {/* Fixed horizontal shelves - using body material texture */}
         {Array.from({ length: shelfCount }, (_, i) => {
@@ -774,7 +615,7 @@ function DetailedFurnitureModel({
               onPointerDown={handleMeshInteraction}
             >
               <boxGeometry args={[width - panelThickness * 2, panelThickness, depth - panelThickness]} />
-              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
             </mesh>
           )
         })}
@@ -792,7 +633,7 @@ function DetailedFurnitureModel({
               onPointerDown={handleMeshInteraction}
             >
               <boxGeometry args={[panelThickness, height - panelThickness * 2, depth - panelThickness]} />
-              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
             </mesh>
           )
         })}
@@ -827,7 +668,7 @@ function DetailedFurnitureModel({
                 onPointerDown={handleMeshInteraction}
               >
                 <boxGeometry args={[compartmentBounds.width, panelThickness, compartmentBounds.depth]} />
-                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
               </mesh>
             )
           } else {
@@ -844,20 +685,17 @@ function DetailedFurnitureModel({
                 onPointerDown={handleMeshInteraction}
               >
                 <boxGeometry args={[panelThickness, compartmentBounds.height, compartmentBounds.depth]} />
-                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} customTexture={colorConfig?.bodyCustomTexture} componentType="body" />
+                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
               </mesh>
             )
           }
         })}
 
-        {/* Selection outline for better visibility (edges only, no face diagonals) */}
+        {/* Selection outline for better visibility */}
         {isSelected && (
-          <mesh renderOrder={9999}>
+          <mesh>
             <boxGeometry args={[width + 0.01, height + 0.01, depth + 0.01]} />
-            {/* Make the base material fully transparent */}
-            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-            {/* Draw only the outer edges to avoid diagonal lines across faces */}
-            <Edges color="#00ff00" />
+            <meshBasicMaterial color="#00ff00" wireframe transparent opacity={0.3} />
           </mesh>
         )}
       </group>
@@ -873,24 +711,16 @@ export function FurnitureBuilderCanvas({
   doorsOpen = false,
   doorConfig,
   drawerConfig,
-  colorConfig,
-  customTexture,
   showFasteners,
   showWalls = false,
   customDividers = [],
   onSelectionChange,
 }: FurnitureBuilderCanvasProps) {
   const canvasRef = useRef<HTMLDivElement>(null)
-  const glRef = useRef<THREE.WebGLRenderer | null>(null)
-  const sceneRef = useRef<THREE.Scene | null>(null)
   const [isDraggingFurniture, setIsDraggingFurniture] = useState(false)
   const [showGrid] = useState(true)
   const [isOver, setIsOver] = useState(false)
   const [isClient, setIsClient] = useState(false)
-  const [webglSupported, setWebglSupported] = useState(true)
-  
-  // WebGL context management
-  const { registerContext, unregisterContext, hasRapidContextSwitching } = useWebGLContext()
   const [dragState, setDragState] = useState<{
     isDragging: boolean
     furnitureId: string | null
@@ -903,13 +733,12 @@ export function FurnitureBuilderCanvas({
     mouseStart: null,
   })
 
-  const cameraRef = useRef<THREE.Camera>(null)
-  const orbitControlsRef = useRef<any>(null)
+  const cameraRef = useRef<THREE.Camera>()
+  const orbitControlsRef = useRef<any>()
 
   // Get furniture data from store
   const roomFurniture = useFurnitureStore((state) => state.roomFurniture || [])
   const selectedFurnitureId = useFurnitureStore((state) => state.selectedFurnitureId)
-  const modelRefreshTrigger = useFurnitureStore((state) => state.modelRefreshTrigger)
   const updateFurniturePosition = useFurnitureStore((state) => state.updateFurniturePosition)
   const updateFurnitureRotation = useFurnitureStore((state) => state.updateFurnitureRotation)
   const selectFurniture = useFurnitureStore((state) => state.selectFurniture)
@@ -920,72 +749,9 @@ export function FurnitureBuilderCanvas({
   // Set client-side flag
   useEffect(() => {
     setIsClient(true)
-
-    // Check WebGL support
-    try {
-      const canvas = document.createElement('canvas')
-      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl')
-      if (!gl) {
-        console.warn('[v0] WebGL not supported')
-        setWebglSupported(false)
-      } else {
-        console.log('[v0] WebGL is supported')
-        setWebglSupported(true)
-      }
-    } catch (error) {
-      console.error('[v0] Error checking WebGL support:', error)
-      setWebglSupported(false)
-    }
   }, [])
 
-  // Log when 3D model refreshes
-  useEffect(() => {
-    console.log("🔄 3D Model refresh triggered:", modelRefreshTrigger)
-    // Show a brief visual indicator that the model is refreshing
-    if (modelRefreshTrigger > 0) {
-      console.log("✨ 3D Model is refreshing - new furniture added!")
-    }
-  }, [modelRefreshTrigger])
-
   console.log("🎨 FurnitureBuilderCanvas received custom dividers:", customDividers)
-
-  // Cleanup WebGL resources on unmount
-  useEffect(() => {
-    return () => {
-      if (glRef.current) {
-        console.log('[v0] Cleaning up WebGL renderer')
-        const canvas = glRef.current.domElement
-        unregisterContext(canvas)
-        glRef.current.dispose()
-      }
-      if (sceneRef.current) {
-        console.log('[v0] Cleaning up Three.js scene')
-        try {
-          // Dispose of geometries and materials
-          sceneRef.current.traverse((object) => {
-            if (object instanceof THREE.Mesh) {
-              if (object.geometry) {
-                object.geometry.dispose()
-              }
-              if (object.material) {
-                if (Array.isArray(object.material)) {
-                  object.material.forEach(material => {
-                    if (material && typeof material.dispose === 'function') {
-                      material.dispose()
-                    }
-                  })
-                } else if (object.material && typeof object.material.dispose === 'function') {
-                  object.material.dispose()
-                }
-              }
-            }
-          })
-        } catch (error) {
-          console.warn('[v0] Error during scene cleanup:', error)
-        }
-      }
-    }
-  }, [unregisterContext])
 
   // Handle furniture dragging state - disable camera controls during drag
   const handleFurnitureDragStart = useCallback(() => {
@@ -1094,10 +860,6 @@ export function FurnitureBuilderCanvas({
 
         addFurniture(newItem)
         selectFurniture(newItem.id) // Auto-select the newly added furniture
-        
-        // Force 3D model refresh by updating a refresh trigger
-        useFurnitureStore.getState().triggerModelRefresh()
-        
         onSelectionChange?.(newItem.id)
         console.log("Furniture placed at safe position:", newItem)
       } catch (error) {
@@ -1598,33 +1360,6 @@ export function FurnitureBuilderCanvas({
     return true
   }
 
-  // Show WebGL error if not supported
-  if (!webglSupported) {
-    return <WebGLErrorFallback />
-  }
-
-  // Check for rapid context switching which could cause issues
-  if (hasRapidContextSwitching()) {
-    console.warn('[v0] Rapid WebGL context switching detected, showing warning')
-    return (
-      <div className="w-full h-full flex items-center justify-center bg-yellow-50 rounded-lg">
-        <div className="text-center p-6">
-          <div className="text-4xl mb-4">⚠️</div>
-          <h3 className="text-lg font-semibold text-yellow-800 mb-2">Too Many 3D Views</h3>
-          <p className="text-sm text-yellow-700 mb-4">
-            Multiple 3D views are being opened rapidly. Please wait a moment before opening another view.
-          </p>
-          <button 
-            onClick={() => window.location.reload()} 
-            className="px-4 py-2 bg-yellow-600 text-white rounded hover:bg-yellow-700"
-          >
-            Refresh Page
-          </button>
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div
       ref={canvasRef}
@@ -1637,62 +1372,14 @@ export function FurnitureBuilderCanvas({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <ErrorBoundary fallback={<WebGLErrorFallback />}>
+      <ErrorBoundary fallback={<ErrorFallback error={null} />}>
         <Suspense fallback={<CanvasLoader />}>
           <Canvas
-            key="furniture-canvas-main"
             shadows
             camera={{ position: [5, 5, 5], fov: 50 }}
-            gl={{
-              antialias: true,
-              alpha: false,
-              powerPreference: "default",
-              failIfMajorPerformanceCaveat: false,
-              stencil: false,
-              depth: true
-            }}
-            onCreated={({ camera, gl, scene }) => {
+            gl={{ antialias: true, alpha: false }}
+            onCreated={({ camera }) => {
               cameraRef.current = camera
-
-              // Store references for cleanup
-              glRef.current = gl
-              sceneRef.current = scene
-
-              console.log('[v0] WebGL context created successfully')
-
-              // Register with WebGL context manager
-              const canvas = gl.domElement
-              const success = registerContext(canvas, gl.getContext())
-              
-              if (!success) {
-                console.warn('[v0] Failed to register WebGL context - another context may be active')
-              }
-
-              // Handle WebGL context loss
-              const handleContextLost = (event: Event) => {
-                console.warn('[v0] WebGL context lost, attempting recovery...')
-                event.preventDefault()
-                unregisterContext(canvas)
-              }
-
-              const handleContextRestored = () => {
-                console.log('[v0] WebGL context restored')
-                registerContext(canvas, gl.getContext())
-              }
-
-              canvas.addEventListener('webglcontextlost', handleContextLost)
-              canvas.addEventListener('webglcontextrestored', handleContextRestored)
-
-              // Cleanup function
-              return () => {
-                console.log('[v0] Cleaning up WebGL context')
-                canvas.removeEventListener('webglcontextlost', handleContextLost)
-                canvas.removeEventListener('webglcontextrestored', handleContextRestored)
-                unregisterContext(canvas)
-              }
-            }}
-            onError={(error) => {
-              console.error('[v0] Canvas creation error:', error)
             }}
           >
             {/* Lighting */}
@@ -1744,12 +1431,6 @@ export function FurnitureBuilderCanvas({
               const itemCustomDividers = item.configuration?.customDividers || []
 
               console.log(`🎨 Rendering furniture ${item.id} with custom dividers:`, itemCustomDividers)
-              console.log(`🎨 Custom texture for furniture ${item.id}:`, isSelected ? customTexture : item.configuration?.colorConfig?.customTexture)
-              console.log(`🎨 Component textures for furniture ${item.id}:`, {
-                body: isSelected ? colorConfig?.bodyCustomTexture : item.configuration?.colorConfig?.bodyCustomTexture,
-                front: isSelected ? colorConfig?.frontCustomTexture : item.configuration?.colorConfig?.frontCustomTexture,
-                back: isSelected ? colorConfig?.backCustomTexture : item.configuration?.colorConfig?.backCustomTexture
-              })
 
               return (
                 <group key={item.id} position={item.position} rotation={item.rotation || [0, 0, 0]}>
@@ -1758,8 +1439,7 @@ export function FurnitureBuilderCanvas({
                     dimensions={item.dimensions || { width: 80, height: 180, depth: 30 }}
                     position={[0, 0, 0]} // Position relative to group
                     materialColor={item.configuration?.materialColor || "#FFFFFF"}
-                    colorConfig={isSelected ? colorConfig : item.configuration?.colorConfig}
-                    customTexture={isSelected ? customTexture : item.configuration?.colorConfig?.customTexture}
+                    colorConfig={item.configuration?.colorConfig}
                     baseConfig={item.configuration?.baseConfig}
                     isSelected={isSelected}
                     shelfCount={item.configuration?.shelfCount || 0}
@@ -1955,16 +1635,6 @@ export function FurnitureBuilderCanvas({
       <div className="absolute top-4 left-4 bg-black/75 text-white px-3 py-1 rounded text-sm">
         Furniture: {roomFurniture.length} | Selected: {selectedFurnitureId || "none"}
       </div>
-      
-      {/* Camera control hint for back panel */}
-      {selectedFurnitureId && (
-        <div className="absolute top-4 right-4 bg-blue-600/90 text-white px-3 py-2 rounded text-sm">
-          <div className="flex items-center gap-2">
-            <span>💡</span>
-            <span>Drag to rotate • Scroll to zoom • Right-click to pan</span>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

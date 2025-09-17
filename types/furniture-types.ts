@@ -56,6 +56,18 @@ export interface CompartmentDoor {
   type: string
 }
 
+export interface BevelConfig {
+  bevel: "without" | "left" | "right" | "back"
+  width: number
+  height: number
+  depth: number
+  leftSideHeight?: number
+  rightSideHeight?: number
+  topHeight?: number
+  backDepthUpper?: number
+  backHeight?: number
+}
+
 export interface FurnitureModelProps {
   type: string
   dimensions: Dimensions
@@ -73,4 +85,5 @@ export interface FurnitureModelProps {
   compartmentDoors?: CompartmentDoor[]
   hasWhiteEdges?: boolean
   hasDrawers?: boolean
+  bevelConfig?: BevelConfig
 }

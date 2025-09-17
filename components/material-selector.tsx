@@ -132,7 +132,7 @@ function MaterialSquare({ material, isSelected, onSelect }: MaterialSquareProps)
       <div className="aspect-square relative">
         {imageUrl && !imageError ? (
           <img
-            src={imageUrl || "/placeholder.svg"}
+            src={imageUrl || "/placeholder.svg?height=200&width=200&text=Material"}
             alt={material.name}
             className="w-full h-full object-cover"
             onError={() => setImageError(true)}

@@ -1,11 +1,16 @@
 "use client"
 
+import React from "react"
+
+import type { ReactNode } from "react"
+
 import { Canvas } from "@react-three/fiber"
 import { OrbitControls, useGLTF, Environment, PerspectiveCamera } from "@react-three/drei"
-import { Suspense } from "react"
+import { Suspense, useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
-import { Loader2 } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Loader2, AlertTriangle } from "lucide-react"
 
 interface Hardware3DViewerProps {
   component: {
@@ -29,18 +34,44 @@ interface Hardware3DViewerProps {
 }
 
 function HardwareModel({ url }: { url: string }) {
-  const { scene } = useGLTF(url)
-  try {
-    return <primitive object={scene} scale={[2, 2, 2]} />
-  } catch (error) {
-    console.error("[v0] Failed to load 3D model:", error)
-    return (
-      <mesh>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#cccccc" />
-      </mesh>
-    )
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [gltf, setGltf] = useState<any>(null)
+
+  useEffect(() => {
+    const loadModel = async () => {
+      try {
+        console.log("[v0] Attempting to load 3D model:", url)
+        const result = await useGLTF.preload(url)
+        setGltf(result)
+        console.log("[v0] Successfully loaded 3D model:", url)
+      } catch (error) {
+        console.error("[v0] Failed to load 3D model:", url, error)
+        setLoadError(error instanceof Error ? error.message : "Failed to load 3D model")
+      }
+    }
+
+    loadModel()
+  }, [url])
+
+  if (loadError) {
+    console.log("[v0] Rendering fallback model due to error:", loadError)
+    return <FallbackModel />
   }
+
+  if (!gltf?.scene) {
+    return <FallbackModel />
+  }
+
+  return <primitive object={gltf.scene} scale={[2, 2, 2]} />
+}
+
+function FallbackModel() {
+  return (
+    <mesh>
+      <boxGeometry args={[1, 1, 1]} />
+      <meshStandardMaterial color="#cccccc" wireframe />
+    </mesh>
+  )
 }
 
 function LoadingSpinner() {
@@ -54,8 +85,50 @@ function LoadingSpinner() {
   )
 }
 
+class ModelErrorBoundary extends React.Component<
+  { children: ReactNode; modelUrl: string },
+  { hasError: boolean; error?: Error }
+> {
+  constructor(props: { children: ReactNode; modelUrl: string }) {
+    super(props)
+    this.state = { hasError: false }
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error }
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    console.error("[v0] 3D model error boundary caught error:", error, errorInfo)
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex items-center justify-center h-full">
+          <Alert variant="destructive" className="max-w-md">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription>
+              Failed to load 3D model. The file may be corrupted or in an unsupported format.
+              <br />
+              <span className="text-xs text-muted-foreground mt-1 block">
+                Model: {this.props.modelUrl.split("/").pop()}
+              </span>
+            </AlertDescription>
+          </Alert>
+        </div>
+      )
+    }
+
+    return this.props.children
+  }
+}
+
 export function Hardware3DViewer({ component, open, onOpenChange }: Hardware3DViewerProps) {
   if (!component) return null
+
+  const isValidModelUrl =
+    component.model_3d_url && (component.model_3d_url.endsWith(".glb") || component.model_3d_url.endsWith(".gltf"))
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -70,21 +143,29 @@ export function Hardware3DViewer({ component, open, onOpenChange }: Hardware3DVi
         <div className="flex h-full space-x-4">
           {/* 3D Viewer */}
           <div className="flex-1 bg-gray-50 rounded-lg overflow-hidden">
-            {component.model_3d_url &&
-            (component.model_3d_url.endsWith(".glb") || component.model_3d_url.endsWith(".gltf")) ? (
+            {isValidModelUrl ? (
               <Canvas>
                 <PerspectiveCamera makeDefault position={[5, 5, 5]} />
                 <OrbitControls enablePan={true} enableZoom={true} enableRotate={true} />
                 <Environment preset="studio" />
                 <ambientLight intensity={0.5} />
                 <directionalLight position={[10, 10, 5]} intensity={1} />
-                <Suspense fallback={<LoadingSpinner />}>
-                  <HardwareModel url={component.model_3d_url} />
-                </Suspense>
+                <ModelErrorBoundary modelUrl={component.model_3d_url!}>
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <HardwareModel url={component.model_3d_url!} />
+                  </Suspense>
+                </ModelErrorBoundary>
               </Canvas>
             ) : (
               <div className="flex items-center justify-center h-full">
-                <p className="text-muted-foreground">No valid 3D model available</p>
+                <Alert>
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertDescription>
+                    No valid 3D model available for this component.
+                    <br />
+                    <span className="text-xs text-muted-foreground">Supported formats: .glb, .gltf</span>
+                  </AlertDescription>
+                </Alert>
               </div>
             )}
           </div>

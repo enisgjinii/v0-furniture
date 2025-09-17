@@ -1,9 +1,12 @@
-import { createClient } from "@supabase/supabase-js"
+import { getSupabaseClient } from "./supabase-client"
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+// Available storage buckets in order of preference (these already exist)
+const STORAGE_BUCKETS = ["materials", "public", "images", "gallery", "hardware"]
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+// Helper function to get the Supabase client (browser only)
+function getSupabase() {
+  return getSupabaseClient()
+}
 
 // Types
 export interface Dimension {
@@ -26,7 +29,6 @@ export interface WoodMaterial {
   name: string
   description?: string
   material_type: string
-  category?: string // Material category from database
   texture_url?: string
   thumbnail_url?: string
   base_price: number
@@ -38,10 +40,13 @@ export interface WoodMaterial {
   created_at?: string
   updated_at?: string
   created_by?: string
-  color?: string // Color for solid color materials or base color for wood
-  pattern_type?: string // Pattern type for wood texture generation
-  popularity?: number
-  subcategory?: string
+  company?: string
+  price_factor?: number
+  width?: number
+  length?: number
+  thickness?: number
+  grain_direction?: string
+  finish_type?: string // Added field
 }
 
 export interface WoodMaterialInput {
@@ -58,14 +63,16 @@ export interface WoodMaterialInput {
   available_dimensions?: Dimension[]
   wait_time_days?: number
   active?: boolean
+  company?: string
+  price_factor?: number
+  grain_direction?: string
+  finish_type?: string // Added field
 }
-
-// Available storage buckets in order of preference (these already exist)
-const STORAGE_BUCKETS = ["materials", "public", "images", "gallery", "hardware"]
 
 // Helper function to check if user has a specific role
 async function userHasRole(roleName: string): Promise<boolean> {
   try {
+    const supabase = getSupabase()
     const { data: user } = await supabase.auth.getUser()
     if (!user.user) return false
 
@@ -109,6 +116,7 @@ async function userHasRole(roleName: string): Promise<boolean> {
 // Helper function to get available columns in materials table
 async function getAvailableColumns(): Promise<string[]> {
   try {
+    const supabase = getSupabase()
     // Try to get table schema information
     const { data, error } = await supabase.from("materials").select("*").limit(1)
 
@@ -141,6 +149,7 @@ function safeGet(obj: any, ...keys: string[]): any {
 // Check if a bucket is accessible for uploads
 async function checkBucketAccess(bucketId: string): Promise<boolean> {
   try {
+    const supabase = getSupabase()
     console.log(`🔍 Checking access to bucket: ${bucketId}`)
 
     // Try to list files in the bucket (this will fail if bucket doesn't exist or no access)
@@ -178,6 +187,7 @@ async function findAvailableBucket(): Promise<string | null> {
 // Upload texture file for wood material with comprehensive error handling
 async function uploadTextureFile(file: File, materialId: string): Promise<string> {
   try {
+    const supabase = getSupabase()
     console.log(`📸 Starting texture upload for material ${materialId}`)
 
     // Check if user is authenticated
@@ -260,6 +270,7 @@ function generateMaterialId(): string {
 // Check if material ID already exists
 async function checkMaterialIdExists(materialId: string): Promise<boolean> {
   try {
+    const supabase = getSupabase()
     // First check if the material_id column exists
     const availableColumns = await getAvailableColumns()
     if (!availableColumns.includes("material_id")) {
@@ -284,6 +295,7 @@ async function checkMaterialIdExists(materialId: string): Promise<boolean> {
 // Get all wood materials from materials table
 export async function getAllWoodMaterials(includeInactive = false): Promise<WoodMaterial[]> {
   try {
+    const supabase = getSupabase()
     console.log("🔍 Fetching wood materials from materials table...")
 
     // First, try a simple query to see what works
@@ -321,31 +333,36 @@ export async function getAllWoodMaterials(includeInactive = false): Promise<Wood
 // Helper function to transform materials data to WoodMaterial format
 function transformMaterialsToWoodMaterials(data: any[]): WoodMaterial[] {
   return data.map((material: any) => {
-    // Safely extract values with fallbacks based on the actual patterns table schema
-    const materialId = material.id // Use the pattern ID as material ID
+    // Safely extract values with fallbacks
+    const materialId = safeGet(material, "material_id") || `MATERIAL_${material.id}` // Use material ID as fallback
     const materialType = safeGet(material, "wood_type", "category") || "wood"
     const textureUrl = safeGet(material, "texture_url")
-    const thumbnailUrl = safeGet(material, "texture_url") // Use texture_url as thumbnail_url since thumbnail_url doesn't exist
+    const thumbnailUrl = safeGet(material, "thumbnail_url", "image_url")
     const basePrice = safeGet(material, "base_price") || 50
     const pricePerSqm = safeGet(material, "price_per_sqm") || 25
-    const images = textureUrl ? [{ url: textureUrl, alt: material.name || "Material texture" }] : [] // Use texture_url as image
+    const images = safeGet(material, "images") || []
+
+    const width = safeGet(material, "width") || 0
+    const length = safeGet(material, "length") || 0
+    const thickness = safeGet(material, "thickness") || 0
+
     const availableDimensions = safeGet(material, "available_dimensions") || [
-      { 
-        width: material.width || 2440, 
-        height: material.length || 1220, 
-        thickness: material.thickness || 18, 
-        base_price: Number(basePrice), 
-        price_per_sqm: Number(pricePerSqm), 
-        wait_time_days: material.wait_time_days || 5 
+      {
+        width: width,
+        height: length,
+        thickness: thickness,
+        base_price: basePrice,
+        price_per_sqm: pricePerSqm,
+        wait_time_days: 5,
       },
     ]
+
     const waitTimeDays = safeGet(material, "wait_time_days") || 5
     const active = safeGet(material, "active", "is_active") !== false
-    const color = safeGet(material, "color_hex") // Use color_hex from patterns table
-    const patternType = safeGet(material, "pattern_category", "finish_type") // Use pattern_category or finish_type
-    const popularity = material.is_premium ? 90 : 50 // Use is_premium to determine popularity
-    const subcategory = safeGet(material, "grain_direction", "finish_type") // Use grain_direction or finish_type
-    const category = safeGet(material, "category") // Material category
+    const company = safeGet(material, "company") || ""
+    const priceFactor = safeGet(material, "price_factor") || 1.0
+    const grainDirection = safeGet(material, "grain_direction") || ""
+    const finishType = safeGet(material, "finish_type") || "" // Added field
 
     return {
       id: material.id,
@@ -353,7 +370,6 @@ function transformMaterialsToWoodMaterials(data: any[]): WoodMaterial[] {
       name: material.name || "Unnamed Material",
       description: material.description || "",
       material_type: materialType,
-      category: category,
       texture_url: textureUrl,
       thumbnail_url: thumbnailUrl,
       base_price: Number(basePrice),
@@ -361,23 +377,28 @@ function transformMaterialsToWoodMaterials(data: any[]): WoodMaterial[] {
       images: Array.isArray(images) ? images : [],
       available_dimensions: Array.isArray(availableDimensions)
         ? availableDimensions
-        : [{ 
-            width: material.width || 2440, 
-            height: material.length || 1220, 
-            thickness: material.thickness || 18, 
-            base_price: Number(basePrice), 
-            price_per_sqm: Number(pricePerSqm), 
-            wait_time_days: material.wait_time_days || 5 
-          }],
+        : [
+            {
+              width: width,
+              height: length,
+              thickness: thickness,
+              base_price: basePrice,
+              price_per_sqm: pricePerSqm,
+              wait_time_days: 5,
+            },
+          ],
       wait_time_days: Number(waitTimeDays),
       active: Boolean(active),
       created_at: material.created_at,
       updated_at: material.updated_at,
       created_by: material.created_by,
-      color: color,
-      pattern_type: patternType,
-      popularity: popularity,
-      subcategory: subcategory,
+      company: company,
+      price_factor: Number(priceFactor),
+      width: Number(width),
+      length: Number(length),
+      thickness: Number(thickness),
+      grain_direction: grainDirection,
+      finish_type: finishType, // Added field
     }
   })
 }
@@ -385,6 +406,7 @@ function transformMaterialsToWoodMaterials(data: any[]): WoodMaterial[] {
 // Get a specific wood material by ID
 export async function getWoodMaterialById(id: string): Promise<WoodMaterial | null> {
   try {
+    const supabase = getSupabase()
     console.log(`🔍 Fetching material with ID: ${id}`)
 
     const { data, error } = await supabase.from("materials").select("*").eq("id", id).single()
@@ -413,6 +435,7 @@ export async function getWoodMaterialById(id: string): Promise<WoodMaterial | nu
 // Get material by material_id
 export async function getWoodMaterialByMaterialId(materialId: string): Promise<WoodMaterial | null> {
   try {
+    const supabase = getSupabase()
     console.log(`🔍 Fetching material with material_id: ${materialId}`)
 
     const { data, error } = await supabase.from("materials").select("*").eq("material_id", materialId).single()
@@ -441,6 +464,7 @@ export async function getWoodMaterialByMaterialId(materialId: string): Promise<W
 // Create a new wood material
 export async function createWoodMaterial(materialData: WoodMaterialInput): Promise<WoodMaterial> {
   try {
+    const supabase = getSupabase()
     console.log("➕ Creating new material:", materialData.name)
 
     // Get current user
@@ -543,6 +567,18 @@ export async function createWoodMaterial(materialData: WoodMaterialInput): Promi
     if (availableColumns.includes("created_by")) {
       materialDataForDB.created_by = user.id
     }
+    if (availableColumns.includes("company")) {
+      materialDataForDB.company = materialData.company || ""
+    }
+    if (availableColumns.includes("price_factor")) {
+      materialDataForDB.price_factor = materialData.price_factor || 1.0
+    }
+    if (availableColumns.includes("grain_direction")) {
+      materialDataForDB.grain_direction = materialData.grain_direction || ""
+    }
+    if (availableColumns.includes("finish_type")) {
+      materialDataForDB.finish_type = materialData.finish_type || "" // Added field
+    }
 
     console.log("📝 Inserting material data:", materialDataForDB)
 
@@ -604,6 +640,7 @@ export async function createWoodMaterial(materialData: WoodMaterialInput): Promi
 // Update an existing wood material
 export async function updateWoodMaterial(id: string, updates: Partial<WoodMaterialInput>): Promise<WoodMaterial> {
   try {
+    const supabase = getSupabase()
     console.log(`📝 Updating material ${id}`, updates)
 
     // Get current user first
@@ -660,14 +697,15 @@ export async function updateWoodMaterial(id: string, updates: Partial<WoodMateri
     if (updates.description !== undefined && availableColumns.includes("description")) {
       updateData.description = updates.description
     }
-    if (updates.material_type && availableColumns.includes("wood_type")) {
-      updateData.wood_type = updates.material_type
+    if (updates.category && availableColumns.includes("wood_type")) {
+      updateData.wood_type = updates.category
     }
-    if (updates.material_type && availableColumns.includes("category")) {
-      updateData.category = updates.material_type
+    if (updates.category && availableColumns.includes("category")) {
+      updateData.category = updates.category
+      console.log(`[v0] Updating category field to: "${updates.category}"`)
     }
-    if (updates.material_type && availableColumns.includes("material_type")) {
-      updateData.material_type = updates.material_type
+    if (updates.category && availableColumns.includes("material_type")) {
+      updateData.material_type = updates.category
     }
     if (updates.texture_url !== undefined && availableColumns.includes("texture_url")) {
       updateData.texture_url = updates.texture_url
@@ -695,6 +733,19 @@ export async function updateWoodMaterial(id: string, updates: Partial<WoodMateri
     }
     if (updates.active !== undefined && availableColumns.includes("is_active")) {
       updateData.is_active = updates.active
+    }
+    if (updates.company !== undefined && availableColumns.includes("company")) {
+      updateData.company = updates.company || ""
+      console.log(`[v0] Setting company field to: "${updates.company}"`)
+    }
+    if (updates.price_factor !== undefined && availableColumns.includes("price_factor")) {
+      updateData.price_factor = updates.price_factor
+    }
+    if (updates.grain_direction !== undefined && availableColumns.includes("grain_direction")) {
+      updateData.grain_direction = updates.grain_direction || ""
+    }
+    if (updates.finish_type !== undefined && availableColumns.includes("finish_type")) {
+      updateData.finish_type = updates.finish_type || "" // Added field
     }
 
     // Handle texture upload if provided
@@ -741,6 +792,7 @@ export async function updateWoodMaterial(id: string, updates: Partial<WoodMateri
 // Toggle material active status
 export async function toggleWoodMaterialStatus(id: string, active: boolean): Promise<void> {
   try {
+    const supabase = getSupabase()
     console.log(`🔄 Toggling material ${id} status to ${active}`)
 
     // Check if user has admin role (allow in development)
@@ -780,6 +832,7 @@ export async function toggleWoodMaterialStatus(id: string, active: boolean): Pro
 // Delete a wood material
 export async function deleteWoodMaterial(id: string): Promise<void> {
   try {
+    const supabase = getSupabase()
     console.log(`🗑️ Deleting material ${id}`)
 
     // Check if user has admin role (allow in development)
@@ -805,6 +858,7 @@ export async function deleteWoodMaterial(id: string): Promise<void> {
 // Upload image for wood material
 export async function uploadWoodMaterialImage(file: File, materialId: string): Promise<string> {
   try {
+    const supabase = getSupabase()
     console.log(`📸 Uploading image for material ${materialId}`)
     return await uploadTextureFile(file, materialId)
   } catch (error) {
@@ -816,6 +870,7 @@ export async function uploadWoodMaterialImage(file: File, materialId: string): P
 // Get materials by type
 export async function getWoodMaterialsByType(materialType: string): Promise<WoodMaterial[]> {
   try {
+    const supabase = getSupabase()
     console.log(`🔍 Fetching materials of type: ${materialType}`)
 
     // Try both column names

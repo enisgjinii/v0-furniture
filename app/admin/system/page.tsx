@@ -17,7 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { createClient } from "@supabase/supabase-js"
+import { getSupabaseClient } from "@/utils/supabase-client"
 import {
   Shield,
   Activity,
@@ -39,9 +39,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { isAdmin } from "@/utils/admin-utils"
 
 // Create Supabase client
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://example.supabase.supabase.co"
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "example-key"
-const supabase = createClient(supabaseUrl, supabaseAnonKey)
+// const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://example.supabase.supabase.co"
+// const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "example-key"
+// const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
 interface AdminActivityLog {
   id: string
@@ -481,6 +481,8 @@ export default function SystemManagementPage() {
 
       console.log("[SystemPage] Checking admin access...")
 
+      const supabase = getSupabaseClient()
+
       // Get current user
       const { data: userData, error: userError } = await supabase.auth.getUser()
       if (userError) {
@@ -549,6 +551,7 @@ export default function SystemManagementPage() {
     for (const table of requiredTables) {
       try {
         console.log(`Checking table: ${table.name}`)
+        const supabase = getSupabaseClient()
         const { error } = await supabase.from(table.name).select("id").limit(1)
 
         if (error) {
@@ -619,6 +622,7 @@ export default function SystemManagementPage() {
         return
       }
 
+      const supabase = getSupabaseClient()
       const { data, error } = await supabase
         .from("admin_activity_logs")
         .select("*")
@@ -661,6 +665,7 @@ export default function SystemManagementPage() {
         return
       }
 
+      const supabase = getSupabaseClient()
       const { data, error } = await supabase.from("pricing_rules").select("*").order("created_at", { ascending: false })
 
       if (error) {
@@ -699,6 +704,7 @@ export default function SystemManagementPage() {
         return
       }
 
+      const supabase = getSupabaseClient()
       const { data, error } = await supabase
         .from("product_change_logs")
         .select("*")
@@ -742,6 +748,7 @@ export default function SystemManagementPage() {
         return
       }
 
+      const supabase = getSupabaseClient()
       // Load user roles
       const { data: rolesData, error: rolesError } = await supabase.from("user_roles").select("*").order("name")
 
@@ -838,6 +845,7 @@ export default function SystemManagementPage() {
 
       console.log("Inserting pricing rule:", insertData)
 
+      const supabase = getSupabaseClient()
       const { data, error } = await supabase.from("pricing_rules").insert([insertData]).select()
 
       if (error) {
@@ -903,6 +911,7 @@ export default function SystemManagementPage() {
         return
       }
 
+      const supabase = getSupabaseClient()
       const { error } = await supabase.from("pricing_rules").update({ active }).eq("id", ruleId)
 
       if (error) {
@@ -978,6 +987,7 @@ export default function SystemManagementPage() {
 
       console.log("Inserting user role:", insertData)
 
+      const supabase = getSupabaseClient()
       const { data, error } = await supabase.from("user_roles").insert([insertData]).select()
 
       if (error) {
@@ -1052,6 +1062,7 @@ export default function SystemManagementPage() {
         return
       }
 
+      const supabase = getSupabaseClient()
       const { error } = await supabase.from("user_roles").update(roleData).eq("id", editingUserRole.id)
 
       if (error) {
@@ -1122,6 +1133,7 @@ export default function SystemManagementPage() {
         return
       }
 
+      const supabase = getSupabaseClient()
       const { error } = await supabase.from("pricing_rules").update(ruleData).eq("id", editingPricingRule.id)
 
       if (error) {
@@ -1300,6 +1312,7 @@ CREATE POLICY "Allow all access to role_assignments" ON role_assignments FOR ALL
         },
       ]
 
+      const supabase = getSupabaseClient()
       const { error } = await supabase.from("admin_activity_logs").insert(testLogs)
 
       if (error) {

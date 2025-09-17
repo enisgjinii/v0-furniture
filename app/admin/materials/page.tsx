@@ -7,7 +7,23 @@ import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Trash2, Eye, EyeOff, Package, Euro, Ruler, AlertTriangle, Database, CheckCircle, Hash } from "lucide-react"
+import {
+  Trash2,
+  Eye,
+  EyeOff,
+  Package,
+  Euro,
+  Ruler,
+  AlertTriangle,
+  Database,
+  CheckCircle,
+  Hash,
+  User,
+  Calendar,
+  Building2,
+  TrendingUp,
+  Palette,
+} from "lucide-react"
 import { toast } from "@/components/ui/use-toast"
 import MaterialCreator from "./material-creator"
 import MaterialEditor from "./material-editor"
@@ -117,14 +133,24 @@ export default function MaterialsPage() {
     }).format(price)
   }
 
-  // Format dimensions for display
-  const formatDimensions = (dimensions: any[]) => {
-    if (!dimensions || dimensions.length === 0) return "No dimensions"
+  // Format dimensions for display - updated to show individual material dimensions
+  const formatDimensions = (material: WoodMaterial) => {
+    const width = material.width || 0
+    const length = material.length || 0
+    const thickness = material.thickness || 0
+    return `${length}×${width}×${thickness}mm`
+  }
 
-    return dimensions
-      .slice(0, 2)
-      .map((dim) => `${dim.width}×${dim.height}×${dim.thickness}mm`)
-      .join(", ")
+  // Format date for display
+  const formatDate = (dateString: string | undefined) => {
+    if (!dateString) return "N/A"
+    return new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(dateString))
   }
 
   // Load materials on component mount
@@ -296,33 +322,88 @@ export default function MaterialsPage() {
                       <p className="text-sm text-gray-600 line-clamp-2">{material.description}</p>
                     )}
 
+                    {/* Company Information */}
+                    {(material as any).company && (
+                      <div className="text-sm">
+                        <span className="text-gray-500 flex items-center gap-1">
+                          <Building2 className="h-3 w-3" />
+                          Company:
+                        </span>
+                        <div className="font-medium text-gray-700">{(material as any).company}</div>
+                      </div>
+                    )}
+
+                    {/* Grain Direction */}
+                    {material.grain_direction && (
+                      <div className="text-sm">
+                        <span className="text-gray-500">Grain Direction:</span>
+                        <div className="font-medium text-gray-700">
+                          {material.grain_direction === "0" ? "Directional (0)" : "One Colored (1)"}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Finish Type */}
+                    {material.finish_type && (
+                      <div className="text-sm">
+                        <span className="text-gray-500 flex items-center gap-1">
+                          <Palette className="h-3 w-3" />
+                          Finish Type:
+                        </span>
+                        <div className="font-medium text-gray-700 capitalize">{material.finish_type}</div>
+                      </div>
+                    )}
+
                     {/* Pricing */}
-                    <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div className="grid grid-cols-1 gap-4 text-sm">
                       <div>
                         <span className="text-gray-500">Base Price:</span>
                         <div className="font-semibold">{formatPrice(material.base_price)}</div>
                       </div>
-                      <div>
-                        <span className="text-gray-500">Per m²:</span>
-                        <div className="font-semibold">{formatPrice(material.price_per_sqm)}</div>
-                      </div>
                     </div>
 
-                    {/* Dimensions */}
+                    {/* Price Factor */}
+                    {(material as any).price_factor && (
+                      <div className="text-sm">
+                        <span className="text-gray-500 flex items-center gap-1">
+                          <TrendingUp className="h-3 w-3" />
+                          Price Factor:
+                        </span>
+                        <div className="font-medium text-gray-700">×{(material as any).price_factor}</div>
+                      </div>
+                    )}
+
+                    {/* Dimensions - updated to show individual material dimensions */}
                     <div className="text-sm">
                       <span className="text-gray-500 flex items-center gap-1">
                         <Ruler className="h-3 w-3" />
                         Dimensions:
                       </span>
-                      <div className="text-xs text-gray-600 mt-1">
-                        {formatDimensions(material.available_dimensions)}
-                      </div>
+                      <div className="text-xs text-gray-600 mt-1">{formatDimensions(material)}</div>
                     </div>
 
                     {/* Wait Time */}
                     <div className="text-sm">
                       <span className="text-gray-500">Wait Time:</span>
                       <span className="ml-2">{material.wait_time_days} days</span>
+                    </div>
+
+                    {/* Metadata */}
+                    <div className="border-t pt-3 space-y-2">
+                      <div className="text-xs text-gray-500">
+                        <div className="flex items-center gap-1 mb-1">
+                          <User className="h-3 w-3" />
+                          <span>Created by: {material.created_by || "System"}</span>
+                        </div>
+                        <div className="flex items-center gap-1 mb-1">
+                          <Calendar className="h-3 w-3" />
+                          <span>Created: {formatDate(material.created_at)}</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Calendar className="h-3 w-3" />
+                          <span>Updated: {formatDate(material.updated_at)}</span>
+                        </div>
+                      </div>
                     </div>
 
                     {/* Actions */}

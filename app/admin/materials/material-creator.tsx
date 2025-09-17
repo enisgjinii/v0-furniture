@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Plus, Trash2, AlertTriangle, CheckCircle, RefreshCw } from "lucide-react"
+import { Plus, AlertTriangle, CheckCircle, RefreshCw } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -21,16 +21,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { toast } from "@/components/ui/use-toast"
-import {
-  createWoodMaterial,
-  generateUniqueMaterialId,
-  type WoodMaterialInput,
-  type Dimension,
-} from "@/utils/wood-materials-service"
+import { createWoodMaterial, generateUniqueMaterialId, type WoodMaterialInput } from "@/utils/wood-materials-service"
 import { hasRole } from "@/utils/role-utils"
+import type { Category } from "@/utils/categories-service"
 
-// Material Types Options
+// Material Types Options - will be replaced with dynamic categories
 const MATERIAL_TYPES = ["plywood", "mdf", "particleboard", "solid_wood", "melamine", "veneer", "laminate"]
+
+const FINISH_TYPES = ["raw", "prefinished", "laminated", "veneered", "painted", "stained", "sealed"]
 
 interface MaterialCreatorProps {
   onMaterialCreated: () => void
@@ -41,21 +39,59 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isGeneratingId, setIsGeneratingId] = useState(false)
   const [storageWarning, setStorageWarning] = useState<string | null>(null)
+  const [activeCategories, setActiveCategories] = useState<Category[]>([])
+  const [categoriesLoading, setCategoriesLoading] = useState(false)
   const [formState, setFormState] = useState<WoodMaterialInput>({
     material_id: "",
     name: "",
     description: "",
-    material_type: "plywood",
-    available_dimensions: [{ width: 2440, height: 1220, thickness: 18 }],
+    category: "plywood",
+    width: 2440,
+    length: 1220,
+    thickness: 18,
     base_price: 50,
-    price_per_sqm: 25,
-    images: [],
+    price_factor: 1.0,
     wait_time_days: 5,
     active: true,
     texture_upload: null,
+    company: "",
+    grain_direction: "0",
+    finish_type: "raw",
   })
 
-  // Generate a new unique material ID
+  const loadActiveCategories = async () => {
+    try {
+      setCategoriesLoading(true)
+      const response = await fetch("/api/categories/active")
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch categories: ${response.statusText}`)
+      }
+
+      const categories = await response.json()
+      setActiveCategories(categories)
+
+      // If current category is not in active categories, reset to first available
+      if (categories.length > 0 && !categories.some((cat: Category) => cat.abbreviation === formState.category)) {
+        setFormState((prev) => ({
+          ...prev,
+          category: categories[0].abbreviation,
+        }))
+      }
+    } catch (error: any) {
+      console.error("Error loading active categories:", error)
+      toast({
+        title: "Categories Loading Failed",
+        description: "Could not load categories. Using default options.",
+        variant: "destructive",
+      })
+      // Fallback to hardcoded types if categories fail to load
+      setActiveCategories([])
+    } finally {
+      setCategoriesLoading(false)
+    }
+  }
+
   const generateNewMaterialId = async () => {
     try {
       setIsGeneratingId(true)
@@ -81,12 +117,18 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
     }
   }
 
-  // Handle input changes for form
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target
 
     // Handle numeric values
-    if (name === "base_price" || name === "price_per_sqm" || name === "wait_time_days") {
+    if (
+      name === "base_price" ||
+      name === "wait_time_days" ||
+      name === "price_factor" ||
+      name === "width" ||
+      name === "length" ||
+      name === "thickness"
+    ) {
       const numValue = Number.parseFloat(value) || 0
       setFormState((prev) => ({
         ...prev,
@@ -100,7 +142,6 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
     }
   }
 
-  // Handle switch toggle for active status
   const handleActiveToggle = (checked: boolean) => {
     setFormState((prev) => ({
       ...prev,
@@ -108,51 +149,6 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
     }))
   }
 
-  // Handle dimension changes in form
-  const handleDimensionChange = (index: number, field: keyof Dimension, value: string) => {
-    const numValue = Number.parseFloat(value) || 0
-
-    setFormState((prev) => {
-      const newDimensions = [...(prev.available_dimensions || [])]
-
-      if (!newDimensions[index]) {
-        newDimensions[index] = { width: 0, height: 0, thickness: 0 }
-      }
-
-      newDimensions[index] = {
-        ...newDimensions[index],
-        [field]: numValue,
-      }
-
-      return {
-        ...prev,
-        available_dimensions: newDimensions,
-      }
-    })
-  }
-
-  // Add a new dimension row
-  const addDimension = () => {
-    setFormState((prev) => ({
-      ...prev,
-      available_dimensions: [...(prev.available_dimensions || []), { width: 2440, height: 1220, thickness: 18 }],
-    }))
-  }
-
-  // Remove a dimension row
-  const removeDimension = (index: number) => {
-    setFormState((prev) => {
-      const newDimensions = [...(prev.available_dimensions || [])]
-      newDimensions.splice(index, 1)
-
-      return {
-        ...prev,
-        available_dimensions: newDimensions.length > 0 ? newDimensions : [{ width: 2440, height: 1220, thickness: 18 }], // Keep at least one
-      }
-    })
-  }
-
-  // Handle file selection for texture upload
   const handleTextureFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const file = e.target.files[0]
@@ -186,25 +182,27 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
     }
   }
 
-  // Reset form to default values
   const resetForm = () => {
     setFormState({
       material_id: "",
       name: "",
       description: "",
-      material_type: "plywood",
-      available_dimensions: [{ width: 2440, height: 1220, thickness: 18 }],
+      category: activeCategories.length > 0 ? activeCategories[0].abbreviation : "plywood",
+      width: 2440,
+      length: 1220,
+      thickness: 18,
       base_price: 50,
-      price_per_sqm: 25,
-      images: [],
+      price_factor: 1.0,
       wait_time_days: 5,
       active: true,
       texture_upload: null,
+      company: "",
+      grain_direction: "0",
+      finish_type: "raw",
     })
     setStorageWarning(null)
   }
 
-  // Create new material
   const createNewMaterial = async () => {
     console.log("MaterialCreator: Create button clicked, formState:", formState)
 
@@ -229,10 +227,6 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
 
       if (formState.base_price <= 0) {
         throw new Error("Base price must be greater than 0")
-      }
-
-      if (formState.price_per_sqm <= 0) {
-        throw new Error("Price per square meter must be greater than 0")
       }
 
       // Check if user is admin before attempting to create material
@@ -291,6 +285,7 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
         onClick={() => {
           console.log("MaterialCreator: Add Material button clicked")
           resetForm()
+          loadActiveCategories()
           setIsOpen(true)
         }}
       >
@@ -378,25 +373,92 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="material_type">Material Type</Label>
+                <Label htmlFor="category">Category</Label>
                 <Select
-                  name="material_type"
-                  value={formState.material_type}
-                  onValueChange={(value) => setFormState((prev) => ({ ...prev, material_type: value }))}
-                  disabled={isSubmitting}
+                  name="category"
+                  value={formState.category}
+                  onValueChange={(value) => setFormState((prev) => ({ ...prev, category: value }))}
+                  disabled={isSubmitting || categoriesLoading}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select material type" />
+                    <SelectValue placeholder={categoriesLoading ? "Loading categories..." : "Select category"} />
                   </SelectTrigger>
                   <SelectContent>
-                    {MATERIAL_TYPES.map((type) => (
-                      <SelectItem key={type} value={type} className="capitalize">
-                        {type.replace("_", " ")}
-                      </SelectItem>
-                    ))}
+                    {activeCategories.length > 0
+                      ? activeCategories.map((category) => (
+                          <SelectItem key={category.id} value={category.abbreviation}>
+                            {category.name}
+                          </SelectItem>
+                        ))
+                      : // Fallback to hardcoded types if no active categories
+                        MATERIAL_TYPES.map((type) => (
+                          <SelectItem key={type} value={type} className="capitalize">
+                            {type.replace("_", " ")}
+                          </SelectItem>
+                        ))}
                   </SelectContent>
                 </Select>
+                <p className="text-xs text-gray-500">
+                  {activeCategories.length > 0
+                    ? `${activeCategories.length} active categories available`
+                    : "No active categories found. Using default options."}
+                </p>
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="company">Material Producer/Company</Label>
+              <Input
+                id="company"
+                name="company"
+                value={formState.company}
+                onChange={handleInputChange}
+                placeholder="e.g., IKEA, West Fraser, Kronospan"
+                disabled={isSubmitting}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="grain_direction">Grain Direction</Label>
+              <Select
+                name="grain_direction"
+                value={formState.grain_direction}
+                onValueChange={(value) => setFormState((prev) => ({ ...prev, grain_direction: value }))}
+                disabled={isSubmitting}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select grain direction" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="0">Directional (0)</SelectItem>
+                  <SelectItem value="1">One Colored (1)</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-gray-500">
+                Directional: grain pattern along the length. One Colored: uniform color without directional grain.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="finish_type">Finish Type</Label>
+              <Select
+                name="finish_type"
+                value={formState.finish_type}
+                onValueChange={(value) => setFormState((prev) => ({ ...prev, finish_type: value }))}
+                disabled={isSubmitting}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select finish type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {FINISH_TYPES.map((type) => (
+                    <SelectItem key={type} value={type} className="capitalize">
+                      {type}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-gray-500">The type of finish applied to the material surface.</p>
             </div>
 
             <div className="space-y-2">
@@ -412,6 +474,52 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
               />
             </div>
 
+            {/* Material Dimensions Section */}
+            <div className="space-y-4">
+              <Label className="text-base font-medium">Material Dimensions</Label>
+              <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="width">Length (mm) *</Label>
+                  <Input
+                    id="width"
+                    name="width"
+                    type="number"
+                    min="0"
+                    value={formState.width}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="length">Width (mm) *</Label>
+                  <Input
+                    id="length"
+                    name="length"
+                    type="number"
+                    min="0"
+                    value={formState.length}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="thickness">Thickness (mm) *</Label>
+                  <Input
+                    id="thickness"
+                    name="thickness"
+                    type="number"
+                    min="0"
+                    value={formState.thickness}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Pricing Section */}
             <div className="grid grid-cols-3 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="base_price">Base Price (€) *</Label>
@@ -428,14 +536,14 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="price_per_sqm">Price per m² (€) *</Label>
+                <Label htmlFor="price_factor">Price Factor</Label>
                 <Input
-                  id="price_per_sqm"
-                  name="price_per_sqm"
+                  id="price_factor"
+                  name="price_factor"
                   type="number"
                   min="0"
-                  step="0.01"
-                  value={formState.price_per_sqm}
+                  step="0.1"
+                  value={formState.price_factor}
                   onChange={handleInputChange}
                   disabled={isSubmitting}
                 />
@@ -453,73 +561,6 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
                   disabled={isSubmitting}
                 />
               </div>
-            </div>
-
-            <div className="space-y-4">
-              <div className="flex justify-between items-center">
-                <Label>Available Dimensions</Label>
-                <Button type="button" size="sm" variant="outline" onClick={addDimension} disabled={isSubmitting}>
-                  <Plus className="h-3 w-3 mr-2" />
-                  Add Size
-                </Button>
-              </div>
-
-              {formState.available_dimensions?.map((dimension, index) => (
-                <div key={index} className="grid grid-cols-4 gap-2 items-end p-2 border rounded-md bg-gray-50">
-                  <div className="space-y-1">
-                    <Label htmlFor={`width-${index}`} className="text-xs">
-                      Width (mm)
-                    </Label>
-                    <Input
-                      id={`width-${index}`}
-                      type="number"
-                      min="0"
-                      value={dimension.width}
-                      onChange={(e) => handleDimensionChange(index, "width", e.target.value)}
-                      disabled={isSubmitting}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor={`height-${index}`} className="text-xs">
-                      Height (mm)
-                    </Label>
-                    <Input
-                      id={`height-${index}`}
-                      type="number"
-                      min="0"
-                      value={dimension.height}
-                      onChange={(e) => handleDimensionChange(index, "height", e.target.value)}
-                      disabled={isSubmitting}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor={`thickness-${index}`} className="text-xs">
-                      Thickness (mm)
-                    </Label>
-                    <Input
-                      id={`thickness-${index}`}
-                      type="number"
-                      min="0"
-                      value={dimension.thickness}
-                      onChange={(e) => handleDimensionChange(index, "thickness", e.target.value)}
-                      disabled={isSubmitting}
-                    />
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="text-red-500 hover:text-red-700"
-                    onClick={() => removeDimension(index)}
-                    disabled={(formState.available_dimensions?.length || 0) <= 1 || isSubmitting}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
             </div>
 
             <div className="flex items-center space-x-2">
@@ -573,11 +614,7 @@ export default function MaterialCreator({ onMaterialCreated }: MaterialCreatorPr
             <Button
               onClick={createNewMaterial}
               disabled={
-                isSubmitting ||
-                !formState.material_id.trim() ||
-                !formState.name.trim() ||
-                formState.base_price <= 0 ||
-                formState.price_per_sqm <= 0
+                isSubmitting || !formState.material_id.trim() || !formState.name.trim() || formState.base_price <= 0
               }
             >
               {isSubmitting ? "Creating..." : "Create Material"}

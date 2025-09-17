@@ -2,7 +2,18 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LayoutDashboard, Users, Package, Settings, BarChart3, ShoppingCart, Wrench, Scissors } from "lucide-react"
+import {
+  LayoutDashboard,
+  Users,
+  Package,
+  Settings,
+  BarChart3,
+  ShoppingCart,
+  Wrench,
+  Scissors,
+  Palette,
+  FolderOpen,
+} from "lucide-react"
 
 const adminNavItems = [
   {
@@ -29,6 +40,16 @@ const adminNavItems = [
     title: "Materials",
     href: "/admin/materials",
     icon: Package,
+  },
+  {
+    title: "Categories",
+    href: "/admin/categories",
+    icon: FolderOpen,
+  },
+  {
+    title: "Finish Types",
+    href: "/admin/finish-types",
+    icon: Palette,
   },
   {
     title: "Edge Options",

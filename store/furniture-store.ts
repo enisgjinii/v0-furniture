@@ -1,18 +1,12 @@
 import { create } from "zustand"
 import { subscribeWithSelector } from "zustand/middleware"
 import type { Dimensions } from "@/types/furniture-types"
-import { 
-  scaleShelfPositions, 
-  scaleColumnPositions, 
-  applyComprehensiveScaling,
-  type ScalingResult 
-} from "@/utils/dimension-scaling-utils"
+import type { BevelConfig } from "@/types/furniture-types"
 
 export interface ShelfPosition {
   index: number
   position: number
 }
-
 
 interface CompartmentOption {
   id: string
@@ -46,6 +40,7 @@ export interface RoomFurnitureItem {
   rotation: [number, number, number]
   dimensions: Dimensions
   configuration: any // Detailed furniture configuration
+  bevelConfig?: BevelConfig
 }
 
 interface FurnitureState {
@@ -57,7 +52,6 @@ interface FurnitureState {
   compartmentOptions: CompartmentOption[]
   selectedCompartment: number | null
   selectedCompartments: number[] // Array of selected compartment indices
-
 
   // Compartment divisions
   compartmentDivisions: CompartmentDivision[]
@@ -73,9 +67,6 @@ interface FurnitureState {
   // Furniture layout
   roomFurniture: RoomFurnitureItem[]
   selectedFurnitureId: string | null
-  
-  // 3D Model refresh trigger
-  modelRefreshTrigger: number
 
   // Actions - Shelves and columns
   updateShelfPosition: (index: number, position: number) => void
@@ -110,8 +101,8 @@ interface FurnitureState {
   updateFurniturePosition: (id: string, position: [number, number, number]) => void
   updateFurnitureRotation: (id: string, rotation: [number, number, number]) => void
   updateFurnitureDimensions: (id: string, dimensions: Dimensions) => void
-  updateFurnitureDimensionsWithScaling: (id: string, dimensions: Dimensions, enableScaling?: boolean) => void
   updateFurnitureConfiguration: (id: string, configuration: any) => void
+  updateFurnitureBevel: (id: string, bevelConfig: BevelConfig) => void
   removeFurniture: (id: string) => void
   selectFurniture: (id: string | null) => void
 
@@ -119,10 +110,6 @@ interface FurnitureState {
   toggleGridVisibility: () => void
   toggleMagnetization: () => void
   setMagnetization: (enabled: boolean) => void
-  
-  
-  // Actions - 3D Model refresh
-  triggerModelRefresh: () => void
 }
 
 export const useFurnitureStore = create<FurnitureState>()(
@@ -137,7 +124,6 @@ export const useFurnitureStore = create<FurnitureState>()(
     selectedHardware: [],
     roomFurniture: [],
     selectedFurnitureId: null,
-    modelRefreshTrigger: 0, // Initialize refresh trigger
     isGridVisible: false, // Grid is visible by default
     isMagnetizationEnabled: true, // Magnetization is enabled by default
 
@@ -433,63 +419,14 @@ export const useFurnitureStore = create<FurnitureState>()(
         roomFurniture: state.roomFurniture.map((item) => (item.id === id ? { ...item, dimensions } : item)),
       })),
 
-    updateFurnitureDimensionsWithScaling: (id, dimensions, enableScaling = true) =>
-      set((state) => {
-        const furniture = state.roomFurniture.find((item) => item.id === id)
-        if (!furniture) return state
-
-        const updatedFurniture = { ...furniture, dimensions }
-        
-        if (enableScaling) {
-          // Apply comprehensive scaling to connected elements
-          const scalingResult = applyComprehensiveScaling(
-            furniture.dimensions,
-            dimensions,
-            state.shelfPositions,
-            state.columnPositions,
-            { 
-              scaleConnectedElements: true,
-              preserveMinDistances: true,
-              scalingBounds: { min: 0.1, max: 5.0 }
-            }
-          )
-          
-          // Update furniture configuration with scaling metadata
-          const updatedConfiguration = {
-            ...furniture.configuration,
-            scalingHistory: [
-              ...(furniture.configuration?.scalingHistory || []),
-              {
-                timestamp: new Date().toISOString(),
-                oldDimensions: furniture.dimensions,
-                newDimensions: dimensions,
-                scalingFactors: scalingResult.scalingFactors,
-                affectedElements: scalingResult.scalingMetadata?.affectedElements || []
-              }
-            ].slice(-10) // Keep last 10 scaling operations
-          }
-          
-          return {
-            roomFurniture: state.roomFurniture.map((item) => 
-              item.id === id ? { ...updatedFurniture, configuration: updatedConfiguration } : item
-            ),
-            shelfPositions: scalingResult.adjustedShelfPositions || state.shelfPositions,
-            columnPositions: scalingResult.adjustedColumnPositions || state.columnPositions,
-            modelRefreshTrigger: state.modelRefreshTrigger + 1, // Trigger 3D refresh
-          }
-        }
-
-        return {
-          roomFurniture: state.roomFurniture.map((item) => 
-            item.id === id ? updatedFurniture : item
-          ),
-          modelRefreshTrigger: state.modelRefreshTrigger + 1, // Trigger 3D refresh
-        }
-      }),
-
     updateFurnitureConfiguration: (id, configuration) =>
       set((state) => ({
         roomFurniture: state.roomFurniture.map((item) => (item.id === id ? { ...item, configuration } : item)),
+      })),
+
+    updateFurnitureBevel: (id, bevelConfig) =>
+      set((state) => ({
+        roomFurniture: state.roomFurniture.map((item) => (item.id === id ? { ...item, bevelConfig } : item)),
       })),
 
     removeFurniture: (id) =>
@@ -512,12 +449,5 @@ export const useFurnitureStore = create<FurnitureState>()(
       })),
 
     setMagnetization: (enabled) => set({ isMagnetizationEnabled: enabled }),
-
-
-    // 3D Model refresh action
-    triggerModelRefresh: () =>
-      set((state) => ({
-        modelRefreshTrigger: state.modelRefreshTrigger + 1,
-      })),
   })),
 )
