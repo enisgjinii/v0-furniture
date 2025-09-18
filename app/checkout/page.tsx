@@ -27,6 +27,7 @@ import {
 import { useCart } from "@/contexts/cart-context"
 import { toast } from "@/hooks/use-toast"
 import Link from "next/link"
+import { getSupabaseClient } from "@/utils/supabase-client"
 
 interface CheckoutForm {
   // Client Type
@@ -37,6 +38,8 @@ interface CheckoutForm {
   vatNumber: string
 
   // Contact Details
+  firstName: string
+  lastName: string
   email: string
   phone: string
 
@@ -336,6 +339,8 @@ export default function CheckoutPage() {
     clientType: "private",
     companyName: "",
     vatNumber: "",
+    firstName: "",
+    lastName: "",
     email: "",
     phone: "",
     fullName: "",
@@ -374,7 +379,7 @@ export default function CheckoutPage() {
   const validateStep = (step: CheckoutStep): boolean => {
     switch (step) {
       case "contact":
-        const contactRequired = ["email", "fullName", "address", "city", "postalCode"]
+        const contactRequired = ["email", "firstName", "lastName", "address", "city", "postalCode"]
         if (form.clientType === "business") {
           contactRequired.push("companyName", "vatNumber")
         }
@@ -436,11 +441,23 @@ export default function CheckoutPage() {
     }
   }
 
-  const processPayment = async () => {
+  const handleSubmit = async () => {
+    console.log("[v0] Starting order submission process")
     setCurrentStep("processing")
     setIsProcessing(true)
 
     try {
+      const supabase = getSupabaseClient()
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+
+      console.log("[v0] Session check:", { hasSession: !!session, userId: session?.user?.id })
+
+      if (!session) {
+        throw new Error("User not authenticated")
+      }
+
       // Simulate payment processing
       await new Promise((resolve) => setTimeout(resolve, 3000))
 
@@ -452,29 +469,54 @@ export default function CheckoutPage() {
       const tax = discountedSubtotal * 0.22 // 22% VAT for Slovenia
       const total = discountedSubtotal + tax + shippingCost
 
-      // Create order
-      const order = {
-        id: `ORD-${Date.now()}`,
-        items: state.items,
-        customer: form,
-        totals: {
-          subtotal: subtotal,
+      const orderData = {
+        customer_name: `${form.firstName} ${form.lastName}`,
+        email: form.email,
+        phone: form.phone,
+        address: form.deliveryMethod === "delivery" ? `${form.address}, ${form.city}, ${form.postalCode}` : null,
+        furniture_type: "plate-order",
+        dimensions: {},
+        materials: state.items.map((item) => ({
+          category: item.category?.name,
+          material: item.material?.name,
+          edge: item.edge?.name,
+          thickness: item.thickness,
+          plates: item.plates,
+          dimensions: item.dimensions,
+        })),
+        features: {
+          paymentMethod: form.paymentMethod,
+          deliveryMethod: form.deliveryMethod,
           bankTransferDiscount: bankTransferDiscount,
-          tax: tax,
-          total: total,
         },
-        status: "confirmed",
-        createdAt: new Date().toISOString(),
-        payment: {
-          method: form.paymentMethod,
-          status: "completed",
-        },
+        notes: form.notes,
+        total: total,
+        configuration_id: null,
       }
 
-      // Save order
-      const existingOrders = JSON.parse(localStorage.getItem("furniture_orders") || "[]")
-      existingOrders.push(order)
-      localStorage.setItem("furniture_orders", JSON.stringify(existingOrders))
+      console.log("[v0] Order data prepared:", orderData)
+      console.log("[v0] Making API call to /api/orders")
+
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify(orderData),
+      })
+
+      console.log("[v0] API response status:", response.status)
+      console.log("[v0] API response ok:", response.ok)
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        console.log("[v0] API error data:", errorData)
+        throw new Error(errorData.error || "Failed to create order")
+      }
+
+      const { order } = await response.json()
+      console.log("[v0] Order created successfully:", order)
 
       clearCart()
       setCurrentStep("success")
@@ -484,7 +526,7 @@ export default function CheckoutPage() {
         router.push(`/checkout/success?orderId=${order.id}`)
       }, 2000)
     } catch (error) {
-      console.error("Payment error:", error)
+      console.error("[v0] Payment error:", error)
       toast({
         title: "Payment Failed",
         description: "There was an error processing your payment. Please try again.",
@@ -648,11 +690,20 @@ export default function CheckoutPage() {
                 <div>
                   <h3 className="text-lg font-semibold mb-4">Contact details</h3>
                   <div>
-                    <Label htmlFor="fullName">Full name</Label>
+                    <Label htmlFor="firstName">First name</Label>
                     <Input
-                      id="fullName"
-                      value={form.fullName}
-                      onChange={(e) => handleInputChange("fullName", e.target.value)}
+                      id="firstName"
+                      value={form.firstName}
+                      onChange={(e) => handleInputChange("firstName", e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="lastName">Last name</Label>
+                    <Input
+                      id="lastName"
+                      value={form.lastName}
+                      onChange={(e) => handleInputChange("lastName", e.target.value)}
                       required
                     />
                   </div>
@@ -1065,7 +1116,7 @@ export default function CheckoutPage() {
                     <ArrowLeft className="w-4 h-4 mr-2" />
                     Back
                   </Button>
-                  <Button onClick={nextStep} className="flex-1 bg-green-600 hover:bg-green-700" size="lg">
+                  <Button onClick={handleSubmit} className="flex-1 bg-green-600 hover:bg-green-700" size="lg">
                     <CreditCard className="w-4 h-4 mr-2" />
                     Confirm order and pay
                   </Button>
@@ -1086,7 +1137,7 @@ export default function CheckoutPage() {
               <CardContent className="space-y-6">
                 <div className="text-center py-8">
                   <div className="text-lg mb-4">You will be redirected to complete your payment</div>
-                  <Button onClick={processPayment} size="lg" className="bg-green-600 hover:bg-green-700">
+                  <Button onClick={handleSubmit} size="lg" className="bg-green-600 hover:bg-green-700">
                     Continue to Payment
                   </Button>
                 </div>

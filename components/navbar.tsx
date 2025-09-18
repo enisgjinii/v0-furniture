@@ -283,7 +283,7 @@ export function Navbar() {
               isActiveLink("/gallery") ? "text-foreground" : "text-foreground/60"
             }`}
           >
-            Shop for Furniture
+            {t("nav.shopForFurniture")}
             <span
               className={`absolute inset-x-0 -bottom-1 h-0.5 bg-foreground transition-transform origin-left ${
                 isActiveLink("/gallery") ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
@@ -296,7 +296,7 @@ export function Navbar() {
               isActiveLink("/builder") ? "text-foreground" : "text-foreground/60"
             }`}
           >
-            Design Your Own
+            {t("nav.designYourOwn")}
             <span
               className={`absolute inset-x-0 -bottom-1 h-0.5 bg-foreground transition-transform origin-left ${
                 isActiveLink("/builder") ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
@@ -309,7 +309,7 @@ export function Navbar() {
               isActiveLink("/order-plates") ? "text-foreground" : "text-foreground/60"
             }`}
           >
-            Order Plates
+            {t("nav.orderPlatesMenu")}
             <span
               className={`absolute inset-x-0 -bottom-1 h-0.5 bg-foreground transition-transform origin-left ${
                 isActiveLink("/order-plates") ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
@@ -322,7 +322,7 @@ export function Navbar() {
               isActiveLink("/help") ? "text-foreground" : "text-foreground/60"
             }`}
           >
-            Services & Help
+            {t("nav.servicesHelp")}
             <span
               className={`absolute inset-x-0 -bottom-1 h-0.5 bg-foreground transition-transform origin-left ${
                 isActiveLink("/help") ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
@@ -556,7 +556,7 @@ export function Navbar() {
               }`}
               onClick={() => setIsMenuOpen(false)}
             >
-              Shop for Furniture
+              {t("nav.shopForFurniture")}
             </Link>
             <Link
               href="/builder"
@@ -565,7 +565,7 @@ export function Navbar() {
               }`}
               onClick={() => setIsMenuOpen(false)}
             >
-              Design Your Own
+              {t("nav.designYourOwn")}
             </Link>
             <Link
               href="/order-plates"
@@ -574,7 +574,7 @@ export function Navbar() {
               }`}
               onClick={() => setIsMenuOpen(false)}
             >
-              <span>Order Plates</span>
+              <span>{t("nav.orderPlatesMenu")}</span>
               {cartItemCount > 0 && <Badge variant="secondary">{cartItemCount}</Badge>}
             </Link>
             <Link
@@ -594,7 +594,7 @@ export function Navbar() {
               }`}
               onClick={() => setIsMenuOpen(false)}
             >
-              Services & Help
+              {t("nav.servicesHelp")}
             </Link>
 
             {/* Mobile auth options */}

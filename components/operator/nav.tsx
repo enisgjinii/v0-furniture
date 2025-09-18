@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { LayoutDashboard, Package, ShoppingCart, Wrench } from "lucide-react"
+import { LayoutDashboard, Package, ShoppingCart, Wrench, FileText, Settings } from "lucide-react"
 
 const navigation = [
   {
@@ -12,19 +12,29 @@ const navigation = [
     icon: LayoutDashboard,
   },
   {
-    name: "Inventory",
-    href: "/operator/inventory",
-    icon: Package,
-  },
-  {
     name: "Orders",
     href: "/operator/orders",
     icon: ShoppingCart,
   },
   {
+    name: "Cutting Lists",
+    href: "/operator/cutting-lists",
+    icon: FileText,
+  },
+  {
+    name: "Inventory",
+    href: "/operator/inventory",
+    icon: Package,
+  },
+  {
     name: "Components",
     href: "/operator/components",
     icon: Wrench,
+  },
+  {
+    name: "Settings",
+    href: "/operator/settings",
+    icon: Settings,
   },
 ]
 

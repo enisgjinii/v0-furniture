@@ -1,48 +1,97 @@
 import Link from "next/link"
-import { Phone } from "lucide-react"
+import { useI18n } from "@/contexts/i18n-context"
+import { Facebook, Instagram, Mail } from "lucide-react"
 
 export function Footer() {
+  const { t } = useI18n()
+
   return (
-    <footer className="bg-gray-100 border-t">
-      <div className="container py-8 md:py-12">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div>
-            <h3 className="font-semibold text-lg mb-4">About Us</h3>
-            <p className="text-gray-600 text-sm">
-              We create bespoke furniture tailored to your needs, using sustainable materials and expert craftsmanship.
-            </p>
+    <footer className="bg-gray-50 border-t border-gray-200">
+      <div className="max-w-7xl mx-auto px-4 py-12">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+          <div className="md:col-span-2">
+            <h2 className="text-2xl font-bold text-gray-900 mb-3">mojmizar.si</h2>
+            <p className="text-gray-600 text-base leading-relaxed max-w-md">{t("footer.tagline")}</p>
           </div>
+
           <div>
-            <h3 className="font-semibold text-lg mb-4">Contact</h3>
-            <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
-              <Phone className="h-4 w-4" />
-              <span>031 000 000</span>
+            <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-4">Navigation</h3>
+            <div className="space-y-3">
+              <Link href="/" className="block text-gray-600 hover:text-green-600 transition-colors duration-200">
+                {t("footer.navigation.home")}
+              </Link>
+              <Link href="/builder" className="block text-gray-600 hover:text-green-600 transition-colors duration-200">
+                {t("footer.navigation.buildFurniture")}
+              </Link>
+              <Link
+                href="/order-plates"
+                className="block text-gray-600 hover:text-green-600 transition-colors duration-200"
+              >
+                {t("footer.navigation.orderPlates")}
+              </Link>
+              <Link href="/help" className="block text-gray-600 hover:text-green-600 transition-colors duration-200">
+                {t("footer.navigation.serviceHelp")}
+              </Link>
             </div>
-            <p className="text-sm text-gray-600">Free one-to-one consultation</p>
           </div>
+
           <div>
-            <h3 className="font-semibold text-lg mb-4">Quick Links</h3>
-            <ul className="space-y-2 text-sm">
-              <li>
-                <Link href="/gallery" className="text-gray-600 hover:text-gray-900">
-                  Shop for furniture
-                </Link>
-              </li>
-              <li>
-                <Link href="/builder" className="text-gray-600 hover:text-gray-900">
-                  Design your own
-                </Link>
-              </li>
-              <li>
-                <Link href="/help" className="text-gray-600 hover:text-gray-900">
-                  Services & Help
-                </Link>
-              </li>
-            </ul>
+            <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-4">Connect</h3>
+            <div className="space-y-4">
+              <div className="flex items-center space-x-2">
+                <Mail className="h-4 w-4 text-green-600" />
+                <a
+                  href={`mailto:${t("footer.contact.email")}`}
+                  className="text-gray-600 hover:text-green-600 transition-colors duration-200"
+                >
+                  {t("footer.contact.email")}
+                </a>
+              </div>
+
+              <div>
+                <p className="text-sm text-gray-500 mb-2">{t("footer.social.followUs")}</p>
+                <div className="flex space-x-3">
+                  <a
+                    href="https://facebook.com/mojmizar"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-2 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-all duration-200"
+                    aria-label={t("footer.social.facebook")}
+                  >
+                    <Facebook className="h-5 w-5" />
+                  </a>
+                  <a
+                    href="https://instagram.com/mojmizar"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-2 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-all duration-200"
+                    aria-label={t("footer.social.instagram")}
+                  >
+                    <Instagram className="h-5 w-5" />
+                  </a>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        <div className="border-t mt-8 pt-8 text-sm text-gray-500">
-          <p>© {new Date().getFullYear()} Furniture Builder. All rights reserved.</p>
+      </div>
+
+      <div className="border-t border-gray-200 bg-white">
+        <div className="max-w-7xl mx-auto px-4 py-6">
+          <div className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
+            <div className="flex flex-wrap justify-center md:justify-start space-x-6 text-sm">
+              <a
+                href="/terms-and-conditions"
+                className="text-gray-500 hover:text-green-600 transition-colors duration-200"
+              >
+                {t("footer.legal.termsConditions")}
+              </a>
+              <a href="/terms-of-use" className="text-gray-500 hover:text-green-600 transition-colors duration-200">
+                {t("footer.legal.termsOfUse")}
+              </a>
+            </div>
+            <p className="text-sm text-gray-500">{t("footer.legal.copyright")}</p>
+          </div>
         </div>
       </div>
     </footer>

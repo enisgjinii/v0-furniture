@@ -3,13 +3,7 @@
 import { useState, useEffect } from "react"
 import { hasRole } from "@/utils/role-utils"
 import Link from "next/link"
-import {
-  getAllOrders,
-  getMyAssignedOrders,
-  updateOrderStatus,
-  type OrderWithDetails,
-  type OrderStatus,
-} from "@/utils/orders-service"
+import { getAllOrders, updateOrderStatus, type OrderWithDetails, type OrderStatus } from "@/utils/orders-service"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -35,6 +29,7 @@ import {
   CheckCircle2,
   Truck,
   PackageCheck,
+  Download,
 } from "lucide-react"
 
 export default function OperatorOrdersPage() {
@@ -64,16 +59,10 @@ export default function OperatorOrdersPage() {
 
   async function loadOrders() {
     try {
-      // Get orders assigned to the current operator
-      const operatorOrders = await getMyAssignedOrders()
+      console.log("[v0] Loading orders for operator dashboard")
 
-      // If user is admin, get all orders
-      const isAdmin = await hasRole("admin")
-      let allOrders = operatorOrders
-
-      if (isAdmin) {
-        allOrders = await getAllOrders()
-      }
+      const allOrders = await getAllOrders()
+      console.log("[v0] Loaded orders:", allOrders.length)
 
       setOrders(allOrders)
     } catch (error) {
@@ -122,6 +111,40 @@ export default function OperatorOrdersPage() {
       setActionError("An error occurred while updating order status")
     } finally {
       setProcessingOrder(null)
+    }
+  }
+
+  // Handle cutting list download
+  const handleDownloadCuttingList = async (orderId: string) => {
+    try {
+      console.log("[v0] Starting cutting list download for order:", orderId)
+
+      const response = await fetch(`/api/orders/${orderId}/cutting-list/download`)
+      console.log("[v0] Download response status:", response.status)
+      console.log("[v0] Download response ok:", response.ok)
+
+      if (response.ok) {
+        const blob = await response.blob()
+        console.log("[v0] Blob size:", blob.size)
+
+        const url = window.URL.createObjectURL(blob)
+        const a = document.createElement("a")
+        a.href = url
+        a.download = `Order_${orderId.slice(0, 8)}.xlsx`
+        document.body.appendChild(a)
+        a.click()
+        window.URL.revokeObjectURL(url)
+        document.body.removeChild(a)
+        setActionSuccess(`Cutting list downloaded for order ${orderId}`)
+        console.log("[v0] Download completed successfully")
+      } else {
+        const errorText = await response.text()
+        console.log("[v0] Download error response:", errorText)
+        setActionError("Failed to download cutting list")
+      }
+    } catch (error) {
+      console.error("[v0] Error downloading cutting list:", error)
+      setActionError("An error occurred while downloading the cutting list")
     }
   }
 
@@ -380,6 +403,10 @@ export default function OperatorOrdersPage() {
                                 <Eye className="mr-2 h-4 w-4" />
                                 <span>View Details</span>
                               </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleDownloadCuttingList(order.id)}>
+                              <Download className="mr-2 h-4 w-4 text-green-500" />
+                              <span>Download Cutting List</span>
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             {order.status === "pending" && (

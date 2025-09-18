@@ -73,32 +73,42 @@ export interface OrderWithDetails {
   shipping_city?: string
   shipping_postal_code?: string
   payment_status?: string
+  items?: OrderItem[]
+  timeline?: TimelineEvent[]
+  customer?: {
+    name: string
+    email: string
+    phone?: string
+  }
 }
 
 /**
- * Get all orders - simplified approach to avoid RLS ambiguity
+ * Get all orders - using server-side API to bypass RLS
  */
 export async function getAllOrders(): Promise<OrderWithDetails[]> {
   try {
-    console.log("🔍 Fetching all orders from database...")
-    const supabase = getSupabaseClient()
+    console.log("[v0] Fetching all orders from API...")
 
-    // Use a very simple query with explicit column selection to avoid ambiguity
-    const { data, error } = await supabase
-      .from("orders")
-      .select(
-        "id, customer_name, email, phone, status, total, created_at, updated_at, furniture_type, dimensions, materials, address, notes, priority, production_status, assigned_to",
-      )
-      .order("created_at", { ascending: false })
+    const response = await fetch("/api/orders/list", {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+      },
+    })
 
-    if (error) {
-      console.error("❌ Error fetching orders:", error)
-      throw error
+    console.log("[v0] API response status:", response.status)
+    console.log("[v0] API response ok:", response.ok)
+
+    if (!response.ok) {
+      const errorData = await response.json()
+      console.error("[v0] API error:", errorData)
+      throw new Error(`Failed to fetch orders: ${errorData.error}`)
     }
 
-    console.log(`✅ Found ${data?.length || 0} orders`)
+    const result = await response.json()
+    console.log("[v0] API result orders count:", result.orders?.length || 0)
 
-    return (data || []).map((order) => {
+    const mappedData = (result.orders || []).map((order: any) => {
       return {
         ...order,
         customer: {
@@ -108,8 +118,11 @@ export async function getAllOrders(): Promise<OrderWithDetails[]> {
         },
       }
     }) as OrderWithDetails[]
+
+    console.log("[v0] Mapped orders:", mappedData.length)
+    return mappedData
   } catch (error) {
-    console.error("❌ Error in getAllOrders:", error)
+    console.error("[v0] Error in getAllOrders:", error)
     throw error
   }
 }
@@ -165,51 +178,36 @@ export async function getMyAssignedOrders(): Promise<OrderWithDetails[]> {
  */
 export async function getOrderWithDetails(orderId: string): Promise<OrderWithDetails | null> {
   try {
-    const supabase = getSupabaseClient()
+    console.log("[v0] Fetching order details from API for ID:", orderId)
 
-    // Get the order
-    const { data: order, error } = await supabase.from("orders").select("*").eq("id", orderId).single()
-
-    if (error) {
-      throw error
-    }
-
-    if (!order) {
-      return null
-    }
-
-    // Get order items
-    const { data: items, error: itemsError } = await supabase.from("order_items").select("*").eq("order_id", orderId)
-
-    if (itemsError) {
-      console.error("Error fetching order items:", itemsError)
-      throw itemsError
-    }
-
-    // Get order timeline
-    const { data: timeline, error: timelineError } = await supabase
-      .from("order_timeline")
-      .select("*")
-      .eq("order_id", orderId)
-      .order("created_at", { ascending: false })
-
-    if (timelineError) {
-      console.error("Error fetching order timeline:", timelineError)
-      throw timelineError
-    }
-
-    return {
-      ...order,
-      items: items || [],
-      timeline: timeline || [],
-      customer: {
-        name: order.customer_name,
-        email: order.email,
-        phone: order.phone,
+    const response = await fetch(`/api/orders/${orderId}`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        // Add authorization header for the [id] route
+        Authorization: `Bearer ${await getAuthToken()}`,
       },
-    } as OrderWithDetails
+    })
+
+    console.log("[v0] Order details API response status:", response.status)
+    console.log("[v0] Order details API response ok:", response.ok)
+
+    if (!response.ok) {
+      if (response.status === 404) {
+        console.log("[v0] Order not found")
+        return null
+      }
+      const errorData = await response.json()
+      console.error("[v0] Order details API error:", errorData)
+      throw new Error(`Failed to fetch order details: ${errorData.error}`)
+    }
+
+    const result = await response.json()
+    console.log("[v0] Order details fetched successfully")
+
+    return result.order as OrderWithDetails
   } catch (error) {
-    console.error(`Error fetching order details for ID ${orderId}:`, error)
+    console.error(`[v0] Error in getOrderWithDetails for ID ${orderId}:`, error)
     throw error
   }
 }
@@ -586,4 +584,12 @@ export async function getOrderStats(): Promise<{
     console.error("Error fetching order stats:", error)
     throw error
   }
+}
+
+async function getAuthToken(): Promise<string> {
+  const supabase = getSupabaseClient()
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+  return session?.access_token || ""
 }
