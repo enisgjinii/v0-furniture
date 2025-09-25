@@ -3,17 +3,17 @@ import type { Metadata } from "next"
 import { Inter } from "next/font/google"
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
-import { Toaster } from "@/components/ui/toaster"
+import { Toaster } from "@/components/ui/sonner"
 import { CartProvider } from "@/contexts/cart-context"
 import { I18nProvider } from "@/contexts/i18n-context"
-import { ClientLayout } from "./ClientLayout"
+import ClientLayout from "./clientLayout"
 
 const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
   title: "MojMizar - Custom Furniture Builder",
   description: "Design and order custom furniture with MojMizar's 3D builder",
-    generator: 'v0.app'
+  generator: 'v0.app'
 }
 
 // Updated to use ClientLayout component for conditional rendering
@@ -29,10 +29,10 @@ export default function RootLayout({
           <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
             <CartProvider>
               <ClientLayout>{children}</ClientLayout>
-              <Toaster />
             </CartProvider>
           </ThemeProvider>
         </I18nProvider>
+        <Toaster />
       </body>
     </html>
   )
