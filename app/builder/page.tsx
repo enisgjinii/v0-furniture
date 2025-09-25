@@ -1,7 +1,7 @@
 "use client"
 
 import { Suspense, useEffect, useState } from "react"
-import HybridFurnitureBuilder from "@/components/hybrid-furniture-builder"
+import HybridFurnitureBuilder from "@/components/responsive-furniture-builder"
 import { Loader2 } from "lucide-react"
 import { useSearchParams, usePathname } from "next/navigation"
 import { getConfigurationById } from "@/utils/supabase-client"
