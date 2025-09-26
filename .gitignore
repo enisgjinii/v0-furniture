@@ -69,3 +69,4 @@ yarn-error.log
 # Ignore npm debug log
 npm-debug.log*
 MULTIPLE
+app/ClientLayout.tsx
