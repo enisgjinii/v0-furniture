@@ -792,17 +792,21 @@ export default function OrderPlatesPage() {
         return
       }
 
-      const { data, error } = await supabase
-        .from("categories")
-        .select("*")
-        .eq("active", true)
-        .in("abbreviation", usedCategories)
-        .order("name")
+      const categoryObjects = usedCategories.map((abbreviation, index) => ({
+        id: index + 1,
+        abbreviation: abbreviation,
+        name:
+          abbreviation === "MDF"
+            ? "Medium Density Fiberboard"
+            : abbreviation === "PB"
+              ? "Particle Board"
+              : abbreviation,
+        active: true,
+        image_url: null,
+      }))
 
-      if (error) throw error
-
-      console.log("[v0] Final categories data:", data)
-      setCategories(data || [])
+      console.log("[v0] Final categories data:", categoryObjects)
+      setCategories(categoryObjects)
     } catch (error) {
       console.error("Error loading categories:", error)
     } finally {

@@ -217,7 +217,6 @@ export default function OperatorOrdersPage() {
   return (
     <div className="max-w-7xl mx-auto">
       <h1 className="text-3xl font-semibold text-gray-900 mb-6">Operator Orders</h1>
-      <p>This is the operator orders page.</p>
 
       {actionSuccess && (
         <Alert className="mb-6 bg-green-50 border-green-600 text-green-700">
@@ -323,31 +322,31 @@ export default function OperatorOrdersPage() {
                 value="all"
                 className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
               >
-                All Orders
+                All Orders ({orders.length})
               </TabsTrigger>
               <TabsTrigger
                 value="pending"
                 className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
               >
-                Pending
+                Pending ({pendingCount})
               </TabsTrigger>
               <TabsTrigger
                 value="processing"
                 className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
               >
-                Processing
+                Processing ({processingCount})
               </TabsTrigger>
               <TabsTrigger
                 value="ready"
                 className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
               >
-                Ready
+                Ready ({readyCount})
               </TabsTrigger>
               <TabsTrigger
                 value="shipped"
                 className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
               >
-                Shipped
+                Shipped ({shippedCount})
               </TabsTrigger>
             </TabsList>
           </div>
@@ -377,7 +376,7 @@ export default function OperatorOrdersPage() {
                         </div>
                       </TableCell>
                       <TableCell>{new Date(order.created_at).toLocaleDateString()}</TableCell>
-                      <TableCell>{order.furniture_type}</TableCell>
+                      <TableCell>{order.furniture_type || "Plate Order"}</TableCell>
                       <TableCell className="font-medium">${Number(order.total).toFixed(2)}</TableCell>
                       <TableCell className="text-center">
                         <div className="flex flex-col items-center gap-1">
@@ -444,7 +443,9 @@ export default function OperatorOrdersPage() {
                   {filteredOrders.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={7} className="text-center py-8 text-gray-500">
-                        No orders found matching your filter criteria.
+                        {orders.length === 0
+                          ? "No orders found. Orders will appear here once customers place them."
+                          : "No orders found matching your filter criteria."}
                       </TableCell>
                     </TableRow>
                   )}

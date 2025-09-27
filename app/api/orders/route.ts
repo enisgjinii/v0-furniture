@@ -53,34 +53,45 @@ export async function POST(req: Request) {
     const userId = await getUserIdFromAuthHeader(req)
     console.log("[v0] User ID from auth header:", userId)
 
-    if (!userId) {
-      console.log("[v0] Authentication failed - no user ID")
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
-    }
-
     const body = await req.json()
     console.log("[v0] Request body received:", body)
 
     const {
+      user_id, // This comes from the client for guest orders (will be null)
+      customer_email,
       customer_name,
-      email,
-      phone,
-      address,
-      furniture_type,
-      dimensions,
-      materials,
-      features,
-      notes,
+      customer_phone,
+      billing_address,
+      shipping_address,
+      client_type,
+      company_name,
+      vat_number,
+      delivery_method,
+      payment_method,
+      payment_status,
+      subtotal,
+      discount_amount,
+      tax_amount,
+      shipping_cost,
       total,
+      items,
+      notes,
       configuration_id,
+      cutting_list_data,
     } = body
 
-    // Validate required fields
-    if (!customer_name || !email || !total) {
+    const finalUserId = userId || user_id
+
+    console.log("[v0] Validation check - customer_name:", customer_name)
+    console.log("[v0] Validation check - customer_email:", customer_email)
+    console.log("[v0] Validation check - total:", total)
+    console.log("[v0] Validation check - types:", typeof customer_name, typeof customer_email, typeof total)
+
+    if (!customer_name || !customer_email || !total) {
       console.log("[v0] Validation failed - missing required fields")
       return NextResponse.json(
         {
-          error: "Missing required fields: customer_name, email, total",
+          error: "Missing required fields: customer_name, customer_email, total",
         },
         { status: 400 },
       )
@@ -89,22 +100,29 @@ export async function POST(req: Request) {
     console.log("[v0] Validation passed, creating order in database")
     const supabase = getAdminClient()
 
-    // Create the order
     const { data: order, error: orderError } = await supabase
       .from("orders")
       .insert([
         {
-          user_id: userId,
+          user_id: finalUserId,
           customer_name,
-          email,
-          phone,
-          address,
+          email: customer_email,
+          phone: customer_phone,
+          address: shipping_address || billing_address, // Use shipping address as primary, fallback to billing
+          billing_address,
+          shipping_address,
+          client_type: client_type || "individual",
+          company_name,
+          vat_number,
+          delivery_method: delivery_method || "standard",
+          payment_method,
+          payment_status: payment_status || "pending",
+          subtotal,
+          discount_amount: discount_amount || 0,
+          tax_amount: tax_amount || 0,
+          shipping_cost: shipping_cost || 0,
           status: "pending",
           total,
-          furniture_type: furniture_type || "custom",
-          dimensions: dimensions || {},
-          materials: materials || {},
-          features: features || {},
           notes,
           configuration_id,
           created_at: new Date().toISOString(),
@@ -116,18 +134,63 @@ export async function POST(req: Request) {
 
     if (orderError) {
       console.error("[v0] Error creating order:", orderError)
-      return NextResponse.json({ error: "Failed to create order" }, { status: 500 })
+      return NextResponse.json(
+        { error: `Could not find the '${orderError.details}' column of 'orders' in the schema cache` },
+        { status: 500 },
+      )
     }
 
     console.log("[v0] Order created successfully:", order)
 
-    // Add initial timeline event
+    if (cutting_list_data && cutting_list_data.line_items && cutting_list_data.line_items.length > 0) {
+      console.log("[v0] Processing cutting list data for order:", order.id)
+
+      try {
+        const cuttingListItems = cutting_list_data.line_items.map((item: any) => ({
+          order_id: order.id,
+          material_name: item.material_name,
+          plate_number: item.plate_number.toString(),
+          plate_notes: item.plate_notes || null,
+          quantity: item.quantity,
+          length_mm: item.length,
+          width_mm: item.width,
+          grain_direction: item.grain_direction,
+          front_edge_selected: item.edges.front.selected,
+          front_edge_name: item.edges.front.selected ? item.edges.front.name : null,
+          back_edge_selected: item.edges.back.selected,
+          back_edge_name: item.edges.back.selected ? item.edges.back.name : null,
+          left_edge_selected: item.edges.left.selected,
+          left_edge_name: item.edges.left.selected ? item.edges.left.name : null,
+          right_edge_selected: item.edges.right.selected,
+          right_edge_name: item.edges.right.selected ? item.edges.right.name : null,
+        }))
+
+        const { error: itemsError } = await supabase.from("cutting_list_items").insert(cuttingListItems)
+
+        if (itemsError) {
+          console.error("[v0] Error storing cutting list items:", itemsError)
+        } else {
+          console.log("[v0] Successfully stored cutting list items:", cuttingListItems.length)
+
+          await supabase
+            .from("orders")
+            .update({
+              cutting_list_generated: true,
+              cutting_list_generated_at: new Date().toISOString(),
+            })
+            .eq("id", order.id)
+        }
+      } catch (cuttingListError) {
+        console.error("[v0] Error processing cutting list:", cuttingListError)
+      }
+    }
+
     const { error: timelineError } = await supabase.from("order_timeline").insert([
       {
         order_id: order.id,
         status: "pending",
-        details: "Order created and awaiting processing",
-        created_by: userId,
+        details: finalUserId ? "Order created by authenticated user" : "Guest order created",
+        created_by: finalUserId,
       },
     ])
 

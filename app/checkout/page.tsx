@@ -454,8 +454,17 @@ export default function CheckoutPage() {
 
       console.log("[v0] Session check:", { hasSession: !!session, userId: session?.user?.id })
 
-      if (!session) {
-        throw new Error("User not authenticated")
+      let userId = null
+      let userEmail = form.email
+
+      if (session) {
+        // Authenticated user
+        userId = session.user.id
+        userEmail = session.user.email || form.email
+        console.log("[v0] Processing as authenticated user:", userId)
+      } else {
+        // Guest checkout
+        console.log("[v0] Processing as guest checkout with email:", userEmail)
       }
 
       // Simulate payment processing
@@ -469,72 +478,111 @@ export default function CheckoutPage() {
       const tax = discountedSubtotal * 0.22 // 22% VAT for Slovenia
       const total = discountedSubtotal + tax + shippingCost
 
+      console.log("[v0] Order totals calculated:", { subtotal, discountedSubtotal, tax, shippingCost, total })
+
+      const fullName = form.fullName || `${form.firstName} ${form.lastName}`
+      const billingFullName = form.billingAddressSame
+        ? fullName
+        : form.billingFullName || `${form.firstName} ${form.lastName}`
+
+      // Create order data
       const orderData = {
+        user_id: userId,
+        customer_email: userEmail,
         customer_name: `${form.firstName} ${form.lastName}`,
-        email: form.email,
-        phone: form.phone,
-        address: form.deliveryMethod === "delivery" ? `${form.address}, ${form.city}, ${form.postalCode}` : null,
-        furniture_type: "plate-order",
-        dimensions: {},
-        materials: state.items.map((item) => ({
-          category: item.category?.name,
-          material: item.material?.name,
-          edge: item.edge?.name,
-          thickness: item.thickness,
-          plates: item.plates,
-          dimensions: item.dimensions,
-        })),
-        features: {
-          paymentMethod: form.paymentMethod,
-          deliveryMethod: form.deliveryMethod,
-          bankTransferDiscount: bankTransferDiscount,
+        customer_phone: form.phone,
+
+        // Client information
+        client_type: form.clientType,
+        company_name: form.clientType === "business" ? form.companyName : null,
+        vat_number: form.clientType === "business" ? form.vatNumber : null,
+
+        // Shipping address
+        shipping_address: {
+          fullName: fullName,
+          address: form.address,
+          city: form.city,
+          postalCode: form.postalCode,
+          country: form.country,
         },
-        notes: form.notes,
+
+        // Billing address
+        billing_address: form.billingAddressSame
+          ? {
+              fullName: fullName,
+              address: form.address,
+              city: form.city,
+              postalCode: form.postalCode,
+              country: form.country,
+            }
+          : {
+              fullName: billingFullName,
+              address: form.billingAddress,
+              city: form.billingCity,
+              postalCode: form.billingPostalCode,
+              country: form.billingCountry,
+            },
+
+        // Order details
+        delivery_method: form.deliveryMethod,
+        delivery_date: form.deliveryMethod === "delivery" ? form.deliveryDate : null,
+        pickup_date: form.deliveryMethod === "pickup" ? form.pickupDate : null,
+        delivery_instructions: form.deliveryInstructions,
+        payment_method: form.paymentMethod,
+
+        // Pricing
+        subtotal: subtotal,
+        discount_amount: bankTransferDiscount,
+        tax_amount: tax,
+        shipping_cost: shippingCost,
         total: total,
-        configuration_id: null,
+
+        // Additional info
+        notes: form.notes,
+        po_reference: form.poReference,
+        newsletter_signup: form.newsletter,
+
+        // Cart items
+        items: state.items,
+
+        // Status
+        status: "pending",
+        payment_status: "pending",
       }
 
-      console.log("[v0] Order data prepared:", orderData)
-      console.log("[v0] Making API call to /api/orders")
+      console.log("[v0] Creating order with data:", orderData)
 
+      // Create the order
       const response = await fetch("/api/orders", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
         },
         body: JSON.stringify(orderData),
       })
 
-      console.log("[v0] API response status:", response.status)
-      console.log("[v0] API response ok:", response.ok)
-
       if (!response.ok) {
         const errorData = await response.json()
-        console.log("[v0] API error data:", errorData)
         throw new Error(errorData.error || "Failed to create order")
       }
 
       const { order } = await response.json()
-      console.log("[v0] Order created successfully:", order)
+      console.log("[v0] Order created successfully:", order.id)
 
+      // Clear cart
       clearCart()
-      setCurrentStep("success")
 
-      // Redirect to success page after a moment
-      setTimeout(() => {
-        router.push(`/checkout/success?orderId=${order.id}`)
-      }, 2000)
-    } catch (error) {
-      console.error("[v0] Payment error:", error)
+      // Redirect to success page
+      router.push(`/checkout/success?orderId=${order.id}`)
+    } catch (error: any) {
+      console.error("[v0] Payment error:", error.message)
+      setCurrentStep("payment")
+      setIsProcessing(false)
       toast({
-        title: "Payment Failed",
-        description: "There was an error processing your payment. Please try again.",
+        title: "Order failed",
+        description: error.message || "There was an error processing your order. Please try again.",
         variant: "destructive",
       })
-      setCurrentStep("payment")
-    } finally {
-      setIsProcessing(false)
     }
   }
 
