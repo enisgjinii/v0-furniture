@@ -10,6 +10,7 @@ export default function OperatorPage() {
   const [isAuthorized, setIsAuthorized] = useState(false)
   const [pendingOrders, setPendingOrders] = useState(0)
   const [lowInventoryItems, setLowInventoryItems] = useState(0)
+  const [totalOrders, setTotalOrders] = useState(0)
 
   useEffect(() => {
     async function checkAccess() {
@@ -28,6 +29,8 @@ export default function OperatorPage() {
 
   async function loadDashboardData() {
     try {
+      console.log("[v0] Loading dashboard data...")
+
       // Get real pending orders count
       const supabase = getSupabaseClient()
 
@@ -39,7 +42,17 @@ export default function OperatorPage() {
       if (pendingError) {
         console.error("Error fetching pending orders:", pendingError)
       } else {
+        console.log("[v0] Dashboard - Found pending orders:", pendingOrdersData?.length || 0)
         setPendingOrders(pendingOrdersData?.length || 0)
+      }
+
+      const { data: allOrdersData, error: allOrdersError } = await supabase.from("orders").select("id")
+
+      if (allOrdersError) {
+        console.error("Error fetching all orders:", allOrdersError)
+      } else {
+        console.log("[v0] Dashboard - Total orders in database:", allOrdersData?.length || 0)
+        setTotalOrders(allOrdersData?.length || 0)
       }
 
       // Get real low inventory items count (you can implement this based on your inventory table)
@@ -50,6 +63,7 @@ export default function OperatorPage() {
       // Fallback to 0 if there's an error
       setPendingOrders(0)
       setLowInventoryItems(0)
+      setTotalOrders(0)
     }
   }
 
@@ -114,7 +128,7 @@ export default function OperatorPage() {
           <div className="bg-gray-50 px-4 py-4 sm:px-6">
             <div className="text-sm">
               <Link href="/operator/orders" className="font-medium text-indigo-600 hover:text-indigo-500">
-                View all orders
+                View all orders →
               </Link>
             </div>
           </div>
