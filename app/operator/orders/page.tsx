@@ -1,5 +1,7 @@
 "use client"
 
+console.log("[v0] OperatorOrdersPage component file loaded")
+
 import { useState, useEffect } from "react"
 import { hasRoleWithFallback } from "@/utils/role-utils"
 import Link from "next/link"
@@ -33,6 +35,8 @@ import {
 } from "lucide-react"
 
 export default function OperatorOrdersPage() {
+  console.log("[v0] OperatorOrdersPage component function called")
+
   const [loading, setLoading] = useState(true)
   const [isAuthorized, setIsAuthorized] = useState(false)
   const [orders, setOrders] = useState<OrderWithDetails[]>([])
@@ -42,7 +46,11 @@ export default function OperatorOrdersPage() {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
+  console.log("[v0] Component state initialized")
+
   useEffect(() => {
+    console.log("[v0] useEffect hook triggered")
+
     async function checkAccess() {
       console.log("[v0] Starting role check for operator orders page")
 

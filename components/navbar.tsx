@@ -84,34 +84,27 @@ export function Navbar() {
             })
             .catch(() => {}) // Ignore avatar errors
 
-          // Check roles in background (non-blocking)
           setRoleCheckLoading(true)
 
-          // Fast role check with timeout
-          Promise.race([
-            Promise.all([hasRole("admin"), hasRole("operator")]),
-            new Promise((_, reject) => setTimeout(() => reject(new Error("Role check timeout")), 3000)),
-          ])
-            .then(([adminCheck, operatorCheck]) => {
-              if (mounted) {
-                console.log("[Navbar] Role results - Admin:", adminCheck, "Operator:", operatorCheck)
-                setIsAdmin(adminCheck)
-                setIsOperator(operatorCheck)
-              }
-            })
-            .catch((error) => {
-              console.error("Role check failed:", error)
-              if (mounted) {
-                // Default to false if role check fails
-                setIsAdmin(false)
-                setIsOperator(false)
-              }
-            })
-            .finally(() => {
-              if (mounted) {
-                setRoleCheckLoading(false)
-              }
-            })
+          try {
+            const [adminCheck, operatorCheck] = await Promise.all([hasRole("admin"), hasRole("operator")])
+            if (mounted) {
+              console.log("[Navbar] Role results - Admin:", adminCheck, "Operator:", operatorCheck)
+              setIsAdmin(adminCheck)
+              setIsOperator(operatorCheck)
+            }
+          } catch (error) {
+            console.warn("[Navbar] Role check failed, using defaults:", error)
+            if (mounted) {
+              // Default to false if role check fails
+              setIsAdmin(false)
+              setIsOperator(false)
+            }
+          } finally {
+            if (mounted) {
+              setRoleCheckLoading(false)
+            }
+          }
         } else {
           setIsAdmin(false)
           setIsOperator(false)
@@ -142,30 +135,25 @@ export function Navbar() {
           setUser(session?.user || null)
 
           if (session?.user && event === "SIGNED_IN") {
-            // Only check roles on sign in, with timeout
             setRoleCheckLoading(true)
 
-            Promise.race([
-              Promise.all([hasRole("admin"), hasRole("operator")]),
-              new Promise((_, reject) => setTimeout(() => reject(new Error("Role check timeout")), 2000)),
-            ])
-              .then(([adminCheck, operatorCheck]) => {
-                if (mounted) {
-                  setIsAdmin(adminCheck)
-                  setIsOperator(operatorCheck)
-                }
-              })
-              .catch(() => {
-                if (mounted) {
-                  setIsAdmin(false)
-                  setIsOperator(false)
-                }
-              })
-              .finally(() => {
-                if (mounted) {
-                  setRoleCheckLoading(false)
-                }
-              })
+            try {
+              const [adminCheck, operatorCheck] = await Promise.all([hasRole("admin"), hasRole("operator")])
+              if (mounted) {
+                setIsAdmin(adminCheck)
+                setIsOperator(operatorCheck)
+              }
+            } catch (error) {
+              console.warn("[Navbar] Auth state role check failed, using defaults:", error)
+              if (mounted) {
+                setIsAdmin(false)
+                setIsOperator(false)
+              }
+            } finally {
+              if (mounted) {
+                setRoleCheckLoading(false)
+              }
+            }
           } else if (!session?.user) {
             setIsAdmin(false)
             setIsOperator(false)
