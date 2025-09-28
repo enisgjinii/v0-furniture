@@ -44,41 +44,33 @@ export interface CuttingListError {
 export function transformOrderToCuttingList(order: any): CuttingListInput {
   const lineItems: LineItem[] = []
 
-  if (order.order_items && Array.isArray(order.order_items)) {
-    order.order_items.forEach((item: any, index: number) => {
-      // Extract material information
-      const materialName = item.material || order.materials?.material || "Unknown Material"
-      const finish = item.finish || order.materials?.finish || ""
-      const edgeBanding = item.edge_banding || order.materials?.edge_banding || ""
-
-      // Create material name with finish if available
-      const fullMaterialName = finish ? `${materialName} - ${finish}` : materialName
-
-      // Create line item
+  if (order.cutting_list_items && Array.isArray(order.cutting_list_items)) {
+    order.cutting_list_items.forEach((item: any) => {
+      // Create line item from cutting_list_items structure
       const lineItem: LineItem = {
-        material_name: fullMaterialName,
-        plate_number: index + 1, // Sequential plate numbering
-        plate_notes: item.notes || "",
+        material_name: item.material_name || "Unknown Material",
+        plate_number: item.plate_number || 1,
+        plate_notes: item.plate_notes || "",
         quantity: item.quantity || 1,
-        length: Number.parseFloat(item.height) || Number.parseFloat(item.depth) || 0,
-        width: Number.parseFloat(item.width) || 0,
-        grain_direction: 0, // Default grain direction
+        length: item.length_mm || 0,
+        width: item.width_mm || 0,
+        grain_direction: item.grain_direction === 1 ? 1 : 0, // Ensure it's 0 or 1
         edges: {
           front: {
-            selected: !!edgeBanding,
-            name: edgeBanding || "",
+            selected: !!item.front_edge_selected,
+            name: item.front_edge_name || "",
           },
           back: {
-            selected: !!edgeBanding,
-            name: edgeBanding || "",
+            selected: !!item.back_edge_selected,
+            name: item.back_edge_name || "",
           },
           left: {
-            selected: !!edgeBanding,
-            name: edgeBanding || "",
+            selected: !!item.left_edge_selected,
+            name: item.left_edge_name || "",
           },
           right: {
-            selected: !!edgeBanding,
-            name: edgeBanding || "",
+            selected: !!item.right_edge_selected,
+            name: item.right_edge_name || "",
           },
         },
       }

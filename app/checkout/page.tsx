@@ -335,6 +335,18 @@ export default function CheckoutPage() {
   const [currentStep, setCurrentStep] = useState<CheckoutStep>("contact")
   const [isProcessing, setIsProcessing] = useState(false)
   const [showDeliveryInstructions, setShowDeliveryInstructions] = useState(false)
+
+  const mapGrainDirection = (direction: string): number => {
+    // Map grain direction strings to integers for database storage
+    const grainDirectionMap: { [key: string]: number } = {
+      length: 0,
+      width: 1,
+      none: 2,
+      both: 3,
+    }
+    return grainDirectionMap[direction] ?? 0 // Default to 0 (length) if unknown
+  }
+
   const [form, setForm] = useState<CheckoutForm>({
     clientType: "private",
     companyName: "",
@@ -485,6 +497,65 @@ export default function CheckoutPage() {
         ? fullName
         : form.billingFullName || `${form.firstName} ${form.lastName}`
 
+      const cuttingListData = {
+        line_items: state.items.flatMap((item) => {
+          console.log("[v0] Processing cart item:", item)
+          console.log("[v0] Item type:", item.type)
+          console.log("[v0] Item plates:", item.plates)
+
+          if (item.type === "plate-order" && item.plates) {
+            return item.plates.map((plate, plateIndex) => {
+              console.log("[v0] Processing plate:", plate)
+              console.log("[v0] Plate keys:", Object.keys(plate))
+
+              const length = typeof plate.length === "number" ? plate.length : 0
+              const width = typeof plate.width === "number" ? plate.width : 0
+
+              console.log("[v0] Extracted dimensions:", {
+                length,
+                width,
+                lengthType: typeof length,
+                widthType: typeof width,
+              })
+
+              const grainDirectionString = "length" // Default grain direction
+              const grainDirectionInt = mapGrainDirection(grainDirectionString)
+
+              const processedItem = {
+                material_name: item.material?.name || "Unknown Material",
+                plate_number: plateIndex + 1,
+                plate_notes: plate.notes || null,
+                quantity: plate.quantity || 1,
+                length_mm: Math.max(0, Math.round(length)),
+                width_mm: Math.max(0, Math.round(width)),
+                grain_direction: grainDirectionInt, // Now using integer value
+                front_edge_selected: !!item.edgeOption,
+                front_edge_name: item.edgeOption?.name || null,
+                back_edge_selected: false,
+                back_edge_name: null,
+                left_edge_selected: !!item.edgeOption,
+                left_edge_name: item.edgeOption?.name || null,
+                right_edge_selected: false,
+                right_edge_name: null,
+              }
+
+              console.log("[v0] Processed cutting list item:", processedItem)
+              console.log("[v0] Final length_mm:", processedItem.length_mm, "type:", typeof processedItem.length_mm)
+              console.log("[v0] Final width_mm:", processedItem.width_mm, "type:", typeof processedItem.width_mm)
+              console.log(
+                "[v0] Final grain_direction:",
+                processedItem.grain_direction,
+                "type:",
+                typeof processedItem.grain_direction,
+              )
+
+              return processedItem
+            })
+          }
+          return []
+        }),
+      }
+
       // Create order data
       const orderData = {
         user_id: userId,
@@ -542,8 +613,8 @@ export default function CheckoutPage() {
         po_reference: form.poReference,
         newsletter_signup: form.newsletter,
 
-        // Cart items
-        items: state.items,
+        // Cutting list data
+        cutting_list_data: cuttingListData,
 
         // Status
         status: "pending",

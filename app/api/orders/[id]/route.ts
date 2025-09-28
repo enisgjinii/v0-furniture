@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
-import { getOrderWithDetails } from "@/utils/orders-service"
 
 /**
  * Build a Supabase admin client (service role) for secure DB writes.
@@ -37,12 +36,94 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
     }
 
-    const order = await getOrderWithDetails(params.id)
+    const supabase = getAdminClient()
+
+    const { data: order, error } = await supabase
+      .from("orders")
+      .select(`
+        id,
+        customer_name,
+        email,
+        phone,
+        address,
+        status,
+        total,
+        created_at,
+        updated_at,
+        furniture_type,
+        dimensions,
+        materials,
+        features,
+        notes,
+        shipping_address,
+        billing_address,
+        payment_status,
+        order_number,
+        subtotal,
+        discount_amount,
+        tax_amount,
+        shipping_cost,
+        priority,
+        production_status,
+        client_type,
+        company_name,
+        delivery_method,
+        payment_method,
+        configuration_id,
+        assigned_to,
+        assignment_date,
+        estimated_completion_date,
+        customer_approval,
+        cutting_list_generated
+      `)
+      .eq("id", params.id)
+      .single()
+
+    if (error) {
+      if (error.code === "PGRST116") {
+        return NextResponse.json({ error: "Order not found" }, { status: 404 })
+      }
+      console.error("Database error:", error)
+      return NextResponse.json({ error: "Failed to fetch order" }, { status: 500 })
+    }
+
     if (!order) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 })
     }
 
-    return NextResponse.json({ order })
+    // Fetch order items
+    const { data: items, error: itemsError } = await supabase
+      .from("order_items")
+      .select("id, order_id, description, price, quantity, created_at")
+      .eq("order_id", params.id)
+
+    if (itemsError) {
+      console.warn("Error fetching order items:", itemsError)
+    }
+
+    // Fetch timeline events
+    const { data: timeline, error: timelineError } = await supabase
+      .from("order_timeline")
+      .select("id, order_id, status, details, created_by, created_at")
+      .eq("order_id", params.id)
+      .order("created_at", { ascending: false })
+
+    if (timelineError) {
+      console.warn("Error fetching timeline:", timelineError)
+    }
+
+    const result = {
+      ...order,
+      items: items || [],
+      timeline: timeline || [],
+      customer: {
+        name: order.customer_name,
+        email: order.email,
+        phone: order.phone,
+      },
+    }
+
+    return NextResponse.json({ order: result })
   } catch (error: any) {
     console.error("Error fetching order:", error)
     return NextResponse.json({ error: error?.message ?? "Failed to fetch order" }, { status: 500 })

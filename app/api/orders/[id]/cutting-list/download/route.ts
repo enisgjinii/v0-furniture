@@ -18,25 +18,28 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 
     const orderId = params.id
 
-    // Get order with items
+    // Get order with cutting list items
     const { data: order, error: orderError } = await supabase
       .from("orders")
       .select(`
         *,
-        order_items (
+        cutting_list_items (
           id,
+          material_name,
+          plate_number,
+          plate_notes,
           quantity,
-          width,
-          height,
-          depth,
-          material,
-          finish,
-          edge_banding,
-          notes,
-          designs (
-            name,
-            category
-          )
+          length_mm,
+          width_mm,
+          grain_direction,
+          front_edge_selected,
+          front_edge_name,
+          back_edge_selected,
+          back_edge_name,
+          left_edge_selected,
+          left_edge_name,
+          right_edge_selected,
+          right_edge_name
         )
       `)
       .eq("id", orderId)
@@ -49,63 +52,25 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       return NextResponse.json({ error: "Order not found" }, { status: 404 })
     }
 
-    // Check if cutting list already exists
-    const { data: existingCuttingList } = await supabase
-      .from("cutting_lists")
-      .select("file_path")
-      .eq("order_id", orderId)
-      .single()
-
-    let filePath: string
-
-    if (existingCuttingList?.file_path) {
-      // Use existing file
-      filePath = existingCuttingList.file_path
-    } else {
-      // Generate new cutting list
-      const excelBuffer = await generateCuttingListExcel(order)
-
-      // Save to Supabase storage
-      const fileName = `Order_${orderId.slice(0, 8)}.xlsx`
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from("cutting-lists")
-        .upload(fileName, excelBuffer, {
-          contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          upsert: true,
-        })
-
-      if (uploadError) {
-        console.error("Error uploading file:", uploadError)
-        return NextResponse.json({ error: "Failed to save cutting list" }, { status: 500 })
-      }
-
-      filePath = uploadData.path
-
-      // Save cutting list record
-      await supabase.from("cutting_lists").upsert({
-        order_id: orderId,
-        file_path: filePath,
-        generated_at: new Date().toISOString(),
-        status: "ready",
-      })
+    if (!order.cutting_list_items || order.cutting_list_items.length === 0) {
+      console.log("[v0] Download API - No cutting list items found for order:", orderId)
+      return NextResponse.json({ error: "No cutting list items found for this order" }, { status: 404 })
     }
 
-    // Get file from storage
-    const { data: fileData, error: downloadError } = await supabase.storage.from("cutting-lists").download(filePath)
+    console.log("[v0] Download API - Generating cutting list Excel for order:", orderId)
+    const excelBuffer = await generateCuttingListExcel(order)
 
-    if (downloadError || !fileData) {
-      return NextResponse.json({ error: "Failed to download cutting list" }, { status: 500 })
-    }
+    // Convert buffer to array buffer for response
+    const arrayBuffer = excelBuffer instanceof ArrayBuffer ? excelBuffer : excelBuffer.buffer
 
-    // Convert blob to buffer
-    const buffer = await fileData.arrayBuffer()
+    console.log("[v0] Download API - Excel file generated successfully, size:", arrayBuffer.byteLength)
 
     // Return file as download
-    return new NextResponse(buffer, {
+    return new NextResponse(arrayBuffer, {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="Order_${orderId.slice(0, 8)}.xlsx"`,
-        "Content-Length": buffer.byteLength.toString(),
+        "Content-Disposition": `attachment; filename="CuttingList_Order_${orderId.slice(0, 8)}.xlsx"`,
+        "Content-Length": arrayBuffer.byteLength.toString(),
       },
     })
   } catch (error) {

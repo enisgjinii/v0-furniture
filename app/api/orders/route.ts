@@ -144,26 +144,61 @@ export async function POST(req: Request) {
 
     if (cutting_list_data && cutting_list_data.line_items && cutting_list_data.line_items.length > 0) {
       console.log("[v0] Processing cutting list data for order:", order.id)
+      console.log("[v0] Raw cutting list data:", JSON.stringify(cutting_list_data, null, 2))
 
       try {
-        const cuttingListItems = cutting_list_data.line_items.map((item: any) => ({
-          order_id: order.id,
-          material_name: item.material_name,
-          plate_number: item.plate_number.toString(),
-          plate_notes: item.plate_notes || null,
-          quantity: item.quantity,
-          length_mm: item.length,
-          width_mm: item.width,
-          grain_direction: item.grain_direction,
-          front_edge_selected: item.edges.front.selected,
-          front_edge_name: item.edges.front.selected ? item.edges.front.name : null,
-          back_edge_selected: item.edges.back.selected,
-          back_edge_name: item.edges.back.selected ? item.edges.back.name : null,
-          left_edge_selected: item.edges.left.selected,
-          left_edge_name: item.edges.left.selected ? item.edges.left.name : null,
-          right_edge_selected: item.edges.right.selected,
-          right_edge_name: item.edges.right.selected ? item.edges.right.name : null,
-        }))
+        const cuttingListItems = cutting_list_data.line_items.map((item: any, index: number) => {
+          console.log(`[v0] Processing cutting list item ${index}:`, item)
+          console.log(`[v0] Item keys:`, Object.keys(item))
+          console.log(`[v0] length_mm value:`, item.length_mm, "type:", typeof item.length_mm)
+          console.log(`[v0] width_mm value:`, item.width_mm, "type:", typeof item.width_mm)
+
+          const lengthMm =
+            typeof item.length_mm === "number"
+              ? item.length_mm
+              : typeof item.length_mm === "string"
+                ? Number.parseInt(item.length_mm) || 0
+                : 0
+          const widthMm =
+            typeof item.width_mm === "number"
+              ? item.width_mm
+              : typeof item.width_mm === "string"
+                ? Number.parseInt(item.width_mm) || 0
+                : 0
+
+          console.log(`[v0] Processed dimensions - length_mm:`, lengthMm, "width_mm:", widthMm)
+
+          const grainDirection =
+            typeof item.grain_direction === "number"
+              ? item.grain_direction
+              : typeof item.grain_direction === "string"
+                ? Number.parseInt(item.grain_direction) || 0
+                : 0
+
+          console.log(`[v0] Processed grain_direction:`, grainDirection, "type:", typeof grainDirection)
+
+          return {
+            order_id: order.id,
+            material_name: item.material_name,
+            plate_number: item.plate_number?.toString() || "1",
+            plate_notes: item.plate_notes || null,
+            quantity: item.quantity || 1,
+            length_mm: lengthMm,
+            width_mm: widthMm,
+            grain_direction: grainDirection, // Use the processed integer value
+            // Handle edge data safely with fallbacks
+            front_edge_selected: item.front_edge_selected || false,
+            front_edge_name: item.front_edge_selected ? item.front_edge_name : null,
+            back_edge_selected: item.back_edge_selected || false,
+            back_edge_name: item.back_edge_selected ? item.back_edge_name : null,
+            left_edge_selected: item.left_edge_selected || false,
+            left_edge_name: item.left_edge_selected ? item.left_edge_name : null,
+            right_edge_selected: item.right_edge_selected || false,
+            right_edge_name: item.right_edge_selected ? item.right_edge_name : null,
+          }
+        })
+
+        console.log("[v0] Final cutting list items to insert:", JSON.stringify(cuttingListItems, null, 2))
 
         const { error: itemsError } = await supabase.from("cutting_list_items").insert(cuttingListItems)
 

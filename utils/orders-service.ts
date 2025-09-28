@@ -70,9 +70,19 @@ export interface OrderWithDetails {
   address?: string
   notes?: string
   shipping_address?: string
-  shipping_city?: string
-  shipping_postal_code?: string
+  billing_address?: string
   payment_status?: string
+  order_number?: string
+  subtotal?: number
+  discount_amount?: number
+  tax_amount?: number
+  shipping_cost?: number
+  priority?: string
+  production_status?: string
+  client_type?: string
+  company_name?: string
+  delivery_method?: string
+  payment_method?: string
   items?: OrderItem[]
   timeline?: TimelineEvent[]
   customer?: {
@@ -178,19 +188,24 @@ export async function getMyAssignedOrders(): Promise<OrderWithDetails[]> {
  */
 export async function getOrderWithDetails(orderId: string): Promise<OrderWithDetails | null> {
   try {
-    console.log("[v0] Fetching order details from API for ID:", orderId)
+    console.log("[v0] Fetching order details via API for ID:", orderId)
+
+    const supabase = getSupabaseClient()
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+
+    if (!session?.access_token) {
+      console.log("[v0] No access token available")
+      return null
+    }
 
     const response = await fetch(`/api/orders/${orderId}`, {
-      method: "GET",
       headers: {
         "Content-Type": "application/json",
-        // Add authorization header for the [id] route
-        Authorization: `Bearer ${await getAuthToken()}`,
+        Authorization: `Bearer ${session.access_token}`,
       },
     })
-
-    console.log("[v0] Order details API response status:", response.status)
-    console.log("[v0] Order details API response ok:", response.ok)
 
     if (!response.ok) {
       if (response.status === 404) {
@@ -198,14 +213,13 @@ export async function getOrderWithDetails(orderId: string): Promise<OrderWithDet
         return null
       }
       const errorData = await response.json()
-      console.error("[v0] Order details API error:", errorData)
-      throw new Error(`Failed to fetch order details: ${errorData.error}`)
+      console.error("[v0] API error:", errorData)
+      throw new Error(`Failed to fetch order: ${errorData.error}`)
     }
 
     const result = await response.json()
-    console.log("[v0] Order details fetched successfully")
-
-    return result.order as OrderWithDetails
+    console.log("[v0] Order details fetched successfully via API")
+    return result.order
   } catch (error) {
     console.error(`[v0] Error in getOrderWithDetails for ID ${orderId}:`, error)
     throw error
@@ -316,88 +330,26 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus, de
   try {
     console.log(`🔄 Attempting to update order ${orderId} status to ${status}`)
 
-    const supabase = getSupabaseClient()
-
-    // Get current user session
-    const {
-      data: { session },
-      error: sessionError,
-    } = await supabase.auth.getSession()
-
-    if (sessionError) {
-      console.error("❌ Session error:", sessionError)
-      throw new Error("Authentication error")
-    }
-
-    if (!session) {
-      console.error("❌ No active session")
-      throw new Error("User not authenticated")
-    }
-
-    console.log(`👤 Current user: ${session.user.email}`)
-
-    // Verify the user has appropriate rights
-    const isAdmin = await hasRole("admin")
-    const isOperator = await hasRole("operator")
-
-    console.log(`🔐 User permissions - Admin: ${isAdmin}, Operator: ${isOperator}`)
-
-    if (!isAdmin && !isOperator) {
-      console.error("❌ Insufficient permissions")
-      throw new Error("Insufficient permissions to update order status")
-    }
-
-    // First, check if the order exists
-    const { data: existingOrder, error: fetchError } = await supabase
-      .from("orders")
-      .select("id, status, customer_name")
-      .eq("id", orderId)
-      .single()
-
-    if (fetchError) {
-      console.error("❌ Error fetching order:", fetchError)
-      throw new Error(`Failed to fetch order: ${fetchError.message}`)
-    }
-
-    if (!existingOrder) {
-      console.error("❌ Order not found")
-      throw new Error("Order not found")
-    }
-
-    console.log(`📋 Found order: ${existingOrder.customer_name}, current status: ${existingOrder.status}`)
-
-    // Update the order status
-    const { error: updateError } = await supabase
-      .from("orders")
-      .update({
+    const response = await fetch(`/api/orders/${orderId}/status`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
         status,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", orderId)
+        details: details || `Order status updated to ${status}`,
+      }),
+    })
 
-    if (updateError) {
-      console.error("❌ Error updating order:", updateError)
-      throw new Error(`Failed to update order: ${updateError.message}`)
+    if (!response.ok) {
+      const errorData = await response.json()
+      console.error("❌ Error updating order status:", errorData)
+      throw new Error(`Failed to update order status: ${errorData.error}`)
     }
 
+    const result = await response.json()
     console.log(`✅ Order status updated successfully`)
-
-    // Add a timeline event
-    try {
-      const timelineSuccess = await addOrderTimelineEvent(
-        orderId,
-        status,
-        details || `Order status updated to ${status}`,
-      )
-      if (!timelineSuccess) {
-        console.warn("⚠️ Failed to add timeline event, but order update succeeded")
-      }
-    } catch (timelineError) {
-      console.warn("⚠️ Timeline event failed:", timelineError)
-      // Don't fail the entire operation if timeline fails
-    }
-
-    return true
+    return result.success
   } catch (error) {
     console.error(`❌ Error updating order status for ID ${orderId}:`, error)
     return false
