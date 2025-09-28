@@ -3,7 +3,7 @@
 console.log("[v0] OperatorOrdersPage component file loaded")
 
 import { useState, useEffect } from "react"
-import { hasRoleWithFallback } from "@/utils/role-utils"
+import { hasRole, getCurrentUserRoles } from "@/utils/role-utils"
 import Link from "next/link"
 import { getAllOrders, updateOrderStatus, type OrderWithDetails, type OrderStatus } from "@/utils/orders-service"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -45,44 +45,11 @@ export default function OperatorOrdersPage() {
   const [processingOrder, setProcessingOrder] = useState<string | null>(null)
   const [actionSuccess, setActionSuccess] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [userRoles, setUserRoles] = useState<string[]>([])
 
   console.log("[v0] Component state initialized")
 
-  useEffect(() => {
-    console.log("[v0] useEffect hook triggered")
-
-    async function checkAccess() {
-      console.log("[v0] Starting role check for operator orders page")
-
-      try {
-        const isOperator = await hasRoleWithFallback("operator", () => true)
-        const isAdmin = await hasRoleWithFallback("admin", () => true)
-        const canAccess = isOperator || isAdmin
-
-        console.log("[v0] Access check result:", canAccess)
-        setIsAuthorized(canAccess)
-
-        if (canAccess) {
-          console.log("[v0] Access granted, calling loadOrders...")
-          await loadOrders()
-        } else {
-          console.log("[v0] Access denied, not loading orders")
-        }
-      } catch (error) {
-        console.error("[v0] Error during access check:", error)
-        console.log("[v0] Using fallback access due to error, calling loadOrders...")
-        setIsAuthorized(true)
-        await loadOrders()
-      }
-
-      console.log("[v0] Setting loading to false")
-      setLoading(false)
-    }
-
-    checkAccess()
-  }, [])
-
-  async function loadOrders() {
+  const loadOrders = async () => {
     try {
       console.log("[v0] loadOrders function called")
       console.log("[v0] About to call getAllOrders()")
@@ -92,31 +59,16 @@ export default function OperatorOrdersPage() {
 
       setOrders(allOrders)
       console.log("[v0] Orders state updated with", allOrders.length, "orders")
+
+      if (allOrders.length > 0) {
+        setActionError(null)
+      }
     } catch (error) {
       console.error("[v0] Error in loadOrders function:", error)
       setOrders([])
+      setActionError(`Failed to load orders: ${error instanceof Error ? error.message : "Unknown error"}`)
     }
   }
-
-  // Get orders by status counts
-  const pendingCount = orders.filter((order) => order.status === "pending").length
-  const processingCount = orders.filter((order) => order.status === "processing").length
-  const readyCount = orders.filter((order) => order.status === "ready").length
-  const shippedCount = orders.filter((order) => order.status === "shipped").length
-
-  // Filter orders based on search text and active tab
-  const filteredOrders = orders.filter((order) => {
-    // Filter by search text
-    const matchesSearch =
-      order.id.toLowerCase().includes(filter.toLowerCase()) ||
-      order.customer_name.toLowerCase().includes(filter.toLowerCase()) ||
-      order.email.toLowerCase().includes(filter.toLowerCase())
-
-    // Filter by order status tab
-    const matchesTab = activeTab === "all" || order.status === activeTab
-
-    return matchesSearch && matchesTab
-  })
 
   // Handle order status update
   const handleUpdateStatus = async (orderId: string, newStatus: OrderStatus, details?: string) => {
@@ -176,6 +128,44 @@ export default function OperatorOrdersPage() {
     }
   }
 
+  useEffect(() => {
+    console.log("[v0] useEffect hook triggered")
+
+    async function checkAccess() {
+      console.log("[v0] Starting role check for operator orders page")
+
+      try {
+        const roles = await getCurrentUserRoles()
+        console.log("[v0] Current user roles:", roles)
+        setUserRoles(roles)
+
+        const isOperator = await hasRole("operator")
+        const isAdmin = await hasRole("admin")
+        const canAccess = isOperator || isAdmin
+
+        console.log("[v0] Role check results - isOperator:", isOperator, "isAdmin:", isAdmin, "canAccess:", canAccess)
+        setIsAuthorized(canAccess)
+
+        if (canAccess) {
+          console.log("[v0] Access granted, calling loadOrders...")
+          await loadOrders()
+        } else {
+          console.log("[v0] Access denied - user roles:", roles)
+          setActionError(`Access denied. Current roles: ${roles.join(", ") || "None"}. Required: operator or admin`)
+        }
+      } catch (error) {
+        console.error("[v0] Error during access check:", error)
+        setActionError(`Role check failed: ${error instanceof Error ? error.message : "Unknown error"}`)
+        setIsAuthorized(false)
+      }
+
+      console.log("[v0] Setting loading to false")
+      setLoading(false)
+    }
+
+    checkAccess()
+  }, [])
+
   // Get status badge styling
   const getStatusBadge = (status: OrderStatus) => {
     switch (status) {
@@ -229,14 +219,26 @@ export default function OperatorOrdersPage() {
 
   if (!isAuthorized) {
     return (
-      <div className="bg-red-50 border-l-4 border-red-500 p-4 my-4">
-        <div className="flex">
-          <div className="flex-shrink-0">
-            <AlertCircle className="h-5 w-5 text-red-500" />
-          </div>
-          <div className="ml-3">
-            <p className="text-sm text-red-700">You do not have permission to access this page.</p>
-          </div>
+      <div className="max-w-4xl mx-auto p-6">
+        <Alert variant="destructive" className="mb-6">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            <div className="space-y-2">
+              <p>You do not have permission to access this page.</p>
+              <p className="text-sm">Current roles: {userRoles.join(", ") || "None"}</p>
+              <p className="text-sm">Required roles: operator or admin</p>
+              {actionError && <p className="text-sm font-medium">{actionError}</p>}
+            </div>
+          </AlertDescription>
+        </Alert>
+
+        <div className="space-y-4">
+          <Button onClick={() => window.location.reload()} variant="outline">
+            Retry
+          </Button>
+          <Button onClick={() => (window.location.href = "/admin/system")} variant="secondary">
+            Go to System Debug
+          </Button>
         </div>
       </div>
     )
@@ -245,6 +247,12 @@ export default function OperatorOrdersPage() {
   return (
     <div className="max-w-7xl mx-auto">
       <h1 className="text-3xl font-semibold text-gray-900 mb-6">Operator Orders</h1>
+
+      {userRoles.length > 0 && (
+        <Alert className="mb-6 bg-blue-50 border-blue-200">
+          <AlertDescription>Current roles: {userRoles.join(", ")}</AlertDescription>
+        </Alert>
+      )}
 
       {actionSuccess && (
         <Alert className="mb-6 bg-green-50 border-green-600 text-green-700">
@@ -266,7 +274,9 @@ export default function OperatorOrdersPage() {
             <CardTitle className="text-blue-700">Pending</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-blue-600">{pendingCount}</div>
+            <div className="text-3xl font-bold text-blue-600">
+              {orders.filter((order) => order.status === "pending").length}
+            </div>
             <p className="text-sm text-gray-500 mt-1">Orders awaiting processing</p>
           </CardContent>
         </Card>
@@ -276,7 +286,9 @@ export default function OperatorOrdersPage() {
             <CardTitle className="text-indigo-700">Processing</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-indigo-600">{processingCount}</div>
+            <div className="text-3xl font-bold text-indigo-600">
+              {orders.filter((order) => order.status === "processing").length}
+            </div>
             <p className="text-sm text-gray-500 mt-1">Orders in production</p>
           </CardContent>
         </Card>
@@ -286,7 +298,9 @@ export default function OperatorOrdersPage() {
             <CardTitle className="text-yellow-700">Ready</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-yellow-600">{readyCount}</div>
+            <div className="text-3xl font-bold text-yellow-600">
+              {orders.filter((order) => order.status === "ready").length}
+            </div>
             <p className="text-sm text-gray-500 mt-1">Orders ready for shipping</p>
           </CardContent>
         </Card>
@@ -296,7 +310,9 @@ export default function OperatorOrdersPage() {
             <CardTitle className="text-green-700">Shipped</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-green-600">{shippedCount}</div>
+            <div className="text-3xl font-bold text-green-600">
+              {orders.filter((order) => order.status === "shipped").length}
+            </div>
             <p className="text-sm text-gray-500 mt-1">Orders in transit</p>
           </CardContent>
         </Card>
@@ -327,7 +343,7 @@ export default function OperatorOrdersPage() {
         <div className="p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-gray-200">
           <div>
             <h2 className="text-lg font-medium text-gray-900">Customer Orders</h2>
-            <p className="text-sm text-gray-500 mt-1">Manage and track customer orders</p>
+            <p className="text-sm text-gray-500 mt-1">Manage and track customer orders ({orders.length} total)</p>
           </div>
           <div className="mt-4 sm:mt-0">
             <div className="relative">
@@ -356,25 +372,25 @@ export default function OperatorOrdersPage() {
                 value="pending"
                 className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
               >
-                Pending ({pendingCount})
+                Pending ({orders.filter((order) => order.status === "pending").length})
               </TabsTrigger>
               <TabsTrigger
                 value="processing"
                 className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
               >
-                Processing ({processingCount})
+                Processing ({orders.filter((order) => order.status === "processing").length})
               </TabsTrigger>
               <TabsTrigger
                 value="ready"
                 className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
               >
-                Ready ({readyCount})
+                Ready ({orders.filter((order) => order.status === "ready").length})
               </TabsTrigger>
               <TabsTrigger
                 value="shipped"
                 className="data-[state=active]:bg-background data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 rounded-none px-4 h-12"
               >
-                Shipped ({shippedCount})
+                Shipped ({orders.filter((order) => order.status === "shipped").length})
               </TabsTrigger>
             </TabsList>
           </div>
@@ -394,89 +410,112 @@ export default function OperatorOrdersPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredOrders.map((order) => (
-                    <TableRow key={order.id}>
-                      <TableCell className="font-medium">{order.id.slice(0, 8)}</TableCell>
-                      <TableCell>
-                        <div>
-                          <div className="font-medium">{order.customer_name}</div>
-                          <div className="text-sm text-gray-500">{order.email}</div>
-                        </div>
-                      </TableCell>
-                      <TableCell>{new Date(order.created_at).toLocaleDateString()}</TableCell>
-                      <TableCell>{order.furniture_type || "Plate Order"}</TableCell>
-                      <TableCell className="font-medium">${Number(order.total).toFixed(2)}</TableCell>
-                      <TableCell className="text-center">
-                        <div className="flex flex-col items-center gap-1">
-                          {getStatusBadge(order.status as OrderStatus)}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" disabled={processingOrder === order.id}>
-                              {processingOrder === order.id ? (
-                                <span className="h-4 w-4 border-2 border-slate-600 border-t-transparent rounded-full animate-spin" />
-                              ) : (
-                                <MoreVertical className="h-4 w-4" />
+                  {orders
+                    .filter((order) => {
+                      const matchesSearch =
+                        order.id.toLowerCase().includes(filter.toLowerCase()) ||
+                        order.customer_name?.toLowerCase().includes(filter.toLowerCase()) ||
+                        order.email?.toLowerCase().includes(filter.toLowerCase())
+                      const matchesTab = activeTab === "all" || order.status === activeTab
+                      return matchesSearch && matchesTab
+                    })
+                    .map((order) => (
+                      <TableRow key={order.id}>
+                        <TableCell className="font-medium">{order.id.slice(0, 8)}</TableCell>
+                        <TableCell>
+                          <div>
+                            <div className="font-medium">{order.customer_name || "Unknown"}</div>
+                            <div className="text-sm text-gray-500">{order.email || "No email"}</div>
+                          </div>
+                        </TableCell>
+                        <TableCell>{new Date(order.created_at).toLocaleDateString()}</TableCell>
+                        <TableCell>{order.furniture_type || "Plate Order"}</TableCell>
+                        <TableCell className="font-medium">${Number(order.total || 0).toFixed(2)}</TableCell>
+                        <TableCell className="text-center">
+                          <div className="flex flex-col items-center gap-1">
+                            {getStatusBadge(order.status as OrderStatus)}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" disabled={processingOrder === order.id}>
+                                {processingOrder === order.id ? (
+                                  <span className="h-4 w-4 border-2 border-slate-600 border-t-transparent rounded-full animate-spin" />
+                                ) : (
+                                  <MoreVertical className="h-4 w-4" />
+                                )}
+                                <span className="sr-only">Open menu</span>
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                              <DropdownMenuItem>
+                                <Link href={`/operator/orders/${order.id}`} className="flex items-center">
+                                  <Eye className="mr-2 h-4 w-4" />
+                                  <span>View Details</span>
+                                </Link>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleDownloadCuttingList(order.id)}>
+                                <Download className="mr-2 h-4 w-4 text-green-500" />
+                                <span>Download Cutting List</span>
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              {order.status === "pending" && (
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    handleUpdateStatus(order.id, "processing", "Order marked for processing")
+                                  }
+                                >
+                                  <ClipboardList className="mr-2 h-4 w-4 text-blue-500" />
+                                  <span>Process Order</span>
+                                </DropdownMenuItem>
                               )}
-                              <span className="sr-only">Open menu</span>
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem>
-                              <Link href={`/operator/orders/${order.id}`} className="flex items-center">
-                                <Eye className="mr-2 h-4 w-4" />
-                                <span>View Details</span>
-                              </Link>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleDownloadCuttingList(order.id)}>
-                              <Download className="mr-2 h-4 w-4 text-green-500" />
-                              <span>Download Cutting List</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            {order.status === "pending" && (
-                              <DropdownMenuItem
-                                onClick={() =>
-                                  handleUpdateStatus(order.id, "processing", "Order marked for processing")
-                                }
-                              >
-                                <ClipboardList className="mr-2 h-4 w-4 text-blue-500" />
-                                <span>Process Order</span>
-                              </DropdownMenuItem>
-                            )}
-                            {(order.status === "processing" || order.status === "in_progress") && (
-                              <DropdownMenuItem
-                                onClick={() => handleUpdateStatus(order.id, "ready", "Order is ready for shipping")}
-                              >
-                                <PackageCheck className="mr-2 h-4 w-4 text-yellow-500" />
-                                <span>Mark as Ready</span>
-                              </DropdownMenuItem>
-                            )}
-                            {order.status === "ready" && (
-                              <DropdownMenuItem
-                                onClick={() => handleUpdateStatus(order.id, "shipped", "Order has been shipped")}
-                              >
-                                <Truck className="mr-2 h-4 w-4 text-indigo-500" />
-                                <span>Ship Order</span>
-                              </DropdownMenuItem>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                              {(order.status === "processing" || order.status === "in_progress") && (
+                                <DropdownMenuItem
+                                  onClick={() => handleUpdateStatus(order.id, "ready", "Order is ready for shipping")}
+                                >
+                                  <PackageCheck className="mr-2 h-4 w-4 text-yellow-500" />
+                                  <span>Mark as Ready</span>
+                                </DropdownMenuItem>
+                              )}
+                              {order.status === "ready" && (
+                                <DropdownMenuItem
+                                  onClick={() => handleUpdateStatus(order.id, "shipped", "Order has been shipped")}
+                                >
+                                  <Truck className="mr-2 h-4 w-4 text-indigo-500" />
+                                  <span>Ship Order</span>
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    ))}
 
-                  {filteredOrders.length === 0 && (
+                  {orders.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={7} className="text-center py-8 text-gray-500">
-                        {orders.length === 0
-                          ? "No orders found. Orders will appear here once customers place them."
-                          : "No orders found matching your filter criteria."}
+                        No orders found. Orders will appear here once customers place them.
                       </TableCell>
                     </TableRow>
                   )}
+
+                  {orders.length > 0 &&
+                    orders.filter((order) => {
+                      const matchesSearch =
+                        order.id.toLowerCase().includes(filter.toLowerCase()) ||
+                        order.customer_name?.toLowerCase().includes(filter.toLowerCase()) ||
+                        order.email?.toLowerCase().includes(filter.toLowerCase())
+                      const matchesTab = activeTab === "all" || order.status === activeTab
+                      return matchesSearch && matchesTab
+                    }).length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+                          No orders found matching your filter criteria.
+                        </TableCell>
+                      </TableRow>
+                    )}
                 </TableBody>
               </Table>
             </div>

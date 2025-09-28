@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Loader2, User, Shield, Database } from "lucide-react"
-import { getSupabaseClient } from "@/furniture3d/utils/supabase-client"
+import { getSupabaseClient } from "@/utils/supabase-client"
 
 interface AuthDebugInfo {
   user: any
@@ -77,17 +77,16 @@ export default function AuthDebug() {
   const checkAuthStatus = async () => {
     setIsLoading(true)
     try {
-      console.log("AuthDebug: Starting auth check...")
+      console.log("[v0] AuthDebug: Starting auth check...")
 
       const user = await getCurrentUser()
       const session = await getCurrentSession()
       const adminStatus = await checkIsAdmin()
 
-      console.log("AuthDebug: User:", user)
-      console.log("AuthDebug: Session:", session)
-      console.log("AuthDebug: Is Admin:", adminStatus)
+      console.log("[v0] AuthDebug: User:", user)
+      console.log("[v0] AuthDebug: Session:", session)
+      console.log("[v0] AuthDebug: Is Admin:", adminStatus)
 
-      // Try to get user roles
       let roles: string[] = []
       try {
         const supabase = getSupabaseClient()
@@ -95,20 +94,21 @@ export default function AuthDebug() {
           const { data: roleData, error: roleError } = await supabase
             .from("role_assignments")
             .select(`
-              user_roles (
+              user_roles!inner (
                 name
               )
             `)
             .eq("user_id", user.id)
 
           if (roleError) {
-            console.error("AuthDebug: Error fetching roles:", roleError)
+            console.error("[v0] AuthDebug: Error fetching roles:", roleError)
           } else {
             roles = roleData?.map((item: any) => item.user_roles?.name).filter(Boolean) || []
+            console.log("[v0] AuthDebug: Fetched roles:", roles)
           }
         }
       } catch (roleError) {
-        console.error("AuthDebug: Role fetch error:", roleError)
+        console.error("[v0] AuthDebug: Role fetch error:", roleError)
       }
 
       setDebugInfo({
