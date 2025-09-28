@@ -97,7 +97,8 @@ export interface OrderWithDetails {
  */
 export async function getAllOrders(): Promise<OrderWithDetails[]> {
   try {
-    console.log("[v0] Fetching all orders from API...")
+    console.log("[v0] getAllOrders function called")
+    console.log("[v0] About to fetch from /api/orders/list")
 
     const response = await fetch("/api/orders/list", {
       method: "GET",
@@ -106,16 +107,28 @@ export async function getAllOrders(): Promise<OrderWithDetails[]> {
       },
     })
 
-    console.log("[v0] API response status:", response.status)
-    console.log("[v0] API response ok:", response.ok)
+    console.log("[v0] Fetch completed. Response status:", response.status)
+    console.log("[v0] Response ok:", response.ok)
+    console.log("[v0] Response headers:", Object.fromEntries(response.headers.entries()))
 
     if (!response.ok) {
-      const errorData = await response.json()
-      console.error("[v0] API error:", errorData)
-      throw new Error(`Failed to fetch orders: ${errorData.error}`)
+      const errorText = await response.text()
+      console.error("[v0] API error response text:", errorText)
+
+      let errorData
+      try {
+        errorData = JSON.parse(errorText)
+      } catch {
+        errorData = { error: errorText }
+      }
+
+      console.error("[v0] API error data:", errorData)
+      throw new Error(`Failed to fetch orders: ${errorData.error || response.statusText}`)
     }
 
     const result = await response.json()
+    console.log("[v0] API response parsed successfully")
+    console.log("[v0] API result structure:", Object.keys(result))
     console.log("[v0] API result orders count:", result.orders?.length || 0)
 
     const mappedData = (result.orders || []).map((order: any) => {
@@ -129,10 +142,11 @@ export async function getAllOrders(): Promise<OrderWithDetails[]> {
       }
     }) as OrderWithDetails[]
 
-    console.log("[v0] Mapped orders:", mappedData.length)
+    console.log("[v0] Orders mapped successfully:", mappedData.length)
     return mappedData
   } catch (error) {
     console.error("[v0] Error in getAllOrders:", error)
+    console.error("[v0] Error stack:", error instanceof Error ? error.stack : "No stack trace")
     throw error
   }
 }

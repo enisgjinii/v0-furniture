@@ -58,15 +58,20 @@ export default function OperatorOrdersPage() {
         setIsAuthorized(canAccess)
 
         if (canAccess) {
+          console.log("[v0] Access granted, calling loadOrders...")
           await loadOrders()
+        } else {
+          console.log("[v0] Access denied, not loading orders")
         }
       } catch (error) {
         console.error("[v0] Error during access check:", error)
         // Fallback: allow access if there's an error (for debugging)
+        console.log("[v0] Using fallback access, calling loadOrders...")
         setIsAuthorized(true)
         await loadOrders()
       }
 
+      console.log("[v0] Setting loading to false")
       setLoading(false)
     }
 
@@ -75,14 +80,17 @@ export default function OperatorOrdersPage() {
 
   async function loadOrders() {
     try {
-      console.log("[v0] Loading orders for operator dashboard")
+      console.log("[v0] loadOrders function called")
+      console.log("[v0] About to call getAllOrders()")
 
       const allOrders = await getAllOrders()
-      console.log("[v0] Loaded orders:", allOrders.length)
+      console.log("[v0] getAllOrders returned:", allOrders.length, "orders")
 
       setOrders(allOrders)
+      console.log("[v0] Orders state updated with", allOrders.length, "orders")
     } catch (error) {
-      console.error("Error loading orders:", error)
+      console.error("[v0] Error in loadOrders function:", error)
+      setOrders([])
     }
   }
 
