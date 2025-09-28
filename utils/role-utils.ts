@@ -17,62 +17,53 @@ export async function getCurrentUserRoles(): Promise<string[]> {
   try {
     isCurrentlyFetching = true
 
-    // Add timeout to prevent hanging
-    const timeoutPromise = new Promise<string[]>((_, reject) => {
-      setTimeout(() => reject(new Error("Role check timeout")), 5000) // 5 second timeout
-    })
+    // Get current user
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser()
 
-    const roleCheckPromise = async (): Promise<string[]> => {
-      // Get current user
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser()
-
-      if (userError || !user) {
-        console.log("[v0] No authenticated user found")
-        return []
-      }
-
-      const userId = user.id
-      console.log("[v0] Checking roles for user:", userId)
-
-      // Check cache
-      const cached = roleCache[userId]
-      if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-        console.log("[v0] Using cached roles:", cached.roles)
-        return cached.roles
-      }
-
-      // Fetch roles from database
-      const { data: roleData, error: roleError } = await supabase
-        .from("role_assignments")
-        .select(`
-          user_roles!inner (
-            name
-          )
-        `)
-        .eq("user_id", userId)
-
-      if (roleError) {
-        console.error("[v0] Error fetching user roles:", roleError)
-        // Fallback: if user exists but no roles found, assume basic access
-        return []
-      }
-
-      const roles = roleData?.map((item: any) => item.user_roles?.name).filter(Boolean) || []
-      console.log("[v0] Fetched roles from database:", roles)
-
-      // Cache the result
-      roleCache[userId] = {
-        roles,
-        timestamp: Date.now(),
-      }
-
-      return roles
+    if (userError || !user) {
+      console.log("[v0] No authenticated user found")
+      return []
     }
 
-    return await Promise.race([roleCheckPromise(), timeoutPromise])
+    const userId = user.id
+    console.log("[v0] Checking roles for user:", userId)
+
+    // Check cache
+    const cached = roleCache[userId]
+    if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+      console.log("[v0] Using cached roles:", cached.roles)
+      return cached.roles
+    }
+
+    // Fetch roles from database
+    const { data: roleData, error: roleError } = await supabase
+      .from("role_assignments")
+      .select(`
+        user_roles!inner (
+          name
+        )
+      `)
+      .eq("user_id", userId)
+
+    if (roleError) {
+      console.error("[v0] Error fetching user roles:", roleError)
+      // Fallback: if user exists but no roles found, assume basic access
+      return []
+    }
+
+    const roles = roleData?.map((item: any) => item.user_roles?.name).filter(Boolean) || []
+    console.log("[v0] Fetched roles from database:", roles)
+
+    // Cache the result
+    roleCache[userId] = {
+      roles,
+      timestamp: Date.now(),
+    }
+
+    return roles
   } catch (error) {
     console.error("[v0] Error in getCurrentUserRoles:", error)
     return []
