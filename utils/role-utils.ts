@@ -9,9 +9,9 @@ let isCurrentlyFetching = false
 
 export async function getCurrentUserRoles(): Promise<string[]> {
   if (isCurrentlyFetching) {
-    // Wait a bit and try again to avoid concurrent calls
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    return getCurrentUserRoles()
+    // Role fetch already in progress, returning empty array
+    console.log("[v0] Role fetch already in progress, returning empty array")
+    return []
   }
 
   try {
@@ -73,8 +73,13 @@ export async function getCurrentUserRoles(): Promise<string[]> {
 }
 
 export async function hasRole(roleName: string): Promise<boolean> {
-  const roles = await getCurrentUserRoles()
-  return roles.includes(roleName)
+  try {
+    const roles = await getCurrentUserRoles()
+    return roles.includes(roleName)
+  } catch (error) {
+    console.error("[v0] Error in hasRole:", error)
+    return false
+  }
 }
 
 export async function hasAnyRole(rolesToCheck: string[]): Promise<boolean> {

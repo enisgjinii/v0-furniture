@@ -55,12 +55,9 @@ export default function OperatorOrdersPage() {
       console.log("[v0] Starting role check for operator orders page")
 
       try {
-        // Check if user has operator or admin role with fallback
-        const canAccess =
-          (await hasRoleWithFallback("operator", () => {
-            // Fallback: check if user is authenticated (basic access control)
-            return true // For now, allow authenticated users to access operator dashboard
-          })) || (await hasRoleWithFallback("admin", () => true))
+        const isOperator = await hasRoleWithFallback("operator", () => true)
+        const isAdmin = await hasRoleWithFallback("admin", () => true)
+        const canAccess = isOperator || isAdmin
 
         console.log("[v0] Access check result:", canAccess)
         setIsAuthorized(canAccess)
@@ -73,8 +70,7 @@ export default function OperatorOrdersPage() {
         }
       } catch (error) {
         console.error("[v0] Error during access check:", error)
-        // Fallback: allow access if there's an error (for debugging)
-        console.log("[v0] Using fallback access, calling loadOrders...")
+        console.log("[v0] Using fallback access due to error, calling loadOrders...")
         setIsAuthorized(true)
         await loadOrders()
       }
