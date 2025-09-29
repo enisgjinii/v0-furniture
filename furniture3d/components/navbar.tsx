@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { AuthModal } from "@/components/auth-modal"
 import { getSupabaseClient } from "@/utils/supabase-client"
-import { hasRole } from "@/utils/role-utils"
+import { getCurrentUserRoles } from "@/utils/role-utils"
 import type { User as SupabaseUser } from "@supabase/supabase-js"
 import {
   DropdownMenu,
@@ -26,107 +26,132 @@ export function Navbar() {
   const [user, setUser] = useState<SupabaseUser | null>(null)
   const [loading, setLoading] = useState(true)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
-  const [isAdmin, setIsAdmin] = useState(false)
-  const [isOperator, setIsOperator] = useState(false)
+  const [userRoles, setUserRoles] = useState<string[]>([])
   const router = useRouter()
 
-  // Check for user authentication status on component mount
+  const isAdmin = userRoles.includes("admin")
+  const isOperator = userRoles.includes("operator")
+
   useEffect(() => {
+    let mounted = true
+
+    const forceStopLoading = setTimeout(() => {
+      if (mounted) {
+        setLoading(false)
+      }
+    }, 2000)
+
     const checkUser = async () => {
       try {
         const supabase = getSupabaseClient()
-        const { data, error } = await supabase.auth.getSession()
-        if (error) throw error
 
-        setUser(data.session?.user || null)
+        const authPromise = supabase.auth.getSession()
+        const timeoutPromise = new Promise<any>((resolve) => {
+          setTimeout(() => resolve({ data: { session: null }, error: null }), 1500)
+        })
 
-        // Check if user is an admin (legacy method)
-        if (data.session?.user?.app_metadata?.is_admin === true) {
-          setIsAdmin(true)
-        } else {
-          // Check roles using the role-utils
-          if (data.session?.user) {
-            const adminRoleCheck = await hasRole("admin")
-            const operatorRoleCheck = await hasRole("operator")
+        const { data, error } = await Promise.race([authPromise, timeoutPromise])
 
-            setIsAdmin(adminRoleCheck)
-            setIsOperator(operatorRoleCheck)
-          } else {
-            setIsAdmin(false)
-            setIsOperator(false)
+        if (!mounted) return
+
+        const currentUser = data.session?.user || null
+        setUser(currentUser)
+
+        if (currentUser) {
+          try {
+            const rolesPromise = getCurrentUserRoles()
+            const rolesTimeoutPromise = new Promise<string[]>((resolve) => {
+              setTimeout(() => resolve([]), 1500)
+            })
+
+            const roles = await Promise.race([rolesPromise, rolesTimeoutPromise])
+
+            if (mounted) {
+              setUserRoles(roles)
+            }
+          } catch (roleError) {
+            console.error("[v0] Navbar: Role fetch failed:", roleError)
+            if (mounted) {
+              setUserRoles([])
+            }
           }
-        }
 
-        // If user is logged in, fetch profile info
-        if (data.session?.user) {
-          const { data: profileData } = await supabase
+          supabase
             .from("profiles")
             .select("avatar_url")
-            .eq("id", data.session.user.id)
+            .eq("id", currentUser.id)
             .single()
-
-          if (profileData?.avatar_url) {
-            setAvatarUrl(profileData.avatar_url)
-          }
+            .then(({ data: profileData }) => {
+              if (profileData?.avatar_url && mounted) {
+                setAvatarUrl(profileData.avatar_url)
+              }
+            })
+            .catch((err) => console.error("[v0] Profile fetch failed:", err))
+        } else {
+          setUserRoles([])
+          setAvatarUrl(null)
         }
 
-        setLoading(false)
+        if (mounted) {
+          setLoading(false)
+          clearTimeout(forceStopLoading)
+        }
       } catch (error) {
         console.error("Error checking auth state:", error)
-        setLoading(false)
-        setUser(null)
-        setIsAdmin(false)
-        setIsOperator(false)
+        if (mounted) {
+          setLoading(false)
+          setUser(null)
+          setUserRoles([])
+          clearTimeout(forceStopLoading)
+        }
       }
     }
 
     checkUser()
 
-    // Set up auth state listener with proper cleanup
     const supabase = getSupabaseClient()
     const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
-      setUser(session?.user || null)
+      if (!mounted) return
 
-      // Check admin status on auth state change (legacy method)
-      const isLegacyAdmin = session?.user?.app_metadata?.is_admin === true
-      setIsAdmin(isLegacyAdmin)
+      const currentUser = session?.user || null
+      setUser(currentUser)
 
-      // Also check roles using the new role-utils
-      if (session?.user) {
-        const adminRoleCheck = await hasRole("admin")
-        const operatorRoleCheck = await hasRole("operator")
+      if (currentUser) {
+        if (event === "SIGNED_IN" || event === "USER_UPDATED") {
+          try {
+            const roles = await getCurrentUserRoles()
+            if (mounted) {
+              setUserRoles(roles)
+            }
+          } catch (error) {
+            console.error("[v0] Role fetch in auth listener failed:", error)
+          }
 
-        setIsAdmin(isLegacyAdmin || adminRoleCheck)
-        setIsOperator(operatorRoleCheck)
-      } else {
-        setIsAdmin(false)
-        setIsOperator(false)
-      }
+          const { data: profileData } = await supabase
+            .from("profiles")
+            .select("avatar_url")
+            .eq("id", currentUser.id)
+            .single()
 
-      // If user logs in or updates profile, fetch avatar
-      if (session?.user) {
-        const { data: profileData } = await supabase
-          .from("profiles")
-          .select("avatar_url")
-          .eq("id", session.user.id)
-          .single()
-
-        if (profileData?.avatar_url) {
-          setAvatarUrl(profileData.avatar_url)
+          if (profileData?.avatar_url && mounted) {
+            setAvatarUrl(profileData.avatar_url)
+          }
         }
       } else {
+        setUserRoles([])
         setAvatarUrl(null)
       }
     })
 
     return () => {
+      mounted = false
+      clearTimeout(forceStopLoading)
       if (authListener?.subscription) {
         authListener.subscription.unsubscribe()
       }
     }
   }, [])
 
-  // Function to handle sign out
   const handleSignOut = async () => {
     try {
       const supabase = getSupabaseClient()
@@ -137,21 +162,16 @@ export function Navbar() {
     }
   }
 
-  // Get user display name
   const getUserDisplayName = () => {
     if (!user) return "User"
 
-    // If we have full_name in user metadata, use only the first name
     if (user.user_metadata?.full_name) {
-      // Split the full name and return only the first part
       return user.user_metadata.full_name.split(" ")[0]
     }
 
-    // Fallback to email or "User"
     return user.email?.split("@")[0] || "User"
   }
 
-  // Get initials for avatar fallback
   const getInitials = () => {
     const name = getUserDisplayName()
     return name === "User"
@@ -166,7 +186,6 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background shadow-sm">
-      {/* Top banner */}
       <div className="bg-amber-100 py-2 px-4 text-center text-sm">
         <div className="flex justify-center items-center gap-6">
           <div className="flex items-center gap-2">
@@ -190,7 +209,6 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Main navigation */}
       <div className="container flex h-16 items-center">
         <div className="mr-4 flex">
           <Link href="/" className="flex items-center space-x-2">
@@ -217,7 +235,6 @@ export function Navbar() {
             <span className="sr-only">Shopping cart</span>
           </Button>
 
-          {/* Conditional rendering based on authentication state */}
           {loading ? (
             <Button variant="outline" size="sm" className="hidden md:inline-flex mr-2 bg-transparent" disabled>
               <span className="h-4 w-4 mr-2 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
@@ -231,7 +248,6 @@ export function Navbar() {
                 </Button>
               </Link>
 
-              {/* Operator Quick Access Button for Desktop */}
               {isOperator && (
                 <Link href="/operator">
                   <Button
@@ -245,14 +261,12 @@ export function Navbar() {
                 </Link>
               )}
 
-              {/* Admin Quick Access Button for Desktop */}
               {isAdmin && (
                 <Button
                   variant="default"
                   size="sm"
                   className="flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
                   onClick={() => {
-                    console.log("Admin button clicked - attempting navigation to /admin")
                     router.push("/admin")
                   }}
                 >
@@ -293,7 +307,6 @@ export function Navbar() {
                     </DropdownMenuItem>
                   </Link>
 
-                  {/* Operator Option in Dropdown */}
                   {isOperator && (
                     <Link href="/operator">
                       <DropdownMenuItem className="text-indigo-600 font-medium">
@@ -303,12 +316,10 @@ export function Navbar() {
                     </Link>
                   )}
 
-                  {/* Admin Option in Dropdown */}
                   {isAdmin && (
                     <DropdownMenuItem
                       className="text-amber-600 font-medium"
                       onClick={() => {
-                        console.log("Admin dropdown item clicked - attempting navigation to /admin")
                         router.push("/admin")
                       }}
                     >
@@ -349,7 +360,6 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Mobile menu */}
       {isMenuOpen && (
         <div className="fixed inset-0 z-50 bg-background md:hidden">
           <div className="flex h-16 items-center justify-between px-4 border-b">
@@ -362,7 +372,6 @@ export function Navbar() {
             </Button>
           </div>
 
-          {/* User info at top of mobile menu if logged in */}
           {user && (
             <div className="p-4 border-b flex items-center gap-3">
               <Avatar className="h-10 w-10">
@@ -399,7 +408,6 @@ export function Navbar() {
               Services & Help
             </Link>
 
-            {/* Mobile auth options */}
             {user ? (
               <>
                 <div className="h-px bg-border my-2"></div>
@@ -420,7 +428,6 @@ export function Navbar() {
                   My Projects
                 </Link>
 
-                {/* Operator Option in Mobile Menu */}
                 {isOperator && (
                   <Link
                     href="/operator"
@@ -432,13 +439,11 @@ export function Navbar() {
                   </Link>
                 )}
 
-                {/* Admin Option in Mobile Menu */}
                 {isAdmin && (
                   <Button
                     className="flex items-center justify-start p-3 w-full rounded-md bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors"
                     variant="ghost"
                     onClick={() => {
-                      console.log("Mobile admin button clicked - attempting navigation to /admin")
                       setIsMenuOpen(false)
                       router.push("/admin")
                     }}
@@ -488,7 +493,6 @@ export function Navbar() {
         </div>
       )}
 
-      {/* Auth Modal */}
       {isAuthModalOpen && <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />}
     </header>
   )

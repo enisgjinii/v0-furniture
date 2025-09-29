@@ -2,92 +2,84 @@ import { getSupabaseClient } from "./supabase-client"
 
 const supabase = getSupabaseClient()
 
-// Simple cache to prevent loops
 let roleCache: { [userId: string]: { roles: string[]; timestamp: number } } = {}
 const CACHE_DURATION = 5 * 60 * 1000 // 5 minutes
 
-let currentFetchPromise: Promise<string[]> | null = null
+let inFlightRequests: { [userId: string]: Promise<string[]> } = {}
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, defaultValue: T): Promise<T> {
+  const timeoutPromise = new Promise<T>((resolve) => {
+    setTimeout(() => {
+      resolve(defaultValue)
+    }, timeoutMs)
+  })
+
+  return Promise.race([promise, timeoutPromise])
+}
 
 export async function getCurrentUserRoles(): Promise<string[]> {
-  if (currentFetchPromise) {
-    console.log("[v0] Role fetch already in progress, waiting for result...")
-    try {
-      const result = await currentFetchPromise
-      console.log("[v0] Received result from queued fetch:", result)
-      return result
-    } catch (error) {
-      console.error("[v0] Error waiting for queued fetch:", error)
+  try {
+    const userResult = await withTimeout(supabase.auth.getUser(), 2000, { data: { user: null }, error: null })
+
+    if (userResult.error || !userResult.data.user) {
       return []
     }
-  }
 
-  currentFetchPromise = (async () => {
-    try {
-      console.log("[v0] Starting new role fetch...")
-      // Get current user
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser()
+    const userId = userResult.data.user.id
 
-      if (userError || !user) {
-        console.log("[v0] No authenticated user found")
-        return []
-      }
+    const cached = roleCache[userId]
+    if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+      return cached.roles
+    }
 
-      const userId = user.id
-      console.log("[v0] Checking roles for user:", userId)
+    if (inFlightRequests[userId]) {
+      return await withTimeout(inFlightRequests[userId], 3000, [])
+    }
 
-      // Check cache
-      const cached = roleCache[userId]
-      if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-        console.log("[v0] Using cached roles:", cached.roles)
-        return cached.roles
-      }
-
-      // Fetch roles from database
-      const { data: roleData, error: roleError } = await supabase
-        .from("role_assignments")
-        .select(`
-        user_roles!inner (
-          name
+    const fetchPromise = (async () => {
+      try {
+        const roleResult = await withTimeout(
+          supabase
+            .from("role_assignments")
+            .select(`
+              user_roles!inner (
+                name
+              )
+            `)
+            .eq("user_id", userId),
+          2000,
+          { data: null, error: { message: "Timeout" } as any },
         )
-      `)
-        .eq("user_id", userId)
 
-      if (roleError) {
-        console.error("[v0] Error fetching user roles:", roleError)
-        // Fallback: if user exists but no roles found, assume basic access
-        return []
+        if (roleResult.error) {
+          console.error("[v0] Error fetching user roles:", roleResult.error)
+          return []
+        }
+
+        const roles = roleResult.data?.map((item: any) => item.user_roles?.name).filter(Boolean) || []
+
+        roleCache[userId] = {
+          roles,
+          timestamp: Date.now(),
+        }
+
+        return roles
+      } finally {
+        delete inFlightRequests[userId]
       }
+    })()
 
-      const roles = roleData?.map((item: any) => item.user_roles?.name).filter(Boolean) || []
-      console.log("[v0] Fetched roles from database:", roles)
-
-      // Cache the result
-      roleCache[userId] = {
-        roles,
-        timestamp: Date.now(),
-      }
-
-      return roles
-    } catch (error) {
-      console.error("[v0] Error in getCurrentUserRoles:", error)
-      return []
-    } finally {
-      setTimeout(() => {
-        currentFetchPromise = null
-        console.log("[v0] Cleared fetch promise")
-      }, 100)
-    }
-  })()
-
-  return currentFetchPromise
+    inFlightRequests[userId] = fetchPromise
+    return await fetchPromise
+  } catch (error) {
+    console.error("[v0] Error in getCurrentUserRoles:", error)
+    return []
+  }
 }
 
 export async function hasRole(roleName: string): Promise<boolean> {
   try {
-    const roles = await getCurrentUserRoles()
+    const roles = await withTimeout(getCurrentUserRoles(), 2000, [])
     return roles.includes(roleName)
   } catch (error) {
     console.error("[v0] Error in hasRole:", error)
@@ -121,6 +113,7 @@ export async function checkRoles(rolesToCheck: string[]): Promise<{ [role: strin
 
 export function clearRoleCache(): void {
   roleCache = {}
+  inFlightRequests = {}
 }
 
 export const clearCurrentUserRoleCache = clearRoleCache
@@ -299,7 +292,7 @@ export async function migrateToMultiRoleSystem(): Promise<boolean> {
 
 export async function hasRoleWithFallback(roleName: string, fallbackCheck?: () => boolean): Promise<boolean> {
   try {
-    const roles = await getCurrentUserRoles()
+    const roles = await withTimeout(getCurrentUserRoles(), 2000, [])
     const hasRole = roles.includes(roleName)
 
     if (hasRole) {
