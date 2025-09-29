@@ -5,18 +5,21 @@ export async function GET(request: NextRequest) {
   try {
     console.log("[v0] GET /api/orders/list - Starting orders fetch")
     console.log("[v0] Environment check:")
-    console.log("[v0] - SUPABASE_URL exists:", !!process.env.SUPABASE_URL)
+    console.log("[v0] - NEXT_PUBLIC_SUPABASE_URL exists:", !!process.env.NEXT_PUBLIC_SUPABASE_URL)
     console.log("[v0] - SUPABASE_SERVICE_ROLE_KEY exists:", !!process.env.SUPABASE_SERVICE_ROLE_KEY)
-    console.log("[v0] - SUPABASE_URL value:", process.env.SUPABASE_URL?.substring(0, 30) + "...")
+    console.log(
+      "[v0] - NEXT_PUBLIC_SUPABASE_URL value:",
+      process.env.NEXT_PUBLIC_SUPABASE_URL?.substring(0, 30) + "...",
+    )
 
-    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
       console.error("[v0] Missing required environment variables")
       return NextResponse.json(
         {
           error: "Server configuration error",
           details: "Missing Supabase credentials",
           debug: {
-            hasUrl: !!process.env.SUPABASE_URL,
+            hasUrl: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
             hasServiceKey: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
           },
         },
@@ -24,9 +27,8 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    // Create server client with service role key to bypass RLS
     const supabase = createServerClient(
-      process.env.SUPABASE_URL,
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
       process.env.SUPABASE_SERVICE_ROLE_KEY, // Using service role key to bypass RLS
       {
         cookies: {

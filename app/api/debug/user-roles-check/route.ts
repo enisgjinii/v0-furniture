@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from "next/server"
 
 export async function GET(request: NextRequest) {
   try {
-    if (!process.env.SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       return NextResponse.json(
         {
           error: "Missing environment variables",
@@ -12,15 +12,19 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const supabase = createServerClient(process.env.SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
-      cookies: {
-        get(name: string) {
-          return request.cookies.get(name)?.value
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      {
+        cookies: {
+          get(name: string) {
+            return request.cookies.get(name)?.value
+          },
+          set() {},
+          remove() {},
         },
-        set() {},
-        remove() {},
       },
-    })
+    )
 
     const {
       data: { session },
@@ -34,16 +38,19 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    // Get user roles using service role key
-    const adminSupabase = createServerClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
-      cookies: {
-        get() {
-          return undefined
+    const adminSupabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      {
+        cookies: {
+          get() {
+            return undefined
+          },
+          set() {},
+          remove() {},
         },
-        set() {},
-        remove() {},
       },
-    })
+    )
 
     const { data: roleAssignments, error } = await adminSupabase
       .from("role_assignments")
