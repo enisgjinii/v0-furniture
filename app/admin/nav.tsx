@@ -13,6 +13,8 @@ import {
   Scissors,
   Palette,
   FolderOpen,
+  Stethoscope,
+  Bug,
 } from "lucide-react"
 
 const adminNavItems = [
@@ -65,6 +67,16 @@ const adminNavItems = [
     title: "System",
     href: "/admin/system",
     icon: Settings,
+  },
+  {
+    title: "Diagnostics",
+    href: "/admin/diagnostics",
+    icon: Stethoscope,
+  },
+  {
+    title: "Order Debug",
+    href: "/admin/order-debug",
+    icon: Bug,
   },
 ]
 

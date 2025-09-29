@@ -30,7 +30,10 @@ export default function OrderDiagnosticsPage() {
   const [running, setRunning] = useState(false)
   const [results, setResults] = useState<DiagnosticResult[]>([])
 
+  console.log("[v0] Diagnostics page rendered")
+
   const runDiagnostics = async () => {
+    console.log("[v0] Starting diagnostics...")
     setRunning(true)
     setResults([])
 
@@ -72,11 +75,13 @@ export default function OrderDiagnosticsPage() {
     setResults([...diagnostics])
 
     setRunning(false)
+    console.log("[v0] Diagnostics complete:", diagnostics)
   }
 
   const checkEnvironmentVariables = async (): Promise<DiagnosticResult> => {
     const startTime = Date.now()
     try {
+      console.log("[v0] Checking environment variables...")
       const response = await fetch("/api/diagnostics/env-check")
       const data = await response.json()
 
@@ -98,6 +103,7 @@ export default function OrderDiagnosticsPage() {
         }
       }
     } catch (error) {
+      console.error("[v0] Environment check failed:", error)
       return {
         name: "Environment Variables",
         status: "error",
@@ -111,6 +117,7 @@ export default function OrderDiagnosticsPage() {
   const checkDatabaseConnectivity = async (): Promise<DiagnosticResult> => {
     const startTime = Date.now()
     try {
+      console.log("[v0] Checking database connectivity...")
       const response = await fetch("/api/diagnostics/db-check")
       const data = await response.json()
 
@@ -132,6 +139,7 @@ export default function OrderDiagnosticsPage() {
         }
       }
     } catch (error) {
+      console.error("[v0] Database check failed:", error)
       return {
         name: "Database Connectivity",
         status: "error",
@@ -145,6 +153,7 @@ export default function OrderDiagnosticsPage() {
   const checkOrdersTable = async (): Promise<DiagnosticResult> => {
     const startTime = Date.now()
     try {
+      console.log("[v0] Checking orders table...")
       const response = await fetch("/api/diagnostics/orders-table-check")
       const data = await response.json()
 
@@ -166,6 +175,7 @@ export default function OrderDiagnosticsPage() {
         }
       }
     } catch (error) {
+      console.error("[v0] Orders table check failed:", error)
       return {
         name: "Orders Table",
         status: "error",
@@ -179,6 +189,7 @@ export default function OrderDiagnosticsPage() {
   const checkRoleTables = async (): Promise<DiagnosticResult> => {
     const startTime = Date.now()
     try {
+      console.log("[v0] Checking role tables...")
       const response = await fetch("/api/diagnostics/role-tables-check")
       const data = await response.json()
 
@@ -200,6 +211,7 @@ export default function OrderDiagnosticsPage() {
         }
       }
     } catch (error) {
+      console.error("[v0] Role tables check failed:", error)
       return {
         name: "Role Tables",
         status: "error",
@@ -213,6 +225,7 @@ export default function OrderDiagnosticsPage() {
   const checkOrdersAPI = async (): Promise<DiagnosticResult> => {
     const startTime = Date.now()
     try {
+      console.log("[v0] Checking orders API...")
       const response = await fetch("/api/orders/list")
       const data = await response.json()
 
@@ -234,6 +247,7 @@ export default function OrderDiagnosticsPage() {
         }
       }
     } catch (error) {
+      console.error("[v0] Orders API check failed:", error)
       return {
         name: "Orders API Endpoint",
         status: "error",
@@ -247,6 +261,7 @@ export default function OrderDiagnosticsPage() {
   const checkCurrentUserRoles = async (): Promise<DiagnosticResult> => {
     const startTime = Date.now()
     try {
+      console.log("[v0] Checking user roles...")
       const response = await fetch("/api/diagnostics/user-roles-check")
       const data = await response.json()
 
@@ -271,6 +286,7 @@ export default function OrderDiagnosticsPage() {
         }
       }
     } catch (error) {
+      console.error("[v0] User roles check failed:", error)
       return {
         name: "User Roles",
         status: "error",
@@ -284,6 +300,7 @@ export default function OrderDiagnosticsPage() {
   const checkServiceRoleKey = async (): Promise<DiagnosticResult> => {
     const startTime = Date.now()
     try {
+      console.log("[v0] Checking service role key...")
       const response = await fetch("/api/diagnostics/service-role-check")
       const data = await response.json()
 
@@ -305,6 +322,7 @@ export default function OrderDiagnosticsPage() {
         }
       }
     } catch (error) {
+      console.error("[v0] Service role key check failed:", error)
       return {
         name: "Service Role Key",
         status: "error",

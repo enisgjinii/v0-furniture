@@ -18,29 +18,42 @@ export default function OrderDebugPage() {
   const [testing, setTesting] = useState(false)
   const [results, setResults] = useState<TestResult[]>([])
 
-  const addResult = (result: TestResult) => {
-    setResults((prev) => [...prev, result])
+  const updateResult = (index: number, result: TestResult) => {
+    setResults((prev) => {
+      const newResults = [...prev]
+      newResults[index] = result
+      return newResults
+    })
   }
 
   const runTests = async () => {
     setTesting(true)
-    setResults([])
+
+    // Initialize all tests as pending
+    const initialResults: TestResult[] = [
+      { name: "Environment Variables", status: "pending", message: "Checking..." },
+      { name: "Database Connection", status: "pending", message: "Testing..." },
+      { name: "Orders Table", status: "pending", message: "Checking..." },
+      { name: "Service Role Key", status: "pending", message: "Validating..." },
+      { name: "Orders API", status: "pending", message: "Testing..." },
+      { name: "User Roles", status: "pending", message: "Checking..." },
+    ]
+    setResults(initialResults)
 
     // Test 1: Check environment variables
-    addResult({ name: "Environment Variables", status: "pending", message: "Checking..." })
     try {
-      const envResponse = await fetch("/api/debug/env-check")
+      const envResponse = await fetch("/api/diagnostics/env-check")
       const envData = await envResponse.json()
 
       if (envResponse.ok && envData.allPresent) {
-        addResult({
+        updateResult(0, {
           name: "Environment Variables",
           status: "success",
           message: "All required environment variables are present",
           details: envData,
         })
       } else {
-        addResult({
+        updateResult(0, {
           name: "Environment Variables",
           status: "error",
           message: "Missing environment variables",
@@ -48,7 +61,7 @@ export default function OrderDebugPage() {
         })
       }
     } catch (error) {
-      addResult({
+      updateResult(0, {
         name: "Environment Variables",
         status: "error",
         message: error instanceof Error ? error.message : "Unknown error",
@@ -56,20 +69,19 @@ export default function OrderDebugPage() {
     }
 
     // Test 2: Check database connectivity
-    addResult({ name: "Database Connection", status: "pending", message: "Testing..." })
     try {
-      const dbResponse = await fetch("/api/debug/db-check")
+      const dbResponse = await fetch("/api/diagnostics/db-check")
       const dbData = await dbResponse.json()
 
       if (dbResponse.ok && dbData.connected) {
-        addResult({
+        updateResult(1, {
           name: "Database Connection",
           status: "success",
           message: "Database connection successful",
           details: dbData,
         })
       } else {
-        addResult({
+        updateResult(1, {
           name: "Database Connection",
           status: "error",
           message: "Database connection failed",
@@ -77,7 +89,7 @@ export default function OrderDebugPage() {
         })
       }
     } catch (error) {
-      addResult({
+      updateResult(1, {
         name: "Database Connection",
         status: "error",
         message: error instanceof Error ? error.message : "Unknown error",
@@ -85,20 +97,19 @@ export default function OrderDebugPage() {
     }
 
     // Test 3: Check orders table
-    addResult({ name: "Orders Table", status: "pending", message: "Checking..." })
     try {
-      const tableResponse = await fetch("/api/debug/orders-table-check")
+      const tableResponse = await fetch("/api/diagnostics/orders-table-check")
       const tableData = await tableResponse.json()
 
       if (tableResponse.ok && tableData.exists) {
-        addResult({
+        updateResult(2, {
           name: "Orders Table",
           status: "success",
           message: `Orders table exists with ${tableData.count} records`,
           details: tableData,
         })
       } else {
-        addResult({
+        updateResult(2, {
           name: "Orders Table",
           status: "error",
           message: "Orders table check failed",
@@ -106,7 +117,7 @@ export default function OrderDebugPage() {
         })
       }
     } catch (error) {
-      addResult({
+      updateResult(2, {
         name: "Orders Table",
         status: "error",
         message: error instanceof Error ? error.message : "Unknown error",
@@ -114,20 +125,19 @@ export default function OrderDebugPage() {
     }
 
     // Test 4: Check service role key
-    addResult({ name: "Service Role Key", status: "pending", message: "Validating..." })
     try {
-      const serviceResponse = await fetch("/api/debug/service-role-check")
+      const serviceResponse = await fetch("/api/diagnostics/service-role-check")
       const serviceData = await serviceResponse.json()
 
       if (serviceResponse.ok && serviceData.valid) {
-        addResult({
+        updateResult(3, {
           name: "Service Role Key",
           status: "success",
           message: "Service role key is valid and can bypass RLS",
           details: serviceData,
         })
       } else {
-        addResult({
+        updateResult(3, {
           name: "Service Role Key",
           status: "error",
           message: "Service role key validation failed",
@@ -135,7 +145,7 @@ export default function OrderDebugPage() {
         })
       }
     } catch (error) {
-      addResult({
+      updateResult(3, {
         name: "Service Role Key",
         status: "error",
         message: error instanceof Error ? error.message : "Unknown error",
@@ -143,7 +153,6 @@ export default function OrderDebugPage() {
     }
 
     // Test 5: Test orders API endpoint
-    addResult({ name: "Orders API", status: "pending", message: "Testing..." })
     const apiStart = Date.now()
     try {
       const ordersResponse = await fetch("/api/orders/list")
@@ -151,7 +160,7 @@ export default function OrderDebugPage() {
       const ordersData = await ordersResponse.json()
 
       if (ordersResponse.ok) {
-        addResult({
+        updateResult(4, {
           name: "Orders API",
           status: "success",
           message: `API returned ${ordersData.orders?.length || 0} orders`,
@@ -159,7 +168,7 @@ export default function OrderDebugPage() {
           duration: apiDuration,
         })
       } else {
-        addResult({
+        updateResult(4, {
           name: "Orders API",
           status: "error",
           message: `API error: ${ordersData.error || "Unknown error"}`,
@@ -169,7 +178,7 @@ export default function OrderDebugPage() {
       }
     } catch (error) {
       const apiDuration = Date.now() - apiStart
-      addResult({
+      updateResult(4, {
         name: "Orders API",
         status: "error",
         message: error instanceof Error ? error.message : "Unknown error",
@@ -178,14 +187,13 @@ export default function OrderDebugPage() {
     }
 
     // Test 6: Check user roles
-    addResult({ name: "User Roles", status: "pending", message: "Checking..." })
     try {
-      const rolesResponse = await fetch("/api/debug/user-roles-check")
+      const rolesResponse = await fetch("/api/diagnostics/user-roles-check")
       const rolesData = await rolesResponse.json()
 
       if (rolesResponse.ok) {
         const hasAccess = rolesData.roles?.includes("admin") || rolesData.roles?.includes("operator")
-        addResult({
+        updateResult(5, {
           name: "User Roles",
           status: hasAccess ? "success" : "warning",
           message: hasAccess
@@ -194,7 +202,7 @@ export default function OrderDebugPage() {
           details: rolesData,
         })
       } else {
-        addResult({
+        updateResult(5, {
           name: "User Roles",
           status: "error",
           message: "Failed to check user roles",
@@ -202,7 +210,7 @@ export default function OrderDebugPage() {
         })
       }
     } catch (error) {
-      addResult({
+      updateResult(5, {
         name: "User Roles",
         status: "error",
         message: error instanceof Error ? error.message : "Unknown error",
