@@ -5,71 +5,84 @@ const supabase = getSupabaseClient()
 // Simple cache to prevent loops
 let roleCache: { [userId: string]: { roles: string[]; timestamp: number } } = {}
 const CACHE_DURATION = 5 * 60 * 1000 // 5 minutes
-let isCurrentlyFetching = false
+
+let currentFetchPromise: Promise<string[]> | null = null
 
 export async function getCurrentUserRoles(): Promise<string[]> {
-  if (isCurrentlyFetching) {
-    // Role fetch already in progress, returning empty array
-    console.log("[v0] Role fetch already in progress, returning empty array")
-    return []
-  }
-
-  try {
-    isCurrentlyFetching = true
-
-    // Get current user
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser()
-
-    if (userError || !user) {
-      console.log("[v0] No authenticated user found")
+  if (currentFetchPromise) {
+    console.log("[v0] Role fetch already in progress, waiting for result...")
+    try {
+      const result = await currentFetchPromise
+      console.log("[v0] Received result from queued fetch:", result)
+      return result
+    } catch (error) {
+      console.error("[v0] Error waiting for queued fetch:", error)
       return []
     }
+  }
 
-    const userId = user.id
-    console.log("[v0] Checking roles for user:", userId)
+  currentFetchPromise = (async () => {
+    try {
+      console.log("[v0] Starting new role fetch...")
+      // Get current user
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser()
 
-    // Check cache
-    const cached = roleCache[userId]
-    if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-      console.log("[v0] Using cached roles:", cached.roles)
-      return cached.roles
-    }
+      if (userError || !user) {
+        console.log("[v0] No authenticated user found")
+        return []
+      }
 
-    // Fetch roles from database
-    const { data: roleData, error: roleError } = await supabase
-      .from("role_assignments")
-      .select(`
+      const userId = user.id
+      console.log("[v0] Checking roles for user:", userId)
+
+      // Check cache
+      const cached = roleCache[userId]
+      if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+        console.log("[v0] Using cached roles:", cached.roles)
+        return cached.roles
+      }
+
+      // Fetch roles from database
+      const { data: roleData, error: roleError } = await supabase
+        .from("role_assignments")
+        .select(`
         user_roles!inner (
           name
         )
       `)
-      .eq("user_id", userId)
+        .eq("user_id", userId)
 
-    if (roleError) {
-      console.error("[v0] Error fetching user roles:", roleError)
-      // Fallback: if user exists but no roles found, assume basic access
+      if (roleError) {
+        console.error("[v0] Error fetching user roles:", roleError)
+        // Fallback: if user exists but no roles found, assume basic access
+        return []
+      }
+
+      const roles = roleData?.map((item: any) => item.user_roles?.name).filter(Boolean) || []
+      console.log("[v0] Fetched roles from database:", roles)
+
+      // Cache the result
+      roleCache[userId] = {
+        roles,
+        timestamp: Date.now(),
+      }
+
+      return roles
+    } catch (error) {
+      console.error("[v0] Error in getCurrentUserRoles:", error)
       return []
+    } finally {
+      setTimeout(() => {
+        currentFetchPromise = null
+        console.log("[v0] Cleared fetch promise")
+      }, 100)
     }
+  })()
 
-    const roles = roleData?.map((item: any) => item.user_roles?.name).filter(Boolean) || []
-    console.log("[v0] Fetched roles from database:", roles)
-
-    // Cache the result
-    roleCache[userId] = {
-      roles,
-      timestamp: Date.now(),
-    }
-
-    return roles
-  } catch (error) {
-    console.error("[v0] Error in getCurrentUserRoles:", error)
-    return []
-  } finally {
-    isCurrentlyFetching = false
-  }
+  return currentFetchPromise
 }
 
 export async function hasRole(roleName: string): Promise<boolean> {

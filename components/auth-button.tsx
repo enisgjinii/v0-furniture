@@ -13,9 +13,16 @@ export function AuthButton() {
 
   useEffect(() => {
     let mounted = true
+    const timeoutId = setTimeout(() => {
+      if (mounted && loading) {
+        console.error("[v0] Auth check timed out after 5 seconds")
+        setLoading(false)
+      }
+    }, 5000)
 
     const checkUser = async () => {
       try {
+        console.log("[v0] Starting auth check...")
         setLoading(true)
         const supabase = createClient()
 
@@ -24,19 +31,26 @@ export function AuthButton() {
           error,
         } = await supabase.auth.getSession()
 
+        console.log("[v0] Auth session result:", { hasSession: !!session, error })
+
         if (error) {
-          console.error("Auth session error:", error)
+          console.error("[v0] Auth session error:", error)
+          if (mounted) {
+            setLoading(false)
+          }
           return
         }
 
-        if (mounted && session) {
-          setUser(session.user)
+        if (mounted) {
+          setUser(session?.user || null)
+          setLoading(false)
+          clearTimeout(timeoutId)
         }
       } catch (error) {
-        console.error("Auth check failed:", error)
-      } finally {
+        console.error("[v0] Auth check failed:", error)
         if (mounted) {
           setLoading(false)
+          clearTimeout(timeoutId)
         }
       }
     }
@@ -49,7 +63,7 @@ export function AuthButton() {
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return
 
-      console.log("Auth state changed:", event, session?.user?.email)
+      console.log("[v0] Auth state changed:", event, session?.user?.email)
       setUser(session?.user || null)
 
       if (event === "SIGNED_IN" && session) {
@@ -67,6 +81,7 @@ export function AuthButton() {
 
     return () => {
       mounted = false
+      clearTimeout(timeoutId)
       subscription.unsubscribe()
     }
   }, [toast])

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Loader2, User, Shield, Database } from "lucide-react"
 import { getSupabaseClient } from "@/utils/supabase-client"
+import { getCurrentUserRoles } from "@/utils/role-utils"
 
 interface AuthDebugInfo {
   user: any
@@ -89,23 +90,9 @@ export default function AuthDebug() {
 
       let roles: string[] = []
       try {
-        const supabase = getSupabaseClient()
         if (user) {
-          const { data: roleData, error: roleError } = await supabase
-            .from("role_assignments")
-            .select(`
-              user_roles!inner (
-                name
-              )
-            `)
-            .eq("user_id", user.id)
-
-          if (roleError) {
-            console.error("[v0] AuthDebug: Error fetching roles:", roleError)
-          } else {
-            roles = roleData?.map((item: any) => item.user_roles?.name).filter(Boolean) || []
-            console.log("[v0] AuthDebug: Fetched roles:", roles)
-          }
+          roles = await getCurrentUserRoles()
+          console.log("[v0] AuthDebug: Fetched roles via role-utils:", roles)
         }
       } catch (roleError) {
         console.error("[v0] AuthDebug: Role fetch error:", roleError)
