@@ -13,44 +13,30 @@ export function AuthButton() {
 
   useEffect(() => {
     let mounted = true
-    const timeoutId = setTimeout(() => {
-      if (mounted && loading) {
-        console.error("[v0] Auth check timed out after 5 seconds")
+    const forceStopLoading = setTimeout(() => {
+      console.log("[v0] Force stopping loading after 2 seconds")
+      if (mounted) {
         setLoading(false)
       }
-    }, 5000)
+    }, 2000)
 
     const checkUser = async () => {
       try {
-        console.log("[v0] Starting auth check...")
-        setLoading(true)
         const supabase = createClient()
-
         const {
           data: { session },
-          error,
         } = await supabase.auth.getSession()
-
-        console.log("[v0] Auth session result:", { hasSession: !!session, error })
-
-        if (error) {
-          console.error("[v0] Auth session error:", error)
-          if (mounted) {
-            setLoading(false)
-          }
-          return
-        }
 
         if (mounted) {
           setUser(session?.user || null)
           setLoading(false)
-          clearTimeout(timeoutId)
+          clearTimeout(forceStopLoading)
         }
       } catch (error) {
         console.error("[v0] Auth check failed:", error)
         if (mounted) {
           setLoading(false)
-          clearTimeout(timeoutId)
+          clearTimeout(forceStopLoading)
         }
       }
     }
@@ -62,8 +48,6 @@ export function AuthButton() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return
-
-      console.log("[v0] Auth state changed:", event, session?.user?.email)
       setUser(session?.user || null)
 
       if (event === "SIGNED_IN" && session) {
@@ -81,7 +65,7 @@ export function AuthButton() {
 
     return () => {
       mounted = false
-      clearTimeout(timeoutId)
+      clearTimeout(forceStopLoading)
       subscription.unsubscribe()
     }
   }, [toast])
@@ -105,7 +89,6 @@ export function AuthButton() {
       })
 
       if (error) {
-        console.error("Sign in error:", error)
         throw error
       }
     } catch (error) {
@@ -146,6 +129,17 @@ export function AuthButton() {
     }
   }
 
+  if (user) {
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="text-sm text-gray-500">Signed in as {user.email}</p>
+        <Button variant="outline" onClick={handleSignOut} disabled={loading}>
+          {loading ? "Signing out..." : "Sign Out"}
+        </Button>
+      </div>
+    )
+  }
+
   if (loading) {
     return (
       <Button variant="outline" disabled>
@@ -154,14 +148,7 @@ export function AuthButton() {
     )
   }
 
-  return user ? (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm text-gray-500">Signed in as {user.email}</p>
-      <Button variant="outline" onClick={handleSignOut}>
-        Sign Out
-      </Button>
-    </div>
-  ) : (
+  return (
     <Button variant="outline" onClick={handleSignIn}>
       Sign In
     </Button>
