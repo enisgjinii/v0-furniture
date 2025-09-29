@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { getCurrentUserRoles } from "@/utils/role-utils"
 import { getSupabaseClient } from "@/utils/supabase-client"
 import { CheckCircle2, XCircle, AlertCircle, User, Shield, ArrowRight, RefreshCw, Database, Key } from "lucide-react"
@@ -17,6 +17,7 @@ export default function StatusPage() {
   const [ordersCount, setOrdersCount] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null)
+  const [apiDebugInfo, setApiDebugInfo] = useState<any>(null)
   const [envCheck, setEnvCheck] = useState({
     supabaseUrl: false,
     supabaseAnonKey: false,
@@ -32,6 +33,7 @@ export default function StatusPage() {
     console.log("[v0] Starting status check")
     setLoading(true)
     setError(null)
+    setApiDebugInfo(null)
 
     try {
       const hasSupabaseUrl = typeof window !== "undefined" && !!process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -45,7 +47,6 @@ export default function StatusPage() {
         supabaseServiceKey: true,
       })
 
-      // Get current user
       console.log("[v0] Getting Supabase client")
       const supabase = getSupabaseClient()
       const {
@@ -69,31 +70,49 @@ export default function StatusPage() {
       console.log("[v0] User logged in:", session.user.email)
       setUser(session.user)
 
-      // Get user roles
       console.log("[v0] Getting user roles")
       const userRoles = await getCurrentUserRoles()
       console.log("[v0] User roles:", userRoles)
       setRoles(userRoles)
 
-      // Check orders count
       try {
         console.log("[v0] Fetching orders count")
         const response = await fetch("/api/orders/list")
         console.log("[v0] Orders API response status:", response.status)
 
+        const data = await response.json()
+        console.log("[v0] Orders API response data:", data)
+
         if (response.ok) {
-          const data = await response.json()
           const count = data.orders?.length || 0
           console.log("[v0] Orders count:", count)
           setOrdersCount(count)
+          setApiDebugInfo({
+            status: response.status,
+            ordersCount: count,
+            success: true,
+          })
         } else {
-          const errorData = await response.json()
-          console.log("[v0] Orders API error:", errorData)
-          setError(`Orders API error: ${errorData.error || response.statusText}`)
+          console.log("[v0] Orders API error:", data)
+          setError(`Orders API error: ${data.error || response.statusText}`)
+          setApiDebugInfo({
+            status: response.status,
+            error: data.error,
+            details: data.details,
+            debug: data.debug,
+            success: false,
+          })
+          setOrdersCount(0)
         }
       } catch (ordersError) {
         console.log("[v0] Orders fetch error:", ordersError)
-        setError(`Failed to fetch orders: ${ordersError instanceof Error ? ordersError.message : "Unknown error"}`)
+        const errorMessage = ordersError instanceof Error ? ordersError.message : "Unknown error"
+        setError(`Failed to fetch orders: ${errorMessage}`)
+        setApiDebugInfo({
+          fetchError: errorMessage,
+          success: false,
+        })
+        setOrdersCount(0)
       }
 
       setLastRefresh(new Date())
@@ -277,7 +296,7 @@ export default function StatusPage() {
             <Alert>
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
-                No orders found in the database. This is normal if no orders have been placed yet.
+                No orders found in the database. This might be normal if no orders have been placed yet.
               </AlertDescription>
             </Alert>
           )}
@@ -287,6 +306,33 @@ export default function StatusPage() {
               <AlertDescription className="text-green-800">
                 Database is working correctly. Found {ordersCount} {ordersCount === 1 ? "order" : "orders"} in the
                 system.
+              </AlertDescription>
+            </Alert>
+          )}
+          {apiDebugInfo && !apiDebugInfo.success && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>API Error Details</AlertTitle>
+              <AlertDescription className="mt-2 space-y-2">
+                {apiDebugInfo.status && <div className="text-sm">Status Code: {apiDebugInfo.status}</div>}
+                {apiDebugInfo.error && <div className="text-sm font-semibold">Error: {apiDebugInfo.error}</div>}
+                {apiDebugInfo.details && <div className="text-sm">Details: {apiDebugInfo.details}</div>}
+                {apiDebugInfo.fetchError && <div className="text-sm">Fetch Error: {apiDebugInfo.fetchError}</div>}
+                {apiDebugInfo.debug && (
+                  <div className="mt-2 p-2 bg-red-50 rounded text-xs font-mono">
+                    <div>Debug Info:</div>
+                    <pre className="mt-1">{JSON.stringify(apiDebugInfo.debug, null, 2)}</pre>
+                  </div>
+                )}
+                <div className="mt-3 text-sm">
+                  <strong>Possible causes:</strong>
+                  <ul className="list-disc list-inside mt-1 space-y-1">
+                    <li>Environment variables not set in production (check Vercel project settings)</li>
+                    <li>Different Supabase project in production vs development</li>
+                    <li>Row Level Security (RLS) policies blocking access</li>
+                    <li>Database connection issues</li>
+                  </ul>
+                </div>
               </AlertDescription>
             </Alert>
           )}
