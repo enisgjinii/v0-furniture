@@ -3,7 +3,7 @@
 console.log("[v0] OperatorOrdersPage component file loaded")
 
 import { useState, useEffect } from "react"
-import { hasRole, getCurrentUserRoles } from "@/utils/role-utils"
+import { getCurrentUserRoles } from "@/utils/role-utils"
 import Link from "next/link"
 import { getAllOrders, updateOrderStatus, type OrderWithDetails, type OrderStatus } from "@/utils/orders-service"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -32,6 +32,7 @@ import {
   Truck,
   PackageCheck,
   Download,
+  RefreshCw,
 } from "lucide-react"
 
 export default function OperatorOrdersPage() {
@@ -46,27 +47,53 @@ export default function OperatorOrdersPage() {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [userRoles, setUserRoles] = useState<string[]>([])
+  const [debugInfo, setDebugInfo] = useState<{
+    roleCheckTime?: number
+    ordersLoadTime?: number
+    apiError?: any
+  }>({})
 
   console.log("[v0] Component state initialized")
 
   const loadOrders = async () => {
+    const startTime = Date.now()
     try {
-      console.log("[v0] loadOrders function called")
+      console.log("[v0] loadOrders function called at", new Date().toISOString())
       console.log("[v0] About to call getAllOrders()")
 
       const allOrders = await getAllOrders()
-      console.log("[v0] getAllOrders returned:", allOrders.length, "orders")
+      const loadTime = Date.now() - startTime
+
+      console.log("[v0] getAllOrders returned:", allOrders.length, "orders in", loadTime, "ms")
 
       setOrders(allOrders)
+      setDebugInfo((prev) => ({ ...prev, ordersLoadTime: loadTime }))
       console.log("[v0] Orders state updated with", allOrders.length, "orders")
 
       if (allOrders.length > 0) {
         setActionError(null)
+        setActionSuccess(`Successfully loaded ${allOrders.length} orders`)
+      } else {
+        setActionError("No orders found in database. This might be normal if no orders have been placed yet.")
       }
     } catch (error) {
+      const loadTime = Date.now() - startTime
       console.error("[v0] Error in loadOrders function:", error)
+      console.error("[v0] Error details:", {
+        message: error instanceof Error ? error.message : "Unknown error",
+        stack: error instanceof Error ? error.stack : undefined,
+        loadTime,
+      })
+
       setOrders([])
-      setActionError(`Failed to load orders: ${error instanceof Error ? error.message : "Unknown error"}`)
+      setDebugInfo((prev) => ({
+        ...prev,
+        ordersLoadTime: loadTime,
+        apiError: error instanceof Error ? error.message : String(error),
+      }))
+      setActionError(
+        `Failed to load orders: ${error instanceof Error ? error.message : "Unknown error"}. Load time: ${loadTime}ms`,
+      )
     }
   }
 
@@ -129,18 +156,30 @@ export default function OperatorOrdersPage() {
   }
 
   useEffect(() => {
-    console.log("[v0] useEffect hook triggered")
+    console.log("[v0] useEffect hook triggered at", new Date().toISOString())
 
     async function checkAccess() {
+      const roleCheckStart = Date.now()
       console.log("[v0] Starting role check for operator orders page")
 
       try {
-        const roles = await getCurrentUserRoles()
-        console.log("[v0] Current user roles:", roles)
-        setUserRoles(roles)
+        const rolesPromise = getCurrentUserRoles()
+        const timeoutPromise = new Promise<string[]>((resolve) => {
+          setTimeout(() => {
+            console.log("[v0] Role check timeout after 5 seconds, using empty roles")
+            resolve([])
+          }, 5000)
+        })
 
-        const isOperator = await hasRole("operator")
-        const isAdmin = await hasRole("admin")
+        const roles = await Promise.race([rolesPromise, timeoutPromise])
+        const roleCheckTime = Date.now() - roleCheckStart
+
+        console.log("[v0] Current user roles:", roles, "in", roleCheckTime, "ms")
+        setUserRoles(roles)
+        setDebugInfo((prev) => ({ ...prev, roleCheckTime }))
+
+        const isOperator = roles.includes("operator")
+        const isAdmin = roles.includes("admin")
         const canAccess = isOperator || isAdmin
 
         console.log("[v0] Role check results - isOperator:", isOperator, "isAdmin:", isAdmin, "canAccess:", canAccess)
@@ -151,11 +190,17 @@ export default function OperatorOrdersPage() {
           await loadOrders()
         } else {
           console.log("[v0] Access denied - user roles:", roles)
-          setActionError(`Access denied. Current roles: ${roles.join(", ") || "None"}. Required: operator or admin`)
+          setActionError(
+            `Access denied. Current roles: ${roles.join(", ") || "None"}. Required: operator or admin. Role check took ${roleCheckTime}ms`,
+          )
         }
       } catch (error) {
+        const roleCheckTime = Date.now() - roleCheckStart
         console.error("[v0] Error during access check:", error)
-        setActionError(`Role check failed: ${error instanceof Error ? error.message : "Unknown error"}`)
+        setDebugInfo((prev) => ({ ...prev, roleCheckTime }))
+        setActionError(
+          `Role check failed: ${error instanceof Error ? error.message : "Unknown error"}. Time: ${roleCheckTime}ms`,
+        )
         setIsAuthorized(false)
       }
 
@@ -224,20 +269,30 @@ export default function OperatorOrdersPage() {
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
             <div className="space-y-2">
-              <p>You do not have permission to access this page.</p>
+              <p className="font-semibold">You do not have permission to access this page.</p>
               <p className="text-sm">Current roles: {userRoles.join(", ") || "None"}</p>
               <p className="text-sm">Required roles: operator or admin</p>
-              {actionError && <p className="text-sm font-medium">{actionError}</p>}
+              {actionError && <p className="text-sm font-medium mt-2">{actionError}</p>}
+              <div className="mt-4 p-3 bg-gray-900 text-gray-100 rounded text-xs font-mono">
+                <div className="font-semibold mb-2">Debug Information:</div>
+                <div>Role check time: {debugInfo.roleCheckTime || "N/A"}ms</div>
+                <div>Orders load time: {debugInfo.ordersLoadTime || "N/A"}ms</div>
+                {debugInfo.apiError && <div className="text-red-300 mt-1">API Error: {debugInfo.apiError}</div>}
+              </div>
             </div>
           </AlertDescription>
         </Alert>
 
         <div className="space-y-4">
-          <Button onClick={() => window.location.reload()} variant="outline">
-            Retry
+          <Button onClick={() => window.location.reload()} variant="outline" className="w-full">
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Retry Loading
           </Button>
-          <Button onClick={() => (window.location.href = "/admin/system")} variant="secondary">
+          <Button onClick={() => (window.location.href = "/admin/system")} variant="secondary" className="w-full">
             Go to System Debug
+          </Button>
+          <Button onClick={() => (window.location.href = "/")} variant="ghost" className="w-full">
+            Return to Home
           </Button>
         </div>
       </div>
@@ -246,11 +301,18 @@ export default function OperatorOrdersPage() {
 
   return (
     <div className="max-w-7xl mx-auto">
-      <h1 className="text-3xl font-semibold text-gray-900 mb-6">Operator Orders</h1>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-semibold text-gray-900">Operator Orders</h1>
+        <Badge variant="outline" className="text-xs">
+          Role check: {debugInfo.roleCheckTime}ms | Load: {debugInfo.ordersLoadTime}ms
+        </Badge>
+      </div>
 
       {userRoles.length > 0 && (
         <Alert className="mb-6 bg-blue-50 border-blue-200">
-          <AlertDescription>Current roles: {userRoles.join(", ")}</AlertDescription>
+          <AlertDescription>
+            Current roles: {userRoles.join(", ")} | Orders loaded: {orders.length}
+          </AlertDescription>
         </Alert>
       )}
 
