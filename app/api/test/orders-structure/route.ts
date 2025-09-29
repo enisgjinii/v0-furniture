@@ -18,15 +18,16 @@ export async function GET() {
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
-    // Query information_schema to get table structure
-    const { data, error } = await supabase
-      .from("information_schema.columns")
-      .select("column_name, data_type, is_nullable")
-      .eq("table_name", "orders")
-      .eq("table_schema", "public")
+    const { data: schemaData, error: schemaError } = await supabase.rpc("get_table_columns", {
+      table_name_param: "orders",
+      schema_name_param: "public",
+    })
 
-    if (error) {
-      // Fallback: try to describe the table by querying it
+    // If RPC function doesn't exist or fails, use fallback method
+    if (schemaError || !schemaData) {
+      console.log("[v0] Schema query failed, using fallback method:", schemaError?.message)
+
+      // Fallback: Get sample data to determine columns
       const { data: sampleData, error: sampleError } = await supabase.from("orders").select("*").limit(1)
 
       if (sampleError) {
@@ -37,19 +38,27 @@ export async function GET() {
         })
       }
 
-      // Extract column names from sample data
-      const columns = sampleData && sampleData.length > 0 ? Object.keys(sampleData[0]) : []
+      // Extract column information from sample data
+      const columns =
+        sampleData && sampleData.length > 0
+          ? Object.keys(sampleData[0]).map((key) => ({
+              column_name: key,
+              data_type: typeof sampleData[0][key],
+              is_nullable: "unknown",
+            }))
+          : []
 
       return NextResponse.json({
         valid: true,
         columns: columns,
-        method: "sample",
+        method: "sample_data",
+        note: "Using sample data method - install SQL function for detailed schema info",
       })
     }
 
     return NextResponse.json({
       valid: true,
-      columns: data,
+      columns: schemaData,
       method: "information_schema",
     })
   } catch (error) {
