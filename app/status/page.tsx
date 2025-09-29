@@ -16,6 +16,7 @@ export default function StatusPage() {
   const [roles, setRoles] = useState<string[]>([])
   const [ordersCount, setOrdersCount] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [lastRefresh, setLastRefresh] = useState<Date | null>(null)
   const [envCheck, setEnvCheck] = useState({
     supabaseUrl: false,
     supabaseAnonKey: false,
@@ -94,6 +95,8 @@ export default function StatusPage() {
         console.log("[v0] Orders fetch error:", ordersError)
         setError(`Failed to fetch orders: ${ordersError instanceof Error ? ordersError.message : "Unknown error"}`)
       }
+
+      setLastRefresh(new Date())
     } catch (err) {
       console.log("[v0] Status check error:", err)
       setError(err instanceof Error ? err.message : "Unknown error occurred")
@@ -103,7 +106,14 @@ export default function StatusPage() {
     }
   }
 
-  console.log("[v0] Rendering status page, loading:", loading)
+  console.log(
+    "[v0] Rendering status page - loading:",
+    loading,
+    "ordersCount:",
+    ordersCount,
+    "lastRefresh:",
+    lastRefresh?.toISOString(),
+  )
 
   if (loading) {
     return (
@@ -123,7 +133,12 @@ export default function StatusPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">System Status</h1>
-          <p className="text-gray-600 mt-1">Check your account status and permissions</p>
+          <p className="text-gray-600 mt-1">
+            Check your account status and permissions
+            {lastRefresh && (
+              <span className="text-xs text-gray-400 ml-2">(Last updated: {lastRefresh.toLocaleTimeString()})</span>
+            )}
+          </p>
         </div>
         <Button onClick={checkStatus} variant="outline" size="sm">
           <RefreshCw className="mr-2 h-4 w-4" />
@@ -249,7 +264,7 @@ export default function StatusPage() {
             {ordersCount !== null ? (
               <Badge className="bg-blue-100 text-blue-800">
                 <CheckCircle2 className="mr-1 h-3 w-3" />
-                {ordersCount} orders
+                {ordersCount} {ordersCount === 1 ? "order" : "orders"}
               </Badge>
             ) : (
               <Badge variant="destructive">
@@ -263,6 +278,15 @@ export default function StatusPage() {
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
                 No orders found in the database. This is normal if no orders have been placed yet.
+              </AlertDescription>
+            </Alert>
+          )}
+          {ordersCount !== null && ordersCount > 0 && (
+            <Alert className="border-green-200 bg-green-50">
+              <CheckCircle2 className="h-4 w-4 text-green-600" />
+              <AlertDescription className="text-green-800">
+                Database is working correctly. Found {ordersCount} {ordersCount === 1 ? "order" : "orders"} in the
+                system.
               </AlertDescription>
             </Alert>
           )}
