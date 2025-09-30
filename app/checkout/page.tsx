@@ -521,6 +521,13 @@ export default function CheckoutPage() {
               const grainDirectionString = "length" // Default grain direction
               const grainDirectionInt = mapGrainDirection(grainDirectionString)
 
+              // lengthEdges: bit 1 = front/top edge, bit 2 = back/bottom edge
+              // widthEdges: bit 1 = left edge, bit 2 = right edge
+              const frontEdgeSelected = !!(plate.lengthEdges & 1)
+              const backEdgeSelected = !!(plate.lengthEdges & 2)
+              const leftEdgeSelected = !!(plate.widthEdges & 1)
+              const rightEdgeSelected = !!(plate.widthEdges & 2)
+
               const processedItem = {
                 material_name: item.material?.name || "Unknown Material",
                 plate_number: plateIndex + 1,
@@ -528,26 +535,29 @@ export default function CheckoutPage() {
                 quantity: plate.quantity || 1,
                 length_mm: Math.max(0, Math.round(length)),
                 width_mm: Math.max(0, Math.round(width)),
-                grain_direction: grainDirectionInt, // Now using integer value
-                front_edge_selected: !!item.edgeOption,
-                front_edge_name: item.edgeOption?.name || null,
-                back_edge_selected: false,
-                back_edge_name: null,
-                left_edge_selected: !!item.edgeOption,
-                left_edge_name: item.edgeOption?.name || null,
-                right_edge_selected: false,
-                right_edge_name: null,
+                grain_direction: grainDirectionInt,
+                front_edge_selected: frontEdgeSelected,
+                front_edge_name: frontEdgeSelected ? item.edgeOption?.name || null : null,
+                back_edge_selected: backEdgeSelected,
+                back_edge_name: backEdgeSelected ? item.edgeOption?.name || null : null,
+                left_edge_selected: leftEdgeSelected,
+                left_edge_name: leftEdgeSelected ? item.edgeOption?.name || null : null,
+                right_edge_selected: rightEdgeSelected,
+                right_edge_name: rightEdgeSelected ? item.edgeOption?.name || null : null,
               }
 
               console.log("[v0] Processed cutting list item:", processedItem)
-              console.log("[v0] Final length_mm:", processedItem.length_mm, "type:", typeof processedItem.length_mm)
-              console.log("[v0] Final width_mm:", processedItem.width_mm, "type:", typeof processedItem.width_mm)
               console.log(
-                "[v0] Final grain_direction:",
-                processedItem.grain_direction,
-                "type:",
-                typeof processedItem.grain_direction,
+                "[v0] Edge selections - front:",
+                frontEdgeSelected,
+                "back:",
+                backEdgeSelected,
+                "left:",
+                leftEdgeSelected,
+                "right:",
+                rightEdgeSelected,
               )
+              console.log("[v0] Final length_mm:", processedItem.length_mm, "type:", typeof processedItem.length_mm)
 
               return processedItem
             })

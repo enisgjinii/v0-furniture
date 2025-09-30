@@ -39,7 +39,7 @@
     "@radix-ui/react-tooltip": "latest",
     "@react-three/drei": "latest",
     "@react-three/fiber": "latest",
-    "@supabase/auth-helpers-nextjs": "latest",
+    "@supabase/auth-helpers-nextjs": "0.10.0",
     "@supabase/ssr": "latest",
     "@supabase/supabase-js": "latest",
     "@use-gesture/react": "latest",

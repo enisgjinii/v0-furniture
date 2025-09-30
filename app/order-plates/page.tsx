@@ -16,11 +16,12 @@ import type { WoodMaterial } from "@/utils/wood-materials-service"
 import { getAllEdgeOptions, type EdgeOption } from "@/utils/edge-options-service"
 import { getAllWoodMaterials } from "@/utils/wood-materials-service"
 import { useCart } from "@/contexts/cart-context"
-import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { useRouter } from "next/navigation"
 import { useSearchParams } from "next/navigation"
+import { createClient } from "@/utils/supabase-client" // Import createClient
+import { getCategories, type Category } from "@/utils/categories-client-service" // Using getCategories instead of getActiveCategories
 
-const supabase = createClientComponentClient()
+const getSupabase = () => createClient()
 
 interface PlateOrder {
   id: string
@@ -166,17 +167,20 @@ const PlateVisualization = ({
   const edgeThickness = Math.max(2, Math.min(displayWidth, displayHeight) * 0.02) // Responsive edge thickness
 
   return (
-    <div className="flex items-center justify-center p-4 overflow-hidden" style={{ height: containerHeight + 80 }}>
+    <div
+      className="flex items-center justify-center p-2 pl-12 lg:pl-4 overflow-visible"
+      style={{ height: containerHeight + 80 }}
+    >
       <div className="relative">
         {/* Width dimension on the left side */}
         <div
-          className="absolute -left-16 top-1/2 transform -translate-y-1/2 -rotate-90 text-sm text-gray-600 font-medium whitespace-nowrap"
+          className="absolute -left-10 top-1/2 transform -translate-y-1/2 -rotate-90 text-sm text-gray-600 font-medium whitespace-nowrap"
           style={{ transformOrigin: "center" }}
         >
           {plate.width} mm
         </div>
         {/* Length dimension on the bottom */}
-        <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 text-sm text-gray-600 font-medium whitespace-nowrap">
+        <div className="absolute -bottom-6 left-1/2 transform -translate-x-1/2 text-sm text-gray-600 font-medium whitespace-nowrap">
           {plate.length} mm
         </div>
 
@@ -511,7 +515,7 @@ const MaterialCard = ({
             <div className="text-center p-2">
               <div className="text-xs font-medium text-gray-700 mb-1">No Image</div>
               <div className="text-xs text-gray-600 leading-tight">
-                {material.name.length > 15 ? material.name.substring(0, 15) + "..." : material.name}
+                {material.description || "No description available"}
               </div>
             </div>
           </WoodTexture>
@@ -695,7 +699,7 @@ export default function OrderPlatesPage() {
   const [materialTypes, setMaterialTypes] = useState<string[]>([])
   const [availableThicknesses, setAvailableThicknesses] = useState<number[]>([])
 
-  const [categories, setCategories] = useState<any[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
   const [categoriesLoading, setCategoriesLoading] = useState(false)
 
   // Load materials and edge options
@@ -768,47 +772,20 @@ export default function OrderPlatesPage() {
   const loadCategories = async () => {
     try {
       setCategoriesLoading(true)
+      console.log("[v0] Loading categories from categories table...")
 
-      console.log("[v0] Starting to load categories...")
+      const allCategories = await getCategories()
+      const activeCategories = allCategories.filter((cat) => cat.active)
+      console.log("[v0] Fetched active categories:", activeCategories)
 
-      // First, get all unique categories used by materials
-      const { data: materialsData, error: materialsError } = await supabase
-        .from("materials")
-        .select("category")
-        .eq("active", true)
-        .not("category", "is", null)
-
-      if (materialsError) throw materialsError
-
-      console.log("[v0] Materials data:", materialsData)
-
-      // Extract unique category names from materials
-      const usedCategories = [...new Set(materialsData?.map((m) => m.category) || [])]
-      console.log("[v0] Used categories from materials:", usedCategories)
-
-      if (usedCategories.length === 0) {
-        console.log("[v0] No categories found in materials, setting empty categories")
-        setCategories([])
-        return
-      }
-
-      const categoryObjects = usedCategories.map((abbreviation, index) => ({
-        id: index + 1,
-        abbreviation: abbreviation,
-        name:
-          abbreviation === "MDF"
-            ? "Medium Density Fiberboard"
-            : abbreviation === "PB"
-              ? "Particle Board"
-              : abbreviation,
-        active: true,
-        image_url: null,
-      }))
-
-      console.log("[v0] Final categories data:", categoryObjects)
-      setCategories(categoryObjects)
+      setCategories(activeCategories)
     } catch (error) {
       console.error("Error loading categories:", error)
+      toast({
+        title: "Error",
+        description: "Failed to load material categories",
+        variant: "destructive",
+      })
     } finally {
       setCategoriesLoading(false)
     }
@@ -874,15 +851,36 @@ export default function OrderPlatesPage() {
     const isDecor = !!selectedMaterialData
 
     if (isDecor && selectedMaterialData) {
-      // Find the default edge option for this decor's material
-      const defaultEdge = edgeOptions.find((edge) => edge.material_id === selectedMaterialData.material_id)
+      // </CHANGE> Improved edge selection logic to find the correct matching edge
+      // Try multiple strategies to find the best matching edge:
+
+      // Strategy 1: Find edge with exact name match (e.g., "K003" material → "K003" edge)
+      let defaultEdge = edgeOptions.find(
+        (edge) =>
+          edge.name &&
+          selectedMaterialData.name &&
+          edge.name.toLowerCase().includes(selectedMaterialData.name.toLowerCase()),
+      )
+
+      // Strategy 2: Find edge with matching material_id
+      if (!defaultEdge) {
+        defaultEdge = edgeOptions.find((edge) => edge.material_id === selectedMaterialData.material_id)
+      }
+
+      // Strategy 3: Find edge with matching material code (first part before space/dash)
+      if (!defaultEdge && selectedMaterialData.name) {
+        const materialCode = selectedMaterialData.name.split(/[\s-]/)[0] // Get "K003" from "K003 - Description"
+        defaultEdge = edgeOptions.find((edge) => edge.name && edge.name.split(/[\s-]/)[0] === materialCode)
+      }
+
+      // Strategy 4: Fallback to first edge option
+      if (!defaultEdge && edgeOptions.length > 0) {
+        defaultEdge = edgeOptions[0]
+      }
+
       if (defaultEdge) {
         setSelectedEdgeOption(defaultEdge.id)
-        console.log("[v0] Auto-selected default edge for decor:", defaultEdge.name)
-      } else if (edgeOptions.length > 0) {
-        // Fallback to first edge option if no specific default found
-        setSelectedEdgeOption(edgeOptions[0].id)
-        console.log("[v0] Auto-selected first edge option as fallback:", edgeOptions[0].name)
+        console.log("[v0] Auto-selected edge for material", selectedMaterialData.name, "→", defaultEdge.name)
       }
     }
 
@@ -1163,42 +1161,38 @@ export default function OrderPlatesPage() {
     <div className="container mx-auto p-6 space-y-6">
       {/* Main Content - Two Column Layout with Equal Width */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left Column - Current Selection Display + Order Summary */}
-        <div className="col-span-1 order-2 lg:order-1">
-          <div className="lg:sticky lg:top-6 space-y-6">
-            {/* Current Selection Card */}
-            <Card className="min-h-[60vh]">
-              <CardHeader>
-                <CardTitle>Current Selection</CardTitle>
+        {/* Left Column - Current Selection Display */}
+        <div className="col-span-1 order-1 lg:order-1 fixed top-0 left-0 right-0 z-10 lg:static lg:z-auto h-[50vh] lg:h-auto overflow-hidden lg:overflow-visible">
+          <div className="lg:sticky lg:top-6 space-y-6 h-full lg:h-auto lg:p-0">
+            {/* Current Selection Card - Half height on mobile, auto height on desktop */}
+            <Card className="h-full lg:h-auto flex flex-col overflow-hidden">
+              <CardHeader className="flex-shrink-0 pb-2 lg:pb-6">
+                <CardTitle className="text-base lg:text-lg">Current Selection</CardTitle>
               </CardHeader>
 
-              <CardContent>
-                <div className="space-y-4 h-full flex flex-col justify-center">
-                  {/* Plate Preview Only */}
-                  {selectedPlate && selectedMaterialData && (
-                    <div className="text-center">
-                      <PlateVisualization
-                        plate={selectedPlate}
-                        materialData={selectedMaterialData}
-                        edgeData={selectedEdgeData}
-                      />
-                    </div>
-                  )}
+              <CardContent className="flex-1 overflow-hidden lg:overflow-visible flex items-center justify-center lg:py-4">
+                {/* Plate Preview Only */}
+                {selectedPlate && selectedMaterialData && (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <PlateVisualization
+                      plate={selectedPlate}
+                      materialData={selectedMaterialData}
+                      edgeData={selectedEdgeData}
+                    />
+                  </div>
+                )}
 
-                  {!selectedPlate && (
-                    <div className="text-center text-gray-500 py-8">Select a plate to see preview</div>
-                  )}
-                </div>
+                {!selectedPlate && <div className="text-center text-gray-500 py-8">Select a plate to see preview</div>}
               </CardContent>
             </Card>
 
-            {/* Order Summary Card - Responsive */}
+            {/* Desktop Order Summary - Inside left column, below Current Selection */}
             {selectedMaterial && selectedThickness && plates.some((p) => p.length > 0 && p.width > 0) && (
-              <Card className="border-green-200 bg-green-50">
+              <Card className="border-green-200 bg-green-50 hidden lg:block">
                 <CardContent className="p-4">
                   <div className="space-y-3">
                     {/* Desktop Layout - 4 columns */}
-                    <div className="hidden md:block">
+                    <div>
                       {/* Category Headers */}
                       <div className="grid grid-cols-4 gap-2 text-xs text-gray-500 font-medium">
                         <div className="text-center">Material</div>
@@ -1224,45 +1218,7 @@ export default function OrderPlatesPage() {
                       </div>
                     </div>
 
-                    {/* Mobile Layout - 2x2 grid */}
-                    <div className="block md:hidden">
-                      {/* Top Row - Material and Edge */}
-                      <div className="grid grid-cols-2 gap-3 mb-3">
-                        <div className="text-center">
-                          <div className="text-xs text-gray-500 font-medium mb-1">Material</div>
-                          <div
-                            className="text-sm text-gray-700 font-medium truncate"
-                            title={selectedMaterialData?.name}
-                          >
-                            {selectedMaterialData?.name && selectedMaterialData.name.length > 12
-                              ? selectedMaterialData.name.substring(0, 12) + "..."
-                              : selectedMaterialData?.name}
-                          </div>
-                        </div>
-                        <div className="text-center">
-                          <div className="text-xs text-gray-500 font-medium mb-1">Edge</div>
-                          <div className="text-sm text-gray-700 font-medium truncate" title={selectedEdgeData?.name}>
-                            {selectedEdgeData?.name && selectedEdgeData.name.length > 12
-                              ? selectedEdgeData.name.substring(0, 12) + "..."
-                              : selectedEdgeData?.name}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Bottom Row - Thickness and Plates */}
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="text-center">
-                          <div className="text-xs text-gray-500 font-medium mb-1">Thickness</div>
-                          <div className="text-sm text-gray-700 font-medium">{selectedThickness}mm</div>
-                        </div>
-                        <div className="text-center">
-                          <div className="text-xs text-gray-500 font-medium mb-1">Plates</div>
-                          <div className="text-sm text-gray-700 font-medium">{calculateTotalPlates()}</div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Price and Action - Same for both layouts */}
+                    {/* Price and Action */}
                     <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-green-200">
                       <div className="text-lg font-bold text-green-600 sm:flex-1">
                         {formatPrice(calculateTotalPrice(plates, selectedMaterialData, selectedEdgeData))}
@@ -1284,7 +1240,7 @@ export default function OrderPlatesPage() {
         </div>
 
         {/* Right Column - Configuration Sections */}
-        <div className="col-span-1 order-1 lg:order-2 space-y-4">
+        <div className="col-span-1 order-2 lg:order-2 space-y-4 pt-[48vh] lg:pt-0">
           {/* Material Type Section */}
           <Card className={selectedMaterialType ? "border-green-200 bg-green-50" : ""}>
             <Collapsible open={materialOpen} onOpenChange={setMaterialOpen}>
@@ -1292,7 +1248,6 @@ export default function OrderPlatesPage() {
                 <CardHeader className="cursor-pointer hover:bg-gray-50 transition-colors">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <div className="w-3 h-3 rounded-full bg-gray-300"></div>
                       <CardTitle className="text-lg">1. Type of Material</CardTitle>
                       {selectedMaterialType && (
                         <Badge variant="secondary" className="ml-2">
@@ -1386,7 +1341,6 @@ export default function OrderPlatesPage() {
                 <CardHeader className="cursor-pointer hover:bg-gray-50 transition-colors">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <div className="w-3 h-3 rounded-full bg-gray-300"></div>
                       <CardTitle className="text-lg">2. Thickness</CardTitle>
                       {selectedThickness > 0 && (
                         <Badge variant="secondary" className="ml-2">
@@ -1432,7 +1386,6 @@ export default function OrderPlatesPage() {
                 <CardHeader className="cursor-pointer hover:bg-gray-50 transition-colors">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <div className="w-3 h-3 rounded-full bg-gray-300"></div>
                       <CardTitle className="text-lg">3. Decors</CardTitle>
                       {selectedMaterial && availableDecors && availableDecors.length > 0 && (
                         <Badge variant="secondary" className="ml-2">
@@ -1450,7 +1403,7 @@ export default function OrderPlatesPage() {
                     <div>
                       <Label className="text-sm font-medium mb-4 block">Available Decors:</Label>
                       {availableDecors.length > 0 ? (
-                        <div className="grid grid-cols-4 gap-3">
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                           {availableDecors.map((material) => (
                             <MaterialCard
                               key={material.id}
@@ -1483,7 +1436,6 @@ export default function OrderPlatesPage() {
                 <CardHeader className="cursor-pointer hover:bg-gray-50 transition-colors">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <div className="w-3 h-3 rounded-full bg-gray-300"></div>
                       <CardTitle className="text-lg">4. Edge Options</CardTitle>
                       {selectedEdgeOption && (
                         <Badge variant="secondary" className="ml-2">
@@ -1525,7 +1477,6 @@ export default function OrderPlatesPage() {
                 <CardHeader className="cursor-pointer hover:bg-gray-50 transition-colors">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <div className="w-3 h-3 rounded-full bg-gray-300"></div>
                       <CardTitle className="text-lg">5. Plate Dimensions</CardTitle>
                       {plates.length > 0 && (
                         <Badge variant="secondary" className="ml-2">
@@ -1601,8 +1552,7 @@ export default function OrderPlatesPage() {
                             min="50"
                             max={
                               /* Fixed length max to use length field */
-                              selectedMaterialData?.available_dimensions?.find((d) => d.thickness === selectedThickness)
-                                ?.length || 2440
+                              selectedMaterialData?.length || 2440
                             }
                             value={plate.length}
                             onChange={(e) => {
@@ -1754,6 +1704,66 @@ export default function OrderPlatesPage() {
             </Collapsible>
           </Card>
         </div>
+
+        {selectedMaterial && selectedThickness && plates.some((p) => p.length > 0 && p.width > 0) && (
+          <div className="col-span-1 order-3 lg:hidden">
+            <Card className="border-green-200 bg-green-50">
+              <CardContent className="p-4">
+                <div className="space-y-3">
+                  {/* Mobile Layout - 2x2 grid */}
+                  <div>
+                    {/* Top Row - Material and Edge */}
+                    <div className="grid grid-cols-2 gap-3 mb-3">
+                      <div className="text-center">
+                        <div className="text-xs text-gray-500 font-medium mb-1">Material</div>
+                        <div className="text-sm text-gray-700 font-medium truncate" title={selectedMaterialData?.name}>
+                          {selectedMaterialData?.name && selectedMaterialData.name.length > 12
+                            ? selectedMaterialData.name.substring(0, 12) + "..."
+                            : selectedMaterialData?.name}
+                        </div>
+                      </div>
+                      <div className="text-center">
+                        <div className="text-xs text-gray-500 font-medium mb-1">Edge</div>
+                        <div className="text-sm text-gray-700 font-medium truncate" title={selectedEdgeData?.name}>
+                          {selectedEdgeData?.name && selectedEdgeData.name.length > 12
+                            ? selectedEdgeData.name.substring(0, 12) + "..."
+                            : selectedEdgeData?.name}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Bottom Row - Thickness and Plates */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="text-center">
+                        <div className="text-xs text-gray-500 font-medium mb-1">Thickness</div>
+                        <div className="text-sm text-gray-700 font-medium">{selectedThickness}mm</div>
+                      </div>
+                      <div className="text-center">
+                        <div className="text-xs text-gray-500 font-medium mb-1">Plates</div>
+                        <div className="text-sm text-gray-700 font-medium">{calculateTotalPlates()}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Price and Action */}
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-green-200">
+                    <div className="text-lg font-bold text-green-600 sm:flex-1">
+                      {formatPrice(calculateTotalPrice(plates, selectedMaterialData, selectedEdgeData))}
+                    </div>
+                    <Button
+                      onClick={handleAddToCart}
+                      disabled={!selectedMaterial || !selectedEdgeOption || plates.length === 0 || isAddedToCart}
+                      className={`w-full sm:flex-1 transition-all duration-200 ${isAddedToCart ? "opacity-60" : ""}`}
+                      size="lg"
+                    >
+                      {isAddedToCart ? "Added" : isEditing ? "Update Cart" : "Add to Cart"}
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
       </div>
     </div>
   )
