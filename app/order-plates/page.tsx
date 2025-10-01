@@ -1162,7 +1162,7 @@ export default function OrderPlatesPage() {
       {/* Main Content - Two Column Layout with Equal Width */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left Column - Current Selection Display */}
-        <div className="col-span-1 order-1 lg:order-1 fixed top-0 left-0 right-0 z-10 lg:static lg:z-auto h-[50vh] lg:h-auto overflow-hidden lg:overflow-visible">
+        <div className="col-span-1 order-1 lg:order-1 fixed top-16 left-0 right-0 z-10 lg:static lg:z-auto h-[40vh] lg:h-auto overflow-hidden lg:overflow-visible">
           <div className="lg:sticky lg:top-6 space-y-6 h-full lg:h-auto lg:p-0">
             {/* Current Selection Card - Half height on mobile, auto height on desktop */}
             <Card className="h-full lg:h-auto flex flex-col overflow-hidden">
@@ -1240,7 +1240,7 @@ export default function OrderPlatesPage() {
         </div>
 
         {/* Right Column - Configuration Sections */}
-        <div className="col-span-1 order-2 lg:order-2 space-y-4 pt-[48vh] lg:pt-0">
+        <div className="col-span-1 order-2 lg:order-2 space-y-4 pt-[calc(40vh+4rem)] lg:pt-0">
           {/* Material Type Section */}
           <Card className={selectedMaterialType ? "border-green-200 bg-green-50" : ""}>
             <Collapsible open={materialOpen} onOpenChange={setMaterialOpen}>
@@ -1502,7 +1502,7 @@ export default function OrderPlatesPage() {
                       </div>
                     </div>
                     <div className="col-span-2 text-center">
-                      <div>Width (mm)</div>
+                      <div>Width (mm</div>
                       <div className="text-xs text-gray-500 mt-1">
                         50 - {/* Use material.width instead of available_dimensions */}
                         {selectedMaterialData?.width || 1220}
