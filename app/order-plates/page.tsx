@@ -128,49 +128,44 @@ const PlateVisualization = ({
   materialData?: WoodMaterial
   edgeData?: EdgeOption
 }) => {
-  // Calculate container size based on screen height - use half of screen height
-  const containerHeight = Math.min(window.innerHeight * 0.5, 400) // Half screen height, max 400px
-  const containerWidth = 350 // Slightly wider to accommodate longer plates
-  const aspectRatio = plate.length / plate.width
+  const labelSpace = 64 // Space needed for dimension labels
+  const maxContainerHeight = Math.min(window.innerHeight * 0.5, 400)
+  const containerHeight = maxContainerHeight - labelSpace // Subtract label space from available height
+  const containerWidth = 350 // Container width
 
-  let displayWidth = containerWidth
-  let displayHeight = containerWidth / aspectRatio
+  // Calculate scale factors for both dimensions
+  const scaleByWidth = containerWidth / plate.length
+  const scaleByHeight = containerHeight / plate.width
 
-  if (displayHeight > containerHeight) {
-    displayHeight = containerHeight
-    displayWidth = containerHeight * aspectRatio
-  }
+  // Use the smaller scale factor to ensure both dimensions fit
+  const scale = Math.min(scaleByWidth, scaleByHeight)
 
-  // For very long/thin plates, ensure minimum width for visibility
-  const minWidth = 100
-  const minHeight = 60
+  // Apply the scale to get display dimensions - these will always fit in the container
+  const displayWidth = plate.length * scale
+  const displayHeight = plate.width * scale
 
-  if (displayWidth < minWidth) {
-    displayWidth = minWidth
-    displayHeight = minWidth / aspectRatio
-  }
-  if (displayHeight < minHeight) {
-    displayHeight = minHeight
-    displayWidth = minHeight * aspectRatio
-  }
-
-  // Final check to ensure we don't exceed container bounds
-  if (displayWidth > containerWidth) {
-    displayWidth = containerWidth
-    displayHeight = containerWidth / aspectRatio
-  }
-  if (displayHeight > containerHeight) {
-    displayHeight = containerHeight
-    displayWidth = containerHeight * aspectRatio
-  }
+  console.log("[v0] Plate visualization:", {
+    plateLength: plate.length,
+    plateWidth: plate.width,
+    containerWidth,
+    containerHeight,
+    labelSpace,
+    scaleByWidth,
+    scaleByHeight,
+    finalScale: scale,
+    displayWidth,
+    displayHeight,
+  })
+  // </CHANGE>
 
   const edgeThickness = Math.max(2, Math.min(displayWidth, displayHeight) * 0.02) // Responsive edge thickness
 
   return (
     <div
-      className="flex items-center justify-center p-2 pl-12 lg:pl-4 overflow-visible"
-      style={{ height: containerHeight + 80 }}
+      className="flex items-center justify-center p-2 pl-12 lg:pl-4 overflow-hidden"
+      style={{ height: maxContainerHeight }}
     >
+      {/* </CHANGE> */}
       <div className="relative">
         {/* Width dimension on the left side */}
         <div
