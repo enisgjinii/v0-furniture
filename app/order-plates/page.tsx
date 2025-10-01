@@ -586,25 +586,28 @@ const EdgeOptionRow = ({ edgeOption, isSelected, isDefault, onSelect }: EdgeOpti
       </div>
 
       {/* Content overlay */}
-      <div className="relative z-10 flex items-center justify-between p-4 h-full">
+      <div className="relative z-10 flex items-center justify-between p-4 h-full gap-3">
         {/* Edge info with background for readability */}
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <div className="bg-white/90 backdrop-blur-sm px-3 py-1 rounded-md shadow-sm">
-              <span className="text-sm font-medium text-gray-800">{edgeOption.name}</span>
-              {isDefault && (
-                <Badge variant="secondary" className="text-xs ml-2">
-                  Default
-                </Badge>
-              )}
+          <div className="flex items-center gap-2 mb-1 min-w-0">
+            <div className="bg-white/90 backdrop-blur-sm px-3 py-1 rounded-md shadow-sm min-w-0 max-w-full">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-sm font-medium text-gray-800 truncate block">{edgeOption.name}</span>
+                {isDefault && (
+                  <Badge variant="secondary" className="text-xs flex-shrink-0">
+                    Default
+                  </Badge>
+                )}
+              </div>
             </div>
           </div>
           {edgeOption.description && edgeOption.description !== "No description available" && (
-            <div className="bg-white/80 backdrop-blur-sm px-3 py-1 rounded-md shadow-sm inline-block">
-              <div className="text-xs text-gray-600 line-clamp-2 max-w-md">{edgeOption.description}</div>
+            <div className="bg-white/80 backdrop-blur-sm px-3 py-1 rounded-md shadow-sm inline-block max-w-full">
+              <div className="text-xs text-gray-600 line-clamp-2">{edgeOption.description}</div>
             </div>
           )}
         </div>
+        {/* </CHANGE> */}
 
         {/* Selection indicator */}
         {isSelected && (
@@ -825,7 +828,8 @@ export default function OrderPlatesPage() {
       setThicknessOpen(true)
     }, 300)
 
-    setSelectedMaterial("") // Reset material selection
+    // setSelectedMaterial("") // Removed - keep current material
+    // </CHANGE>
     setSelectedThickness(0) // Reset thickness selection
   }
 
@@ -836,6 +840,9 @@ export default function OrderPlatesPage() {
       setThicknessOpen(false)
       setDecorsOpen(true)
     }, 300)
+
+    // Material only changes when user explicitly clicks on a decor
+    // </CHANGE>
   }
 
   const handleMaterialSelect = (materialId: string) => {
@@ -1705,8 +1712,8 @@ export default function OrderPlatesPage() {
                           />
                         </div>
 
-                        {/* Length column: input on top, edges below */}
-                        <div className="col-span-2 space-y-1">
+                        {/* Length input */}
+                        <div className="col-span-2">
                           <Input
                             type="number"
                             min="50"
@@ -1736,32 +1743,10 @@ export default function OrderPlatesPage() {
                               setSelectedPlateId(plate.id)
                             }}
                           />
-                          <div className="flex gap-1 justify-center">
-                            <EdgeIcon
-                              edges={0}
-                              isSelected={(plate.lengthEdges & 1) !== 0}
-                              onClick={() => {
-                                const newEdges = plate.lengthEdges ^ 1
-                                updatePlate(plate.id, "lengthEdges", newEdges)
-                              }}
-                              orientation="horizontal"
-                              edgePosition="first"
-                            />
-                            <EdgeIcon
-                              edges={0}
-                              isSelected={(plate.lengthEdges & 2) !== 0}
-                              onClick={() => {
-                                const newEdges = plate.lengthEdges ^ 2
-                                updatePlate(plate.id, "lengthEdges", newEdges)
-                              }}
-                              orientation="horizontal"
-                              edgePosition="second"
-                            />
-                          </div>
                         </div>
 
-                        {/* Width column: input on top, edges below */}
-                        <div className="col-span-2 space-y-1">
+                        {/* Width input */}
+                        <div className="col-span-2">
                           <Input
                             type="number"
                             min="50"
@@ -1791,6 +1776,71 @@ export default function OrderPlatesPage() {
                               setSelectedPlateId(plate.id)
                             }}
                           />
+                        </div>
+
+                        {/* Notes */}
+                        <div className="col-span-3">
+                          <Input
+                            type="text"
+                            value={plate.notes}
+                            onChange={(e) => updatePlate(plate.id, "notes", e.target.value)}
+                            className="h-8 w-full text-xs"
+                            placeholder="Add notes"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setSelectedPlateId(plate.id)
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="hidden lg:grid lg:grid-cols-9 gap-3 items-start mt-1">
+                        {/* Delete button - under # column */}
+                        <div className="col-span-1 flex justify-center">
+                          <Button
+                            variant="destructive"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              removePlate(plate.id)
+                            }}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+
+                        {/* Empty space under Qty */}
+                        <div className="col-span-1"></div>
+
+                        {/* Length edges - under length input */}
+                        <div className="col-span-2">
+                          <div className="flex gap-1 justify-center">
+                            <EdgeIcon
+                              edges={0}
+                              isSelected={(plate.lengthEdges & 1) !== 0}
+                              onClick={() => {
+                                const newEdges = plate.lengthEdges ^ 1
+                                updatePlate(plate.id, "lengthEdges", newEdges)
+                              }}
+                              orientation="horizontal"
+                              edgePosition="first"
+                            />
+                            <EdgeIcon
+                              edges={0}
+                              isSelected={(plate.lengthEdges & 2) !== 0}
+                              onClick={() => {
+                                const newEdges = plate.lengthEdges ^ 2
+                                updatePlate(plate.id, "lengthEdges", newEdges)
+                              }}
+                              orientation="horizontal"
+                              edgePosition="second"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Width edges - under width input */}
+                        <div className="col-span-2">
                           <div className="flex gap-1 justify-center">
                             <EdgeIcon
                               edges={0}
@@ -1815,35 +1865,10 @@ export default function OrderPlatesPage() {
                           </div>
                         </div>
 
-                        {/* Notes */}
-                        <div className="col-span-3">
-                          <Input
-                            type="text"
-                            value={plate.notes}
-                            onChange={(e) => updatePlate(plate.id, "notes", e.target.value)}
-                            className="h-8 w-full text-xs"
-                            placeholder="Add notes"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setSelectedPlateId(plate.id)
-                            }}
-                          />
-                        </div>
-
-                        {/* Delete */}
-                        <div className="col-span-1 flex justify-center">
-                          <Button
-                            variant="destructive"
-                            size="icon"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              removePlate(plate.id)
-                            }}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
+                        {/* Empty space under Notes */}
+                        <div className="col-span-3"></div>
                       </div>
+                      {/* </CHANGE> */}
                     </div>
                   ))}
 

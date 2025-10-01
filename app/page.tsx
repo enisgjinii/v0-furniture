@@ -13,7 +13,7 @@ export default function HomePage() {
   return (
     <div className="flex flex-col min-h-screen overflow-x-hidden">
       {/* Hero Section */}
-      <section className="relative flex flex-col items-center justify-center px-4 py-18 md:py-24 bg-gradient-to-br from-[#f9f8f6] to-[#f1f0ee]">
+      <section className="relative flex flex-col items-center justify-center px-4 py-20 md:py-28 bg-gradient-to-br from-[#f9f8f6] to-[#f1f0ee]">
         <div
           className="absolute inset-0 opacity-15"
           style={{
@@ -23,14 +23,14 @@ export default function HomePage() {
           }}
         />
         <div className="container max-w-6xl relative z-10">
-          <div className="grid gap-8 md:grid-cols-2 items-center">
-            <div className="space-y-6 md:space-y-8">
+          <div className="grid gap-10 md:gap-8 md:grid-cols-2 items-center">
+            <div className="space-y-7 md:space-y-8">
               <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-balance">
                 {t("landing.hero.title")}
                 <span className="block h-1 w-40 bg-amber-400 mt-3"></span>
               </h1>
               <p className="text-lg md:text-xl text-gray-700 leading-relaxed">{t("landing.hero.subtitle")}</p>
-              <div className="flex flex-col sm:flex-row gap-4 pt-4">
+              <div className="flex flex-col sm:flex-row gap-4 pt-6">
                 <Button asChild size="lg" className="bg-black text-white hover:bg-black/90 px-7 py-4">
                   <Link href="/builder">{t("landing.hero.startDesigning")}</Link>
                 </Button>
