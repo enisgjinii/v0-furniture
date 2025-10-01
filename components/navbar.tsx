@@ -221,7 +221,7 @@ export function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background shadow-sm">
+    <header className="z-50 w-full border-b bg-background shadow-sm">
       {/* Top banner with Language Switcher on the right */}
       <div className="bg-amber-100 py-2 px-4 text-sm">
         <div className="container mx-auto flex items-center justify-between gap-3">
