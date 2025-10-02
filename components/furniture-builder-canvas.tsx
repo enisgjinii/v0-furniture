@@ -528,18 +528,72 @@ function DetailedFurnitureModel({
   const backLeftTopY = -height / 2 + cornerHeights.backLeft
   const backRightTopY = -height / 2 + cornerHeights.backRight
 
-  const undersideFrontLeftY = frontLeftTopY - panelThickness
-  const undersideFrontRightY = frontRightTopY - panelThickness
-  const undersideBackLeftY = backLeftTopY - panelThickness
-  const undersideBackRightY = backRightTopY - panelThickness
+  const innerWidth = Math.max(width - 2 * panelThickness, 0.01)
+  const halfInnerWidth = innerWidth / 2
+  const frontZ = depth / 2
+  const backZ =
+    bevelType === "back" && backDepthUpperValue < depth
+      ? frontZ - backDepthUpperValue
+      : -depth / 2
+
+  const { topVertices, bottomVertices } = useMemo(() => {
+    const tv = [
+      new THREE.Vector3(-halfInnerWidth, frontLeftTopY, frontZ),
+      new THREE.Vector3(halfInnerWidth, frontRightTopY, frontZ),
+      new THREE.Vector3(halfInnerWidth, backRightTopY, backZ),
+      new THREE.Vector3(-halfInnerWidth, backLeftTopY, backZ),
+    ]
+
+    const edge1 = new THREE.Vector3().subVectors(tv[1], tv[0])
+    const edge2 = new THREE.Vector3().subVectors(tv[3], tv[0])
+    const normal = new THREE.Vector3().crossVectors(edge1, edge2)
+
+    if (normal.lengthSq() < 1e-8) {
+      normal.set(0, 1, 0)
+    } else {
+      normal.normalize()
+    }
+
+    if (normal.y < 0) {
+      normal.multiplyScalar(-1)
+    }
+
+    const planeConstant = normal.dot(tv[0])
+    const bottomPlaneConstant = planeConstant - panelThickness
+
+    const bv = tv.map((vertex) => {
+      if (Math.abs(normal.y) < 1e-6) {
+        return new THREE.Vector3(vertex.x, vertex.y - panelThickness, vertex.z)
+      }
+
+      const y = (bottomPlaneConstant - normal.x * vertex.x - normal.z * vertex.z) / normal.y
+      return new THREE.Vector3(vertex.x, y, vertex.z)
+    })
+
+    return { topVertices: tv, bottomVertices: bv }
+  }, [
+    backLeftTopY,
+    backRightTopY,
+    backZ,
+    frontLeftTopY,
+    frontRightTopY,
+    frontZ,
+    halfInnerWidth,
+    panelThickness,
+  ])
+
+  const frontLeftBottomY = bottomVertices[0]?.y ?? frontLeftTopY - panelThickness
+  const frontRightBottomY = bottomVertices[1]?.y ?? frontRightTopY - panelThickness
+  const backRightBottomY = bottomVertices[2]?.y ?? backRightTopY - panelThickness
+  const backLeftBottomY = bottomVertices[3]?.y ?? backLeftTopY - panelThickness
 
   const leftPanelHeight = bevelType === "left" ? cornerHeights.frontLeft : height
   const rightPanelHeight = bevelType === "right" ? cornerHeights.frontRight : height
   const leftPanelCenterY = -height / 2 + leftPanelHeight / 2
   const rightPanelCenterY = -height / 2 + rightPanelHeight / 2
   const backPanelBottomY = -height / 2 + panelThickness
-  const backPanelTargetTopY = Math.min(undersideBackLeftY, undersideBackRightY)
-  const backPanelTopY = bevelType === "back" ? Math.max(backPanelBottomY + 0.01, backPanelTargetTopY) : height / 2 - panelThickness
+  const backPanelTargetTopY = Math.min(backLeftBottomY, backRightBottomY)
+  const backPanelTopY = Math.max(backPanelBottomY + 0.01, backPanelTargetTopY)
   const backPanelHeight = Math.max(backPanelTopY - backPanelBottomY, 0.01)
   const backPanelCenterY = backPanelBottomY + backPanelHeight / 2
 
@@ -738,39 +792,24 @@ function DetailedFurnitureModel({
       return null
     }
 
-    const innerWidth = Math.max(width - 2 * panelThickness, 0.01)
-    const halfInnerWidth = innerWidth / 2
-    const frontZ = depth / 2
-    const backZ = bevelType === "back" && backDepthUpperValue < depth
-      ? frontZ - backDepthUpperValue
-      : -depth / 2
+    if (topVertices.length < 4 || bottomVertices.length < 4) {
+      return null
+    }
 
-    const positions = new Float32Array([
-      -halfInnerWidth,
-      frontLeftTopY,
-      frontZ,
-      halfInnerWidth,
-      frontRightTopY,
-      frontZ,
-      halfInnerWidth,
-      backRightTopY,
-      backZ,
-      -halfInnerWidth,
-      backLeftTopY,
-      backZ,
-      -halfInnerWidth,
-      undersideFrontLeftY,
-      frontZ,
-      halfInnerWidth,
-      undersideFrontRightY,
-      frontZ,
-      halfInnerWidth,
-      undersideBackRightY,
-      backZ,
-      -halfInnerWidth,
-      undersideBackLeftY,
-      backZ,
-    ])
+    const positions = new Float32Array(24)
+
+    topVertices.forEach((vertex, index) => {
+      positions[index * 3] = vertex.x
+      positions[index * 3 + 1] = vertex.y
+      positions[index * 3 + 2] = vertex.z
+    })
+
+    bottomVertices.forEach((vertex, index) => {
+      const offset = (index + 4) * 3
+      positions[offset] = vertex.x
+      positions[offset + 1] = vertex.y
+      positions[offset + 2] = vertex.z
+    })
 
     const indices = [
       0, 1, 2,
@@ -795,22 +834,14 @@ function DetailedFurnitureModel({
   }, [
     backDepthUpperValue,
     backLeftHeight,
-    backLeftTopY,
     backRightHeight,
-    backRightTopY,
     bevelType,
+    bottomVertices,
     depth,
     frontLeftHeight,
-    frontLeftTopY,
     frontRightHeight,
-    frontRightTopY,
-    panelThickness,
     topHeight,
-    undersideBackLeftY,
-    undersideBackRightY,
-    undersideFrontLeftY,
-    undersideFrontRightY,
-    width,
+    topVertices,
   ])
 
   useEffect(() => {
