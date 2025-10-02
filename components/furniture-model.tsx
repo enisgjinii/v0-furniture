@@ -90,6 +90,17 @@ interface FurnitureModelProps {
     scale?: number
     attachedTo: string // 'door', 'drawer', 'side', etc.
   }>
+  bevelConfig?: {
+    bevel: "without" | "left" | "right" | "back"
+    width: number
+    height: number
+    depth: number
+    leftSideHeight?: number
+    rightSideHeight?: number
+    topHeight?: number
+    backDepthUpper?: number
+    backHeight?: number
+  }
 }
 
 function HardwareLegModel({
@@ -562,6 +573,12 @@ export function FurnitureModel({
   drawerConfig,
   showFasteners = true,
   hardwareComponents = [],
+  bevelConfig = {
+    bevel: "without",
+    width: dimensions.width,
+    height: dimensions.height,
+    depth: dimensions.depth,
+  },
 }: FurnitureModelProps) {
   // Get the grid visibility state from the store
   const isGridVisible = useFurnitureStore((state) => state.isGridVisible)
@@ -588,6 +605,11 @@ export function FurnitureModel({
   useEffect(() => {
     console.log("FurnitureModel: selectedCompartments changed to", selectedCompartments)
   }, [selectedCompartments])
+
+  // Add debug logs for bevel configuration
+  useEffect(() => {
+    console.log("FurnitureModel: bevelConfig changed to", bevelConfig)
+  }, [bevelConfig])
 
   // Convert dimensions from cm to Three.js units (meters)
   const width = dimensions.width / 100
@@ -1452,31 +1474,67 @@ export function FurnitureModel({
 
     return (
       <group position={[0, -height / 2, 0]}>
-        {/* Basic cabinet structure */}
+        {/* Basic cabinet structure - back panel with bevel support */}
         <RoundedBox
-          args={[width, height, panelThickness]}
+          args={[
+            width, 
+            bevelConfig?.bevel === "back" && bevelConfig.backHeight 
+              ? bevelConfig.backHeight / 100 
+              : height, 
+            panelThickness
+          ]}
           radius={edgeRadius}
-          position={[0, height / 2, -depth / 2 + panelThickness / 2]}
+          position={[
+            0, 
+            bevelConfig?.bevel === "back" && bevelConfig.backHeight 
+              ? (bevelConfig.backHeight / 100) / 2 
+              : height / 2, 
+            -depth / 2 + panelThickness / 2
+          ]}
           smoothness={4}
         >
           <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
-        {/* Left side panel */}
+        {/* Left side panel - with bevel support */}
         <RoundedBox
-          args={[panelThickness, height, depth]}
+          args={[
+            panelThickness, 
+            bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight 
+              ? bevelConfig.leftSideHeight / 100 
+              : height, 
+            depth
+          ]}
           radius={edgeRadius}
-          position={[-width / 2 + panelThickness / 2, height / 2, 0]}
+          position={[
+            -width / 2 + panelThickness / 2, 
+            bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight 
+              ? (bevelConfig.leftSideHeight / 100) / 2 
+              : height / 2, 
+            0
+          ]}
           smoothness={4}
         >
           <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
-        {/* Right side panel */}
+        {/* Right side panel - with bevel support */}
         <RoundedBox
-          args={[panelThickness, height, depth]}
+          args={[
+            panelThickness, 
+            bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight 
+              ? bevelConfig.rightSideHeight / 100 
+              : height, 
+            depth
+          ]}
           radius={edgeRadius}
-          position={[width / 2 - panelThickness / 2, height / 2, 0]}
+          position={[
+            width / 2 - panelThickness / 2, 
+            bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight 
+              ? (bevelConfig.rightSideHeight / 100) / 2 
+              : height / 2, 
+            0
+          ]}
           smoothness={4}
         >
           <primitive object={furnitureMaterial} attach="material" />
@@ -1829,17 +1887,19 @@ export function FurnitureModel({
       )
     }
 
-    return (
-      <>
-        {type === "basic-wardrobe" ? (
-          <BasicWardrobeModel dimensions={dimensions} materialProps={materialProps} position={[0, 0, 0]} />
-        ) : (
-          <RoundedBox args={[width, height, depth]} radius={0.02} smoothness={4}>
-            <meshStandardMaterial {...materialProps} />
-          </RoundedBox>
-        )}
-      </>
-    )
+    // Route to specific furniture renderers based on type
+    switch (type) {
+      case "closet":
+      case "cabinet":
+        return renderCabinet()
+      case "desk":
+      case "sideboard":
+        return renderBookshelf()
+      case "table":
+        return renderTable()
+      default:
+        return renderBookshelf() // Default to bookshelf rendering
+    }
   }
 
   // Extract the bookshelf internals for reuse
@@ -1883,21 +1943,45 @@ export function FurnitureModel({
 
     return (
       <>
-        {/* Left side panel - with notch for back panel */}
+        {/* Left side panel - with notch for back panel and bevel support */}
         <RoundedBox
-          args={[sideThickness, height, depth]}
+          args={[
+            sideThickness, 
+            bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight 
+              ? bevelConfig.leftSideHeight / 100 
+              : height, 
+            depth
+          ]}
           radius={edgeRadius}
-          position={[-width / 2 + sideThickness / 2, height / 2, 0]}
+          position={[
+            -width / 2 + sideThickness / 2, 
+            bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight 
+              ? (bevelConfig.leftSideHeight / 100) / 2 
+              : height / 2, 
+            0
+          ]}
           smoothness={4}
         >
           <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
-        {/* Right side panel - with notch for back panel */}
+        {/* Right side panel - with notch for back panel and bevel support */}
         <RoundedBox
-          args={[sideThickness, height, depth]}
+          args={[
+            sideThickness, 
+            bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight 
+              ? bevelConfig.rightSideHeight / 100 
+              : height, 
+            depth
+          ]}
           radius={edgeRadius}
-          position={[width / 2 - sideThickness / 2, height / 2, 0]}
+          position={[
+            width / 2 - sideThickness / 2, 
+            bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight 
+              ? (bevelConfig.rightSideHeight / 100) / 2 
+              : height / 2, 
+            0
+          ]}
           smoothness={4}
         >
           <primitive object={furnitureMaterial} attach="material" />
@@ -1943,10 +2027,22 @@ export function FurnitureModel({
           <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
-        {/* Back panel - wider to extend into side panels */}
+        {/* Back panel - wider to extend into side panels, with bevel support */}
         <Box
-          args={[adjustedInternalWidth, backPanelHeight, backPanelThickness]}
-          position={[0, height / 2, -depth / 2 + backPanelThickness / 2 + backPanelInset]}
+          args={[
+            adjustedInternalWidth, 
+            bevelConfig?.bevel === "back" && bevelConfig.backHeight 
+              ? bevelConfig.backHeight / 100 
+              : backPanelHeight, 
+            backPanelThickness
+          ]}
+          position={[
+            0, 
+            bevelConfig?.bevel === "back" && bevelConfig.backHeight 
+              ? (bevelConfig.backHeight / 100) / 2 
+              : height / 2, 
+            -depth / 2 + backPanelThickness / 2 + backPanelInset
+          ]}
         >
           <meshStandardMaterial {...materialProps} />
         </Box>

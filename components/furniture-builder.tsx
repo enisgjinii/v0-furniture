@@ -40,6 +40,8 @@ import type { Pattern } from "@/types/pattern-types"
 import * as THREE from "three"
 import { CutListModal } from "@/components/cut-list-modal"
 import { SizeTab } from "@/components/furniture-tabs/size-tab"
+import { BevelTab } from "@/components/furniture-tabs/bevel-tab"
+import type { BevelConfig } from "@/types/furniture-types"
 
 // Furniture types with their default dimensions and icons
 const FURNITURE_TYPES = {
@@ -428,6 +430,14 @@ export function FurnitureBuilder({ initialConfigId = null }) {
     noOffset: false,
   })
 
+  // Add state for bevel configuration
+  const [bevelConfig, setBevelConfig] = useState<BevelConfig>({
+    bevel: "without",
+    width: dimensions.width,
+    height: dimensions.height,
+    depth: dimensions.depth,
+  })
+
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false)
   const [showSavedConfigurations, setShowSavedConfigurations] = useState(false)
 
@@ -459,6 +469,30 @@ export function FurnitureBuilder({ initialConfigId = null }) {
       setCompartmentDoors(compartmentDoors.slice(0, compartmentCount))
     }
   }, [compartmentCount, compartmentDoors])
+
+  // Sync bevel config with dimensions when dimensions change
+  useEffect(() => {
+    setBevelConfig(prev => ({
+      ...prev,
+      width: dimensions.width,
+      height: dimensions.height,
+      depth: dimensions.depth,
+    }))
+  }, [dimensions])
+
+  // Handle bevel configuration changes
+  const handleBevelChange = (config: BevelConfig) => {
+    console.log("FurnitureBuilder: handleBevelChange called with:", config)
+    setBevelConfig(config)
+    // Also update dimensions if they changed in the bevel config
+    if (config.width !== dimensions.width || config.height !== dimensions.height || config.depth !== dimensions.depth) {
+      setDimensions({
+        width: config.width,
+        height: config.height,
+        depth: config.depth,
+      })
+    }
+  }
 
   // Update the getSelectedMaterialColor function to use the pattern color if available
   const getSelectedMaterialColor = () => {
@@ -849,7 +883,8 @@ export function FurnitureBuilder({ initialConfigId = null }) {
             backPanelConfig={backPanelConfig}
             thumbnailUrl={currentThumbnailUrl}
             patternDimensions={patternDimensions}
-            patternFinishType={currentPattern?.finishType || "solid"} // Make sure this is passed correctly
+            patternFinishType={currentPattern?.finishType || "solid"}
+            bevelConfig={bevelConfig}
           />
 
           <OrbitControls enablePan={true} enableZoom={true} enableRotate={true} />
@@ -878,7 +913,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
                 <TabsTrigger value="structure">Structure</TabsTrigger>
                 <TabsTrigger value="base">Base</TabsTrigger>
                 <TabsTrigger value="doors">Doors</TabsTrigger>
-                <TabsTrigger value="drawers">Drawers</TabsTrigger>
+                <TabsTrigger value="bevel">Bevel</TabsTrigger>
               </TabsList>
 
               {/* Furniture Type Tab */}
@@ -1145,11 +1180,13 @@ export function FurnitureBuilder({ initialConfigId = null }) {
                 </div>
               </TabsContent>
 
-              {/* Drawers Tab */}
-              <TabsContent value="drawers" className="space-y-6">
-                <div className="space-y-4">
-                  <p>Drawer options will be available soon.</p>
-                </div>
+              {/* Bevel Tab */}
+              <TabsContent value="bevel" className="space-y-6">
+                <BevelTab 
+                  bevelConfig={bevelConfig} 
+                  onBevelChange={handleBevelChange} 
+                  furnitureType={furnitureType}
+                />
               </TabsContent>
             </Tabs>
 

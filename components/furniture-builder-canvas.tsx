@@ -1,7 +1,7 @@
 "use client"
 
 import React from "react"
-import { useRef, useState, Component, useCallback, useEffect } from "react"
+import { useRef, useState, Component, useCallback, useEffect, useMemo } from "react"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { Suspense } from "react"
 import { cn } from "@/lib/utils"
@@ -9,6 +9,7 @@ import { Canvas } from "@react-three/fiber"
 import { OrbitControls, Environment, Html } from "@react-three/drei"
 import { useMaterialTexture } from "@/utils/material-texture-loader"
 import * as THREE from "three"
+import type { BevelConfig } from "@/types/furniture-types"
 
 interface MaterialProps {
   material: string
@@ -441,6 +442,7 @@ function DetailedFurnitureModel({
   materialColor = "#D2B48C", // Better default wood color
   colorConfig,
   baseConfig,
+  bevelConfig,
   isSelected = false,
   shelfCount = 0,
   columnCount = 0,
@@ -465,6 +467,7 @@ function DetailedFurnitureModel({
     backMaterial?: string
   }
   baseConfig?: any
+  bevelConfig?: BevelConfig
   isSelected?: boolean
   shelfCount?: number
   columnCount?: number
@@ -486,6 +489,193 @@ function DetailedFurnitureModel({
   const height = dimensions.height / 100
   const depth = dimensions.depth / 100
   const panelThickness = 0.018 // 18mm panels
+
+  const bevelType = bevelConfig?.bevel ?? "without"
+
+  const convertCmToMeters = (value: number | undefined, fallbackCm: number) => {
+    const source = typeof value === "number" ? value : fallbackCm
+    return source / 100
+  }
+
+  const clampHeight = (value: number) => Math.max(panelThickness + 0.005, Math.min(value, height))
+
+  const topHeight = clampHeight(convertCmToMeters(bevelConfig?.topHeight, dimensions.height))
+  const leftSideHeight = clampHeight(convertCmToMeters(bevelConfig?.leftSideHeight, dimensions.height))
+  const rightSideHeight = clampHeight(convertCmToMeters(bevelConfig?.rightSideHeight, dimensions.height))
+  const backSideHeight = clampHeight(convertCmToMeters(bevelConfig?.backHeight, dimensions.height))
+  const backDepthUpperValue = Math.min(
+    depth,
+    typeof bevelConfig?.backDepthUpper === "number" ? bevelConfig.backDepthUpper / 100 : depth,
+  )
+
+  const cornerHeights = {
+    frontLeft: topHeight,
+    frontRight: topHeight,
+    backLeft: topHeight,
+    backRight: topHeight,
+  }
+
+  if (bevelType === "left") {
+    cornerHeights.frontLeft = cornerHeights.backLeft = leftSideHeight
+  } else if (bevelType === "right") {
+    cornerHeights.frontRight = cornerHeights.backRight = rightSideHeight
+  } else if (bevelType === "back") {
+    cornerHeights.backLeft = cornerHeights.backRight = backSideHeight
+  }
+
+  const frontLeftTopY = -height / 2 + cornerHeights.frontLeft
+  const frontRightTopY = -height / 2 + cornerHeights.frontRight
+  const backLeftTopY = -height / 2 + cornerHeights.backLeft
+  const backRightTopY = -height / 2 + cornerHeights.backRight
+
+  const undersideFrontLeftY = frontLeftTopY - panelThickness
+  const undersideFrontRightY = frontRightTopY - panelThickness
+  const undersideBackLeftY = backLeftTopY - panelThickness
+  const undersideBackRightY = backRightTopY - panelThickness
+
+  const leftPanelHeight = bevelType === "left" ? cornerHeights.frontLeft : height
+  const rightPanelHeight = bevelType === "right" ? cornerHeights.frontRight : height
+  const leftPanelCenterY = -height / 2 + leftPanelHeight / 2
+  const rightPanelCenterY = -height / 2 + rightPanelHeight / 2
+  const backPanelBottomY = -height / 2 + panelThickness
+  const backPanelTargetTopY = Math.min(undersideBackLeftY, undersideBackRightY)
+  const backPanelTopY = bevelType === "back" ? Math.max(backPanelBottomY + 0.01, backPanelTargetTopY) : height / 2 - panelThickness
+  const backPanelHeight = Math.max(backPanelTopY - backPanelBottomY, 0.01)
+  const backPanelCenterY = backPanelBottomY + backPanelHeight / 2
+
+  const leftPanelGeometry = useMemo(() => {
+    if (bevelType !== "back") {
+      return null
+    }
+
+    const halfThickness = panelThickness / 2
+    const frontLocalTopY = frontLeftTopY - leftPanelCenterY
+    const backLocalTopY = backLeftTopY - leftPanelCenterY
+    const bottomLocalY = (-height / 2) - leftPanelCenterY
+
+    const positions = new Float32Array([
+      -halfThickness,
+      frontLocalTopY,
+      depth / 2,
+      halfThickness,
+      frontLocalTopY,
+      depth / 2,
+      halfThickness,
+      backLocalTopY,
+      -depth / 2,
+      -halfThickness,
+      backLocalTopY,
+      -depth / 2,
+      -halfThickness,
+      bottomLocalY,
+      depth / 2,
+      halfThickness,
+      bottomLocalY,
+      depth / 2,
+      halfThickness,
+      bottomLocalY,
+      -depth / 2,
+      -halfThickness,
+      bottomLocalY,
+      -depth / 2,
+    ])
+
+    const indices = [
+      0, 1, 2,
+      0, 2, 3,
+      4, 6, 5,
+      4, 7, 6,
+      0, 4, 5,
+      0, 5, 1,
+      3, 2, 6,
+      3, 6, 7,
+      1, 5, 6,
+      1, 6, 2,
+      0, 3, 7,
+      0, 7, 4,
+    ]
+
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
+    geometry.setIndex(indices)
+    geometry.computeVertexNormals()
+    return geometry
+  }, [
+    backLeftTopY,
+    bevelType,
+    depth,
+    frontLeftTopY,
+    height,
+    leftPanelCenterY,
+    panelThickness,
+  ])
+
+  const rightPanelGeometry = useMemo(() => {
+    if (bevelType !== "back") {
+      return null
+    }
+
+    const halfThickness = panelThickness / 2
+    const frontLocalTopY = frontRightTopY - rightPanelCenterY
+    const backLocalTopY = backRightTopY - rightPanelCenterY
+    const bottomLocalY = (-height / 2) - rightPanelCenterY
+
+    const positions = new Float32Array([
+      -halfThickness,
+      frontLocalTopY,
+      depth / 2,
+      halfThickness,
+      frontLocalTopY,
+      depth / 2,
+      halfThickness,
+      backLocalTopY,
+      -depth / 2,
+      -halfThickness,
+      backLocalTopY,
+      -depth / 2,
+      -halfThickness,
+      bottomLocalY,
+      depth / 2,
+      halfThickness,
+      bottomLocalY,
+      depth / 2,
+      halfThickness,
+      bottomLocalY,
+      -depth / 2,
+      -halfThickness,
+      bottomLocalY,
+      -depth / 2,
+    ])
+
+    const indices = [
+      0, 1, 2,
+      0, 2, 3,
+      4, 6, 5,
+      4, 7, 6,
+      0, 4, 5,
+      0, 5, 1,
+      3, 2, 6,
+      3, 6, 7,
+      1, 5, 6,
+      1, 6, 2,
+      0, 3, 7,
+      0, 7, 4,
+    ]
+
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
+    geometry.setIndex(indices)
+    geometry.computeVertexNormals()
+    return geometry
+  }, [
+    backRightTopY,
+    bevelType,
+    depth,
+    frontRightTopY,
+    height,
+    panelThickness,
+    rightPanelCenterY,
+  ])
 
   const baseHeight = baseConfig?.height ? baseConfig.height / 100 : 0
 
@@ -530,6 +720,117 @@ function DetailedFurnitureModel({
     backMaterialId,
   })
 
+  const frontLeftHeight = cornerHeights.frontLeft
+  const frontRightHeight = cornerHeights.frontRight
+  const backLeftHeight = cornerHeights.backLeft
+  const backRightHeight = cornerHeights.backRight
+
+  const beveledTopGeometry = useMemo(() => {
+    if (bevelType === "without") {
+      return null
+    }
+
+    const heights = [frontLeftHeight, frontRightHeight, backLeftHeight, backRightHeight]
+    const uniformHeights = heights.every((h) => Math.abs(h - topHeight) < 1e-4)
+    const depthAdjusted = bevelType === "back" && backDepthUpperValue < depth - 1e-4
+
+    if (uniformHeights && !depthAdjusted) {
+      return null
+    }
+
+    const innerWidth = Math.max(width - 2 * panelThickness, 0.01)
+    const halfInnerWidth = innerWidth / 2
+    const frontZ = depth / 2
+    const backZ = bevelType === "back" && backDepthUpperValue < depth
+      ? frontZ - backDepthUpperValue
+      : -depth / 2
+
+    const positions = new Float32Array([
+      -halfInnerWidth,
+      frontLeftTopY,
+      frontZ,
+      halfInnerWidth,
+      frontRightTopY,
+      frontZ,
+      halfInnerWidth,
+      backRightTopY,
+      backZ,
+      -halfInnerWidth,
+      backLeftTopY,
+      backZ,
+      -halfInnerWidth,
+      undersideFrontLeftY,
+      frontZ,
+      halfInnerWidth,
+      undersideFrontRightY,
+      frontZ,
+      halfInnerWidth,
+      undersideBackRightY,
+      backZ,
+      -halfInnerWidth,
+      undersideBackLeftY,
+      backZ,
+    ])
+
+    const indices = [
+      0, 1, 2,
+      0, 2, 3,
+      4, 6, 5,
+      4, 7, 6,
+      0, 4, 5,
+      0, 5, 1,
+      3, 2, 6,
+      3, 6, 7,
+      1, 5, 6,
+      1, 6, 2,
+      0, 3, 7,
+      0, 7, 4,
+    ]
+
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
+    geometry.setIndex(indices)
+    geometry.computeVertexNormals()
+    return geometry
+  }, [
+    backDepthUpperValue,
+    backLeftHeight,
+    backLeftTopY,
+    backRightHeight,
+    backRightTopY,
+    bevelType,
+    depth,
+    frontLeftHeight,
+    frontLeftTopY,
+    frontRightHeight,
+    frontRightTopY,
+    panelThickness,
+    topHeight,
+    undersideBackLeftY,
+    undersideBackRightY,
+    undersideFrontLeftY,
+    undersideFrontRightY,
+    width,
+  ])
+
+  useEffect(() => {
+    return () => {
+      beveledTopGeometry?.dispose()
+    }
+  }, [beveledTopGeometry])
+
+  useEffect(() => {
+    return () => {
+      leftPanelGeometry?.dispose()
+    }
+  }, [leftPanelGeometry])
+
+  useEffect(() => {
+    return () => {
+      rightPanelGeometry?.dispose()
+    }
+  }, [rightPanelGeometry])
+
   return (
     <group position={position}>
       {/* Base/Plinth - positioned on ground */}
@@ -544,39 +845,59 @@ function DetailedFurnitureModel({
       <group position={[0, furnitureY, 0]}>
         {/* Left side panel - using body material texture */}
         <mesh
-          position={[-width / 2 + panelThickness / 2, 0, 0]}
+          position={[-width / 2 + panelThickness / 2, leftPanelCenterY, 0]}
           castShadow
           receiveShadow
           onClick={handleMeshInteraction}
           onPointerDown={handleMeshInteraction}
         >
-          <boxGeometry args={[panelThickness, height, depth]} />
+          {leftPanelGeometry ? (
+            <primitive object={leftPanelGeometry} attach="geometry" />
+          ) : (
+            <boxGeometry args={[panelThickness, leftPanelHeight, depth]} />
+          )}
           <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
 
         {/* Right side panel - using body material texture */}
         <mesh
-          position={[width / 2 - panelThickness / 2, 0, 0]}
+          position={[width / 2 - panelThickness / 2, rightPanelCenterY, 0]}
           castShadow
           receiveShadow
           onClick={handleMeshInteraction}
           onPointerDown={handleMeshInteraction}
         >
-          <boxGeometry args={[panelThickness, height, depth]} />
+          {rightPanelGeometry ? (
+            <primitive object={rightPanelGeometry} attach="geometry" />
+          ) : (
+            <boxGeometry args={[panelThickness, rightPanelHeight, depth]} />
+          )}
           <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
 
         {/* Top panel - using body material texture */}
-        <mesh
-          position={[0, height / 2 - panelThickness / 2, 0]}
-          castShadow
-          receiveShadow
-          onClick={handleMeshInteraction}
-          onPointerDown={handleMeshInteraction}
-        >
-          <boxGeometry args={[width - 2 * panelThickness, panelThickness, depth]} />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-        </mesh>
+        {beveledTopGeometry ? (
+          <mesh
+            castShadow
+            receiveShadow
+            onClick={handleMeshInteraction}
+            onPointerDown={handleMeshInteraction}
+          >
+            <primitive object={beveledTopGeometry} attach="geometry" />
+            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+          </mesh>
+        ) : (
+          <mesh
+            position={[0, height / 2 - panelThickness / 2, 0]}
+            castShadow
+            receiveShadow
+            onClick={handleMeshInteraction}
+            onPointerDown={handleMeshInteraction}
+          >
+            <boxGeometry args={[width - 2 * panelThickness, panelThickness, depth]} />
+            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+          </mesh>
+        )}
 
         {/* Bottom panel - using body material texture */}
         <mesh
@@ -592,13 +913,13 @@ function DetailedFurnitureModel({
 
         {/* Back panel - using back material texture */}
         <mesh
-          position={[0, 0, -depth / 2 + panelThickness / 2]}
+          position={[0, backPanelCenterY, -depth / 2 + panelThickness / 2]}
           castShadow
           receiveShadow
           onClick={handleMeshInteraction}
           onPointerDown={handleMeshInteraction}
         >
-          <boxGeometry args={[width - 2 * panelThickness, height - 2 * panelThickness, panelThickness]} />
+          <boxGeometry args={[width - 2 * panelThickness, backPanelHeight, panelThickness]} />
           <MaterialTexture materialId={backMaterialId} fallbackColor={backColor} />
         </mesh>
 
@@ -733,8 +1054,8 @@ export function FurnitureBuilderCanvas({
     mouseStart: null,
   })
 
-  const cameraRef = useRef<THREE.Camera>()
-  const orbitControlsRef = useRef<any>()
+  const cameraRef = useRef<THREE.Camera | null>(null)
+  const orbitControlsRef = useRef<any>(null)
 
   // Get furniture data from store
   const roomFurniture = useFurnitureStore((state) => state.roomFurniture || [])
@@ -1441,6 +1762,7 @@ export function FurnitureBuilderCanvas({
                     materialColor={item.configuration?.materialColor || "#FFFFFF"}
                     colorConfig={item.configuration?.colorConfig}
                     baseConfig={item.configuration?.baseConfig}
+                    bevelConfig={item.bevelConfig}
                     isSelected={isSelected}
                     shelfCount={item.configuration?.shelfCount || 0}
                     columnCount={item.configuration?.columnCount || 0}

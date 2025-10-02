@@ -9,6 +9,7 @@ import { FURNITURE_TYPES, MATERIAL_CATEGORIES } from "@/constants/furniture-cons
 import type { BaseConfig, BaseType } from "@/components/furniture-tabs/base-tab"
 import type { DoorConfig } from "@/components/furniture-tabs/doors-tab"
 import type { DrawerConfig } from "@/components/furniture-tabs/drawers-tab"
+import type { BevelConfig } from "@/types/furniture-types"
 import { toast } from "@/components/ui/use-toast"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -22,6 +23,7 @@ import { CutListModal } from "@/components/cut-list-modal"
 
 // Import new configuration tabs
 import { DimensionsTab } from "@/components/furniture-tabs/dimensions-tab"
+import { BevelTab } from "@/components/furniture-tabs/bevel-tab"
 import { CorpusTab } from "@/components/furniture-tabs/corpus-tab"
 import { InteriorTab } from "@/components/furniture-tabs/interior-tab"
 import { FrontsTab } from "@/components/furniture-tabs/fronts-tab"
@@ -546,6 +548,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const roomFurniture = useFurnitureStore((state) => state.roomFurniture || [])
   const removeFurniture = useFurnitureStore((state) => state.removeFurniture)
   const updateFurnitureDimensions = useFurnitureStore((state) => state.updateFurnitureDimensions)
+  const updateFurnitureBevel = useFurnitureStore((state) => state.updateFurnitureBevel)
   const updateFurnitureConfiguration = useFurnitureStore((state) => state.updateFurnitureConfiguration)
   const selectFurniture = useFurnitureStore((state) => state.selectFurniture)
   const addFurniture = useFurnitureStore((state) => state.addFurniture)
@@ -597,6 +600,26 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       }
     },
     [selectedFurnitureId, updateFurnitureDimensions],
+  )
+
+  // Handle bevel configuration changes
+  const handleBevelChange = useCallback(
+    (bevelConfig: BevelConfig) => {
+      if (selectedFurnitureId) {
+        updateFurnitureBevel(selectedFurnitureId, bevelConfig)
+        // Also update dimensions if they changed in the bevel config
+        if (bevelConfig.width !== undefined && bevelConfig.height !== undefined && bevelConfig.depth !== undefined) {
+          const newDimensions = {
+            width: bevelConfig.width,
+            height: bevelConfig.height,
+            depth: bevelConfig.depth,
+          }
+          setDimensions(newDimensions)
+          updateFurnitureDimensions(selectedFurnitureId, newDimensions)
+        }
+      }
+    },
+    [selectedFurnitureId, updateFurnitureBevel, updateFurnitureDimensions],
   )
 
   const handleBaseConfigChange = useCallback(
@@ -1281,8 +1304,8 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 <TabsTrigger value="colors" className="text-xs">
                   Colors
                 </TabsTrigger>
-                <TabsTrigger value="handles" className="text-xs">
-                  Handles
+                <TabsTrigger value="bevel" className="text-xs">
+                  Bevel
                 </TabsTrigger>
               </TabsList>
 
@@ -1357,8 +1380,17 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   <ColorsTab colorConfig={colorConfig} onColorConfigChange={setColorConfig} />
                 </TabsContent>
 
-                <TabsContent value="handles" className="mt-0">
-                  <HandlesTab />
+                <TabsContent value="bevel" className="mt-0">
+                  <BevelTab
+                    bevelConfig={selectedFurniture.bevelConfig || {
+                      bevel: "without",
+                      width: selectedFurniture.dimensions.width,
+                      height: selectedFurniture.dimensions.height,
+                      depth: selectedFurniture.dimensions.depth,
+                    }}
+                    onBevelChange={handleBevelChange}
+                    furnitureType={selectedFurniture.type}
+                  />
                 </TabsContent>
               </div>
             </Tabs>

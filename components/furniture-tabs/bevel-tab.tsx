@@ -35,6 +35,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
   }
 
   useEffect(() => {
+    console.log("BevelTab: config changed, calling onBevelChange with:", config)
     onBevelChange(config)
   }, [config])
 

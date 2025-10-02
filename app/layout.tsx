@@ -6,7 +6,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toaster"
 import { CartProvider } from "@/contexts/cart-context"
 import { I18nProvider } from "@/contexts/i18n-context"
-import { ClientLayout } from "./ClientLayout"
+import ClientLayout from "./clientLayout"
 
 const inter = Inter({ subsets: ["latin"] })
 
