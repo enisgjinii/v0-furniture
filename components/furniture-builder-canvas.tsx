@@ -5,7 +5,7 @@ import { useRef, useState, Component, useCallback, useEffect, useMemo } from "re
 import { useFurnitureStore } from "@/store/furniture-store"
 import { Suspense } from "react"
 import { cn } from "@/lib/utils"
-import { Canvas } from "@react-three/fiber"
+import { Canvas, useThree } from "@react-three/fiber"
 import { OrbitControls, Environment, Html } from "@react-three/drei"
 import { useMaterialTexture } from "@/utils/material-texture-loader"
 import * as THREE from "three"
@@ -375,65 +375,195 @@ const MaterialTexture = React.memo(
     materialId?: string
     fallbackColor?: string
   }) => {
+    const materialRef = React.useRef<THREE.MeshStandardMaterial | null>(null)
+    const { gl } = useThree()
+
+    const maxSupportedAnisotropy = React.useMemo(() => {
+      try {
+        if (gl?.capabilities && typeof gl.capabilities.getMaxAnisotropy === "function") {
+          return gl.capabilities.getMaxAnisotropy()
+        }
+      } catch (error) {
+        console.warn("[v0] Unable to determine anisotropy support:", error)
+      }
+      return 4
+    }, [gl])
+
     const [texture, setTexture] = React.useState<THREE.Texture | null>(null)
     const [textureLoading, setTextureLoading] = React.useState(false)
 
-    const isValidMaterialId =
-      materialId &&
-      materialId.trim() !== "" &&
-      materialId !== "premium-decor" &&
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(materialId)
+    const trimmedMaterialId = materialId?.trim() || undefined
+    const isColorValue = Boolean(trimmedMaterialId && /^#|^rgb/i.test(trimmedMaterialId))
+    const isPlaceholderValue =
+      !trimmedMaterialId || ["premium-decor", "default", "standard", "material"].includes(trimmedMaterialId)
 
-    const { materialData, loading } = useMaterialTexture(isValidMaterialId ? materialId : undefined)
+    const shouldLoadMaterial = Boolean(trimmedMaterialId && !isColorValue && !isPlaceholderValue)
 
-    const hasValidTexture = materialData?.textureUrl && materialData.textureUrl !== "/placeholder.svg"
+    const { materialData, loading } = useMaterialTexture(shouldLoadMaterial ? trimmedMaterialId : undefined)
+
+    const preferredTextureUrl =
+      materialData?.textureUrl && materialData.textureUrl !== "/placeholder.svg"
+        ? materialData.textureUrl
+        : undefined
+    const fallbackTextureUrl =
+      materialData?.thumbnailUrl && materialData.thumbnailUrl !== "/placeholder.svg"
+        ? materialData.thumbnailUrl
+        : undefined
+    const textureUrlToUse = shouldLoadMaterial ? preferredTextureUrl ?? fallbackTextureUrl : undefined
+    const textureKey = textureUrlToUse ?? trimmedMaterialId ?? "material"
 
     React.useEffect(() => {
-      if (hasValidTexture && materialData?.textureUrl) {
-        setTextureLoading(true)
-        const loader = new THREE.TextureLoader()
+      let mounted = true
+      let createdTexture: THREE.Texture | null = null
 
-        // Add CORS handling for external URLs
+      async function load() {
+        console.log(`[v0] MaterialTexture debug`, {
+          materialId: trimmedMaterialId,
+          materialName: materialData?.name,
+          preferredTextureUrl,
+          fallbackTextureUrl,
+          textureUrlToUse,
+          shouldLoadMaterial,
+          isColorValue,
+        })
+
+        if (!shouldLoadMaterial || !textureUrlToUse) {
+          if (mounted) {
+            setTexture(null)
+            setTextureLoading(false)
+          }
+          return
+        }
+
+        setTextureLoading(true)
+        setTexture(null)
+
+        const loader = new THREE.TextureLoader()
         loader.setCrossOrigin("anonymous")
 
         loader.load(
-          materialData.textureUrl,
+          textureUrlToUse,
           (loadedTexture) => {
-            // Configure texture properties for proper rendering
+            if (!mounted) return
+
             loadedTexture.wrapS = THREE.RepeatWrapping
             loadedTexture.wrapT = THREE.RepeatWrapping
-            loadedTexture.repeat.set(1, 1)
-            loadedTexture.flipY = false
-            loadedTexture.needsUpdate = true
 
+            const repeatX = (materialData as any)?.scaleX || 1
+            const repeatY = (materialData as any)?.scaleY || 1
+            loadedTexture.repeat.set(repeatX, repeatY)
+
+            if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
+              ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+            }
+
+            loadedTexture.flipY = false
+
+            const anisotropyTarget = Math.max(1, Math.min(maxSupportedAnisotropy ?? 4, 8))
+            loadedTexture.anisotropy = anisotropyTarget
+
+            loadedTexture.needsUpdate = true
+            loadedTexture.name = materialData?.name || textureUrlToUse
+
+            createdTexture = loadedTexture
             setTexture(loadedTexture)
             setTextureLoading(false)
-            console.log(`[v0] Applied texture for material ${materialData?.name}:`, materialData.textureUrl)
+
+            console.log(
+              `[v0] Applied texture for material ${materialData?.name || trimmedMaterialId}:`,
+              textureUrlToUse,
+            )
           },
-          (progress) => {
-            // Loading progress
-          },
+          undefined,
           (error) => {
-            console.error(`[v0] Failed to load texture for material ${materialId}:`, error)
-            setTexture(null)
-            setTextureLoading(false)
+            console.error(`[v0] Failed to load texture for material ${trimmedMaterialId}:`, error)
+            if (mounted) {
+              setTexture(null)
+              setTextureLoading(false)
+            }
           },
         )
-      } else {
-        setTexture(null)
-        setTextureLoading(false)
       }
-    }, [hasValidTexture, materialData?.textureUrl, materialId])
 
-    // Always return a material, even if texture loading fails
-    if (texture && !textureLoading) {
-      return <meshStandardMaterial map={texture} />
+      load()
+
+      return () => {
+        mounted = false
+        if (createdTexture) {
+          try {
+            createdTexture.dispose()
+          } catch {
+            // ignore disposal errors
+          }
+        }
+      }
+    }, [
+      fallbackTextureUrl,
+      preferredTextureUrl,
+      shouldLoadMaterial,
+      textureUrlToUse,
+      trimmedMaterialId,
+      materialData,
+      isColorValue,
+      maxSupportedAnisotropy,
+    ])
+
+    React.useEffect(() => {
+      if (!materialRef.current) {
+        return
+      }
+
+      materialRef.current.needsUpdate = true
+    }, [texture, textureLoading, shouldLoadMaterial])
+
+    if (isColorValue || !shouldLoadMaterial) {
+      const finalColor = isColorValue ? trimmedMaterialId : fallbackColor
+      return (
+        <meshStandardMaterial
+          key={`${textureKey}-solid`}
+          ref={materialRef}
+          attach="material"
+          color={finalColor}
+          roughness={0.6}
+          metalness={0.03}
+          side={THREE.DoubleSide}
+        />
+      )
     }
 
-    // Fallback to solid color material - ensure it's always visible
-    return <meshStandardMaterial color={fallbackColor} />
+    const materialTint = materialData?.color || fallbackColor
+    const isTextureReady = Boolean(texture && !textureLoading && textureUrlToUse)
+
+    if (!isTextureReady || textureLoading || loading) {
+      return (
+        <meshStandardMaterial
+          key={`${textureKey}-loading`}
+          ref={materialRef}
+          attach="material"
+          color={materialTint}
+          roughness={0.6}
+          metalness={0.03}
+          side={THREE.DoubleSide}
+        />
+      )
+    }
+
+    return (
+      <meshStandardMaterial
+        key={`${textureKey}-textured`}
+        ref={materialRef}
+        attach="material"
+        map={texture ?? undefined}
+        color="#ffffff"
+        metalness={0.05}
+        roughness={0.7}
+        side={THREE.DoubleSide}
+      />
+    )
   },
 )
+
+MaterialTexture.displayName = "MaterialTexture"
 
 function DetailedFurnitureModel({
   type,
@@ -684,6 +814,40 @@ function DetailedFurnitureModel({
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
     geometry.setIndex(indices)
+    // Generate simple planar UVs based on X/Y extents so textures can map
+    try {
+      const vertexCount = positions.length / 3
+      const uvs = new Float32Array(vertexCount * 2)
+      let minX = Infinity
+      let maxX = -Infinity
+      let minY = Infinity
+      let maxY = -Infinity
+
+      for (let i = 0; i < vertexCount; i++) {
+        const x = positions[i * 3]
+        const y = positions[i * 3 + 1]
+        if (x < minX) minX = x
+        if (x > maxX) maxX = x
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+      }
+
+      const spanX = Math.max(1e-6, maxX - minX)
+      const spanY = Math.max(1e-6, maxY - minY)
+
+      for (let i = 0; i < vertexCount; i++) {
+        const x = positions[i * 3]
+        const y = positions[i * 3 + 1]
+        const u = (x - minX) / spanX
+        const v = (y - minY) / spanY
+        uvs[i * 2] = u
+        uvs[i * 2 + 1] = v
+      }
+
+      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))
+    } catch (e) {
+      // fallback: do nothing
+    }
     geometry.computeVertexNormals()
     return geometry
   }, [
@@ -754,6 +918,40 @@ function DetailedFurnitureModel({
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
     geometry.setIndex(indices)
+    // Generate planar UVs (X,Z or X,Y depending on shape) so textures show
+    try {
+      const vertexCount = positions.length / 3
+      const uvs = new Float32Array(vertexCount * 2)
+      let minX = Infinity
+      let maxX = -Infinity
+      let minZ = Infinity
+      let maxZ = -Infinity
+
+      for (let i = 0; i < vertexCount; i++) {
+        const x = positions[i * 3]
+        const z = positions[i * 3 + 2]
+        if (x < minX) minX = x
+        if (x > maxX) maxX = x
+        if (z < minZ) minZ = z
+        if (z > maxZ) maxZ = z
+      }
+
+      const spanX = Math.max(1e-6, maxX - minX)
+      const spanZ = Math.max(1e-6, maxZ - minZ)
+
+      for (let i = 0; i < vertexCount; i++) {
+        const x = positions[i * 3]
+        const z = positions[i * 3 + 2]
+        const u = (x - minX) / spanX
+        const v = (z - minZ) / spanZ
+        uvs[i * 2] = u
+        uvs[i * 2 + 1] = v
+      }
+
+      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))
+    } catch (e) {
+      // ignore
+    }
     geometry.computeVertexNormals()
     return geometry
   }, [
@@ -824,6 +1022,39 @@ function DetailedFurnitureModel({
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
     geometry.setIndex(indices)
+    try {
+      const vertexCount = positions.length / 3
+      const uvs = new Float32Array(vertexCount * 2)
+      let minY = Infinity
+      let maxY = -Infinity
+      let minZ = Infinity
+      let maxZ = -Infinity
+
+      for (let i = 0; i < vertexCount; i++) {
+        const y = positions[i * 3 + 1]
+        const z = positions[i * 3 + 2]
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+        if (z < minZ) minZ = z
+        if (z > maxZ) maxZ = z
+      }
+
+      const spanY = Math.max(1e-6, maxY - minY)
+      const spanZ = Math.max(1e-6, maxZ - minZ)
+
+      for (let i = 0; i < vertexCount; i++) {
+        const y = positions[i * 3 + 1]
+        const z = positions[i * 3 + 2]
+        const u = (z - minZ) / spanZ
+        const v = (y - minY) / spanY
+        uvs[i * 2] = u
+        uvs[i * 2 + 1] = v
+      }
+
+      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))
+    } catch (e) {
+      // ignore
+    }
     geometry.computeVertexNormals()
     return geometry
   }, [
@@ -936,6 +1167,39 @@ function DetailedFurnitureModel({
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
     geometry.setIndex(indices)
+    try {
+      const vertexCount = positions.length / 3
+      const uvs = new Float32Array(vertexCount * 2)
+      let minY = Infinity
+      let maxY = -Infinity
+      let minZ = Infinity
+      let maxZ = -Infinity
+
+      for (let i = 0; i < vertexCount; i++) {
+        const y = positions[i * 3 + 1]
+        const z = positions[i * 3 + 2]
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+        if (z < minZ) minZ = z
+        if (z > maxZ) maxZ = z
+      }
+
+      const spanY = Math.max(1e-6, maxY - minY)
+      const spanZ = Math.max(1e-6, maxZ - minZ)
+
+      for (let i = 0; i < vertexCount; i++) {
+        const y = positions[i * 3 + 1]
+        const z = positions[i * 3 + 2]
+        const u = (z - minZ) / spanZ
+        const v = (y - minY) / spanY
+        uvs[i * 2] = u
+        uvs[i * 2 + 1] = v
+      }
+
+      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))
+    } catch (e) {
+      // ignore
+    }
     geometry.computeVertexNormals()
     return geometry
   }, [

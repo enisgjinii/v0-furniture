@@ -54,6 +54,7 @@ export interface WoodMaterialInput {
   name: string
   description?: string
   material_type: string
+  category?: string
   texture_url?: string
   texture_upload?: File | null
   thumbnail_url?: string
@@ -317,9 +318,9 @@ export async function getAllWoodMaterials(includeInactive = false): Promise<Wood
     if (!includeInactive && data.length > 0) {
       const firstRecord = data[0]
       if ("active" in firstRecord) {
-        data = data.filter((item) => item.active !== false)
+        data = data.filter((item: any) => item.active !== false)
       } else if ("is_active" in firstRecord) {
-        data = data.filter((item) => item.is_active !== false)
+        data = data.filter((item: any) => item.is_active !== false)
       }
     }
 
