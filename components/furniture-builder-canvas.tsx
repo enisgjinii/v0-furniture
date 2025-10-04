@@ -592,10 +592,101 @@ function DetailedFurnitureModel({
   const leftPanelCenterY = -height / 2 + leftPanelHeight / 2
   const rightPanelCenterY = -height / 2 + rightPanelHeight / 2
   const backPanelBottomY = -height / 2 + panelThickness
-  const backPanelTargetTopY = Math.min(backLeftBottomY, backRightBottomY)
-  const backPanelTopY = Math.max(backPanelBottomY + 0.01, backPanelTargetTopY)
-  const backPanelHeight = Math.max(backPanelTopY - backPanelBottomY, 0.01)
+  const defaultBackPanelTopY = height / 2 - panelThickness
+
+  const clampBackPanelTop = (value: number) =>
+    Math.min(height / 2 - 0.002, Math.max(backPanelBottomY + 0.005, value))
+
+  const backPanelTopLeftCandidate =
+    bevelType === "back"
+      ? Math.min(backLeftBottomY, backRightBottomY)
+      : bevelType === "left" || bevelType === "right"
+        ? backLeftBottomY
+        : defaultBackPanelTopY
+
+  const backPanelTopRightCandidate =
+    bevelType === "back"
+      ? Math.min(backLeftBottomY, backRightBottomY)
+      : bevelType === "left" || bevelType === "right"
+        ? backRightBottomY
+        : defaultBackPanelTopY
+
+  const backPanelTopLeftY = clampBackPanelTop(
+    Number.isFinite(backPanelTopLeftCandidate) ? backPanelTopLeftCandidate : defaultBackPanelTopY,
+  )
+  const backPanelTopRightY = clampBackPanelTop(
+    Number.isFinite(backPanelTopRightCandidate) ? backPanelTopRightCandidate : defaultBackPanelTopY,
+  )
+
+  const minBackPanelTopY = Math.min(backPanelTopLeftY, backPanelTopRightY)
+  const backPanelHeight = Math.max(minBackPanelTopY - backPanelBottomY, 0.01)
   const backPanelCenterY = backPanelBottomY + backPanelHeight / 2
+  const needsBackPanelGeometry = Math.abs(backPanelTopLeftY - backPanelTopRightY) > 1e-4
+
+  const backPanelGeometry = useMemo(() => {
+    if (!needsBackPanelGeometry) {
+      return null
+    }
+
+    const innerZ = -depth / 2 + panelThickness
+    const outerZ = -depth / 2
+
+    const positions = new Float32Array([
+      -halfInnerWidth,
+      backPanelTopLeftY,
+      innerZ,
+      halfInnerWidth,
+      backPanelTopRightY,
+      innerZ,
+      halfInnerWidth,
+      backPanelBottomY,
+      innerZ,
+      -halfInnerWidth,
+      backPanelBottomY,
+      innerZ,
+      -halfInnerWidth,
+      backPanelTopLeftY,
+      outerZ,
+      halfInnerWidth,
+      backPanelTopRightY,
+      outerZ,
+      halfInnerWidth,
+      backPanelBottomY,
+      outerZ,
+      -halfInnerWidth,
+      backPanelBottomY,
+      outerZ,
+    ])
+
+    const indices = [
+      0, 1, 2,
+      0, 2, 3,
+      4, 6, 5,
+      4, 7, 6,
+      0, 4, 5,
+      0, 5, 1,
+      1, 5, 6,
+      1, 6, 2,
+      2, 6, 7,
+      2, 7, 3,
+      3, 7, 4,
+      3, 4, 0,
+    ]
+
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
+    geometry.setIndex(indices)
+    geometry.computeVertexNormals()
+    return geometry
+  }, [
+    backPanelBottomY,
+    backPanelTopLeftY,
+    backPanelTopRightY,
+    depth,
+    halfInnerWidth,
+    needsBackPanelGeometry,
+    panelThickness,
+  ])
 
   const leftPanelGeometry = useMemo(() => {
     if (bevelType !== "back") {
@@ -862,6 +953,12 @@ function DetailedFurnitureModel({
     }
   }, [rightPanelGeometry])
 
+  useEffect(() => {
+    return () => {
+      backPanelGeometry?.dispose()
+    }
+  }, [backPanelGeometry])
+
   return (
     <group position={position}>
       {/* Base/Plinth - positioned on ground */}
@@ -943,16 +1040,28 @@ function DetailedFurnitureModel({
         </mesh>
 
         {/* Back panel - using back material texture */}
-        <mesh
-          position={[0, backPanelCenterY, -depth / 2 + panelThickness / 2]}
-          castShadow
-          receiveShadow
-          onClick={handleMeshInteraction}
-          onPointerDown={handleMeshInteraction}
-        >
-          <boxGeometry args={[width - 2 * panelThickness, backPanelHeight, panelThickness]} />
-          <MaterialTexture materialId={backMaterialId} fallbackColor={backColor} />
-        </mesh>
+        {backPanelGeometry ? (
+          <mesh
+            castShadow
+            receiveShadow
+            onClick={handleMeshInteraction}
+            onPointerDown={handleMeshInteraction}
+          >
+            <primitive object={backPanelGeometry} attach="geometry" />
+            <MaterialTexture materialId={backMaterialId} fallbackColor={backColor} />
+          </mesh>
+        ) : (
+          <mesh
+            position={[0, backPanelCenterY, -depth / 2 + panelThickness / 2]}
+            castShadow
+            receiveShadow
+            onClick={handleMeshInteraction}
+            onPointerDown={handleMeshInteraction}
+          >
+            <boxGeometry args={[width - 2 * panelThickness, backPanelHeight, panelThickness]} />
+            <MaterialTexture materialId={backMaterialId} fallbackColor={backColor} />
+          </mesh>
+        )}
 
         {/* Fixed horizontal shelves - using body material texture */}
         {Array.from({ length: shelfCount }, (_, i) => {
