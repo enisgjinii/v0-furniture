@@ -535,6 +535,7 @@ function DetailedFurnitureModel({
     bevelType === "back" && backDepthUpperValue < depth
       ? frontZ - backDepthUpperValue
       : -depth / 2
+  const usesBackDepthTrim = bevelType === "back" && backDepthUpperValue < depth - 1e-4
 
   const { topVertices, bottomVertices } = useMemo(() => {
     const tv = [
@@ -621,42 +622,49 @@ function DetailedFurnitureModel({
   const minBackPanelTopY = Math.min(backPanelTopLeftY, backPanelTopRightY)
   const backPanelHeight = Math.max(minBackPanelTopY - backPanelBottomY, 0.01)
   const backPanelCenterY = backPanelBottomY + backPanelHeight / 2
-  const needsBackPanelGeometry = Math.abs(backPanelTopLeftY - backPanelTopRightY) > 1e-4
+  const needsBackPanelGeometry =
+    Math.abs(backPanelTopLeftY - backPanelTopRightY) > 1e-4 || usesBackDepthTrim
 
   const backPanelGeometry = useMemo(() => {
     if (!needsBackPanelGeometry) {
       return null
     }
 
-    const innerZ = -depth / 2 + panelThickness
-    const outerZ = -depth / 2
+    const outerTopZ = usesBackDepthTrim ? backZ : -depth / 2
+    const outerBottomZ = -depth / 2
 
-    const positions = new Float32Array([
-      -halfInnerWidth,
-      backPanelTopLeftY,
-      innerZ,
-      halfInnerWidth,
-      backPanelTopRightY,
-      innerZ,
-      halfInnerWidth,
-      backPanelBottomY,
-      innerZ,
-      -halfInnerWidth,
-      backPanelBottomY,
-      innerZ,
-      -halfInnerWidth,
-      backPanelTopLeftY,
-      outerZ,
-      halfInnerWidth,
-      backPanelTopRightY,
-      outerZ,
-      halfInnerWidth,
-      backPanelBottomY,
-      outerZ,
-      -halfInnerWidth,
-      backPanelBottomY,
-      outerZ,
-    ])
+    const topLeft = new THREE.Vector3(-halfInnerWidth, backPanelTopLeftY, outerTopZ)
+    const topRight = new THREE.Vector3(halfInnerWidth, backPanelTopRightY, outerTopZ)
+    const bottomRight = new THREE.Vector3(halfInnerWidth, backPanelBottomY, outerBottomZ)
+    const bottomLeft = new THREE.Vector3(-halfInnerWidth, backPanelBottomY, outerBottomZ)
+
+    const edge1 = new THREE.Vector3().subVectors(topRight, topLeft)
+    const edge2 = new THREE.Vector3().subVectors(bottomLeft, topLeft)
+    const normal = new THREE.Vector3().crossVectors(edge1, edge2)
+
+    if (normal.lengthSq() < 1e-8) {
+      normal.set(0, 0, -1)
+    } else {
+      normal.normalize()
+    }
+
+    if (normal.z > 0) {
+      normal.negate()
+    }
+
+    const offset = normal.clone().multiplyScalar(-panelThickness)
+    const innerCorners = [topLeft, topRight, bottomRight, bottomLeft].map((corner) =>
+      corner.clone().add(offset),
+    )
+
+    const vertices = [topLeft, topRight, bottomRight, bottomLeft, ...innerCorners]
+    const positions = new Float32Array(vertices.length * 3)
+
+    vertices.forEach((vertex, index) => {
+      positions[index * 3] = vertex.x
+      positions[index * 3 + 1] = vertex.y
+      positions[index * 3 + 2] = vertex.z
+    })
 
     const indices = [
       0, 1, 2,
@@ -682,10 +690,12 @@ function DetailedFurnitureModel({
     backPanelBottomY,
     backPanelTopLeftY,
     backPanelTopRightY,
+    backZ,
     depth,
     halfInnerWidth,
     needsBackPanelGeometry,
     panelThickness,
+    usesBackDepthTrim,
   ])
 
   const leftPanelGeometry = useMemo(() => {
@@ -697,6 +707,7 @@ function DetailedFurnitureModel({
     const frontLocalTopY = frontLeftTopY - leftPanelCenterY
     const backLocalTopY = backLeftTopY - leftPanelCenterY
     const bottomLocalY = (-height / 2) - leftPanelCenterY
+    const backLocalTopZ = usesBackDepthTrim ? backZ : -depth / 2
 
     const positions = new Float32Array([
       -halfThickness,
@@ -707,10 +718,10 @@ function DetailedFurnitureModel({
       depth / 2,
       halfThickness,
       backLocalTopY,
-      -depth / 2,
+      backLocalTopZ,
       -halfThickness,
       backLocalTopY,
-      -depth / 2,
+      backLocalTopZ,
       -halfThickness,
       bottomLocalY,
       depth / 2,
@@ -747,12 +758,14 @@ function DetailedFurnitureModel({
     return geometry
   }, [
     backLeftTopY,
+    backZ,
     bevelType,
     depth,
     frontLeftTopY,
     height,
     leftPanelCenterY,
     panelThickness,
+    usesBackDepthTrim,
   ])
 
   const rightPanelGeometry = useMemo(() => {
@@ -764,6 +777,7 @@ function DetailedFurnitureModel({
     const frontLocalTopY = frontRightTopY - rightPanelCenterY
     const backLocalTopY = backRightTopY - rightPanelCenterY
     const bottomLocalY = (-height / 2) - rightPanelCenterY
+    const backLocalTopZ = usesBackDepthTrim ? backZ : -depth / 2
 
     const positions = new Float32Array([
       -halfThickness,
@@ -774,10 +788,10 @@ function DetailedFurnitureModel({
       depth / 2,
       halfThickness,
       backLocalTopY,
-      -depth / 2,
+      backLocalTopZ,
       -halfThickness,
       backLocalTopY,
-      -depth / 2,
+      backLocalTopZ,
       -halfThickness,
       bottomLocalY,
       depth / 2,
@@ -814,12 +828,14 @@ function DetailedFurnitureModel({
     return geometry
   }, [
     backRightTopY,
+    backZ,
     bevelType,
     depth,
     frontRightTopY,
     height,
     panelThickness,
     rightPanelCenterY,
+    usesBackDepthTrim,
   ])
 
   const baseHeight = baseConfig?.height ? baseConfig.height / 100 : 0
