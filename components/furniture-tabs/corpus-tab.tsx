@@ -12,17 +12,15 @@ import { Badge } from "@/components/ui/badge"
 import { Canvas } from "@react-three/fiber"
 import { OrbitControls, useGLTF } from "@react-three/drei"
 import { Suspense } from "react"
+import type { BaseConfig } from "@/components/furniture-tabs/base-tab"
 
-export type BaseType = "standard" | "legs" | "plinth" | "floating"
+type BaseType = BaseConfig["type"]
 
-export interface BaseConfig {
-  type: BaseType
-  height: number
-  legStyle: string
-  legColor: string
-  hasAdjustableFeet: boolean
-  selectedLegId?: string
-  furnitureLegId?: string
+type DividerConfig = {
+  id: string
+  type: "horizontal" | "vertical"
+  position: number
+  compartmentId: string
 }
 
 interface CorpusTabProps {
@@ -98,9 +96,7 @@ export function CorpusTab({
   const existingDividers = selectedFurniture?.configuration?.customDividers || []
 
   // Initialize divisions from existing custom dividers if available
-  const [divisions, setDivisions] = useState<Array<{ type: "horizontal" | "vertical"; position: number; id: string }>>(
-    [],
-  )
+  const [divisions, setDivisions] = useState<DividerConfig[]>([])
 
   // State to track which base option is expanded
   const [expandedOption, setExpandedOption] = useState<BaseType | null>(null)
@@ -134,25 +130,22 @@ export function CorpusTab({
     fetchLegComponents()
   }, [expandedOption, baseConfig.selectedLegId])
 
-  const handleDivisionAdd = (division: { type: "horizontal" | "vertical"; position: number; id: string }) => {
-    setDivisions([...divisions, division])
+  const handleDivisionAdd = (_type: "horizontal" | "vertical") => {
+    // Visualizer manages divider creation internally and will emit updated
+    // divider collections via onDividersChange. No direct state update needed here.
   }
 
-  const handleDivisionMove = (id: string, newPosition: number) => {
-    setDivisions(divisions.map((division) => (division.id === id ? { ...division, position: newPosition } : division)))
+  const handleDivisionMove = (_id: string, _newPosition: number) => {
+    // Movement is reflected through onDividersChange events emitted by the visualizer.
   }
 
-  const handleDivisionRemove = (id: string) => {
-    setDivisions(divisions.filter((division) => division.id !== id))
+  const handleDivisionRemove = (_id: string) => {
+    // Removal is handled within the visualizer; state stays in sync via onDividersChange.
   }
 
-  const handleCustomDividersChange = (
-    dividers: Array<{ type: "horizontal" | "vertical"; position: number; id: string }>,
-  ) => {
+  const handleCustomDividersChange = (dividers: DividerConfig[]) => {
     setDivisions(dividers)
-    if (onCustomDividersChange) {
-      onCustomDividersChange(dividers)
-    }
+    onCustomDividersChange?.(dividers)
   }
 
   const handleBaseTypeChange = (type: BaseType) => {

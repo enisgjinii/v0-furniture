@@ -7,6 +7,7 @@ import { Separator } from "@/components/ui/separator"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { FURNITURE_TYPES, MATERIAL_CATEGORIES } from "@/constants/furniture-constants"
 import type { BaseConfig, BaseType } from "@/components/furniture-tabs/base-tab"
+import { DEFAULT_BASE_CONFIG, normalizeBaseConfig } from "@/components/furniture-tabs/base-tab"
 import type { DoorConfig } from "@/components/furniture-tabs/doors-tab"
 import type { DrawerConfig } from "@/components/furniture-tabs/drawers-tab"
 import type { BevelConfig } from "@/types/furniture-types"
@@ -190,9 +191,9 @@ function FurnitureLibrary({ className }: { className?: string }) {
   }
 
   const handleAddFurniture = (model: any) => {
-    const roomFurniture = useFurnitureStore.getState().furniture || []
+    const roomFurnitureState = useFurnitureStore.getState().roomFurniture || []
 
-    console.log("[v0] Room furniture count:", roomFurniture.length)
+    console.log("[v0] Room furniture count:", roomFurnitureState.length)
 
     // Collision detection function (same as in furniture-builder-canvas.tsx)
     function checkFurnitureCollision(
@@ -246,8 +247,8 @@ function FurnitureLibrary({ className }: { className?: string }) {
         }
 
         let hasCollision = false
-        if (Array.isArray(roomFurniture) && roomFurniture.length > 0) {
-          for (const existingFurniture of roomFurniture) {
+        if (Array.isArray(roomFurnitureState) && roomFurnitureState.length > 0) {
+          for (const existingFurniture of roomFurnitureState) {
             if (
               checkFurnitureCollision(testFurniture, {
                 position: existingFurniture.position,
@@ -432,6 +433,13 @@ const BASE_PRICES = {
   sideboard: 349,
   wardrobe: 299,
   bookshelf: 179,
+} as const
+
+type FurniturePriceKey = keyof typeof BASE_PRICES
+
+const isFurniturePriceKey = (value: string | undefined): value is FurniturePriceKey => {
+  if (!value) return false
+  return Object.prototype.hasOwnProperty.call(BASE_PRICES, value)
 }
 
 interface HybridFurnitureBuilderProps {
@@ -469,13 +477,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
   // Base configuration state
   const [baseConfig, setBaseConfig] = useState<BaseConfig>(
-    initialTemplate?.configuration?.baseConfig || {
-      type: "standard" as BaseType,
-      height: 0,
-      legStyle: "round",
-      legColor: "#222222",
-      hasAdjustableFeet: false,
-    },
+    normalizeBaseConfig(initialTemplate?.configuration?.baseConfig || DEFAULT_BASE_CONFIG),
   )
 
   // Doors configuration state
@@ -753,7 +755,15 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const handleAddToCart = () => {}
   const toggleDoors = () => setDoorsOpen(!doorsOpen)
   const toggleFasteners = () => setShowFasteners(!showFasteners)
-  const calculatePrice = () => BASE_PRICES[selectedFurniture?.type || "closet"]
+  const calculatePrice = () => {
+    const resolvedKey = isFurniturePriceKey(selectedFurniture?.type)
+      ? (selectedFurniture?.type as FurniturePriceKey)
+      : isFurniturePriceKey(furnitureType)
+        ? (furnitureType as FurniturePriceKey)
+        : "closet"
+
+    return BASE_PRICES[resolvedKey]
+  }
   const handleOrderNow = () => {}
 
   const handleCloneFurniture = (furnitureId: string) => {
@@ -1009,15 +1019,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           color: "#FFFFFF",
         },
       )
-      setBaseConfig(
-        config.baseConfig || {
-          type: "standard" as BaseType,
-          height: 0,
-          legStyle: "round",
-          legColor: "#222222",
-          hasAdjustableFeet: false,
-        },
-      )
+      setBaseConfig(normalizeBaseConfig(config.baseConfig || DEFAULT_BASE_CONFIG))
       setDoorConfig(
         config.doorConfig || {
           hasDoors: false,
@@ -1321,7 +1323,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 <TabsContent value="corpus" className="mt-0">
                   <CorpusTab
                     furnitureType={selectedFurniture.type}
-                    baseConfig={baseConfig}
+                    baseConfig={baseConfig as any}
                     onBaseConfigChange={handleBaseConfigChange}
                     shelfCount={shelfCount}
                     onShelfCountChange={(count) => setShelfCount(count, selectedFurniture.dimensions.height)}
@@ -1350,7 +1352,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                       })
                     }}
                     dimensions={selectedFurniture.dimensions}
-                    baseConfig={baseConfig}
+                    baseConfig={baseConfig as any}
                     onCustomDividersChange={handleCustomDividersChange}
                   />
                 </TabsContent>
@@ -1359,20 +1361,17 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   <FrontsTab
                     shelfCount={shelfCount}
                     columnCount={columnCount}
-                    frontConfigs={compartmentConfigs}
+                    frontConfigs={frontConfigs}
                     onFrontConfigChange={(compartmentId, config) => {
-                      setCompartmentConfigs((prev) => {
+                      setFrontConfigs((prev) => {
                         const existing = prev.find((c) => c.id === compartmentId)
                         if (existing) {
                           return prev.map((c) => (c.id === compartmentId ? config : c))
-                        } else {
-                          return [...prev, config]
                         }
+                        return [...prev, config]
                       })
                     }}
                     dimensions={selectedFurniture.dimensions}
-                    baseConfig={baseConfig}
-                    onCustomDividersChange={handleCustomDividersChange}
                   />
                 </TabsContent>
 
@@ -1430,12 +1429,12 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         <CutListModal
           furnitureType={selectedFurniture.type}
           dimensions={selectedFurniture.dimensions}
-          hasDoors={selectedFurniture.hasDoors || false}
-          shelfCount={selectedFurniture.shelves?.length || 0}
-          columnCount={selectedFurniture.columns?.length || 0}
-          materialCategory={selectedFurniture.material || "wood"}
-          materialOption={selectedFurniture.materialOption || "oak"}
-          canvasRef={canvasRef}
+          hasDoors={doorConfig.hasDoors}
+          shelfCount={shelfCount}
+          columnCount={columnCount}
+          materialCategory={material}
+          materialOption={materialColor}
+          canvasRef={canvasRef as React.RefObject<HTMLDivElement>}
         />
       )}
     </div>

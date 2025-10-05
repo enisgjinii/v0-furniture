@@ -1,13 +1,81 @@
 "use client"
 
+import React, { Suspense, useMemo } from "react"
+import * as THREE from "three"
+import type { Material, Mesh, SkinnedMesh } from "three"
+import { Canvas } from "@react-three/fiber"
+import { Environment, useGLTF } from "@react-three/drei"
 import { Label } from "@/components/ui/label"
-import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { cn } from "@/lib/utils"
 
-export type BaseType = "standard" | "legs" | "plinth"
+export type BaseType = "standard" | "plinth" | "legs" | "floating"
+
+export type BasePlacementType = "none" | "corners" | "center" | "front-back" | "left-right"
+
+export type BasePlacementMount = "ground" | "body"
+
+export type BasePlacementAlign = "center" | "top" | "bottom"
+
+export interface BasePlacementConfig {
+  type: BasePlacementType
+  insetCm?: number
+  offsetXCm?: number
+  offsetYCm?: number
+  offsetZCm?: number
+  heightRatio?: number
+  mount?: BasePlacementMount
+  align?: BasePlacementAlign
+}
 
 export interface BaseConfig {
+  id?: string
+  label?: string
   type: BaseType
+  description?: string
   height: number
+  modelPath?: string
+  placement?: BasePlacementConfig
+  targetHeightCm?: number
+  scaleMultiplier?: number
+  rotation?: [number, number, number]
+  previewScale?: number
+  disabled?: boolean
+  showSolidBase?: boolean
+  legStyle?: string
+  legColor?: string
+  hasAdjustableFeet?: boolean
+  category?: string
+  selectedLegId?: string
+  furnitureLegId?: string
+}
+
+interface BaseOption extends BaseConfig {
+  id: string
+  label: string
+  description: string
+  category: string
+}
+
+interface BaseOptionGroup {
+  title: string
+  options: BaseOption[]
+}
+
+const isMesh = (object: THREE.Object3D): object is Mesh => (object as Mesh).isMesh === true
+const isSkinnedMesh = (object: THREE.Object3D): object is SkinnedMesh =>
+  (object as SkinnedMesh).isSkinnedMesh === true
+
+const applyMaterialSettings = (materials: Material | Material[] | undefined) => {
+  if (!materials) return
+
+  const materialArray = Array.isArray(materials) ? materials : [materials]
+
+  materialArray.forEach((material) => {
+    if (material && "side" in material) {
+      material.side = THREE.DoubleSide
+    }
+  })
 }
 
 interface BaseTabProps {
@@ -16,72 +84,370 @@ interface BaseTabProps {
   setBaseConfig: (config: BaseConfig) => void
 }
 
-const BASE_OPTIONS = [
+const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
   {
-    type: "standard" as BaseType,
-    label: "No base",
-    description: "Sits directly on the floor",
-    height: 0,
+    title: "Foundations",
+    options: [
+      {
+        id: "base-none",
+        label: "No Base",
+        type: "standard",
+        description: "Cabinet sits directly on the floor.",
+        height: 0,
+        placement: { type: "none", mount: "ground" },
+        showSolidBase: false,
+        category: "foundations",
+      },
+      {
+        id: "base-plinth",
+        label: "Plinth Base",
+        type: "plinth",
+        description: "Continuous plinth for a built-in look.",
+        height: 10,
+        placement: { type: "center", mount: "ground" },
+        showSolidBase: true,
+        category: "foundations",
+      },
+    ],
   },
   {
-    type: "legs" as BaseType,
-    label: "Legs",
-    description: "Elevated with legs",
-    height: 15,
+    title: "Legs & Wheels",
+    options: [
+      {
+        id: "kitchen-leg-60",
+        label: "Kitchen Leg 60 mm",
+  type: "legs",
+        description: "Compact kitchen leg for low toe-kick applications.",
+        height: 6,
+        modelPath: "/models/kitchen leg 60.glb",
+        placement: { type: "corners", insetCm: 4, mount: "ground" },
+        targetHeightCm: 6,
+        category: "foundations",
+      },
+      {
+        id: "kitchen-leg-100",
+        label: "Kitchen Leg 100 mm",
+  type: "legs",
+        description: "Standard kitchen cabinet leg height.",
+        height: 10,
+        modelPath: "/models/kitchen leg 100.glb",
+        placement: { type: "corners", insetCm: 4, mount: "ground" },
+        targetHeightCm: 10,
+        category: "foundations",
+      },
+      {
+        id: "kitchen-leg-120",
+        label: "Kitchen Leg 120 mm",
+  type: "legs",
+        description: "Extra clearance for uneven floors or taller toe kicks.",
+        height: 12,
+        modelPath: "/models/kitchen leg 120.glb",
+        placement: { type: "corners", insetCm: 4, mount: "ground" },
+        targetHeightCm: 12,
+        category: "foundations",
+      },
+      {
+        id: "round-leg-100",
+        label: "Round Leg 100 mm",
+  type: "legs",
+        description: "Round profile leg for modern cabinetry.",
+        height: 10,
+        modelPath: "/models/round leg 100.glb",
+        placement: { type: "corners", insetCm: 3, mount: "ground" },
+        targetHeightCm: 10,
+        category: "foundations",
+      },
+      {
+        id: "square-leg-100",
+        label: "Square Leg 100 mm",
+  type: "legs",
+        description: "Square-profile leg with architectural lines.",
+        height: 10,
+        modelPath: "/models/square leg 100.glb",
+        placement: { type: "corners", insetCm: 3, mount: "ground" },
+        targetHeightCm: 10,
+        category: "foundations",
+      },
+      {
+        id: "rolling-wheel-48",
+        label: "Rolling Wheel Ø48 mm",
+  type: "legs",
+        description: "Locking caster for mobile cabinetry.",
+        height: 7,
+        modelPath: "/models/rolling wheel diameter 48.glb",
+        placement: { type: "corners", insetCm: 5, mount: "ground" },
+        targetHeightCm: 7,
+        category: "foundations",
+      },
+      {
+        id: "kitchen-leg-150-step",
+        label: "Kitchen Leg 150 mm (STEP)",
+  type: "legs",
+        description: "Convert the STEP file to GLB/GLTF to preview and use inside the builder.",
+        height: 15,
+        placement: { type: "corners", insetCm: 4, mount: "ground" },
+        disabled: true,
+        category: "foundations",
+      },
+    ],
   },
   {
-    type: "plinth" as BaseType,
-    label: "Plinth base",
-    description: "Solid base with kick plate",
-    height: 10,
+    title: "Closet Accessories",
+    options: [
+      {
+        id: "clothes-rail",
+        label: "Clothes Rail",
+  type: "standard",
+        description: "Horizontal rail spanning the wardrobe interior.",
+        height: 0,
+        modelPath: "/models/clothes rail.glb",
+        placement: { type: "center", mount: "body", heightRatio: 0.85, align: "center" },
+        targetHeightCm: 4,
+        category: "accessories",
+      },
+      {
+        id: "clothes-rail-support",
+        label: "Rail Support",
+  type: "standard",
+        description: "Side-mounted supports for additional rail stability.",
+        height: 0,
+        modelPath: "/models/clothes rail support.glb",
+        placement: { type: "left-right", insetCm: 3, mount: "body", heightRatio: 0.85, align: "center" },
+        targetHeightCm: 8,
+        category: "accessories",
+      },
+      {
+        id: "clothes-lift",
+        label: "Clothes Lift",
+  type: "standard",
+        description: "Lift-assisted rail for tall wardrobes.",
+        height: 0,
+        modelPath: "/models/clothes lift.glb",
+        placement: { type: "center", mount: "body", heightRatio: 0.95, align: "top" },
+        targetHeightCm: 80,
+        category: "accessories",
+      },
+    ],
+  },
+  {
+    title: "Kitchen Supports",
+    options: [
+      {
+        id: "kitchen-cover-support",
+        label: "Cover Support",
+  type: "standard",
+        description: "Support bracket for kitchen countertop runs.",
+        height: 0,
+        modelPath: "/models/kitchen cover support.glb",
+        placement: { type: "front-back", insetCm: 4, mount: "body", heightRatio: 0.05, align: "bottom" },
+        targetHeightCm: 6,
+        category: "supports",
+      },
+    ],
   },
 ]
 
-export const BaseTab = ({ furnitureType, baseConfig, setBaseConfig }: BaseTabProps) => {
-  const handleBaseTypeChange = (type: BaseType, height: number) => {
-    setBaseConfig({
-      type,
-      height,
-    })
+export const BASE_OPTIONS = BASE_OPTION_GROUPS.flatMap((group) => group.options)
+
+export const DEFAULT_BASE_CONFIG: BaseConfig = BASE_OPTIONS[0]
+
+export function normalizeBaseConfig(config?: Partial<BaseConfig>): BaseConfig {
+  if (!config) {
+    return { ...DEFAULT_BASE_CONFIG }
+  }
+
+  const byId = config.id ? BASE_OPTIONS.find((option) => option.id === config.id) : undefined
+  if (byId) {
+    return { ...byId, ...config, category: byId.category }
+  }
+
+  const byTypeHeight = BASE_OPTIONS.find(
+    (option) => option.type === config.type && option.height === config.height,
+  )
+
+  if (byTypeHeight) {
+    return { ...byTypeHeight, ...config, category: byTypeHeight.category }
+  }
+
+  return { ...DEFAULT_BASE_CONFIG, ...config }
+}
+
+function preparePreviewScene(model: THREE.Object3D, option: BaseOption) {
+  const root = model.clone(true)
+
+  root.traverse((child) => {
+    if (isMesh(child) || isSkinnedMesh(child)) {
+      const mesh = child as Mesh | SkinnedMesh
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      applyMaterialSettings(mesh.material)
+    }
+  })
+
+  const initialBox = new THREE.Box3().setFromObject(root)
+  const initialCenter = initialBox.getCenter(new THREE.Vector3())
+  root.position.sub(initialCenter)
+
+  let scale = option.previewScale ?? 1
+  const baseSize = initialBox.getSize(new THREE.Vector3())
+  const targetHeightMeters = option.targetHeightCm ? option.targetHeightCm / 100 : undefined
+
+  if (targetHeightMeters && baseSize.y > 0) {
+    scale = (targetHeightMeters / baseSize.y) * (option.scaleMultiplier ?? 1)
+  } else if (!targetHeightMeters && Math.max(baseSize.x, baseSize.y, baseSize.z) > 0) {
+    scale = (option.scaleMultiplier ?? 1) * (0.45 / Math.max(baseSize.x, baseSize.y, baseSize.z))
+  }
+
+  root.scale.setScalar(scale)
+
+  const rotation = option.rotation?.map((deg) => THREE.MathUtils.degToRad(deg)) as
+    | [number, number, number]
+    | undefined
+  if (rotation) {
+    root.rotation.set(rotation[0], rotation[1], rotation[2])
+  }
+
+  const finalBox = new THREE.Box3().setFromObject(root)
+  const finalCenter = finalBox.getCenter(new THREE.Vector3())
+  root.position.sub(finalCenter)
+
+  return root
+}
+
+function BaseOptionPreview({ option }: { option: BaseOption }) {
+  if (!option.modelPath || option.disabled || option.modelPath.endsWith(".step")) {
+    return (
+      <div className="flex h-28 w-full items-center justify-center rounded-md bg-muted text-[10px] text-muted-foreground">
+        {option.disabled ? "STEP preview unavailable" : "No 3D preview"}
+      </div>
+    )
+  }
+
+  return (
+    <div className="relative h-28 w-full overflow-hidden rounded-md bg-slate-900/80">
+      <Canvas shadows camera={{ position: [0.75, 0.8, 0.75], fov: 35 }} dpr={[1, 1.5]}
+        frameloop="demand"
+      >
+        <ambientLight intensity={0.75} />
+        <directionalLight position={[2.5, 3, 2.5]} intensity={1.2} castShadow />
+        <Suspense fallback={null}>
+          <PreviewModel option={option} />
+          <Environment preset="city" />
+        </Suspense>
+      </Canvas>
+    </div>
+  )
+}
+
+function PreviewModel({ option }: { option: BaseOption }) {
+  const { scene } = useGLTF(option.modelPath!)
+
+  const prepared = useMemo(() => preparePreviewScene(scene, option), [scene, option])
+
+  return <primitive object={prepared} />
+}
+
+interface BaseOptionCardProps {
+  option: BaseOption
+  isSelected: boolean
+  onSelect: (option: BaseOption) => void
+}
+
+function BaseOptionCard({ option, isSelected, onSelect }: BaseOptionCardProps) {
+  const disabled = option.disabled
+
+  return (
+    <button
+      type="button"
+      onClick={() => !disabled && onSelect(option)}
+      disabled={disabled}
+      className={cn(
+        "group flex h-full flex-col gap-2 rounded-lg border bg-background p-2 text-left transition",
+        "hover:border-primary/60 hover:shadow-sm",
+        isSelected ? "border-primary ring-2 ring-primary/30" : "border-border",
+        disabled && "cursor-not-allowed opacity-70",
+      )}
+    >
+      <BaseOptionPreview option={option} />
+      <div className="space-y-1">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-medium leading-tight">{option.label}</span>
+          {option.height > 0 && <Badge variant="secondary">{option.height} cm</Badge>}
+        </div>
+        <p className="line-clamp-2 text-xs text-muted-foreground">{option.description}</p>
+      </div>
+      {disabled && (
+        <p className="text-[10px] text-muted-foreground/80">Convert STEP to GLB to enable this option.</p>
+      )}
+    </button>
+  )
+}
+
+export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConfig }: BaseTabProps) => {
+  const normalizedConfig = useMemo(() => normalizeBaseConfig(baseConfig), [baseConfig])
+
+  const handleSelectOption = (option: BaseOption) => {
+    const merged = normalizeBaseConfig({ ...normalizedConfig, ...option })
+    setBaseConfig(merged)
   }
 
   return (
     <div className="space-y-4">
-      <div>
-        <Label className="mb-4 block text-lg font-medium">Base Configuration</Label>
-        <div className="grid grid-cols-1 gap-3">
-          {BASE_OPTIONS.map((option) => (
-            <Button
-              key={option.type}
-              variant={baseConfig.type === option.type ? "default" : "outline"}
-              className={`
-                p-6 h-auto text-left justify-start
-                ${baseConfig.type === option.type ? "bg-blue-600 hover:bg-blue-700" : "hover:bg-gray-50"}
-              `}
-              onClick={() => handleBaseTypeChange(option.type, option.height)}
-            >
-              <div>
-                <div className="font-medium text-base mb-1">{option.label}</div>
-                <div className="text-sm opacity-80">{option.description}</div>
-              </div>
-            </Button>
-          ))}
-        </div>
+      <div className="space-y-2">
+        <Label className="text-lg font-medium">Base Configuration</Label>
+        <p className="text-xs text-muted-foreground">
+          Choose a foundation or accessory to mount under the cabinet. 3D previews reflect the hardware that will
+          appear beneath the model.
+        </p>
+      </div>
+      <div className="space-y-4">
+        {BASE_OPTION_GROUPS.map((group) => (
+          <div key={group.title} className="space-y-2">
+            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</div>
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+              {group.options.map((option) => (
+                <BaseOptionCard
+                  key={option.id}
+                  option={option}
+                  isSelected={normalizedConfig.id === option.id}
+                  onSelect={handleSelectOption}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
 
-      <div className="mt-6 p-4 bg-gray-50 rounded-md">
-        <h3 className="text-sm font-medium mb-2">Selected Configuration</h3>
-        <div className="text-sm">
-          <p>
-            Base: <span className="font-medium">{BASE_OPTIONS.find((opt) => opt.type === baseConfig.type)?.label}</span>
-          </p>
-          {baseConfig.height > 0 && (
-            <p>
-              Height: <span className="font-medium">{baseConfig.height} cm</span>
-            </p>
+      <div className="rounded-md border bg-muted/20 p-3 text-sm">
+        <div className="flex items-center justify-between">
+          <div className="font-medium">Selected</div>
+          <Badge variant="outline">{normalizedConfig.type}</Badge>
+        </div>
+        <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+          <div className="flex items-center justify-between">
+            <span>Base</span>
+            <span className="font-medium text-foreground">{normalizedConfig.label}</span>
+          </div>
+          {normalizedConfig.height > 0 && (
+            <div className="flex items-center justify-between">
+              <span>Elevation</span>
+              <span className="font-medium text-foreground">{normalizedConfig.height} cm</span>
+            </div>
+          )}
+          {normalizedConfig.modelPath && (
+            <div className="flex items-center justify-between">
+              <span>Asset</span>
+              <span className="max-w-[12rem] truncate text-foreground">{normalizedConfig.modelPath}</span>
+            </div>
           )}
         </div>
       </div>
     </div>
   )
 }
+
+BASE_OPTIONS.forEach((option) => {
+  if (option.modelPath && option.modelPath.endsWith(".glb")) {
+    useGLTF.preload(option.modelPath)
+  }
+})

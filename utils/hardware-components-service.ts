@@ -2,25 +2,79 @@ import { createClient } from "@/lib/supabase"
 
 const supabase = createClient()
 
+const parseJSONValue = <T>(value: unknown): T | undefined => {
+  if (value === null || value === undefined) {
+    return undefined
+  }
+
+  if (typeof value === "string") {
+    try {
+      return JSON.parse(value) as T
+    } catch (error) {
+      console.warn("[hardware] Failed to parse JSON field", error)
+      return undefined
+    }
+  }
+
+  return value as T
+}
+
+const normalizeHardwareComponent = (component: any): HardwareComponent => {
+  const dimensions = parseJSONValue<HardwareComponent["dimensions"]>(component.dimensions)
+  const boundingBox = parseJSONValue<HardwareComponent["bounding_box"]>(component.bounding_box)
+  const specifications = parseJSONValue<HardwareComponent["specifications"]>(component.specifications)
+  const availableColors = parseJSONValue<string[]>(component.available_colors)
+  const heightVariants = parseJSONValue<number[]>(component.height_variants)
+  const technicalSpecs = parseJSONValue<Record<string, any>>(component.technical_specs)
+
+  return {
+    ...component,
+    manufacturer: component.manufacturer ?? "",
+    currency: component.currency ?? "EUR",
+    color: component.color ?? "",
+    images: Array.isArray(component.images) ? component.images : [],
+    model_url: component.model_3d_url || null,
+    bounding_box: boundingBox,
+    dimensions,
+    specifications,
+    available_colors: availableColors || (Array.isArray(component.available_colors) ? component.available_colors : undefined),
+    height_variants: heightVariants || (Array.isArray(component.height_variants) ? component.height_variants : undefined),
+    technical_specs: technicalSpecs,
+  }
+}
+
 export interface HardwareComponent {
   id: string
   name: string
   description?: string
   hardware_category: string
+  manufacturer: string
   brand?: string
   model_number?: string
   price: number
+  currency: string
   stock_quantity: number
   dimensions?: {
     width?: number
     height?: number
     depth?: number
     diameter?: number
+    flange_size?: number
+    thread_pitch?: number
+    adjustment_range?: number
   }
   weight?: number
   material?: string
   finish?: string
   specifications?: any // Using existing specifications JSONB field for additional data
+  color: string
+  adjustment_range?: number
+  available_colors?: string[]
+  height_variants?: number[]
+  technical_specs?: Record<string, any>
+  installation_notes?: string
+  compatibility_notes?: string
+  product_url?: string
   images: Array<{
     id: string
     url: string
@@ -46,20 +100,32 @@ export interface HardwareComponentInput {
   name: string
   description?: string
   hardware_category: string
+  manufacturer: string
   brand?: string
   model_number?: string
   price: number
+  currency: string
   stock_quantity: number
   dimensions?: {
     width?: number
     height?: number
     depth?: number
     diameter?: number
+    flange_size?: number
+    thread_pitch?: number
+    adjustment_range?: number
   }
   weight?: number
   material?: string
   finish?: string
   specifications?: any
+  color: string
+  adjustment_range?: number
+  available_colors?: string[]
+  height_variants?: number[]
+  technical_specs?: Record<string, any>
+  installation_notes?: string
+  compatibility_notes?: string
   model_url?: string
   model_format?: string
   default_scale?: number
@@ -69,6 +135,7 @@ export interface HardwareComponentInput {
     depth: number
   }
   image_url?: string
+  product_url?: string
   is_active?: boolean
 }
 
@@ -89,28 +156,7 @@ export async function getAllHardwareComponents(includeInactive = false): Promise
       throw error
     }
 
-    return (
-      data?.map((component) => ({
-        ...component,
-        images: [], // Empty array for now since hardware_images table doesn't exist
-        model_url: component.model_3d_url || null,
-        bounding_box: component.bounding_box
-          ? typeof component.bounding_box === "string"
-            ? JSON.parse(component.bounding_box)
-            : component.bounding_box
-          : undefined,
-        dimensions: component.dimensions
-          ? typeof component.dimensions === "string"
-            ? JSON.parse(component.dimensions)
-            : component.dimensions
-          : undefined,
-        specifications: component.specifications
-          ? typeof component.specifications === "string"
-            ? JSON.parse(component.specifications)
-            : component.specifications
-          : undefined,
-      })) || []
-    )
+    return data?.map((component: any) => normalizeHardwareComponent(component)) || []
   } catch (error) {
     console.error("Error fetching hardware components:", error)
     return []
@@ -140,28 +186,7 @@ export async function getHardwareComponentsByType(type: string): Promise<Hardwar
       throw error
     }
 
-    return (
-      data?.map((component) => ({
-        ...component,
-        images: [], // Empty array for now since hardware_images table doesn't exist
-        model_url: component.model_3d_url || null,
-        bounding_box: component.bounding_box
-          ? typeof component.bounding_box === "string"
-            ? JSON.parse(component.bounding_box)
-            : component.bounding_box
-          : undefined,
-        dimensions: component.dimensions
-          ? typeof component.dimensions === "string"
-            ? JSON.parse(component.dimensions)
-            : component.dimensions
-          : undefined,
-        specifications: component.specifications
-          ? typeof component.specifications === "string"
-            ? JSON.parse(component.specifications)
-            : component.specifications
-          : undefined,
-      })) || []
-    )
+    return data?.map((component: any) => normalizeHardwareComponent(component)) || []
   } catch (error) {
     console.error("Error fetching hardware components by type:", error)
     return []
@@ -179,26 +204,7 @@ export async function getHardwareComponentById(id: string): Promise<HardwareComp
       throw error
     }
 
-    return {
-      ...data,
-      images: [], // Empty array for now since hardware_images table doesn't exist
-      model_url: data.model_3d_url || null,
-      bounding_box: data.bounding_box
-        ? typeof data.bounding_box === "string"
-          ? JSON.parse(data.bounding_box)
-          : data.bounding_box
-        : undefined,
-      dimensions: data.dimensions
-        ? typeof data.dimensions === "string"
-          ? JSON.parse(data.dimensions)
-          : data.dimensions
-        : undefined,
-      specifications: data.specifications
-        ? typeof data.specifications === "string"
-          ? JSON.parse(data.specifications)
-          : data.specifications
-        : undefined,
-    }
+    return normalizeHardwareComponent(data)
   } catch (error) {
     console.error("Error fetching hardware component:", error)
     return null

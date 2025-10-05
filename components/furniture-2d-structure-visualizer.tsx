@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RotateCcw } from "lucide-react"
+import type { BaseConfig } from "@/components/furniture-tabs/base-tab"
 
 interface Divider {
   id: string
@@ -25,14 +26,6 @@ interface Compartment {
   children: string[]
   dividers: Divider[]
   level: number
-}
-
-interface BaseConfig {
-  type: "standard" | "legs" | "plinth" | "floating"
-  height: number
-  legStyle: string
-  legColor: string
-  hasAdjustableFeet: boolean
 }
 
 interface Furniture2DStructureVisualizerProps {

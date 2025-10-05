@@ -6,10 +6,12 @@ import { useFurnitureStore } from "@/store/furniture-store"
 import { Suspense } from "react"
 import { cn } from "@/lib/utils"
 import { Canvas, useThree } from "@react-three/fiber"
-import { OrbitControls, Environment, Html } from "@react-three/drei"
+import { OrbitControls, Environment, Html, useGLTF } from "@react-three/drei"
 import { useMaterialTexture } from "@/utils/material-texture-loader"
 import * as THREE from "three"
 import type { BevelConfig } from "@/types/furniture-types"
+import type { BaseConfig } from "@/components/furniture-tabs/base-tab"
+import { normalizeBaseConfig } from "@/components/furniture-tabs/base-tab"
 
 interface MaterialProps {
   material: string
@@ -25,13 +27,7 @@ interface FurnitureBuilderCanvasProps {
     depth: number
   }
   furnitureType?: string
-  baseConfig?: {
-    type: string
-    height: number
-    legStyle?: string
-    legColor?: string
-    hasAdjustableFeet?: boolean
-  }
+  baseConfig?: BaseConfig
   doorsOpen?: boolean
   doorConfig?: {
     hasDoors: boolean
@@ -565,6 +561,196 @@ const MaterialTexture = React.memo(
 
 MaterialTexture.displayName = "MaterialTexture"
 
+type BasePlacement = BaseConfig["placement"]
+
+interface PreparedBaseModel {
+  object: THREE.Object3D
+  size: THREE.Vector3
+}
+
+function prepareBaseModel(scene: THREE.Object3D, baseConfig: BaseConfig): PreparedBaseModel {
+  const root = scene.clone(true)
+
+  root.traverse((child: any) => {
+    if (child.isMesh || child.isSkinnedMesh) {
+      child.castShadow = true
+      child.receiveShadow = true
+      if (child.material && "side" in child.material) {
+        child.material.side = THREE.DoubleSide
+      }
+    }
+  })
+
+  const initialBox = new THREE.Box3().setFromObject(root)
+  const initialCenter = initialBox.getCenter(new THREE.Vector3())
+  root.position.sub(initialCenter)
+
+  const targetHeightMeters = baseConfig.targetHeightCm
+    ? baseConfig.targetHeightCm / 100
+    : baseConfig.height > 0
+      ? baseConfig.height / 100
+      : undefined
+
+  const baseSize = initialBox.getSize(new THREE.Vector3())
+  let scaleMultiplier = baseConfig.scaleMultiplier ?? 1
+
+  if (targetHeightMeters && baseSize.y > 0) {
+    scaleMultiplier *= targetHeightMeters / baseSize.y
+  }
+
+  root.scale.setScalar(scaleMultiplier)
+
+  if (baseConfig.rotation) {
+    const [x, y, z] = baseConfig.rotation.map((deg) => THREE.MathUtils.degToRad(deg)) as [number, number, number]
+    root.rotation.set(x, y, z)
+  }
+
+  const finalBox = new THREE.Box3().setFromObject(root)
+  const finalCenter = finalBox.getCenter(new THREE.Vector3())
+  root.position.sub(finalCenter)
+  const normalizedBox = new THREE.Box3().setFromObject(root)
+  const size = normalizedBox.getSize(new THREE.Vector3())
+
+  root.updateMatrixWorld(true)
+
+  return {
+    object: root,
+    size,
+  }
+}
+
+function computeBasePositions(placement: BasePlacement, width: number, depth: number): Array<[number, number]> {
+  if (!placement || placement.type === "none") {
+    return []
+  }
+
+  const inset = (placement.insetCm ?? 3) / 100
+  const offsetX = (placement.offsetXCm ?? 0) / 100
+  const offsetZ = (placement.offsetZCm ?? 0) / 100
+
+  switch (placement.type) {
+    case "corners":
+      return [
+        [-width / 2 + inset + offsetX, -depth / 2 + inset + offsetZ],
+        [width / 2 - inset + offsetX, -depth / 2 + inset + offsetZ],
+        [-width / 2 + inset + offsetX, depth / 2 - inset + offsetZ],
+        [width / 2 - inset + offsetX, depth / 2 - inset + offsetZ],
+      ]
+    case "front-back":
+      return [
+        [offsetX, depth / 2 - inset + offsetZ],
+        [offsetX, -depth / 2 + inset + offsetZ],
+      ]
+    case "left-right":
+      return [
+        [-width / 2 + inset + offsetX, offsetZ],
+        [width / 2 - inset + offsetX, offsetZ],
+      ]
+    case "center":
+    default:
+      return [[offsetX, offsetZ]]
+  }
+}
+
+function computeBaseY(
+  modelHeight: number,
+  baseConfig: BaseConfig,
+  baseHeight: number,
+  furnitureHeight: number,
+): number {
+  const placement = baseConfig.placement
+  const offsetY = (placement?.offsetYCm ?? 0) / 100
+  const mount = placement?.mount ?? (baseConfig.type === "legs" ? "ground" : "body")
+
+  if (mount === "body") {
+    const ratio = placement?.heightRatio ?? 0.5
+    const anchor = baseHeight + furnitureHeight * ratio
+    switch (placement?.align) {
+      case "top":
+        return anchor - modelHeight / 2 + offsetY
+      case "bottom":
+        return anchor + modelHeight / 2 + offsetY
+      default:
+        return anchor + offsetY
+    }
+  }
+
+  const ratio = placement?.heightRatio ?? 0
+  const topTarget = baseHeight + ratio
+  return topTarget - modelHeight / 2 + offsetY
+}
+
+interface BaseHardwareProps {
+  baseConfig?: BaseConfig
+  width: number
+  depth: number
+  furnitureHeight: number
+  baseHeight: number
+}
+
+const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({ baseConfig, width, depth, furnitureHeight, baseHeight }) => {
+  const modelPath = baseConfig?.modelPath
+
+  useEffect(() => {
+    if (modelPath && modelPath.endsWith(".glb")) {
+      useGLTF.preload(modelPath)
+    }
+  }, [modelPath])
+
+  if (!baseConfig || !modelPath || baseConfig.disabled || modelPath.endsWith(".step")) {
+    return null
+  }
+
+  return (
+    <Suspense fallback={null}>
+      <BaseHardwareModel
+        baseConfig={baseConfig}
+        modelPath={modelPath}
+        width={width}
+        depth={depth}
+        furnitureHeight={furnitureHeight}
+        baseHeight={baseHeight}
+      />
+    </Suspense>
+  )
+}
+
+const BaseHardwareModel: React.FC<Required<BaseHardwareProps> & { baseConfig: BaseConfig; modelPath: string }> = ({
+  baseConfig,
+  modelPath,
+  width,
+  depth,
+  furnitureHeight,
+  baseHeight,
+}) => {
+  const { scene } = useGLTF(modelPath)
+
+  const prepared = useMemo(() => prepareBaseModel(scene, baseConfig), [scene, baseConfig])
+  const positions = useMemo(() => computeBasePositions(baseConfig.placement, width, depth), [
+    baseConfig.placement,
+    width,
+    depth,
+  ])
+  const yPosition = useMemo(
+    () => computeBaseY(prepared.size.y, baseConfig, baseHeight, furnitureHeight),
+    [prepared.size.y, baseConfig, baseHeight, furnitureHeight],
+  )
+
+  if (!positions.length) {
+    return null
+  }
+
+  return (
+    <>
+      {positions.map(([x, z], index) => (
+        <group key={`${baseConfig.id ?? baseConfig.type}-${index}`} position={[x, yPosition, z]}>
+          <primitive object={prepared.object.clone(true)} />
+        </group>
+      ))}
+    </>
+  )
+}
+
 function DetailedFurnitureModel({
   type,
   dimensions,
@@ -596,7 +782,7 @@ function DetailedFurnitureModel({
     frontMaterial?: string
     backMaterial?: string
   }
-  baseConfig?: any
+  baseConfig?: BaseConfig
   bevelConfig?: BevelConfig
   isSelected?: boolean
   shelfCount?: number
@@ -1069,7 +1255,11 @@ function DetailedFurnitureModel({
     usesBackDepthTrim,
   ])
 
-  const baseHeight = baseConfig?.height ? baseConfig.height / 100 : 0
+  const activeBaseConfig = baseConfig ? normalizeBaseConfig(baseConfig) : undefined
+  const baseHeight = activeBaseConfig?.height ? activeBaseConfig.height / 100 : 0
+  const shouldRenderBasePlate =
+    (activeBaseConfig?.showSolidBase ?? activeBaseConfig?.type === "plinth") && baseHeight > 0
+  const baseSurfaceColor = activeBaseConfig?.legColor || "#8B4513"
 
   // Fix positioning - furniture should sit on ground (y=0) plus base height
   const furnitureY = baseHeight + height / 2
@@ -1241,11 +1431,18 @@ function DetailedFurnitureModel({
 
   return (
     <group position={position}>
+      <BaseHardwareInstances
+        baseConfig={activeBaseConfig}
+        width={width}
+        depth={depth}
+        furnitureHeight={height}
+        baseHeight={baseHeight}
+      />
       {/* Base/Plinth - positioned on ground */}
-      {baseConfig?.type !== "standard" && baseHeight > 0 && (
+      {shouldRenderBasePlate && (
         <mesh position={[0, baseHeight / 2, 0]} castShadow>
           <boxGeometry args={[width, baseHeight, depth]} />
-          <meshStandardMaterial color={baseConfig.legColor || "#8B4513"} />
+          <meshStandardMaterial color={baseSurfaceColor} />
         </mesh>
       )}
 
