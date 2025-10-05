@@ -49,7 +49,44 @@ interface CorpusTabProps {
 }
 
 function LegModelPreview({ modelUrl, height = 100 }: { modelUrl?: string; height?: number }) {
-  if (!modelUrl || !modelUrl.endsWith(".glb")) {
+  // Quick client-side existence check: avoid passing a 404 URL into useGLTF which
+  // causes the GLTFLoader to emit an uncaught error. We do a lightweight HEAD
+  // request and render a placeholder if the model is missing.
+  const [available, setAvailable] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    let mounted = true
+    if (!modelUrl || !modelUrl.endsWith(".glb")) {
+      setAvailable(false)
+      return
+    }
+
+    // Try a HEAD request first (faster when supported), fall back to GET on failure.
+    const check = async () => {
+      try {
+        const res = await fetch(modelUrl, { method: "HEAD" })
+        if (!mounted) return
+        if (res.ok) {
+          setAvailable(true)
+        } else {
+          // Some hosts don't support HEAD; try GET as fallback
+          const res2 = await fetch(modelUrl, { method: "GET" })
+          setAvailable(res2.ok)
+        }
+      } catch (err) {
+        if (!mounted) return
+        setAvailable(false)
+      }
+    }
+
+    check()
+
+    return () => {
+      mounted = false
+    }
+  }, [modelUrl])
+
+  if (!available) {
     return (
       <div className="w-20 h-20 bg-gray-100 rounded-md flex items-center justify-center">
         <Package className="w-8 h-8 text-gray-400" />
@@ -63,7 +100,7 @@ function LegModelPreview({ modelUrl, height = 100 }: { modelUrl?: string; height
         <ambientLight intensity={0.5} />
         <directionalLight position={[10, 10, 5]} intensity={1} />
         <Suspense fallback={null}>
-          <LegModel url={modelUrl} />
+          {modelUrl && <LegModel url={modelUrl} />}
         </Suspense>
         <OrbitControls enableZoom={false} enablePan={false} />
       </Canvas>
