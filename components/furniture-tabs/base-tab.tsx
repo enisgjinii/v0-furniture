@@ -9,11 +9,11 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
-export type BaseType = "standard" | "plinth" | "legs" | "floating"
+export type BaseType = "standard" | "plinth" | "legs" | "floating" | "wall-mounted"
 
-export type BasePlacementType = "none" | "corners" | "center" | "front-back" | "left-right"
+export type BasePlacementType = "none" | "corners" | "center" | "front-back" | "left-right" | "wall"
 
-export type BasePlacementMount = "ground" | "body"
+export type BasePlacementMount = "ground" | "body" | "wall"
 
 export type BasePlacementAlign = "center" | "top" | "bottom"
 
@@ -106,6 +106,16 @@ const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
         height: 10,
         placement: { type: "center", mount: "ground" },
         showSolidBase: true,
+        category: "foundations",
+      },
+      {
+        id: "base-wall-mounted",
+        label: "Wall Mounted",
+        type: "wall-mounted",
+        description: "Cabinet mounted to the wall with hidden brackets.",
+        height: 0,
+        placement: { type: "wall", mount: "wall" },
+        showSolidBase: false,
         category: "foundations",
       },
     ],

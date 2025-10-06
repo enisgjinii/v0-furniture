@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
+import { Button } from "@/components/ui/button"
 import { MATERIAL_CATEGORIES } from "@/constants/furniture-constants"
 
 interface BackPanelConfig {
@@ -125,16 +126,45 @@ export const BackTab = ({
           <Label htmlFor="back-thickness">Panel Thickness</Label>
           <span className="text-sm text-gray-500">{backPanelConfig.thickness}mm</span>
         </div>
+        
+        {/* Quick selection buttons for common thicknesses */}
+        <div className="flex gap-2 mb-3">
+          <Button
+            variant={backPanelConfig.thickness === 3 ? "default" : "outline"}
+            size="sm"
+            className="text-xs"
+            onClick={() => handleThicknessChange([3])}
+          >
+            3mm
+          </Button>
+          <Button
+            variant={backPanelConfig.thickness === 8 ? "default" : "outline"}
+            size="sm"
+            className="text-xs"
+            onClick={() => handleThicknessChange([8])}
+          >
+            8mm
+          </Button>
+          <Button
+            variant={backPanelConfig.thickness === 12 ? "default" : "outline"}
+            size="sm"
+            className="text-xs"
+            onClick={() => handleThicknessChange([12])}
+          >
+            12mm
+          </Button>
+        </div>
+        
         <Slider
           id="back-thickness"
           value={[backPanelConfig.thickness]}
-          min={4}
+          min={3}
           max={16}
           step={1}
           onValueChange={handleThicknessChange}
         />
         <div className="flex justify-between text-xs text-gray-500 mt-1">
-          <span>4mm</span>
+          <span>3mm</span>
           <span>16mm</span>
         </div>
       </div>

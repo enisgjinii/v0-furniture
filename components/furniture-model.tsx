@@ -1408,7 +1408,7 @@ export function FurnitureModel({
         )
 
       case "plinth":
-        // Render plinth base
+        // Render plinth base using body material
         return (
           <RoundedBox
             args={[width - 0.05, baseHeight, depth - 0.05]}
@@ -1443,6 +1443,33 @@ export function FurnitureModel({
             >
               <meshStandardMaterial color="#222222" />
             </RoundedBox>
+          </>
+        )
+
+      case "wall-mounted":
+        // Render wall mounting brackets
+        return (
+          <>
+            {/* Wall mounting brackets */}
+            <Box
+              args={[0.05, 0.08, 0.02]}
+              position={[-width / 2 + 0.1, height / 2 - 0.1, depth / 2 + 0.01]}
+            >
+              <meshStandardMaterial color="#666666" metalness={0.7} roughness={0.3} />
+            </Box>
+            <Box
+              args={[0.05, 0.08, 0.02]}
+              position={[width / 2 - 0.1, height / 2 - 0.1, depth / 2 + 0.01]}
+            >
+              <meshStandardMaterial color="#666666" metalness={0.7} roughness={0.3} />
+            </Box>
+            {/* Wall representation */}
+            <Box
+              args={[width + 0.2, height + 0.2, 0.01]}
+              position={[0, 0, depth / 2 + 0.05]}
+            >
+              <meshStandardMaterial color="#E0E0E0" transparent opacity={0.3} />
+            </Box>
           </>
         )
 

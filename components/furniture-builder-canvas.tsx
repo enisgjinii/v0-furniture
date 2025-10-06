@@ -450,7 +450,7 @@ const MaterialTexture = React.memo(
             loadedTexture.repeat.set(repeatX, repeatY)
 
             if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-              ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+              ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
             }
 
             loadedTexture.flipY = false
@@ -1258,8 +1258,21 @@ function DetailedFurnitureModel({
   const activeBaseConfig = baseConfig ? normalizeBaseConfig(baseConfig) : undefined
   const baseHeight = activeBaseConfig?.height ? activeBaseConfig.height / 100 : 0
   const shouldRenderBasePlate =
-    (activeBaseConfig?.showSolidBase ?? activeBaseConfig?.type === "plinth") && baseHeight > 0
-  const baseSurfaceColor = activeBaseConfig?.legColor || "#8B4513"
+    (activeBaseConfig?.showSolidBase || activeBaseConfig?.type === "plinth") && baseHeight > 0
+
+  // Debug logging for base configuration
+  console.log("🔧 Base Config Debug:", {
+    baseConfig,
+    activeBaseConfig,
+    baseHeight,
+    shouldRenderBasePlate,
+    showSolidBase: activeBaseConfig?.showSolidBase,
+    baseType: activeBaseConfig?.type,
+    height: activeBaseConfig?.height,
+    condition1: activeBaseConfig?.showSolidBase,
+    condition2: activeBaseConfig?.type === "plinth",
+    condition3: baseHeight > 0
+  })
 
   // Fix positioning - furniture should sit on ground (y=0) plus base height
   const furnitureY = baseHeight + height / 2
@@ -1438,11 +1451,11 @@ function DetailedFurnitureModel({
         furnitureHeight={height}
         baseHeight={baseHeight}
       />
-      {/* Base/Plinth - positioned on ground */}
+      {/* Base/Plinth - positioned on ground, uses body material texture */}
       {shouldRenderBasePlate && (
-        <mesh position={[0, baseHeight / 2, 0]} castShadow>
+        <mesh position={[0, baseHeight / 2, 0]} castShadow receiveShadow>
           <boxGeometry args={[width, baseHeight, depth]} />
-          <meshStandardMaterial color={baseSurfaceColor} />
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
       )}
 

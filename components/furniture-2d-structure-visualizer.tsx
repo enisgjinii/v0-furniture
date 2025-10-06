@@ -115,10 +115,11 @@ export function Furniture2DStructureVisualizer({
   // Use a ref to track if we need to notify parent of changes
   const pendingNotificationRef = useRef<boolean>(false)
 
-  // Scale for display (fit in 400px width, accounting for base height)
+  // Scale for display (fit in responsive width, accounting for base height)
   const baseHeight = baseConfig && baseConfig.type !== "standard" ? baseConfig.height : 0
   const totalHeight = dimensions.height + baseHeight
-  const scale = 400 / Math.max(dimensions.width, totalHeight)
+  const maxWidth = 400 // Base width for desktop
+  const scale = maxWidth / Math.max(dimensions.width, totalHeight)
   const displayWidth = dimensions.width * scale
   const displayHeight = dimensions.height * scale
   const displayBaseHeight = baseHeight * scale
@@ -828,6 +829,55 @@ export function Furniture2DStructureVisualizer({
           />
         )
 
+      case "wall-mounted":
+        return (
+          <div className="absolute" style={{ left: 0, top: baseY, width: displayWidth, height: 20 }}>
+            {/* Wall mounting brackets */}
+            <div
+              className="absolute bg-gray-600"
+              style={{
+                left: displayWidth * 0.2 - 2,
+                top: 0,
+                width: 4,
+                height: 8,
+                border: "1px solid #333333",
+              }}
+            />
+            <div
+              className="absolute bg-gray-600"
+              style={{
+                left: displayWidth * 0.8 - 2,
+                top: 0,
+                width: 4,
+                height: 8,
+                border: "1px solid #333333",
+              }}
+            />
+            {/* Wall line */}
+            <div
+              className="absolute bg-gray-400"
+              style={{
+                left: 0,
+                top: 8,
+                width: displayWidth,
+                height: 2,
+              }}
+            />
+            {/* Mounting text */}
+            <div
+              className="absolute text-xs text-gray-600 font-medium"
+              style={{
+                left: displayWidth / 2 - 20,
+                top: 12,
+                width: 40,
+                textAlign: "center",
+              }}
+            >
+              WALL
+            </div>
+          </div>
+        )
+
       default:
         return null
     }
@@ -852,14 +902,14 @@ export function Furniture2DStructureVisualizer({
       </div>
 
       {/* 2D Structure View */}
-      <div className="p-4 bg-white border rounded-lg">
-        <div className="relative" style={{ paddingTop: "30px", paddingLeft: "60px" }}>
+      <div className="p-2 sm:p-4 bg-white border rounded-lg">
+        <div className="relative" style={{ paddingTop: "20px", paddingLeft: "40px" }}>
           {/* Top dimension label */}
           <div
             className="absolute text-xs text-blue-600 font-medium"
             style={{
-              left: "60px",
-              top: "10px",
+              left: "40px",
+              top: "5px",
               width: displayWidth,
               textAlign: "center",
             }}
@@ -871,8 +921,8 @@ export function Furniture2DStructureVisualizer({
           <div
             className="absolute text-xs text-blue-600 font-medium"
             style={{
-              left: "10px",
-              top: "30px",
+              left: "5px",
+              top: "20px",
               height: displayHeight,
               display: "flex",
               alignItems: "center",
@@ -1204,7 +1254,7 @@ export function Furniture2DStructureVisualizer({
       </div>
 
       {/* Statistics */}
-      <div className="grid grid-cols-4 gap-4 text-sm bg-gray-50 p-3 rounded-lg">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 text-sm bg-gray-50 p-2 sm:p-3 rounded-lg">
         <div className="text-center">
           <div className="font-medium text-gray-900">{stats.horizontal}</div>
           <div className="text-xs text-gray-500">Horizontal</div>
@@ -1225,7 +1275,7 @@ export function Furniture2DStructureVisualizer({
 
       {/* Add Divider Dialog */}
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="w-[90vw] max-w-md">
           <DialogHeader>
             <DialogTitle>Divide Compartment</DialogTitle>
           </DialogHeader>
@@ -1246,7 +1296,7 @@ export function Furniture2DStructureVisualizer({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Button
                 variant="outline"
                 className="h-20 flex flex-col items-center justify-center bg-transparent"

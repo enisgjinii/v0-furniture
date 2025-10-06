@@ -53,6 +53,7 @@ function LegModelPreview({ modelUrl, height = 100 }: { modelUrl?: string; height
   // causes the GLTFLoader to emit an uncaught error. We do a lightweight HEAD
   // request and render a placeholder if the model is missing.
   const [available, setAvailable] = useState<boolean | null>(null)
+  const [loadError, setLoadError] = useState(false)
 
   useEffect(() => {
     let mounted = true
@@ -86,7 +87,7 @@ function LegModelPreview({ modelUrl, height = 100 }: { modelUrl?: string; height
     }
   }, [modelUrl])
 
-  if (!available) {
+  if (!available || loadError) {
     return (
       <div className="w-20 h-20 bg-gray-100 rounded-md flex items-center justify-center">
         <Package className="w-8 h-8 text-gray-400" />
@@ -100,7 +101,7 @@ function LegModelPreview({ modelUrl, height = 100 }: { modelUrl?: string; height
         <ambientLight intensity={0.5} />
         <directionalLight position={[10, 10, 5]} intensity={1} />
         <Suspense fallback={null}>
-          {modelUrl && <LegModel url={modelUrl} />}
+          {modelUrl && <LegModel url={modelUrl} onError={() => setLoadError(true)} />}
         </Suspense>
         <OrbitControls enableZoom={false} enablePan={false} />
       </Canvas>
@@ -108,9 +109,15 @@ function LegModelPreview({ modelUrl, height = 100 }: { modelUrl?: string; height
   )
 }
 
-function LegModel({ url }: { url: string }) {
-  const { scene } = useGLTF(url)
-  return <primitive object={scene} scale={[0.8, 0.8, 0.8]} />
+function LegModel({ url, onError }: { url: string; onError?: () => void }) {
+  try {
+    const { scene } = useGLTF(url)
+    return <primitive object={scene} scale={[0.8, 0.8, 0.8]} />
+  } catch (error) {
+    console.error("Error loading leg model:", url, error)
+    onError?.()
+    return null
+  }
 }
 
 export function CorpusTab({
@@ -189,7 +196,7 @@ export function CorpusTab({
     onBaseConfigChange({
       ...baseConfig,
       type,
-      height: type === "standard" ? 0 : type === "legs" ? 15 : type === "plinth" ? 10 : 5,
+      height: type === "standard" ? 0 : type === "legs" ? 15 : type === "plinth" ? 10 : type === "wall-mounted" ? 0 : 5,
     })
     setExpandedOption(expandedOption === type ? null : type)
   }
@@ -396,7 +403,9 @@ export function CorpusTab({
                                   <Suspense fallback={null}>
                                     {selectedLegComponent.model_3d_url &&
                                     selectedLegComponent.model_3d_url.endsWith(".glb") ? (
-                                      <LegModel url={selectedLegComponent.model_3d_url} />
+                                      <LegModel url={selectedLegComponent.model_3d_url} onError={() => {
+                                        console.error("Failed to load leg model:", selectedLegComponent.model_3d_url)
+                                      }} />
                                     ) : (
                                       <mesh>
                                         <cylinderGeometry args={[0.2, 0.2, 1, 8]} />
@@ -636,6 +645,39 @@ export function CorpusTab({
                   </div>
                 )}
               </div>
+
+              {/* Wall Mounted Option */}
+              <div>
+                <Button
+                  variant={baseConfig.type === "wall-mounted" ? "default" : "outline"}
+                  size="sm"
+                  className={`w-full justify-start text-sm ${
+                    baseConfig.type === "wall-mounted" ? "bg-blue-600 hover:bg-blue-700" : ""
+                  }`}
+                  onClick={() => handleBaseTypeChange("wall-mounted")}
+                >
+                  Wall mounted
+                </Button>
+
+                {expandedOption === "wall-mounted" && (
+                  <div className="mt-2 ml-4 p-3 bg-gray-50 rounded-md space-y-3">
+                    <div>
+                      <Label className="text-xs font-medium mb-2 block">Mounting Options</Label>
+                      <div className="space-y-2">
+                        <div className="text-xs text-gray-600">
+                          • Hidden wall brackets included
+                        </div>
+                        <div className="text-xs text-gray-600">
+                          • Requires wall studs for mounting
+                        </div>
+                        <div className="text-xs text-gray-600">
+                          • Recommended for cabinets up to 200cm height
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
@@ -647,7 +689,10 @@ export function CorpusTab({
             <div className="text-xs text-gray-600 space-y-1">
               <div>
                 <span className="font-medium">
-                  {baseConfig.type === "standard" ? "No base" : baseConfig.type === "legs" ? "Legs" : "Plinth base"}
+                  {baseConfig.type === "standard" ? "No base" : 
+                   baseConfig.type === "legs" ? "Legs" : 
+                   baseConfig.type === "plinth" ? "Plinth base" :
+                   baseConfig.type === "wall-mounted" ? "Wall mounted" : "Unknown"}
                 </span>
                 {baseConfig.height > 0 && <span> • {baseConfig.height}mm height</span>}
               </div>

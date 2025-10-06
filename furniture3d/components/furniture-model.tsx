@@ -1369,7 +1369,7 @@ export function FurnitureModel({
         )
       
       case "plinth":
-        // Render plinth base
+        // Render plinth base using body material
         return (
           <RoundedBox
             args={[width - 0.05, baseHeight, depth - 0.05]}

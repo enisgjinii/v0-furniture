@@ -91,11 +91,14 @@ export function HybridFurnitureBuilder({ initialTemplate = null }: HybridFurnitu
   // Base configuration state
   const [baseConfig, setBaseConfig] = useState<BaseConfig>(
     initialTemplate?.configuration?.baseConfig || {
-      type: "standard" as BaseType,
-      height: 0,
+      type: "plinth" as BaseType,
+      height: 10,
       legStyle: "round",
-      legColor: "#222222",
-      hasAdjustableFeet: false
+      legColor: "#8B4513",
+      hasAdjustableFeet: false,
+      showSolidBase: true,
+      id: "base-plinth",
+      label: "Plinth Base"
     }
   )
   

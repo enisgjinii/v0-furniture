@@ -186,11 +186,148 @@ export async function getHardwareComponentsByType(type: string): Promise<Hardwar
       throw error
     }
 
-    return data?.map((component: any) => normalizeHardwareComponent(component)) || []
+    const components = data?.map((component: any) => normalizeHardwareComponent(component)) || []
+    
+    // If no components found or if it's a leg type, provide fallback components
+    if (components.length === 0 && type === "leg") {
+      return getFallbackLegComponents()
+    }
+
+    return components
   } catch (error) {
     console.error("Error fetching hardware components by type:", error)
+    
+    // Provide fallback for leg components if database fails
+    if (type === "leg") {
+      return getFallbackLegComponents()
+    }
+    
     return []
   }
+}
+
+/**
+ * Get fallback leg components using available models from /public/models folder
+ */
+function getFallbackLegComponents(): HardwareComponent[] {
+  const availableLegModels = [
+    {
+      id: "kitchen-leg-60",
+      name: "Kitchen Leg 60mm",
+      description: "Compact kitchen leg for low toe-kick applications",
+      hardware_category: "leg",
+      manufacturer: "Standard",
+      price: 15.99,
+      currency: "EUR",
+      stock_quantity: 100,
+      dimensions: { height: 60, width: 40, depth: 40 },
+      material: "Steel",
+      finish: "Powder coated",
+      color: "Black",
+      model_3d_url: "/models/kitchen leg 60.glb",
+      is_active: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      images: [],
+    },
+    {
+      id: "kitchen-leg-100",
+      name: "Kitchen Leg 100mm",
+      description: "Standard kitchen cabinet leg height",
+      hardware_category: "leg",
+      manufacturer: "Standard",
+      price: 18.99,
+      currency: "EUR",
+      stock_quantity: 100,
+      dimensions: { height: 100, width: 40, depth: 40 },
+      material: "Steel",
+      finish: "Powder coated",
+      color: "Black",
+      model_3d_url: "/models/kitchen leg 100.glb",
+      is_active: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      images: [],
+    },
+    {
+      id: "kitchen-leg-120",
+      name: "Kitchen Leg 120mm",
+      description: "Extra clearance for uneven floors or taller toe kicks",
+      hardware_category: "leg",
+      manufacturer: "Standard",
+      price: 21.99,
+      currency: "EUR",
+      stock_quantity: 100,
+      dimensions: { height: 120, width: 40, depth: 40 },
+      material: "Steel",
+      finish: "Powder coated",
+      color: "Black",
+      model_3d_url: "/models/kitchen leg 120.glb",
+      is_active: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      images: [],
+    },
+    {
+      id: "round-leg-100",
+      name: "Round Leg 100mm",
+      description: "Round profile leg for modern cabinetry",
+      hardware_category: "leg",
+      manufacturer: "Standard",
+      price: 22.99,
+      currency: "EUR",
+      stock_quantity: 100,
+      dimensions: { height: 100, width: 30, depth: 30 },
+      material: "Steel",
+      finish: "Powder coated",
+      color: "Black",
+      model_3d_url: "/models/round leg 100.glb",
+      is_active: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      images: [],
+    },
+    {
+      id: "square-leg-100",
+      name: "Square Leg 100mm",
+      description: "Square-profile leg with architectural lines",
+      hardware_category: "leg",
+      manufacturer: "Standard",
+      price: 24.99,
+      currency: "EUR",
+      stock_quantity: 100,
+      dimensions: { height: 100, width: 35, depth: 35 },
+      material: "Steel",
+      finish: "Powder coated",
+      color: "Black",
+      model_3d_url: "/models/square leg 100.glb",
+      is_active: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      images: [],
+    },
+    {
+      id: "rolling-wheel-48",
+      name: "Rolling Wheel Ø48mm",
+      description: "Locking caster for mobile cabinetry",
+      hardware_category: "leg",
+      manufacturer: "Standard",
+      price: 35.99,
+      currency: "EUR",
+      stock_quantity: 100,
+      dimensions: { height: 70, width: 48, depth: 48 },
+      material: "Steel",
+      finish: "Powder coated",
+      color: "Black",
+      model_3d_url: "/models/rolling wheel diameter 48.glb",
+      is_active: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      images: [],
+    },
+  ]
+
+  return availableLegModels.map((component: any) => normalizeHardwareComponent(component))
 }
 
 /**
@@ -207,6 +344,15 @@ export async function getHardwareComponentById(id: string): Promise<HardwareComp
     return normalizeHardwareComponent(data)
   } catch (error) {
     console.error("Error fetching hardware component:", error)
+    
+    // Try to find the component in fallback leg components
+    const fallbackComponents = getFallbackLegComponents()
+    const fallbackComponent = fallbackComponents.find(comp => comp.id === id)
+    
+    if (fallbackComponent) {
+      return fallbackComponent
+    }
+    
     return null
   }
 }
