@@ -24,6 +24,15 @@ interface StructureTabProps {
   }
   baseType?: BaseType
   setBaseType?: (type: BaseType) => void
+  baseConfig?: {
+    type: BaseType
+    height: number
+  }
+  bevelConfig?: {
+    bevel: "without" | "left" | "right" | "back"
+    leftSideHeight?: number
+    rightSideHeight?: number
+  }
 }
 
 interface Compartment {
@@ -57,6 +66,8 @@ export function StructureTab({
   dimensions,
   baseType = "standard",
   setBaseType,
+  baseConfig,
+  bevelConfig,
 }: StructureTabProps) {
   const [compartments, setCompartments] = useState<Compartment[]>([
     {
@@ -324,24 +335,105 @@ export function StructureTab({
         <div className="p-4">
           <div
             ref={containerRef}
-            className="relative mx-auto border-2 border-gray-800 bg-amber-50 select-none"
+            className="relative mx-auto bg-amber-50 select-none overflow-hidden"
             style={{
               width: `${Math.min(containerWidth, 600)}px`,
               height: `${Math.min(containerHeight, 400)}px`,
               aspectRatio: aspectRatio,
+              clipPath: (() => {
+                const hasBevel = bevelConfig && bevelConfig.bevel !== "without"
+                const leftHeight = bevelConfig?.leftSideHeight || dimensions.height
+                const rightHeight = bevelConfig?.rightSideHeight || dimensions.height
+                const fullHeight = dimensions.height
+
+                if (hasBevel && bevelConfig.bevel === "left") {
+                  const bevelStartPercent = ((fullHeight - leftHeight) / fullHeight) * 100
+                  return `polygon(0 ${bevelStartPercent}%, 0 100%, 100% 100%, 100% 0, 0 0)`
+                } else if (hasBevel && bevelConfig.bevel === "right") {
+                  const bevelStartPercent = ((fullHeight - rightHeight) / fullHeight) * 100
+                  return `polygon(0 0, 0 100%, 100% 100%, 100% ${bevelStartPercent}%, 100% 0)`
+                }
+                return "none"
+              })(),
             }}
           >
-            {/* Furniture outline */}
-            <div className="absolute inset-0">
-              {/* Top panel */}
-              <div className="absolute top-0 left-0 right-0 h-1 bg-amber-700"></div>
-              {/* Bottom panel */}
-              <div className="absolute bottom-0 left-0 right-0 h-1 bg-amber-700"></div>
-              {/* Left panel */}
-              <div className="absolute top-0 bottom-0 left-0 w-1 bg-amber-700"></div>
-              {/* Right panel */}
-              <div className="absolute top-0 bottom-0 right-0 w-1 bg-amber-700"></div>
-            </div>
+            {/* Furniture outline with bevel support */}
+            <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ zIndex: 1 }}>
+              {/* Calculate bevel dimensions */}
+              {(() => {
+                const hasBevel = bevelConfig && bevelConfig.bevel !== "without"
+                const leftHeight = bevelConfig?.leftSideHeight || dimensions.height
+                const rightHeight = bevelConfig?.rightSideHeight || dimensions.height
+                const fullHeight = dimensions.height
+
+                // Convert to percentages for SVG
+                const leftHeightPercent = (leftHeight / fullHeight) * 100
+                const rightHeightPercent = (rightHeight / fullHeight) * 100
+
+                // Base height in percentage
+                const baseHeight = baseConfig?.height || 0
+                const baseHeightPercent = (baseHeight / fullHeight) * 100
+
+                if (hasBevel && (bevelConfig.bevel === "left" || bevelConfig.bevel === "right")) {
+                  // Draw beveled outline
+                  const points = bevelConfig.bevel === "left"
+                    ? `0,${100 - leftHeightPercent} 0,100 100,100 100,0 0,0` // Left bevel
+                    : `0,0 0,100 100,100 100,${100 - rightHeightPercent} 100,0` // Right bevel
+
+                  return (
+                    <>
+                      <polyline
+                        points={points}
+                        fill="none"
+                        stroke="#92400e"
+                        strokeWidth="4"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                      {/* Plinth base if present */}
+                      {baseHeightPercent > 0 && (
+                        <rect
+                          x="0"
+                          y={`${100 - baseHeightPercent}%`}
+                          width="100%"
+                          height={`${baseHeightPercent}%`}
+                          fill="#d97706"
+                          stroke="#92400e"
+                          strokeWidth="2"
+                        />
+                      )}
+                    </>
+                  )
+                } else {
+                  // Draw regular rectangle outline
+                  return (
+                    <>
+                      <rect
+                        x="0"
+                        y="0"
+                        width="100%"
+                        height="100%"
+                        fill="none"
+                        stroke="#92400e"
+                        strokeWidth="4"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                      {/* Plinth base if present */}
+                      {baseHeightPercent > 0 && (
+                        <rect
+                          x="0"
+                          y={`${100 - baseHeightPercent}%`}
+                          width="100%"
+                          height={`${baseHeightPercent}%`}
+                          fill="#d97706"
+                          stroke="#92400e"
+                          strokeWidth="2"
+                        />
+                      )}
+                    </>
+                  )
+                }
+              })()}
+            </svg>
 
             {/* Compartments */}
             {compartments.map((compartment) => {

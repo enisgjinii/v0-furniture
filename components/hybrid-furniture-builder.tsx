@@ -1353,6 +1353,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     }}
                     dimensions={selectedFurniture.dimensions}
                     baseConfig={baseConfig as any}
+                    bevelConfig={selectedFurniture.bevelConfig}
                     onCustomDividersChange={handleCustomDividersChange}
                   />
                 </TabsContent>

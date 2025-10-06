@@ -25,6 +25,15 @@ interface Furniture2DStandardLayoutProps {
   className?: string
   containerClassName?: string
   showStats?: boolean
+  baseConfig?: {
+    type: string
+    height: number
+  }
+  bevelConfig?: {
+    bevel: "without" | "left" | "right" | "back"
+    leftSideHeight?: number
+    rightSideHeight?: number
+  }
 }
 
 export function Furniture2DStandardLayout({
@@ -42,7 +51,12 @@ export function Furniture2DStandardLayout({
   className,
   containerClassName,
   showStats = true,
+  baseConfig,
+  bevelConfig,
 }: Furniture2DStandardLayoutProps) {
+  // Calculate base height
+  const baseHeight = baseConfig && baseConfig.type !== "standard" ? baseConfig.height : 0
+  const baseHeightDisplay = (baseHeight / dimensions.height) * 400
   return (
     <div className={cn("p-6 pt-0", className)}>
       <div className="space-y-4">
@@ -99,28 +113,72 @@ export function Furniture2DStandardLayout({
                 cursor: "crosshair",
               }}
             >
-              {/* Container borders */}
+              {/* Container borders with bevel support */}
               <div className="absolute bg-white" style={{ left: "0px", top: "0px", width: "160px", height: "400px" }}>
-                {/* Top border */}
-                <div
-                  className="absolute bg-black pointer-events-none"
-                  style={{ left: "0px", top: "0px", width: "160px", height: "1px", zIndex: 1 }}
-                />
-                {/* Right border */}
-                <div
-                  className="absolute bg-black pointer-events-none"
-                  style={{ left: "159px", top: "0px", width: "1px", height: "400px", zIndex: 1 }}
-                />
-                {/* Bottom border */}
-                <div
-                  className="absolute bg-black pointer-events-none"
-                  style={{ left: "0px", top: "399px", width: "160px", height: "1px", zIndex: 1 }}
-                />
-                {/* Left border */}
-                <div
-                  className="absolute bg-black pointer-events-none"
-                  style={{ left: "0px", top: "0px", width: "1px", height: "400px", zIndex: 1 }}
-                />
+                {/* Furniture outline with bevel support */}
+                <svg
+                  className="absolute pointer-events-none"
+                  style={{
+                    left: 0,
+                    top: 0,
+                    width: "160px",
+                    height: "400px",
+                    zIndex: 1,
+                  }}
+                >
+                  {(() => {
+                    const hasBevel = bevelConfig && bevelConfig.bevel !== "without"
+                    const leftHeight = bevelConfig?.leftSideHeight || dimensions.height
+                    const rightHeight = bevelConfig?.rightSideHeight || dimensions.height
+                    
+                    // Convert to display pixels
+                    const leftHeightDisplay = (leftHeight / dimensions.height) * 400
+                    const rightHeightDisplay = (rightHeight / dimensions.height) * 400
+                    
+                    if (hasBevel && (bevelConfig.bevel === "left" || bevelConfig.bevel === "right")) {
+                      // Draw beveled outline
+                      const points = bevelConfig.bevel === "left"
+                        ? `0,${400 - leftHeightDisplay} 0,400 160,400 160,0 0,0`
+                        : `0,0 0,400 160,400 160,${400 - rightHeightDisplay} 160,0`
+                      
+                      return (
+                        <polyline
+                          points={points}
+                          fill="none"
+                          stroke="#000000"
+                          strokeWidth="2"
+                        />
+                      )
+                    } else {
+                      // Draw regular rectangle outline
+                      return (
+                        <rect
+                          x="0"
+                          y="0"
+                          width="160"
+                          height="400"
+                          fill="none"
+                          stroke="#000000"
+                          strokeWidth="2"
+                        />
+                      )
+                    }
+                  })()}
+                </svg>
+                
+                {/* Plinth base if present */}
+                {baseHeightDisplay > 0 && (
+                  <div
+                    className="absolute bg-orange-400 border-t-2 border-black pointer-events-none"
+                    style={{
+                      left: 0,
+                      top: 400 - baseHeightDisplay,
+                      width: "160px",
+                      height: baseHeightDisplay,
+                      zIndex: 0,
+                    }}
+                  />
+                )}
 
                 {/* Content area */}
                 <div>

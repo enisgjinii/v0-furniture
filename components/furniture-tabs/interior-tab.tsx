@@ -40,6 +40,11 @@ interface InteriorTabProps {
     legColor: string
     hasAdjustableFeet: boolean
   }
+  bevelConfig?: {
+    bevel: "without" | "left" | "right" | "back"
+    leftSideHeight?: number
+    rightSideHeight?: number
+  }
   onCustomDividersChange?: (
     dividers: Array<{
       id: string
@@ -185,6 +190,7 @@ export function InteriorTab({
     legColor: "",
     hasAdjustableFeet: false,
   },
+  bevelConfig,
   onCustomDividersChange,
 }: InteriorTabProps) {
   const [selectedCompartmentForConfig, setSelectedCompartmentForConfig] = useState<string | null>(null)
@@ -443,6 +449,8 @@ export function InteriorTab({
               stats={stats}
               showStats={false}
               className="relative bg-gray-50 rounded-lg p-4 pt-0"
+              baseConfig={baseConfig}
+              bevelConfig={bevelConfig}
             >
               {renderCompartmentsWithDividers()}
             </Furniture2DStandardLayout>

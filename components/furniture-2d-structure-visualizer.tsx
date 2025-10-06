@@ -55,6 +55,11 @@ interface Furniture2DStructureVisualizerProps {
     position: number
     compartmentId: string
   }>
+  bevelConfig?: {
+    bevel: "without" | "left" | "right" | "back"
+    leftSideHeight?: number
+    rightSideHeight?: number
+  }
 }
 
 export function Furniture2DStructureVisualizer({
@@ -68,6 +73,7 @@ export function Furniture2DStructureVisualizer({
   onDividersChange,
   baseConfig,
   existingDividers = [],
+  bevelConfig,
 }: Furniture2DStructureVisualizerProps) {
   // Initialize compartments with proper structure
   const [compartments, setCompartments] = useState<Record<string, Compartment>>(() => {
@@ -951,54 +957,56 @@ export function Furniture2DStructureVisualizer({
                 height: displayHeight,
               }}
             >
-              {/* Complete border outline - all borders with consistent thickness */}
-              {/* Top border */}
-              <div
-                className="absolute bg-black pointer-events-none"
+              {/* Furniture outline with bevel support */}
+              <svg
+                className="absolute pointer-events-none"
                 style={{
                   left: 0,
                   top: 0,
                   width: displayWidth,
-                  height: 1,
-                  zIndex: 1,
-                }}
-              />
-
-              {/* Right border */}
-              <div
-                className="absolute bg-black pointer-events-none"
-                style={{
-                  left: displayWidth - 1,
-                  top: 0,
-                  width: 1,
                   height: displayHeight,
                   zIndex: 1,
                 }}
-              />
-
-              {/* Bottom border */}
-              <div
-                className="absolute bg-black pointer-events-none"
-                style={{
-                  left: 0,
-                  top: displayHeight - 1,
-                  width: displayWidth,
-                  height: 1,
-                  zIndex: 1,
-                }}
-              />
-
-              {/* Left border */}
-              <div
-                className="absolute bg-black pointer-events-none"
-                style={{
-                  left: 0,
-                  top: 0,
-                  width: 1,
-                  height: displayHeight,
-                  zIndex: 1,
-                }}
-              />
+              >
+                {(() => {
+                  const hasBevel = bevelConfig && bevelConfig.bevel !== "without"
+                  const leftHeight = bevelConfig?.leftSideHeight || dimensions.height
+                  const rightHeight = bevelConfig?.rightSideHeight || dimensions.height
+                  
+                  // Convert to display pixels
+                  const leftHeightDisplay = (leftHeight / dimensions.height) * displayHeight
+                  const rightHeightDisplay = (rightHeight / dimensions.height) * displayHeight
+                  
+                  if (hasBevel && (bevelConfig.bevel === "left" || bevelConfig.bevel === "right")) {
+                    // Draw beveled outline
+                    const points = bevelConfig.bevel === "left"
+                      ? `0,${displayHeight - leftHeightDisplay} 0,${displayHeight} ${displayWidth},${displayHeight} ${displayWidth},0 0,0`
+                      : `0,0 0,${displayHeight} ${displayWidth},${displayHeight} ${displayWidth},${displayHeight - rightHeightDisplay} ${displayWidth},0`
+                    
+                    return (
+                      <polyline
+                        points={points}
+                        fill="none"
+                        stroke="#000000"
+                        strokeWidth="2"
+                      />
+                    )
+                  } else {
+                    // Draw regular rectangle outline
+                    return (
+                      <rect
+                        x="0"
+                        y="0"
+                        width={displayWidth}
+                        height={displayHeight}
+                        fill="none"
+                        stroke="#000000"
+                        strokeWidth="2"
+                      />
+                    )
+                  }
+                })()}
+              </svg>
               {/* Render compartments */}
               {Object.values(compartments).map((compartment) => {
                 const isSelected = selectedCompartment === compartment.id
