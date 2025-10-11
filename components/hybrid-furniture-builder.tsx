@@ -29,6 +29,7 @@ import { CorpusTab } from "@/components/furniture-tabs/corpus-tab"
 import { InteriorTab } from "@/components/furniture-tabs/interior-tab"
 import { FrontsTab } from "@/components/furniture-tabs/fronts-tab"
 import { ColorsTab } from "@/components/furniture-tabs/colors-tab"
+import { BackTab } from "@/components/furniture-tabs/back-tab"
 import { HandlesTab } from "@/components/furniture-tabs/handles-tab"
 
 // Simple Furniture Library Component
@@ -622,6 +623,19 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       }
     },
     [selectedFurnitureId, updateFurnitureBevel, updateFurnitureDimensions],
+  )
+
+  const handleBackPanelConfigChange = useCallback(
+    (newBackConfig: BackPanelConfig) => {
+      setBackPanelConfig(newBackConfig)
+      if (selectedFurnitureId && selectedFurniture) {
+        updateFurnitureConfiguration(selectedFurnitureId, {
+          ...selectedFurniture.configuration,
+          backPanelConfig: newBackConfig,
+        })
+      }
+    },
+    [selectedFurnitureId, selectedFurniture, updateFurnitureConfiguration],
   )
 
   const handleBaseConfigChange = useCallback(
@@ -1299,12 +1313,15 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   Interior
                 </TabsTrigger>
               </TabsList>
-              <TabsList className="grid w-full grid-cols-3 mx-4 mt-2">
+              <TabsList className="grid w-full grid-cols-4 mx-4 mt-2">
                 <TabsTrigger value="fronts" className="text-xs">
                   Fronts
                 </TabsTrigger>
                 <TabsTrigger value="colors" className="text-xs">
                   Colors
+                </TabsTrigger>
+                <TabsTrigger value="back" className="text-xs">
+                  Back Panel
                 </TabsTrigger>
                 <TabsTrigger value="bevel" className="text-xs">
                   Bevel
@@ -1379,6 +1396,14 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
                 <TabsContent value="colors" className="mt-0">
                   <ColorsTab colorConfig={colorConfig} onColorConfigChange={setColorConfig} />
+                </TabsContent>
+
+                <TabsContent value="back" className="mt-0">
+                  <BackTab
+                    furnitureType={selectedFurniture.type}
+                    backPanelConfig={backPanelConfig}
+                    setBackPanelConfig={handleBackPanelConfigChange}
+                  />
                 </TabsContent>
 
                 <TabsContent value="bevel" className="mt-0">

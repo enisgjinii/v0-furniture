@@ -327,15 +327,18 @@ function preparePreviewScene(model: THREE.Object3D, option: BaseOption) {
 function BaseOptionPreview({ option }: { option: BaseOption }) {
   if (!option.modelPath || option.disabled || option.modelPath.endsWith(".step")) {
     return (
-      <div className="flex h-28 w-full items-center justify-center rounded-md bg-muted text-[10px] text-muted-foreground">
+      <div className="flex h-24 w-full items-center justify-center rounded-md bg-muted text-[10px] text-muted-foreground">
         {option.disabled ? "STEP preview unavailable" : "No 3D preview"}
       </div>
     )
   }
 
   return (
-    <div className="relative h-28 w-full overflow-hidden rounded-md bg-slate-900/80">
-      <Canvas shadows camera={{ position: [0.75, 0.8, 0.75], fov: 35 }} dpr={[1, 1.5]}
+  <div className="relative h-24 w-full overflow-hidden rounded-md bg-slate-900/80">
+      <Canvas
+        shadows
+        camera={{ position: [0.75, 0.8, 0.75], fov: 32 }}
+        dpr={[1, 1.5]}
         frameloop="demand"
       >
         <ambientLight intensity={0.75} />
@@ -350,7 +353,8 @@ function BaseOptionPreview({ option }: { option: BaseOption }) {
 }
 
 function PreviewModel({ option }: { option: BaseOption }) {
-  const { scene } = useGLTF(option.modelPath!)
+  const safeModelPath = useMemo(() => encodeURI(option.modelPath!), [option.modelPath])
+  const { scene } = useGLTF(safeModelPath)
 
   const prepared = useMemo(() => preparePreviewScene(scene, option), [scene, option])
 
@@ -372,19 +376,23 @@ function BaseOptionCard({ option, isSelected, onSelect }: BaseOptionCardProps) {
       onClick={() => !disabled && onSelect(option)}
       disabled={disabled}
       className={cn(
-        "group flex h-full flex-col gap-2 rounded-lg border bg-background p-2 text-left transition",
-        "hover:border-primary/60 hover:shadow-sm",
+        "group flex h-full flex-col gap-1.5 rounded-lg border bg-background p-2 text-left transition",
+        "hover:border-primary/60 hover:shadow",
         isSelected ? "border-primary ring-2 ring-primary/30" : "border-border",
         disabled && "cursor-not-allowed opacity-70",
       )}
     >
       <BaseOptionPreview option={option} />
       <div className="space-y-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium leading-tight">{option.label}</span>
-          {option.height > 0 && <Badge variant="secondary">{option.height} cm</Badge>}
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="text-xs font-medium leading-tight">{option.label}</span>
+          {option.height > 0 && (
+            <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+              {option.height} cm
+            </Badge>
+          )}
         </div>
-        <p className="line-clamp-2 text-xs text-muted-foreground">{option.description}</p>
+        <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">{option.description}</p>
       </div>
       {disabled && (
         <p className="text-[10px] text-muted-foreground/80">Convert STEP to GLB to enable this option.</p>
@@ -402,19 +410,21 @@ export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConf
   }
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-2">
-        <Label className="text-lg font-medium">Base Configuration</Label>
-        <p className="text-xs text-muted-foreground">
+    <div className="space-y-3">
+      <div className="space-y-1.5">
+        <Label className="text-base font-medium">Base Configuration</Label>
+        <p className="text-[11px] leading-relaxed text-muted-foreground">
           Choose a foundation or accessory to mount under the cabinet. 3D previews reflect the hardware that will
           appear beneath the model.
         </p>
       </div>
-      <div className="space-y-4">
+      <div className="space-y-3">
         {BASE_OPTION_GROUPS.map((group) => (
-          <div key={group.title} className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</div>
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+          <div key={group.title} className="space-y-1.5">
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {group.title}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-3">
               {group.options.map((option) => (
                 <BaseOptionCard
                   key={option.id}
@@ -428,12 +438,14 @@ export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConf
         ))}
       </div>
 
-      <div className="rounded-md border bg-muted/20 p-3 text-sm">
+      <div className="rounded-md border bg-muted/20 p-2.5 text-xs">
         <div className="flex items-center justify-between">
           <div className="font-medium">Selected</div>
-          <Badge variant="outline">{normalizedConfig.type}</Badge>
+          <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+            {normalizedConfig.type}
+          </Badge>
         </div>
-        <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+        <div className="mt-2 space-y-1 text-[11px] text-muted-foreground">
           <div className="flex items-center justify-between">
             <span>Base</span>
             <span className="font-medium text-foreground">{normalizedConfig.label}</span>
@@ -458,6 +470,6 @@ export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConf
 
 BASE_OPTIONS.forEach((option) => {
   if (option.modelPath && option.modelPath.endsWith(".glb")) {
-    useGLTF.preload(option.modelPath)
+    useGLTF.preload(encodeURI(option.modelPath))
   }
 })

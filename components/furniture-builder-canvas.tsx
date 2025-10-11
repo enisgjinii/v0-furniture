@@ -669,16 +669,91 @@ interface PreparedBaseModel {
   size: THREE.Vector3
 }
 
-function prepareBaseModel(scene: THREE.Object3D, baseConfig: BaseConfig): PreparedBaseModel {
+const LEG_COLOR_MAP: Record<string, string> = {
+  black: "#1f1f1f",
+  white: "#f3f3f3",
+  gray: "#8a8a8a",
+  chrome: "#d7d7d7",
+  anthracite: "#2f3033",
+  oak: "#c49a6c",
+}
+
+function resolveBaseHardwareColor(baseConfig?: BaseConfig, fallbackColor?: string): string | undefined {
+  if (!baseConfig) {
+    return fallbackColor
+  }
+
+  const legColor = baseConfig.legColor?.trim()
+  if (legColor) {
+    if (legColor.startsWith("#")) {
+      return legColor
+    }
+
+    const normalized = legColor.toLowerCase()
+    if (LEG_COLOR_MAP[normalized]) {
+      return LEG_COLOR_MAP[normalized]
+    }
+
+    return fallbackColor
+  }
+
+  if (baseConfig.type === "legs" || baseConfig.category === "foundations") {
+    return fallbackColor
+  }
+
+  return undefined
+}
+
+function prepareBaseModel(
+  scene: THREE.Object3D,
+  baseConfig: BaseConfig,
+  colorOverride?: string,
+  legColorHint?: string,
+): PreparedBaseModel {
   const root = scene.clone(true)
+
+  const baseColor = colorOverride ? new THREE.Color(colorOverride) : null
+  const chromeSelected = legColorHint?.toLowerCase() === "chrome"
 
   root.traverse((child: any) => {
     if (child.isMesh || child.isSkinnedMesh) {
       child.castShadow = true
       child.receiveShadow = true
-      if (child.material && "side" in child.material) {
-        child.material.side = THREE.DoubleSide
+
+      if (child.material) {
+        if (Array.isArray(child.material)) {
+          child.material = child.material.map((mat: any) =>
+            typeof mat?.clone === "function" ? mat.clone() : mat,
+          )
+        } else if (typeof child.material.clone === "function") {
+          child.material = child.material.clone()
+        }
       }
+
+      const materials = child.material
+        ? Array.isArray(child.material)
+          ? child.material
+          : [child.material]
+        : []
+
+      materials.forEach((material: any) => {
+        if (material && "side" in material) {
+          material.side = THREE.DoubleSide
+        }
+
+        if (baseColor && material && "color" in material && material.color && typeof material.color.set === "function") {
+          material.color.set(baseColor)
+          if (chromeSelected) {
+            if ("metalness" in material) {
+              material.metalness = 0.85
+            }
+            if ("roughness" in material) {
+              material.roughness = Math.min(material.roughness ?? 0.25, 0.25)
+            }
+          }
+          material.needsUpdate = true
+        }
+      })
     }
   })
 
@@ -787,18 +862,28 @@ interface BaseHardwareProps {
   depth: number
   furnitureHeight: number
   baseHeight: number
+  materialColor?: string
 }
 
-const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({ baseConfig, width, depth, furnitureHeight, baseHeight }) => {
+const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
+  baseConfig,
+  width,
+  depth,
+  furnitureHeight,
+  baseHeight,
+  materialColor,
+}) => {
   const modelPath = baseConfig?.modelPath
+  const normalizedModelPath = useMemo(() => (modelPath ? encodeURI(modelPath) : null), [modelPath])
+  const colorOverride = useMemo(() => resolveBaseHardwareColor(baseConfig, materialColor), [baseConfig, materialColor])
 
   useEffect(() => {
-    if (modelPath && modelPath.endsWith(".glb")) {
-      useGLTF.preload(modelPath)
+    if (normalizedModelPath && modelPath?.endsWith(".glb")) {
+      useGLTF.preload(normalizedModelPath)
     }
-  }, [modelPath])
+  }, [normalizedModelPath, modelPath])
 
-  if (!baseConfig || !modelPath || baseConfig.disabled || modelPath.endsWith(".step")) {
+  if (!baseConfig || !normalizedModelPath || baseConfig.disabled || modelPath?.endsWith(".step")) {
     return null
   }
 
@@ -806,27 +891,40 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({ baseConfig, width,
     <Suspense fallback={null}>
       <BaseHardwareModel
         baseConfig={baseConfig}
-        modelPath={modelPath}
+        modelPath={normalizedModelPath}
         width={width}
         depth={depth}
         furnitureHeight={furnitureHeight}
         baseHeight={baseHeight}
+        colorOverride={colorOverride}
       />
     </Suspense>
   )
 }
 
-const BaseHardwareModel: React.FC<Required<BaseHardwareProps> & { baseConfig: BaseConfig; modelPath: string }> = ({
+const BaseHardwareModel: React.FC<
+  Required<Omit<BaseHardwareProps, "baseConfig" | "materialColor">> & {
+    baseConfig: BaseConfig
+    modelPath: string
+    colorOverride?: string
+  }
+> = ({
   baseConfig,
   modelPath,
   width,
   depth,
   furnitureHeight,
   baseHeight,
+  colorOverride,
 }) => {
   const { scene } = useGLTF(modelPath)
 
-  const prepared = useMemo(() => prepareBaseModel(scene, baseConfig), [scene, baseConfig])
+  const prepared = useMemo(() => prepareBaseModel(scene, baseConfig, colorOverride, baseConfig.legColor), [
+    scene,
+    baseConfig,
+    colorOverride,
+    baseConfig.legColor,
+  ])
   const positions = useMemo(() => computeBasePositions(baseConfig.placement, width, depth), [
     baseConfig.placement,
     width,
@@ -1551,6 +1649,7 @@ function DetailedFurnitureModel({
         depth={depth}
         furnitureHeight={height}
         baseHeight={baseHeight}
+        materialColor={bodyColor}
       />
       {/* Base/Plinth - positioned on ground, uses body material texture */}
       {shouldRenderBasePlate && (
