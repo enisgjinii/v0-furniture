@@ -33,6 +33,9 @@ interface Furniture2DStandardLayoutProps {
     bevel: "without" | "left" | "right" | "back"
     leftSideHeight?: number
     rightSideHeight?: number
+    topHeight?: number
+    backHeight?: number
+    backDepthUpper?: number
   }
 }
 
@@ -127,30 +130,7 @@ export function Furniture2DStandardLayout({
                   }}
                 >
                   {(() => {
-                    const hasBevel = bevelConfig && bevelConfig.bevel !== "without"
-                    const leftHeight = bevelConfig?.leftSideHeight || dimensions.height
-                    const rightHeight = bevelConfig?.rightSideHeight || dimensions.height
-                    
-                    // Convert to display pixels
-                    const leftHeightDisplay = (leftHeight / dimensions.height) * 400
-                    const rightHeightDisplay = (rightHeight / dimensions.height) * 400
-                    
-                    if (hasBevel && (bevelConfig.bevel === "left" || bevelConfig.bevel === "right")) {
-                      // Draw beveled outline
-                      const points = bevelConfig.bevel === "left"
-                        ? `0,${400 - leftHeightDisplay} 0,400 160,400 160,0 0,0`
-                        : `0,0 0,400 160,400 160,${400 - rightHeightDisplay} 160,0`
-                      
-                      return (
-                        <polyline
-                          points={points}
-                          fill="none"
-                          stroke="#000000"
-                          strokeWidth="2"
-                        />
-                      )
-                    } else {
-                      // Draw regular rectangle outline
+                    if (!bevelConfig || bevelConfig.bevel === "without") {
                       return (
                         <rect
                           x="0"
@@ -163,6 +143,70 @@ export function Furniture2DStandardLayout({
                         />
                       )
                     }
+
+                    const clampHeight = (value: number | undefined) =>
+                      Math.max(0, Math.min(dimensions.height, typeof value === "number" ? value : dimensions.height))
+
+                    if (bevelConfig.bevel === "left" || bevelConfig.bevel === "right") {
+                      const edgeHeight = bevelConfig.bevel === "left"
+                        ? clampHeight(bevelConfig.leftSideHeight)
+                        : clampHeight(bevelConfig.rightSideHeight)
+                      const topHeight = clampHeight(bevelConfig.topHeight)
+
+                      const startYDisplay = 400 - (edgeHeight / dimensions.height) * 400
+                      const endYDisplay = 400 - (topHeight / dimensions.height) * 400
+
+                      return (
+                        <>
+                          <polygon
+                            points={`0,0 160,0 160,${endYDisplay} 0,${startYDisplay}`}
+                            fill="#f3f4f6"
+                            fillOpacity="0.7"
+                          />
+                          <polygon
+                            points={`0,${startYDisplay} 0,400 160,400 160,${endYDisplay}`}
+                            fill="none"
+                            stroke="#000000"
+                            strokeWidth="2"
+                          />
+                        </>
+                      )
+                    }
+
+                    if (bevelConfig.bevel === "back") {
+                      const backHeight = clampHeight(bevelConfig.backHeight)
+                      const backDepth = Math.max(0, Math.min(dimensions.depth, bevelConfig.backDepthUpper ?? dimensions.depth))
+                      const bevelStartY = 400 - (backHeight / dimensions.height) * 400
+                      const bevelDepthDisplay = (backDepth / dimensions.width) * 160
+
+                      return (
+                        <>
+                          <polygon
+                            points={`${160 - bevelDepthDisplay},0 160,0 ${160 - bevelDepthDisplay},${bevelStartY}`}
+                            fill="#f3f4f6"
+                            fillOpacity="0.7"
+                          />
+                          <polygon
+                            points={`0,0 0,400 160,400 160,0 ${160 - bevelDepthDisplay},0 ${160 - bevelDepthDisplay},${bevelStartY} 0,${bevelStartY}`}
+                            fill="none"
+                            stroke="#000000"
+                            strokeWidth="2"
+                          />
+                        </>
+                      )
+                    }
+
+                    return (
+                      <rect
+                        x="0"
+                        y="0"
+                        width="160"
+                        height="400"
+                        fill="none"
+                        stroke="#000000"
+                        strokeWidth="2"
+                      />
+                    )
                   })()}
                 </svg>
                 

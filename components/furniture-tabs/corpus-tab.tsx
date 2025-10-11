@@ -13,6 +13,7 @@ import { Canvas } from "@react-three/fiber"
 import { OrbitControls, useGLTF } from "@react-three/drei"
 import { Suspense } from "react"
 import type { BaseConfig } from "@/components/furniture-tabs/base-tab"
+import type { BevelConfig } from "@/types/furniture-types"
 
 type BaseType = BaseConfig["type"]
 
@@ -38,6 +39,7 @@ interface CorpusTabProps {
     height: number
     depth: number
   }
+  bevelConfig?: BevelConfig
   onCustomDividersChange?: (
     dividers: Array<{
       id: string
@@ -131,6 +133,7 @@ export function CorpusTab({
   hasMountingStrip,
   onMountingStripChange,
   dimensions,
+  bevelConfig,
   onCustomDividersChange,
 }: CorpusTabProps) {
   // Get existing custom dividers from the furniture store
@@ -276,6 +279,7 @@ export function CorpusTab({
             onDividersChange={handleCustomDividersChange}
             baseConfig={baseConfig}
             existingDividers={existingDividers}
+            bevelConfig={bevelConfig}
           />
         </CardContent>
       </Card>

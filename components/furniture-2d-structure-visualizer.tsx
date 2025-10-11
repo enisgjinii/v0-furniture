@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, useRef, useCallback, useEffect } from "react"
+import { useState, useRef, useCallback, useEffect, useMemo } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -59,6 +59,9 @@ interface Furniture2DStructureVisualizerProps {
     bevel: "without" | "left" | "right" | "back"
     leftSideHeight?: number
     rightSideHeight?: number
+    topHeight?: number
+    backDepthUpper?: number
+    backHeight?: number
   }
 }
 
@@ -134,6 +137,287 @@ export function Furniture2DStructureVisualizer({
   const getLeafCompartments = useCallback(() => {
     return Object.values(compartments).filter((comp) => comp.children.length === 0)
   }, [compartments])
+
+  const clampHeightToFurniture = useCallback(
+    (value: number | undefined) => Math.max(0, Math.min(dimensions.height, typeof value === "number" ? value : dimensions.height)),
+    [dimensions.height],
+  )
+
+  const clampDepthToFurniture = useCallback(
+    (value: number | undefined) => Math.max(0, Math.min(dimensions.depth, typeof value === "number" ? value : dimensions.depth)),
+    [dimensions.depth],
+  )
+
+  const computeLineYAtX = useCallback((line: { start: { x: number; y: number }; end: { x: number; y: number } }, x: number) => {
+    const dx = line.end.x - line.start.x
+    if (Math.abs(dx) < 1e-6) {
+      return Math.min(line.start.y, line.end.y)
+    }
+    const t = (x - line.start.x) / dx
+    return line.start.y + (line.end.y - line.start.y) * t
+  }, [])
+
+  const bevelParams = useMemo(() => {
+    if (!bevelConfig || bevelConfig.bevel === "without") {
+      return null
+    }
+
+    if (bevelConfig.bevel === "left") {
+      const leftHeight = clampHeightToFurniture(bevelConfig.leftSideHeight)
+      const topHeight = clampHeightToFurniture(bevelConfig.topHeight)
+      return {
+        type: "left" as const,
+        line: {
+          start: { x: 0, y: dimensions.height - leftHeight },
+          end: { x: dimensions.width, y: dimensions.height - topHeight },
+        },
+        heights: {
+          left: leftHeight,
+          top: topHeight,
+        },
+      }
+    }
+
+    if (bevelConfig.bevel === "right") {
+      const rightHeight = clampHeightToFurniture(bevelConfig.rightSideHeight)
+      const topHeight = clampHeightToFurniture(bevelConfig.topHeight)
+      return {
+        type: "right" as const,
+        line: {
+          start: { x: 0, y: dimensions.height - topHeight },
+          end: { x: dimensions.width, y: dimensions.height - rightHeight },
+        },
+        heights: {
+          right: rightHeight,
+          top: topHeight,
+        },
+      }
+    }
+
+    if (bevelConfig.bevel === "back") {
+      const backHeight = clampHeightToFurniture(bevelConfig.backHeight)
+      const backDepth = clampDepthToFurniture(bevelConfig.backDepthUpper)
+      return {
+        type: "back" as const,
+        bevelStartY: dimensions.height - backHeight,
+        bevelDepth: backDepth,
+      }
+    }
+
+    return null
+  }, [bevelConfig, clampDepthToFurniture, clampHeightToFurniture, dimensions.height, dimensions.width])
+
+  // Calculate if a point is within the beveled area
+  const isPointInBeveledArea = useCallback(
+    (x: number, y: number) => {
+      if (!bevelParams) return false
+
+      if (bevelParams.type === "left" || bevelParams.type === "right") {
+        if (x < 0 || x > dimensions.width) return false
+        const lineY = computeLineYAtX(bevelParams.line, x)
+        return y < lineY
+      }
+
+      if (bevelParams.type === "back") {
+        const bevelStartY = bevelParams?.bevelStartY ?? 0
+        const bevelDepth = bevelParams?.bevelDepth ?? 0
+        return x > dimensions.width - bevelDepth && y < bevelStartY
+      }
+
+      return false
+    },
+    [bevelParams, computeLineYAtX, dimensions.width],
+  )
+
+  // Check if a compartment intersects with bevel area
+  const compartmentIntersectsBevel = useCallback(
+    (compartment: Compartment) => {
+      if (!bevelParams) return false
+
+      if (bevelParams.type === "left" || bevelParams.type === "right") {
+        const line = bevelParams.line
+        const rectLeft = compartment.x
+        const rectRight = compartment.x + compartment.width
+        const rectTop = compartment.y
+
+        const lineAtLeft = computeLineYAtX(line, rectLeft)
+        const lineAtRight = computeLineYAtX(line, rectRight)
+        const highestLineY = Math.max(lineAtLeft, lineAtRight)
+
+        return rectTop < highestLineY - 1e-6
+      }
+
+      if (bevelParams.type === "back") {
+        const bevelStartY = bevelParams.bevelStartY
+        const bevelDepth = bevelParams.bevelDepth
+        const bevelStartX = dimensions.width - bevelDepth
+        return compartment.x + compartment.width > bevelStartX && compartment.y < bevelStartY
+      }
+
+      return false
+    },
+    [bevelParams, computeLineYAtX, dimensions.width],
+  )
+
+  // Get clip path for a compartment considering bevel
+  const clipRectangleWithLine = useCallback(
+    (compartment: Compartment, line: { start: { x: number; y: number }; end: { x: number; y: number } }) => {
+      const rectangle = [
+        { x: compartment.x, y: compartment.y },
+        { x: compartment.x + compartment.width, y: compartment.y },
+        { x: compartment.x + compartment.width, y: compartment.y + compartment.height },
+        { x: compartment.x, y: compartment.y + compartment.height },
+      ]
+
+      const dxLine = line.end.x - line.start.x
+      if (Math.abs(dxLine) < 1e-6) {
+        return rectangle
+      }
+
+      const slope = (line.end.y - line.start.y) / dxLine
+      const x0 = line.start.x
+      const y0 = line.start.y
+
+      const inside = (point: { x: number; y: number }) => point.y >= y0 + slope * (point.x - x0) - 1e-6
+
+      const intersect = (p1: { x: number; y: number }, p2: { x: number; y: number }) => {
+        const dx = p2.x - p1.x
+        const dy = p2.y - p1.y
+        const denominator = dy - slope * dx
+
+        if (Math.abs(denominator) < 1e-6) {
+          return null
+        }
+
+        const numerator = y0 + slope * (p1.x - x0) - p1.y
+        const t = numerator / denominator
+
+        if (t < 0 || t > 1) {
+          return null
+        }
+
+        return {
+          x: p1.x + t * dx,
+          y: p1.y + t * dy,
+        }
+      }
+
+      const output: Array<{ x: number; y: number }> = []
+      for (let i = 0; i < rectangle.length; i++) {
+        const current = rectangle[i]
+        const next = rectangle[(i + 1) % rectangle.length]
+        const currentInside = inside(current)
+        const nextInside = inside(next)
+
+        if (currentInside && nextInside) {
+          output.push(next)
+        } else if (currentInside && !nextInside) {
+          const intersection = intersect(current, next)
+          if (intersection) {
+            output.push(intersection)
+          }
+        } else if (!currentInside && nextInside) {
+          const intersection = intersect(current, next)
+          if (intersection) {
+            output.push(intersection)
+          }
+          output.push(next)
+        }
+      }
+
+      return output
+    },
+    [],
+  )
+
+  const getCompartmentClipPath = useCallback(
+    (compartment: Compartment) => {
+      if (!bevelParams || !compartmentIntersectsBevel(compartment)) {
+        return undefined
+      }
+
+      if (bevelParams.type === "left" || bevelParams.type === "right") {
+        const clipped = clipRectangleWithLine(compartment, bevelParams.line)
+        if (clipped.length < 3) {
+          return "polygon(0px 0px, 0px 0px, 0px 0px)"
+        }
+
+        const localPoints = clipped.map((point) => ({
+          x: (point.x - compartment.x) * scale,
+          y: (point.y - compartment.y) * scale,
+        }))
+
+        return `polygon(${localPoints.map((p) => `${p.x}px ${p.y}px`).join(", ")})`
+      }
+
+      if (bevelParams.type === "back") {
+        const bevelStartYDisplay = bevelParams.bevelStartY * scale
+        const bevelStartXDisplay = (dimensions.width - bevelParams.bevelDepth) * scale
+
+        const compX = compartment.x * scale
+        const compY = compartment.y * scale
+        const compW = compartment.width * scale
+        const compH = compartment.height * scale
+
+        const relBevelX = bevelStartXDisplay - compX
+        const relBevelY = bevelStartYDisplay - compY
+
+        if (relBevelX < compW && relBevelY > 0) {
+          const points = [
+            [0, 0],
+            [0, compH],
+            [compW, compH],
+            [compW, Math.max(0, relBevelY)],
+            [Math.min(compW, relBevelX), 0],
+          ]
+          return `polygon(${points.map((p) => `${p[0]}px ${p[1]}px`).join(", ")})`
+        }
+      }
+
+      return undefined
+    },
+    [bevelParams, clipRectangleWithLine, compartmentIntersectsBevel, dimensions.width, scale],
+  )
+
+  // Get effective compartment bounds considering bevel
+  const getEffectiveCompartmentBounds = useCallback(
+    (compartment: Compartment) => {
+      if (!bevelParams || bevelParams.type === "back") {
+        return {
+          x: compartment.x,
+          y: compartment.y,
+          width: compartment.width,
+          height: compartment.height,
+        }
+      }
+
+      const clipped = clipRectangleWithLine(compartment, bevelParams.line)
+      if (clipped.length < 3) {
+        return {
+          x: compartment.x,
+          y: compartment.y,
+          width: 0,
+          height: 0,
+        }
+      }
+
+      const xs = clipped.map((p) => p.x)
+      const ys = clipped.map((p) => p.y)
+
+      const minX = Math.min(...xs)
+      const maxX = Math.max(...xs)
+      const minY = Math.min(...ys)
+      const maxY = Math.max(...ys)
+
+      return {
+        x: minX,
+        y: minY,
+        width: maxX - minX,
+        height: maxY - minY,
+      }
+    },
+    [bevelParams, clipRectangleWithLine],
+  )
 
   // Find which compartment contains a point
   const findCompartmentAtPoint = useCallback(
@@ -969,42 +1253,61 @@ export function Furniture2DStructureVisualizer({
                 }}
               >
                 {(() => {
-                  const hasBevel = bevelConfig && bevelConfig.bevel !== "without"
-                  const leftHeight = bevelConfig?.leftSideHeight || dimensions.height
-                  const rightHeight = bevelConfig?.rightSideHeight || dimensions.height
-                  
-                  // Convert to display pixels
-                  const leftHeightDisplay = (leftHeight / dimensions.height) * displayHeight
-                  const rightHeightDisplay = (rightHeight / dimensions.height) * displayHeight
-                  
-                  if (hasBevel && (bevelConfig.bevel === "left" || bevelConfig.bevel === "right")) {
-                    // Draw beveled outline
-                    const points = bevelConfig.bevel === "left"
-                      ? `0,${displayHeight - leftHeightDisplay} 0,${displayHeight} ${displayWidth},${displayHeight} ${displayWidth},0 0,0`
-                      : `0,0 0,${displayHeight} ${displayWidth},${displayHeight} ${displayWidth},${displayHeight - rightHeightDisplay} ${displayWidth},0`
-                    
+                  if (bevelParams?.type === "left" || bevelParams?.type === "right") {
+                    const startYDisplay = bevelParams.line.start.y * scale
+                    const endYDisplay = bevelParams.line.end.y * scale
+
                     return (
-                      <polyline
-                        points={points}
-                        fill="none"
-                        stroke="#000000"
-                        strokeWidth="2"
-                      />
-                    )
-                  } else {
-                    // Draw regular rectangle outline
-                    return (
-                      <rect
-                        x="0"
-                        y="0"
-                        width={displayWidth}
-                        height={displayHeight}
-                        fill="none"
-                        stroke="#000000"
-                        strokeWidth="2"
-                      />
+                      <>
+                        <path
+                          d={`M 0,0 L ${displayWidth},0 L ${displayWidth},${endYDisplay} L 0,${startYDisplay} Z`}
+                          fill="#f3f4f6"
+                          fillOpacity="0.7"
+                          stroke="none"
+                        />
+                        <path
+                          d={`M 0,${startYDisplay} L 0,${displayHeight} L ${displayWidth},${displayHeight} L ${displayWidth},${endYDisplay} L 0,${startYDisplay} Z`}
+                          fill="none"
+                          stroke="#000000"
+                          strokeWidth="2"
+                        />
+                      </>
                     )
                   }
+
+                  if (bevelParams?.type === "back") {
+                    const bevelDepthDisplay = (bevelParams.bevelDepth / dimensions.width) * displayWidth
+                    const bevelStartYDisplay = bevelParams.bevelStartY * scale
+
+                    return (
+                      <>
+                        <path
+                          d={`M ${displayWidth - bevelDepthDisplay},0 L ${displayWidth},0 L ${displayWidth - bevelDepthDisplay},${bevelStartYDisplay} Z`}
+                          fill="#f3f4f6"
+                          fillOpacity="0.7"
+                          stroke="none"
+                        />
+                        <path
+                          d={`M 0,0 L 0,${displayHeight} L ${displayWidth},${displayHeight} L ${displayWidth},0 L ${displayWidth - bevelDepthDisplay},0 L ${displayWidth - bevelDepthDisplay},${bevelStartYDisplay} L 0,${bevelStartYDisplay} Z`}
+                          fill="none"
+                          stroke="#000000"
+                          strokeWidth="2"
+                        />
+                      </>
+                    )
+                  }
+
+                  return (
+                    <rect
+                      x="0"
+                      y="0"
+                      width={displayWidth}
+                      height={displayHeight}
+                      fill="none"
+                      stroke="#000000"
+                      strokeWidth="2"
+                    />
+                  )
                 })()}
               </svg>
               {/* Render compartments */}
@@ -1013,19 +1316,28 @@ export function Furniture2DStructureVisualizer({
                 const isHovered = hoveredElement === compartment.id
                 const isLeaf = compartment.children.length === 0
 
+                // Get effective bounds considering bevel
+                const effectiveBounds = getEffectiveCompartmentBounds(compartment)
+                const clipPath = getCompartmentClipPath(compartment)
+
+                // Skip rendering if compartment is completely in bevel area
+                if (effectiveBounds.width <= 0 || effectiveBounds.height <= 0) {
+                  return null
+                }
+
                 return (
                   <div key={compartment.id}>
                     {/* Compartment background - only for leaf compartments */}
                     {isLeaf && (
                       <div
-                        className={`absolute transition-all cursor-pointer ${
-                          isSelected ? "bg-blue-50" : isHovered ? "bg-gray-50" : "bg-white"
-                        }`}
+                        className={`absolute transition-all cursor-pointer ${isSelected ? "bg-blue-50" : isHovered ? "bg-gray-50" : "bg-white"
+                          }`}
                         style={{
-                          left: compartment.x * scale,
-                          top: compartment.y * scale,
-                          width: compartment.width * scale,
-                          height: compartment.height * scale,
+                          left: effectiveBounds.x * scale,
+                          top: effectiveBounds.y * scale,
+                          width: effectiveBounds.width * scale,
+                          height: effectiveBounds.height * scale,
+                          clipPath: clipPath,
                         }}
                         onClick={(e) => {
                           e.stopPropagation()
@@ -1033,8 +1345,8 @@ export function Furniture2DStructureVisualizer({
 
                           const rect = containerRef.current?.getBoundingClientRect()
                           if (rect) {
-                            const x = (e.clientX - rect.left) / scale - compartment.x
-                            const y = (e.clientY - rect.top) / scale - compartment.y
+                            const x = (e.clientX - rect.left) / scale - effectiveBounds.x
+                            const y = (e.clientY - rect.top) / scale - effectiveBounds.y
                             setClickPosition({ x, y })
                             setShowAddDialog(true)
                           }
@@ -1053,44 +1365,53 @@ export function Furniture2DStructureVisualizer({
 
                     {/* Compartment borders for subdivided compartments */}
                     {compartment.level > 0 && (
-                      <>
+                      <div
+                        className="absolute pointer-events-none"
+                        style={{
+                          left: compartment.x * scale,
+                          top: compartment.y * scale,
+                          width: compartment.width * scale,
+                          height: compartment.height * scale,
+                          clipPath: clipPath,
+                        }}
+                      >
                         <div
-                          className="absolute bg-black pointer-events-none"
+                          className="absolute bg-black"
                           style={{
-                            left: compartment.x * scale,
-                            top: compartment.y * scale,
-                            width: compartment.width * scale,
+                            left: 0,
+                            top: 0,
+                            width: "100%",
                             height: 1,
                           }}
                         />
                         <div
-                          className="absolute bg-black pointer-events-none"
+                          className="absolute bg-black"
                           style={{
-                            left: (compartment.x + compartment.width) * scale - 1,
-                            top: compartment.y * scale,
+                            right: 0,
+                            top: 0,
                             width: 1,
-                            height: compartment.height * scale,
+                            height: "100%",
                           }}
                         />
                         <div
-                          className="absolute bg-black pointer-events-none"
+                          className="absolute bg-black"
                           style={{
-                            left: compartment.x * scale,
-                            top: (compartment.y + compartment.height) * scale - 1,
-                            width: compartment.width * scale,
+                            left: 0,
+                            bottom: 0,
+                            width: "100%",
                             height: 1,
                           }}
                         />
                         <div
-                          className="absolute bg-black pointer-events-none"
+                          className="absolute bg-black"
                           style={{
-                            left: compartment.x * scale,
-                            top: compartment.y * scale,
+                            left: 0,
+                            top: 0,
                             width: 1,
-                            height: compartment.height * scale,
+                            height: "100%",
                           }}
                         />
-                      </>
+                      </div>
                     )}
                   </div>
                 )

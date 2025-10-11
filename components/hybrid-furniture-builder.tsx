@@ -1332,6 +1332,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     hasMountingStrip={hasMountingStrip}
                     onMountingStripChange={setHasMountingStrip}
                     dimensions={selectedFurniture.dimensions}
+                    bevelConfig={selectedFurniture.bevelConfig}
                     onCustomDividersChange={handleCustomDividersChange}
                   />
                 </TabsContent>

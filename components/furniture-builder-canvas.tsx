@@ -267,6 +267,7 @@ function calculateCompartmentBounds(
   furnitureHeight: number,
   furnitureDepth: number,
   panelThickness: number,
+  bevelConfig?: BevelConfig,
 ) {
   // Convert to meters for 3D calculations
   const width = furnitureWidth / 100
@@ -277,6 +278,41 @@ function calculateCompartmentBounds(
   const interiorWidth = width - thickness * 2
   const interiorHeight = height - thickness * 2
   const interiorDepth = depth - thickness
+
+  // Calculate bevel constraints
+  const getBevelConstraints = () => {
+    if (!bevelConfig || bevelConfig.bevel === "without") {
+      return null
+    }
+
+    const leftHeight = (bevelConfig.leftSideHeight || furnitureHeight) / 100
+    const rightHeight = (bevelConfig.rightSideHeight || furnitureHeight) / 100
+    const backHeight = (bevelConfig.backHeight || furnitureHeight) / 100
+
+    if (bevelConfig.bevel === "left") {
+      return {
+        type: "left" as const,
+        bevelStartY: -height / 2 + leftHeight,
+        bevelWidth: width * 0.15,
+      }
+    } else if (bevelConfig.bevel === "right") {
+      return {
+        type: "right" as const,
+        bevelStartY: -height / 2 + rightHeight,
+        bevelStartX: width / 2 - width * 0.15,
+      }
+    } else if (bevelConfig.bevel === "back") {
+      return {
+        type: "back" as const,
+        bevelStartY: -height / 2 + backHeight,
+        bevelDepth: width * 0.1,
+      }
+    }
+
+    return null
+  }
+
+  const bevelConstraints = getBevelConstraints()
 
   // Base bounds for root compartment in 3D space
   let bounds = {
@@ -358,6 +394,71 @@ function calculateCompartmentBounds(
     }
 
     currentCompartmentId += `-${childIndex}`
+  }
+
+  // Apply bevel constraints to final bounds
+  if (bevelConstraints) {
+    if (bevelConstraints.type === "left") {
+      const { bevelStartY, bevelWidth } = bevelConstraints
+      const bevelLeft = -width / 2 + thickness
+      const bevelRight = bevelLeft + bevelWidth
+
+      // Check if compartment intersects with bevel area
+      if (bounds.x < bevelRight && bounds.y < bevelStartY) {
+        // Compartment overlaps with bevel area
+        if (bounds.x + bounds.width <= bevelRight) {
+          // Fully in bevel zone horizontally - adjust vertically
+          const overlapHeight = bevelStartY - bounds.y
+          bounds.y = bevelStartY
+          bounds.height = Math.max(0, bounds.height - overlapHeight)
+          bounds.centerY = bounds.y + bounds.height / 2
+        } else if (bounds.x < bevelRight) {
+          // Partially overlaps - adjust horizontally
+          const overlapWidth = bevelRight - bounds.x
+          bounds.x = bevelRight
+          bounds.width = Math.max(0, bounds.width - overlapWidth)
+          bounds.centerX = bounds.x + bounds.width / 2
+        }
+      }
+    } else if (bevelConstraints.type === "right") {
+      const { bevelStartY, bevelStartX } = bevelConstraints
+      const bevelRight = width / 2 - thickness
+
+      // Check if compartment intersects with bevel area
+      if (bounds.x + bounds.width > bevelStartX && bounds.y < bevelStartY) {
+        if (bounds.x >= bevelStartX) {
+          // Fully in bevel zone - adjust vertically
+          const overlapHeight = bevelStartY - bounds.y
+          bounds.y = bevelStartY
+          bounds.height = Math.max(0, bounds.height - overlapHeight)
+          bounds.centerY = bounds.y + bounds.height / 2
+        } else {
+          // Partially overlaps - adjust horizontally
+          const overlapWidth = (bounds.x + bounds.width) - bevelStartX
+          bounds.width = Math.max(0, bounds.width - overlapWidth)
+          bounds.centerX = bounds.x + bounds.width / 2
+        }
+      }
+    } else if (bevelConstraints.type === "back") {
+      const { bevelStartY, bevelDepth } = bevelConstraints
+      const bevelStartX = width / 2 - thickness - bevelDepth
+
+      // Check if compartment intersects with back bevel area
+      if (bounds.x + bounds.width > bevelStartX && bounds.y < bevelStartY) {
+        if (bounds.x >= bevelStartX) {
+          // Fully in bevel zone - adjust vertically
+          const overlapHeight = bevelStartY - bounds.y
+          bounds.y = bevelStartY
+          bounds.height = Math.max(0, bounds.height - overlapHeight)
+          bounds.centerY = bounds.y + bounds.height / 2
+        } else {
+          // Partially overlaps - adjust horizontally
+          const overlapWidth = (bounds.x + bounds.width) - bevelStartX
+          bounds.width = Math.max(0, bounds.width - overlapWidth)
+          bounds.centerX = bounds.x + bounds.width / 2
+        }
+      }
+    }
   }
 
   return bounds
@@ -1601,7 +1702,14 @@ function DetailedFurnitureModel({
             dimensions.height,
             dimensions.depth,
             panelThickness,
+            bevelConfig,
           )
+
+          // Skip rendering if compartment is too small (likely clipped by bevel)
+          if (compartmentBounds.width < panelThickness * 2 || compartmentBounds.height < panelThickness * 2) {
+            console.log("🚫 Skipping divider in clipped compartment:", divider.id)
+            return null
+          }
 
           if (divider.type === "horizontal") {
             // Horizontal divider within the specific compartment
