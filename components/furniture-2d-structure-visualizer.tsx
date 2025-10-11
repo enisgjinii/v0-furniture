@@ -1046,6 +1046,8 @@ export function Furniture2DStructureVisualizer({
 
   const leafCompartments = getLeafCompartments()
 
+  const selectedBaseLabel = baseConfig?.label || (baseConfig?.type === "standard" ? "standard" : baseConfig?.type)
+
   const stats = {
     horizontal: Object.values(compartments).reduce(
       (count, comp) => count + comp.dividers.filter((d) => d.type === "horizontal").length,
@@ -1056,12 +1058,157 @@ export function Furniture2DStructureVisualizer({
       0,
     ),
     compartments: leafCompartments.length,
-    baseType: baseConfig?.type || "standard",
+    baseType:
+      baseConfig && baseConfig.category && baseConfig.category !== "foundations"
+        ? `${baseConfig.category}: ${selectedBaseLabel}`
+        : selectedBaseLabel || "standard",
   }
+
+  const clampToRange = useCallback((value: number, min: number, max: number) => {
+    if (Number.isNaN(value)) return min
+    return Math.min(Math.max(value, min), max)
+  }, [])
 
   // Render base based on type
   const renderBase = () => {
-    if (!baseConfig || baseConfig.type === "standard") return null
+    if (!baseConfig) return null
+
+    if (baseConfig.category && baseConfig.category !== "foundations") {
+      const placement = baseConfig.placement
+      if (!placement) {
+        return null
+      }
+
+      const ratio = placement.heightRatio ?? 0.5
+      const anchor = displayHeight * (1 - ratio)
+      const insetPx = (placement.insetCm ?? 0) * scale
+      const accessoryColors =
+        baseConfig.category === "supports"
+          ? { fill: "rgba(124, 58, 237, 0.75)", stroke: "rgba(88, 28, 135, 0.85)", label: "#6b21a8" }
+          : { fill: "rgba(59, 130, 246, 0.75)", stroke: "rgba(37, 99, 235, 0.85)", label: "#1d4ed8" }
+
+      const label = baseConfig.label || "Accessory"
+
+      const getTop = (elementHeight: number) => {
+        let top = anchor - elementHeight / 2
+        if (placement.align === "top") {
+          top = anchor
+        } else if (placement.align === "bottom") {
+          top = anchor - elementHeight
+        }
+        return clampToRange(top, 0, Math.max(displayHeight - elementHeight, 0))
+      }
+
+      const commonLabel = (topPosition: number) => (
+        <div
+          className="absolute text-[10px] font-semibold uppercase tracking-wide"
+          style={{
+            left: 8,
+            top: clampToRange(topPosition - 14, 0, displayHeight - 12),
+            color: accessoryColors.label,
+            pointerEvents: "none",
+          }}
+        >
+          {label}
+        </div>
+      )
+
+      switch (placement.type) {
+        case "center": {
+          const barHeight = 6
+          const width = Math.max(displayWidth - insetPx * 2, 16)
+          const top = getTop(barHeight)
+          return (
+            <div
+              className="absolute inset-0 pointer-events-none"
+              aria-hidden="true"
+              style={{ left: 0, top: 0, width: displayWidth, height: displayHeight }}
+            >
+              {commonLabel(top)}
+              <div
+                className="absolute rounded-full"
+                style={{
+                  left: insetPx,
+                  top,
+                  width,
+                  height: barHeight,
+                  backgroundColor: accessoryColors.fill,
+                  border: `1px solid ${accessoryColors.stroke}`,
+                }}
+              />
+            </div>
+          )
+        }
+        case "left-right": {
+          const barWidth = 8
+          const barHeight = 32
+          const top = getTop(barHeight)
+          const leftBarX = insetPx
+          const rightBarX = clampToRange(displayWidth - insetPx - barWidth, 0, displayWidth - barWidth)
+          return (
+            <div
+              className="absolute inset-0 pointer-events-none"
+              aria-hidden="true"
+              style={{ left: 0, top: 0, width: displayWidth, height: displayHeight }}
+            >
+              {commonLabel(top)}
+              <div
+                className="absolute rounded"
+                style={{
+                  left: leftBarX,
+                  top,
+                  width: barWidth,
+                  height: barHeight,
+                  backgroundColor: accessoryColors.fill,
+                  border: `1px solid ${accessoryColors.stroke}`,
+                }}
+              />
+              <div
+                className="absolute rounded"
+                style={{
+                  left: rightBarX,
+                  top,
+                  width: barWidth,
+                  height: barHeight,
+                  backgroundColor: accessoryColors.fill,
+                  border: `1px solid ${accessoryColors.stroke}`,
+                }}
+              />
+            </div>
+          )
+        }
+        case "front-back": {
+          const panelHeight = 10
+          const width = Math.max(displayWidth - insetPx * 2, 20)
+          const top = getTop(panelHeight)
+          return (
+            <div
+              className="absolute inset-0 pointer-events-none"
+              aria-hidden="true"
+              style={{ left: 0, top: 0, width: displayWidth, height: displayHeight }}
+            >
+              {commonLabel(top)}
+              <div
+                className="absolute"
+                style={{
+                  left: insetPx,
+                  top,
+                  width,
+                  height: panelHeight,
+                  backgroundColor: accessoryColors.fill,
+                  border: `1px dashed ${accessoryColors.stroke}`,
+                  borderRadius: 4,
+                }}
+              />
+            </div>
+          )
+        }
+        default:
+          return null
+      }
+    }
+
+    if (baseConfig.type === "standard") return null
 
     const baseY = displayHeight
     const baseDisplayHeight = displayBaseHeight

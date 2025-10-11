@@ -865,6 +865,87 @@ interface BaseHardwareProps {
   materialColor?: string
 }
 
+const AccessoryHelper: React.FC<Omit<BaseHardwareProps, "materialColor"> & { baseConfig: BaseConfig }> = ({
+  baseConfig,
+  width,
+  depth,
+  furnitureHeight,
+  baseHeight,
+}) => {
+  const placement = baseConfig.placement
+
+  if (!placement || !baseConfig.category || baseConfig.category === "foundations") {
+    return null
+  }
+
+  const inset = (placement.insetCm ?? 0) / 100
+  const offsetX = (placement.offsetXCm ?? 0) / 100
+  const offsetZ = (placement.offsetZCm ?? 0) / 100
+  const ratio = placement.heightRatio ?? 0.5
+  const anchorY = baseHeight + furnitureHeight * ratio + (placement.offsetYCm ?? 0) / 100
+
+  const helperColor = baseConfig.category === "supports" ? 0x7c3aed : 0x3b82f6
+  const opacity = baseConfig.category === "supports" ? 0.35 : 0.45
+
+  const computeCenterY = (elementHeight: number) => {
+    if (placement.align === "top") {
+      return anchorY - elementHeight / 2
+    }
+    if (placement.align === "bottom") {
+      return anchorY + elementHeight / 2
+    }
+    return anchorY
+  }
+
+  switch (placement.type) {
+    case "center": {
+      const barHeight = Math.max((baseConfig.targetHeightCm ?? 4) / 100, 0.015)
+      const barWidth = Math.max(width - inset * 2, 0.05)
+      const barDepth = Math.max(0.03, depth * 0.12)
+      const centerY = computeCenterY(barHeight)
+      return (
+        <mesh position={[offsetX, centerY, offsetZ]}>
+          <boxGeometry args={[barWidth, barHeight, barDepth]} />
+          <meshStandardMaterial color={helperColor} transparent opacity={opacity} />
+        </mesh>
+      )
+    }
+    case "left-right": {
+      const columnWidth = Math.max((baseConfig.targetHeightCm ?? 6) / 200, 0.04)
+      const columnHeight = Math.max(furnitureHeight * 0.3, 0.2)
+      const depthSpan = Math.max(0.03, depth * 0.18)
+      const centerY = computeCenterY(columnHeight)
+      const leftX = -width / 2 + inset + columnWidth / 2 + offsetX
+      const rightX = width / 2 - inset - columnWidth / 2 + offsetX
+      return (
+        <group>
+          <mesh position={[leftX, centerY, offsetZ]}>
+            <boxGeometry args={[columnWidth, columnHeight, depthSpan]} />
+            <meshStandardMaterial color={helperColor} transparent opacity={opacity} />
+          </mesh>
+          <mesh position={[rightX, centerY, offsetZ]}>
+            <boxGeometry args={[columnWidth, columnHeight, depthSpan]} />
+            <meshStandardMaterial color={helperColor} transparent opacity={opacity} />
+          </mesh>
+        </group>
+      )
+    }
+    case "front-back": {
+      const panelHeight = Math.max((baseConfig.targetHeightCm ?? 8) / 100, 0.04)
+      const panelWidth = Math.max(width - inset * 2, 0.1)
+      const centerY = computeCenterY(panelHeight)
+      return (
+        <mesh position={[offsetX, centerY, offsetZ]}>
+          <boxGeometry args={[panelWidth, panelHeight, Math.max(depth * 0.08, 0.02)]} />
+          <meshStandardMaterial color={helperColor} transparent opacity={opacity} />
+        </mesh>
+      )
+    }
+    default:
+      return null
+  }
+}
+
 const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
   baseConfig,
   width,
@@ -883,22 +964,35 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
     }
   }, [normalizedModelPath, modelPath])
 
-  if (!baseConfig || !normalizedModelPath || baseConfig.disabled || modelPath?.endsWith(".step")) {
+  if (!baseConfig || baseConfig.disabled) {
     return null
   }
 
   return (
-    <Suspense fallback={null}>
-      <BaseHardwareModel
-        baseConfig={baseConfig}
-        modelPath={normalizedModelPath}
-        width={width}
-        depth={depth}
-        furnitureHeight={furnitureHeight}
-        baseHeight={baseHeight}
-        colorOverride={colorOverride}
-      />
-    </Suspense>
+    <>
+      {normalizedModelPath && !modelPath?.endsWith(".step") && (
+        <Suspense fallback={null}>
+          <BaseHardwareModel
+            baseConfig={baseConfig}
+            modelPath={normalizedModelPath}
+            width={width}
+            depth={depth}
+            furnitureHeight={furnitureHeight}
+            baseHeight={baseHeight}
+            colorOverride={colorOverride}
+          />
+        </Suspense>
+      )}
+      {baseConfig.category && baseConfig.category !== "foundations" && (
+        <AccessoryHelper
+          baseConfig={baseConfig}
+          width={width}
+          depth={depth}
+          furnitureHeight={furnitureHeight}
+          baseHeight={baseHeight}
+        />
+      )}
+    </>
   )
 }
 
