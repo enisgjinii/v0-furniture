@@ -7,6 +7,7 @@ import { Canvas } from "@react-three/fiber"
 import { Environment, useGLTF } from "@react-three/drei"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 export type BaseType = "standard" | "plinth" | "legs" | "floating" | "wall-mounted"
@@ -55,6 +56,8 @@ interface BaseOption extends BaseConfig {
   label: string
   description: string
   category: string
+  heightOptionsMm?: number[]
+  colorOptions?: string[]
 }
 
 interface BaseOptionGroup {
@@ -166,6 +169,8 @@ const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
         placement: { type: "corners", insetCm: 3, mount: "ground" },
         targetHeightCm: 10,
         category: "foundations",
+        heightOptionsMm: [55, 100, 150, 200, 250],
+        colorOptions: ["white", "black", "silver", "inox", "chrome", "antracit"],
       },
       {
         id: "square-leg-100",
@@ -177,6 +182,8 @@ const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
         placement: { type: "corners", insetCm: 3, mount: "ground" },
         targetHeightCm: 10,
         category: "foundations",
+        heightOptionsMm: [55, 100, 150, 200, 250],
+        colorOptions: ["white", "black", "silver", "inox", "chrome", "antracit"],
       },
       {
         id: "rolling-wheel-48",
@@ -403,10 +410,39 @@ function BaseOptionCard({ option, isSelected, onSelect }: BaseOptionCardProps) {
 
 export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConfig }: BaseTabProps) => {
   const normalizedConfig = useMemo(() => normalizeBaseConfig(baseConfig), [baseConfig])
+  const selectedOption = useMemo(
+    () => BASE_OPTIONS.find((option) => option.id === normalizedConfig.id),
+    [normalizedConfig.id],
+  )
+
+  const activeHeightMm = useMemo(() => Math.round((normalizedConfig.height ?? 0) * 10), [normalizedConfig.height])
+
+  const handleUpdateConfig = (updates: Partial<BaseConfig>) => {
+    setBaseConfig({
+      ...normalizedConfig,
+      ...updates,
+      id: normalizedConfig.id,
+    })
+  }
 
   const handleSelectOption = (option: BaseOption) => {
     const merged = normalizeBaseConfig({ ...normalizedConfig, ...option })
     setBaseConfig(merged)
+  }
+
+  const handleHeightSelect = (heightMm: number) => {
+    const heightCm = heightMm / 10
+    handleUpdateConfig({ height: heightCm, targetHeightCm: heightCm })
+  }
+
+  const handleColorSelect = (color: string) => {
+    handleUpdateConfig({ legColor: color.toLowerCase() })
+  }
+
+  const formatHeight = (heightCm?: number) => {
+    if (!heightCm || heightCm <= 0) return null
+    const mm = Math.round(heightCm * 10)
+    return mm % 10 === 0 ? `${heightCm} cm` : `${mm} mm`
   }
 
   return (
@@ -438,6 +474,58 @@ export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConf
         ))}
       </div>
 
+      {selectedOption && (selectedOption.heightOptionsMm?.length || selectedOption.colorOptions?.length) ? (
+        <div className="rounded-md border bg-muted/10 p-3 space-y-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Customize</div>
+
+          {selectedOption.heightOptionsMm?.length ? (
+            <div className="space-y-2">
+              <div className="text-[11px] font-medium text-muted-foreground">Height</div>
+              <div className="flex flex-wrap gap-1.5">
+                {selectedOption.heightOptionsMm.map((mm) => {
+                  const cm = mm / 10
+                  const label = mm % 10 === 0 ? `${cm} cm` : `${mm} mm`
+                  const isActive = activeHeightMm === mm
+                  return (
+                    <Button
+                      key={mm}
+                      size="sm"
+                      variant={isActive ? "default" : "outline"}
+                      className="text-[11px] px-2 py-1"
+                      onClick={() => handleHeightSelect(mm)}
+                    >
+                      {label}
+                    </Button>
+                  )
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {selectedOption.colorOptions?.length ? (
+            <div className="space-y-2">
+              <div className="text-[11px] font-medium text-muted-foreground">Color</div>
+              <div className="flex flex-wrap gap-1.5">
+                {selectedOption.colorOptions.map((color) => {
+                  const isActive = normalizedConfig.legColor?.toLowerCase() === color.toLowerCase()
+                  return (
+                    <Button
+                      key={color}
+                      size="sm"
+                      variant={isActive ? "default" : "outline"}
+                      className="capitalize text-[11px] px-2 py-1"
+                      onClick={() => handleColorSelect(color)}
+                    >
+                      {color}
+                    </Button>
+                  )
+                })}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="rounded-md border bg-muted/20 p-2.5 text-xs">
         <div className="flex items-center justify-between">
           <div className="font-medium">Selected</div>
@@ -453,7 +541,7 @@ export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConf
           {normalizedConfig.height > 0 && (
             <div className="flex items-center justify-between">
               <span>Elevation</span>
-              <span className="font-medium text-foreground">{normalizedConfig.height} cm</span>
+              <span className="font-medium text-foreground">{formatHeight(normalizedConfig.height)}</span>
             </div>
           )}
           {normalizedConfig.modelPath && (

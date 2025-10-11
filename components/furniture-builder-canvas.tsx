@@ -863,14 +863,29 @@ interface BaseHardwareProps {
   furnitureHeight: number
   baseHeight: number
   materialColor?: string
+  panelThickness: number
+  innerWidth: number
+  innerDepth: number
 }
 
-const AccessoryHelper: React.FC<Omit<BaseHardwareProps, "materialColor"> & { baseConfig: BaseConfig }> = ({
+const AccessoryHelper: React.FC<{
+  baseConfig: BaseConfig
+  width: number
+  innerWidth: number
+  innerDepth: number
+  depth: number
+  furnitureHeight: number
+  baseHeight: number
+  panelThickness: number
+}> = ({
   baseConfig,
   width,
+  innerWidth,
+  innerDepth,
   depth,
   furnitureHeight,
   baseHeight,
+  panelThickness,
 }) => {
   const placement = baseConfig.placement
 
@@ -887,43 +902,63 @@ const AccessoryHelper: React.FC<Omit<BaseHardwareProps, "materialColor"> & { bas
   const helperColor = baseConfig.category === "supports" ? 0x7c3aed : 0x3b82f6
   const opacity = baseConfig.category === "supports" ? 0.35 : 0.45
 
+  const clampValue = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
+
+  const safeInnerWidth = Math.max(innerWidth, 0.05)
+  const safeInnerDepth = Math.max(innerDepth, 0.05)
+
+  const minY = baseHeight + panelThickness / 2
+  const maxY = baseHeight + furnitureHeight - panelThickness / 2
+
   const computeCenterY = (elementHeight: number) => {
+    let center = anchorY
     if (placement.align === "top") {
-      return anchorY - elementHeight / 2
+      center = anchorY - elementHeight / 2
+    } else if (placement.align === "bottom") {
+      center = anchorY + elementHeight / 2
     }
-    if (placement.align === "bottom") {
-      return anchorY + elementHeight / 2
-    }
-    return anchorY
+    return clampValue(center, minY, maxY)
   }
 
   switch (placement.type) {
     case "center": {
       const barHeight = Math.max((baseConfig.targetHeightCm ?? 4) / 100, 0.015)
-      const barWidth = Math.max(width - inset * 2, 0.05)
-      const barDepth = Math.max(0.03, depth * 0.12)
+      const maxInset = Math.max(0, safeInnerWidth / 2 - 0.01)
+      const effectiveInset = Math.min(inset, maxInset)
+      const barWidth = Math.max(safeInnerWidth - effectiveInset * 2, 0.04)
+      const barDepth = Math.max(0.02, safeInnerDepth * 0.25)
+      const maxOffsetX = Math.max(0, safeInnerWidth / 2 - barWidth / 2)
+      const maxOffsetZ = Math.max(0, safeInnerDepth / 2 - barDepth / 2)
       const centerY = computeCenterY(barHeight)
+      const clampedOffsetX = clampValue(offsetX, -maxOffsetX, maxOffsetX)
+      const clampedOffsetZ = clampValue(offsetZ, -maxOffsetZ, maxOffsetZ)
       return (
-        <mesh position={[offsetX, centerY, offsetZ]}>
+        <mesh position={[clampedOffsetX, centerY, clampedOffsetZ]}>
           <boxGeometry args={[barWidth, barHeight, barDepth]} />
           <meshStandardMaterial color={helperColor} transparent opacity={opacity} />
         </mesh>
       )
     }
     case "left-right": {
-      const columnWidth = Math.max((baseConfig.targetHeightCm ?? 6) / 200, 0.04)
-      const columnHeight = Math.max(furnitureHeight * 0.3, 0.2)
-      const depthSpan = Math.max(0.03, depth * 0.18)
+      const columnWidth = Math.max((baseConfig.targetHeightCm ?? 6) / 200, 0.035)
+      const columnHeight = Math.max(furnitureHeight * 0.3, 0.18)
+      const depthSpan = Math.max(0.03, safeInnerDepth * 0.3)
       const centerY = computeCenterY(columnHeight)
-      const leftX = -width / 2 + inset + columnWidth / 2 + offsetX
-      const rightX = width / 2 - inset - columnWidth / 2 + offsetX
+      const maxInset = Math.max(0, safeInnerWidth / 2 - columnWidth)
+      const effectiveInset = Math.min(inset, maxInset)
+      const maxShift = Math.max(0, safeInnerWidth / 2 - effectiveInset - columnWidth / 2)
+      const centerShift = clampValue(offsetX, -maxShift, maxShift)
+      const maxOffsetZ = Math.max(0, safeInnerDepth / 2 - depthSpan / 2)
+      const clampedOffsetZ = clampValue(offsetZ, -maxOffsetZ, maxOffsetZ)
+      const leftX = -safeInnerWidth / 2 + effectiveInset + columnWidth / 2 + centerShift
+      const rightX = safeInnerWidth / 2 - effectiveInset - columnWidth / 2 + centerShift
       return (
         <group>
-          <mesh position={[leftX, centerY, offsetZ]}>
+          <mesh position={[leftX, centerY, clampedOffsetZ]}>
             <boxGeometry args={[columnWidth, columnHeight, depthSpan]} />
             <meshStandardMaterial color={helperColor} transparent opacity={opacity} />
           </mesh>
-          <mesh position={[rightX, centerY, offsetZ]}>
+          <mesh position={[rightX, centerY, clampedOffsetZ]}>
             <boxGeometry args={[columnWidth, columnHeight, depthSpan]} />
             <meshStandardMaterial color={helperColor} transparent opacity={opacity} />
           </mesh>
@@ -931,12 +966,19 @@ const AccessoryHelper: React.FC<Omit<BaseHardwareProps, "materialColor"> & { bas
       )
     }
     case "front-back": {
-      const panelHeight = Math.max((baseConfig.targetHeightCm ?? 8) / 100, 0.04)
-      const panelWidth = Math.max(width - inset * 2, 0.1)
+      const panelHeight = Math.max((baseConfig.targetHeightCm ?? 8) / 100, 0.045)
+      const maxInset = Math.max(0, safeInnerWidth / 2 - 0.02)
+      const effectiveInset = Math.min(inset, maxInset)
+      const panelWidth = Math.max(safeInnerWidth - effectiveInset * 2, 0.12)
+      const panelDepth = Math.max(0.02, safeInnerDepth * 0.2)
       const centerY = computeCenterY(panelHeight)
+      const maxOffsetX = Math.max(0, safeInnerWidth / 2 - panelWidth / 2)
+      const maxOffsetZ = Math.max(0, safeInnerDepth / 2 - panelDepth / 2)
+      const clampedOffsetX = clampValue(offsetX, -maxOffsetX, maxOffsetX)
+      const clampedOffsetZ = clampValue(offsetZ, -maxOffsetZ, maxOffsetZ)
       return (
-        <mesh position={[offsetX, centerY, offsetZ]}>
-          <boxGeometry args={[panelWidth, panelHeight, Math.max(depth * 0.08, 0.02)]} />
+        <mesh position={[clampedOffsetX, centerY, clampedOffsetZ]}>
+          <boxGeometry args={[panelWidth, panelHeight, panelDepth]} />
           <meshStandardMaterial color={helperColor} transparent opacity={opacity} />
         </mesh>
       )
@@ -953,6 +995,9 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
   furnitureHeight,
   baseHeight,
   materialColor,
+  panelThickness,
+  innerWidth,
+  innerDepth,
 }) => {
   const modelPath = baseConfig?.modelPath
   const normalizedModelPath = useMemo(() => (modelPath ? encodeURI(modelPath) : null), [modelPath])
@@ -979,6 +1024,9 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
             depth={depth}
             furnitureHeight={furnitureHeight}
             baseHeight={baseHeight}
+            panelThickness={panelThickness}
+            innerWidth={innerWidth}
+            innerDepth={innerDepth}
             colorOverride={colorOverride}
           />
         </Suspense>
@@ -987,9 +1035,12 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
         <AccessoryHelper
           baseConfig={baseConfig}
           width={width}
+          innerWidth={innerWidth}
+          innerDepth={innerDepth}
           depth={depth}
           furnitureHeight={furnitureHeight}
           baseHeight={baseHeight}
+          panelThickness={panelThickness}
         />
       )}
     </>
@@ -1009,6 +1060,9 @@ const BaseHardwareModel: React.FC<
   depth,
   furnitureHeight,
   baseHeight,
+  panelThickness: _panelThickness,
+  innerWidth: _innerWidth,
+  innerDepth: _innerDepth,
   colorOverride,
 }) => {
   const { scene } = useGLTF(modelPath)
@@ -1138,6 +1192,7 @@ function DetailedFurnitureModel({
   const backRightTopY = -height / 2 + cornerHeights.backRight
 
   const innerWidth = Math.max(width - 2 * panelThickness, 0.01)
+  const innerDepth = Math.max(depth - panelThickness, 0.05)
   const halfInnerWidth = innerWidth / 2
   const frontZ = depth / 2
   const backZ =
@@ -1744,6 +1799,9 @@ function DetailedFurnitureModel({
         furnitureHeight={height}
         baseHeight={baseHeight}
         materialColor={bodyColor}
+        panelThickness={panelThickness}
+        innerWidth={innerWidth}
+        innerDepth={innerDepth}
       />
       {/* Base/Plinth - positioned on ground, uses body material texture */}
       {shouldRenderBasePlate && (
