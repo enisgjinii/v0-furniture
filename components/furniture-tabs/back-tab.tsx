@@ -1,31 +1,21 @@
 "use client"
 
-import { useState } from "react"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { MATERIAL_CATEGORIES } from "@/constants/furniture-constants"
-
-interface BackPanelConfig {
-  inset: boolean
-  thickness: number
-  noOffset?: boolean
-  material?: string
-  color?: string
-}
+import type { BackPanelConfig } from "@/types/furniture-types"
 
 interface BackTabProps {
-  furnitureType: string
   backPanelConfig: BackPanelConfig
   setBackPanelConfig: (config: BackPanelConfig) => void
 }
 
 export const BackTab = ({
-  furnitureType,
   backPanelConfig,
-  setBackPanelConfig
+  setBackPanelConfig,
 }: BackTabProps) => {
   // Get available materials for back panel
   const backMaterials = MATERIAL_CATEGORIES.slice(0, 2) // Only use first two material types for back panel
@@ -152,6 +142,14 @@ export const BackTab = ({
             onClick={() => handleThicknessChange([12])}
           >
             12mm
+          </Button>
+          <Button
+            variant={backPanelConfig.thickness === 16 ? "default" : "outline"}
+            size="sm"
+            className="text-xs"
+            onClick={() => handleThicknessChange([16])}
+          >
+            16mm
           </Button>
         </div>
         

@@ -20,6 +20,7 @@ interface FurnitureModelProps {
   finish: string
   hasDoors: boolean
   shelfCount: number
+  hasDrawers?: boolean
   materialColor: string
   colorConfig?: {
     bodyColor: string
@@ -42,6 +43,8 @@ interface FurnitureModelProps {
     inset: boolean
     thickness: number
     noOffset?: boolean
+    material?: string
+    color?: string
   }
   thumbnailUrl?: string | null
   patternDimensions?: {
@@ -155,7 +158,7 @@ function HardwareLegModel({
   }
 
   const heightScale = height / 100
-  const finalScale = [scale, scale * heightScale, scale]
+  const finalScale: [number, number, number] = [scale, scale * heightScale, scale]
 
   if (!modelUrl) {
     // Render a fallback cylinder while loading
@@ -1946,29 +1949,44 @@ export function FurnitureModel({
     // Adjust internal width to account for side panel thickness
     const internalWidth = width - 2 * sideThickness
     const backPanelHeight = height // Full height to overlap top and bottom panels
-    const internalDepth = depth - sideThickness // Back panel thickness
 
-    // Calculate back panel dimensions and position
-    const backPanelThickness = backPanelConfig?.inset ? 0.008 : sideThickness // 8mm or default
-    const backPanelInset = backPanelConfig?.inset && !backPanelConfig?.noOffset ? 0.016 : 0 // 16mm or 0
-    const backPanelSideInset = backPanelConfig?.inset ? 0.006 : 0 // 6mm from sides when inset
-    const backPanelSideExtension = backPanelConfig?.inset ? 0.006 : 0 // 6mm extension into side panels
+    // Resolve back panel thickness from configuration (stored in mm for latest configs)
+    const backPanelThickness = (() => {
+      const value = backPanelConfig?.thickness
+      if (typeof value !== "number") {
+        return 0.008
+      }
+      if (value <= 0) {
+        return 0.008
+      }
+      if (value <= 0.5) {
+        return Math.max(value, 0.003)
+      }
+      return Math.max(value / 1000, 0.003)
+    })()
 
-    // For inset back panel, use the full internal width plus the extension into side panels
-    const adjustedInternalWidth = internalWidth + backPanelSideExtension * 2
+    const backPanelInset = backPanelConfig?.inset && !backPanelConfig?.noOffset ? backPanelThickness * 2 : 0
+    const backPanelSideExtension = backPanelConfig?.inset
+      ? Math.min(backPanelThickness * 0.75, sideThickness)
+      : 0
+    const backPanelSideInset = backPanelSideExtension
 
-    // Calculate shelf depth based on back panel configuration
-    const shelfDepth = backPanelConfig?.inset ? internalDepth - backPanelInset : internalDepth
+    const internalDepth = Math.max(depth - backPanelThickness, 0.05)
+    const shelfDepth = Math.max(backPanelConfig?.inset ? internalDepth - backPanelInset : internalDepth, 0.05)
 
     // Calculate the depth of top and bottom panels
-    const topBottomPanelDepth = backPanelConfig?.inset
-      ? depth - backPanelInset - backPanelThickness
-      : depth - backPanelThickness
+    const topBottomPanelDepth = Math.max(
+      backPanelConfig?.inset ? depth - backPanelInset - backPanelThickness : depth - backPanelThickness,
+      0.05,
+    )
 
     const topBottomPanelWidth = internalWidth
 
     // Calculate position for top and bottom panels
     const panelZPosition = depth / 2 - topBottomPanelDepth / 2
+
+    const adjustedInternalWidth = internalWidth + backPanelSideExtension * 2
+    const backPanelColor = backPanelConfig?.color || materialColor || "#E8D5B7"
 
     const clampXWithinCabinet = (value: number) => Math.max(-width / 2, Math.min(width / 2, value))
 
@@ -2197,7 +2215,7 @@ export function FurnitureModel({
             -depth / 2 + backPanelThickness / 2 + backPanelInset
           ]}
         >
-          <meshStandardMaterial {...materialProps} />
+          <meshStandardMaterial {...materialProps} color={backPanelColor} />
         </Box>
 
         {/* Shelves - inset between side panels - replace with draggable shelves */}

@@ -35,13 +35,15 @@ import { SaveConfigurationModal } from "@/components/save-configuration-modal"
 import { SavedConfigurations } from "@/components/saved-configurations"
 import { type SavedConfiguration, getConfigurationById } from "@/utils/supabase-client"
 import { MaterialTabWithPatterns } from "@/components/furniture-tabs/material-tab-with-patterns"
-import { getPatternById } from "@/utils/pattern-service"
+import patternService from "@/utils/pattern-service"
 import type { Pattern } from "@/types/pattern-types"
 import * as THREE from "three"
 import { CutListModal } from "@/components/cut-list-modal"
 import { SizeTab } from "@/components/furniture-tabs/size-tab"
 import { BevelTab } from "@/components/furniture-tabs/bevel-tab"
-import type { BevelConfig } from "@/types/furniture-types"
+import { BackTab } from "@/components/furniture-tabs/back-tab"
+import { MATERIAL_CATEGORIES as CORE_MATERIAL_CATEGORIES } from "@/constants/furniture-constants"
+import type { BackPanelConfig, BevelConfig } from "@/types/furniture-types"
 
 // Furniture types with their default dimensions and icons
 const FURNITURE_TYPES = {
@@ -50,6 +52,21 @@ const FURNITURE_TYPES = {
   cabinet: { name: "Cabinet", width: 100, height: 90, depth: 45, icon: Archive },
   desk: { name: "Desk", width: 140, height: 75, depth: 60, icon: Monitor },
   sideboard: { name: "Sideboard", width: 160, height: 80, depth: 40, icon: Tv },
+}
+
+const isFurnitureTypeKey = (value: string): value is FurnitureTypeKey => value in FURNITURE_TYPES
+const isDoorConfigOption = (value: string): value is DoorConfigOption => value === "one" || value === "two"
+const isDoorDirection = (value: string): value is DoorDirection => value === "left" || value === "right"
+
+type FurnitureTypeKey = keyof typeof FURNITURE_TYPES
+type DoorConfigOption = "one" | "two"
+type DoorDirection = "left" | "right"
+type PatternDimensions = {
+  length: number
+  width: number
+  thickness: number
+  textureRepeatX: number
+  textureRepeatY: number
 }
 
 // Materials with their properties
@@ -200,6 +217,53 @@ const MATERIAL_CATEGORIES = [
   },
 ]
 
+const getDefaultBackPanelConfig = (): BackPanelConfig => {
+  const firstCategory = CORE_MATERIAL_CATEGORIES[0]
+  const defaultMaterial = firstCategory?.id ?? "premium-decor"
+  const beigeOption = firstCategory?.options?.find((option) => option.name.toLowerCase() === "beige")
+  const defaultColor = beigeOption?.color ?? firstCategory?.options?.[0]?.color ?? "#FFFFFF"
+
+  return {
+    inset: false,
+    thickness: 8,
+    noOffset: false,
+    material: defaultMaterial,
+    color: defaultColor,
+  }
+}
+
+const normalizeBackPanelConfig = (config?: Partial<BackPanelConfig>): BackPanelConfig => {
+  const base = getDefaultBackPanelConfig()
+  if (!config) {
+    return base
+  }
+
+  const merged: BackPanelConfig = {
+    ...base,
+    ...config,
+  }
+
+  let normalizedThickness = merged.thickness
+  if (normalizedThickness <= 0) {
+    normalizedThickness = base.thickness
+  } else if (normalizedThickness <= 0.5) {
+    normalizedThickness = Math.round(normalizedThickness * 1000)
+  }
+
+  const category =
+    CORE_MATERIAL_CATEGORIES.find((cat) => cat.id === merged.material) ?? CORE_MATERIAL_CATEGORIES[0]
+
+  const fallbackColor = category?.options?.[0]?.color ?? base.color
+
+  return {
+    inset: merged.inset,
+    thickness: normalizedThickness,
+    noOffset: merged.noOffset,
+    material: category?.id ?? base.material,
+    color: merged.color || fallbackColor,
+  }
+}
+
 // Finishes with their properties
 const FINISHES = [
   { id: "natural", name: "Natural", factor: 1.0 },
@@ -226,7 +290,12 @@ const BASE_PRICES = {
 }
 
 // Door toggle button component
-const DoorToggleButton = ({ isOpen, onClick }) => {
+interface DoorToggleButtonProps {
+  isOpen: boolean
+  onClick: () => void
+}
+
+const DoorToggleButton: React.FC<DoorToggleButtonProps> = ({ isOpen, onClick }) => {
   return (
     <TooltipProvider>
       <Tooltip>
@@ -260,7 +329,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
   const [currentThumbnailUrl, setCurrentThumbnailUrl] = useState<string | null>(null)
 
   // Add new state for pattern dimensions
-  const [patternDimensions, setPatternDimensions] = useState({
+  const [patternDimensions, setPatternDimensions] = useState<PatternDimensions>({
     length: 100,
     width: 100,
     thickness: 18,
@@ -274,11 +343,11 @@ export function FurnitureBuilder({ initialConfigId = null }) {
     console.log("Pattern finishType:", pattern.finishType)
     console.log("Pattern thumbnail URL:", pattern.thumbnail_url)
     console.log("Pattern dimensions:", {
-      length: pattern.length || 100,
-      width: pattern.width || 100,
-      thickness: pattern.thickness || 18,
-      textureRepeatX: pattern.texture_repeat_x || 1,
-      textureRepeatY: pattern.texture_repeat_y || 1,
+      length: pattern.length ?? 100,
+      width: pattern.width ?? 100,
+      thickness: pattern.thickness ?? 18,
+      textureRepeatX: pattern.texture_repeat_x ?? 1,
+      textureRepeatY: pattern.texture_repeat_y ?? 1,
     })
 
     // Validate the thumbnail URL before setting it
@@ -292,7 +361,8 @@ export function FurnitureBuilder({ initialConfigId = null }) {
           console.log(`Thumbnail URL is accessible: ${pattern.thumbnail_url}`)
         }
       } catch (error) {
-        console.error(`Error checking thumbnail URL: ${error.message}`)
+        const message = error instanceof Error ? error.message : String(error)
+        console.error(`Error checking thumbnail URL: ${message}`)
         // Continue anyway, the FurnitureModel will handle the error
       }
     } else {
@@ -310,11 +380,11 @@ export function FurnitureBuilder({ initialConfigId = null }) {
 
     // Update pattern dimensions
     setPatternDimensions({
-      length: pattern.length || 100,
-      width: pattern.width || 100,
-      thickness: pattern.thickness || 18,
-      textureRepeatX: pattern.texture_repeat_x || 1,
-      textureRepeatY: pattern.texture_repeat_y || 1,
+      length: pattern.length ?? 100,
+      width: pattern.width ?? 100,
+      thickness: pattern.thickness ?? 18,
+      textureRepeatX: pattern.texture_repeat_x ?? 1,
+      textureRepeatY: pattern.texture_repeat_y ?? 1,
     })
 
     // Update the selected color
@@ -340,7 +410,8 @@ export function FurnitureBuilder({ initialConfigId = null }) {
         loadConfiguration(config)
       }
     } catch (error) {
-      console.error("Error loading initial configuration:", error)
+      const message = error instanceof Error ? error.message : String(error)
+      console.error("Error loading initial configuration:", message)
     } finally {
       setIsLoadingInitialConfig(false)
     }
@@ -361,21 +432,22 @@ export function FurnitureBuilder({ initialConfigId = null }) {
     }
 
     try {
-      const pattern = await getPatternById(selectedPattern)
+        const pattern = await patternService.getPatternById(selectedPattern)
       setCurrentPattern(pattern)
 
       // Update pattern dimensions
-      if (pattern) {
-        setPatternDimensions({
-          length: pattern.length || 100,
-          width: pattern.width || 100,
-          thickness: pattern.thickness || 18,
-          textureRepeatX: pattern.texture_repeat_x || 1,
-          textureRepeatY: pattern.texture_repeat_y || 1,
-        })
-      }
+        if (pattern) {
+          setPatternDimensions({
+            length: pattern.length ?? 100,
+            width: pattern.width ?? 100,
+            thickness: pattern.thickness ?? 18,
+            textureRepeatX: pattern.texture_repeat_x ?? 1,
+            textureRepeatY: pattern.texture_repeat_y ?? 1,
+          })
+        }
     } catch (error) {
-      console.error("Error loading pattern:", error)
+        const message = error instanceof Error ? error.message : String(error)
+        console.error("Error loading pattern:", message)
     }
   }, [selectedPattern])
 
@@ -385,7 +457,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
 
   // State for furniture configuration
   // Update the initial furniture type from bookshelf to closet
-  const [furnitureType, setFurnitureType] = useState("closet")
+  const [furnitureType, setFurnitureType] = useState<FurnitureTypeKey>("closet")
   const [dimensions, setDimensions] = useState({
     width: FURNITURE_TYPES.closet.width,
     height: FURNITURE_TYPES.closet.height,
@@ -404,11 +476,11 @@ export function FurnitureBuilder({ initialConfigId = null }) {
   const [doorsOpen, setDoorsOpen] = useState(false)
 
   // State for door configuration
-  const [doorConfig, setDoorConfig] = useState("one")
-  const [doorDirection, setDoorDirection] = useState("left")
+  const [doorConfig, setDoorConfig] = useState<DoorConfigOption>("one")
+  const [doorDirection, setDoorDirection] = useState<DoorDirection>("left")
 
   // State for door configuration
-  const [segmentConfig, setSegmentConfig] = useState([
+  const [segmentConfig, setSegmentConfig] = useState<Array<{ id: number; doorDirection: DoorDirection }>>([
     { id: 1, doorDirection: "left" },
     { id: 2, doorDirection: "right" },
     { id: 3, doorDirection: "left" },
@@ -421,14 +493,10 @@ export function FurnitureBuilder({ initialConfigId = null }) {
   const [columnCount, setColumnCount] = useState(0)
 
   // New state for compartment doors
-  const [compartmentDoors, setCompartmentDoors] = useState([{ type: "none" }])
+  const [compartmentDoors, setCompartmentDoors] = useState<Array<{ type: string }>>([{ type: "none" }])
 
   // Add new state for back panel configuration
-  const [backPanelConfig, setBackPanelConfig] = useState({
-    inset: false,
-    thickness: 0.018,
-    noOffset: false,
-  })
+  const [backPanelConfig, setBackPanelConfig] = useState<BackPanelConfig>(() => getDefaultBackPanelConfig())
 
   // Add state for bevel configuration
   const [bevelConfig, setBevelConfig] = useState<BevelConfig>({
@@ -565,41 +633,67 @@ export function FurnitureBuilder({ initialConfigId = null }) {
   }
 
   // Update the getCurrentConfiguration function to include the pattern
-  const getCurrentConfiguration = (): Omit<SavedConfiguration, "name"> => {
-    return {
-      furniture_type: furnitureType,
-      dimensions,
-      material_category: materialCategory,
-      material_option: materialOption,
-      pattern_id: selectedPattern,
-      finish,
-      has_doors: hasDoors,
-      shelf_count: shelfCount,
-      door_config: doorConfig,
-      door_direction: doorDirection,
-      has_mounting_strip: hasMountingStrip,
-      column_count: columnCount,
-      compartment_doors: compartmentDoors,
-      back_panel_config: backPanelConfig,
-    }
-  }
+  const getCurrentConfiguration = (): Omit<SavedConfiguration, "name"> => ({
+    furniture_type: furnitureType,
+    dimensions,
+    material_category: materialCategory,
+    material_option: materialOption,
+    pattern_id: selectedPattern,
+    finish,
+    has_doors: hasDoors,
+    shelf_count: shelfCount,
+    door_config: doorConfig,
+    door_direction: doorDirection,
+    has_mounting_strip: hasMountingStrip,
+    column_count: columnCount,
+    compartment_doors: compartmentDoors,
+    back_panel_config: backPanelConfig,
+  })
 
   // Update the loadConfiguration function to load the pattern
   const loadConfiguration = (config: SavedConfiguration) => {
-    setFurnitureType(config.furniture_type)
-    setDimensions(config.dimensions)
-    setMaterialCategory(config.material_category)
-    setMaterialOption(config.material_option)
-    if (config.pattern_id) setSelectedPattern(config.pattern_id)
-    setFinish(config.finish)
-    setHasDoors(config.has_doors)
-    setShelfCount(config.shelf_count)
-    if (config.door_config) setDoorConfig(config.door_config)
-    if (config.door_direction) setDoorDirection(config.door_direction)
-    setHasMountingStrip(config.has_mounting_strip)
-    setColumnCount(config.column_count)
-    if (config.compartment_doors) setCompartmentDoors(config.compartment_doors)
-    setBackPanelConfig(config.back_panel_config)
+    if (config.furniture_type && isFurnitureTypeKey(config.furniture_type)) {
+      setFurnitureType(config.furniture_type)
+    }
+    if (config.dimensions) {
+      setDimensions(config.dimensions)
+    }
+    if (config.material_category) {
+      setMaterialCategory(config.material_category)
+    }
+    if (config.material_option) {
+      setMaterialOption(config.material_option)
+    }
+    if (config.pattern_id) {
+      setSelectedPattern(config.pattern_id)
+    }
+    if (config.finish) {
+      setFinish(config.finish)
+    }
+    if (typeof config.has_doors === "boolean") {
+      setHasDoors(config.has_doors)
+    }
+    if (typeof config.shelf_count === "number") {
+      setShelfCount(config.shelf_count)
+    }
+    if (config.door_config && isDoorConfigOption(config.door_config)) {
+      setDoorConfig(config.door_config)
+    }
+    if (config.door_direction && isDoorDirection(config.door_direction)) {
+      setDoorDirection(config.door_direction)
+    }
+    if (typeof config.has_mounting_strip === "boolean") {
+      setHasMountingStrip(config.has_mounting_strip)
+    }
+    if (typeof config.column_count === "number") {
+      setColumnCount(config.column_count)
+    }
+    if (config.compartment_doors) {
+      setCompartmentDoors(config.compartment_doors)
+    }
+    if (config.back_panel_config) {
+      setBackPanelConfig(normalizeBackPanelConfig(config.back_panel_config))
+    }
     setShowSavedConfigurations(false)
   }
 
@@ -618,16 +712,16 @@ export function FurnitureBuilder({ initialConfigId = null }) {
       try {
         // Load the full pattern data to get the thumbnail URL
         console.log(`Fetching pattern details for ID: ${patternId}`)
-        const pattern = await getPatternById(patternId)
+        const pattern = await patternService.getPatternById(patternId)
 
         if (pattern) {
           console.log(`Selected ${pattern.name}:`)
           console.log(`- Thumbnail URL: ${pattern.thumbnail_url || "none"}`)
           console.log(`- Color Hex: ${pattern.color_hex}`)
           console.log(
-            `- Dimensions: length=${pattern.length || 100}, width=${pattern.width || 100}, thickness=${pattern.thickness || 18}`,
+            `- Dimensions: length=${pattern.length ?? 100}, width=${pattern.width ?? 100}, thickness=${pattern.thickness ?? 18}`,
           )
-          console.log(`- Texture Repeat: X=${pattern.texture_repeat_x || 1}, Y=${pattern.texture_repeat_y || 1}`)
+          console.log(`- Texture Repeat: X=${pattern.texture_repeat_x ?? 1}, Y=${pattern.texture_repeat_y ?? 1}`)
 
           // Check if thumbnail URL exists and is accessible
           if (pattern.thumbnail_url) {
@@ -636,7 +730,8 @@ export function FurnitureBuilder({ initialConfigId = null }) {
               console.log(`Thumbnail URL check: ${pattern.thumbnail_url} - Status: ${response.status}`)
               console.log(`Thumbnail URL is accessible: ${response.ok}`)
             } catch (error) {
-              console.error(`Error checking thumbnail URL: ${error.message}`)
+              const message = error instanceof Error ? error.message : String(error)
+              console.error(`Error checking thumbnail URL: ${message}`)
             }
           } else {
             console.warn(`No thumbnail URL available for pattern: ${pattern.name}`)
@@ -647,11 +742,11 @@ export function FurnitureBuilder({ initialConfigId = null }) {
 
           // Update pattern dimensions
           setPatternDimensions({
-            length: pattern.length || 100,
-            width: 100,
-            thickness: 18,
-            textureRepeatX: pattern.texture_repeat_x || 1,
-            textureRepeatY: pattern.texture_repeat_y || 1,
+            length: pattern.length ?? 100,
+            width: pattern.width ?? 100,
+            thickness: pattern.thickness ?? 18,
+            textureRepeatX: pattern.texture_repeat_x ?? 1,
+            textureRepeatY: pattern.texture_repeat_y ?? 1,
           })
 
           // Update the current thumbnail URL
@@ -663,7 +758,8 @@ export function FurnitureBuilder({ initialConfigId = null }) {
           setCurrentThumbnailUrl(null)
         }
       } catch (error) {
-        console.error("Error loading pattern:", error)
+        const message = error instanceof Error ? error.message : String(error)
+        console.error("Error loading pattern:", message)
         setSelectedPattern(null)
         setCurrentPattern(null)
         setCurrentThumbnailUrl(null)
@@ -730,11 +826,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
       { id: 2, doorDirection: "right" },
       { id: 3, doorDirection: "left" },
     ])
-    setBackPanelConfig({
-      inset: false,
-      thickness: 0.018,
-      noOffset: false,
-    })
+    setBackPanelConfig(getDefaultBackPanelConfig())
     setPatternDimensions({
       length: 100,
       width: 100,
@@ -755,14 +847,14 @@ export function FurnitureBuilder({ initialConfigId = null }) {
   }
 
   // Update compartment door type
-  const updateCompartmentDoorType = (index, type) => {
+  const updateCompartmentDoorType = (index: number, type: string) => {
     const newDoors = [...compartmentDoors]
     newDoors[index] = { ...newDoors[index], type }
     setCompartmentDoors(newDoors)
   }
 
   // Update segment door direction
-  const updateSegmentDoorDirection = (segmentId, direction) => {
+  const updateSegmentDoorDirection = (segmentId: number, direction: DoorDirection) => {
     setSegmentConfig((prev) =>
       prev.map((segment) => (segment.id === segmentId ? { ...segment, doorDirection: direction } : segment)),
     )
@@ -806,22 +898,6 @@ export function FurnitureBuilder({ initialConfigId = null }) {
     loadPattern()
   }, [loadInitialConfig, loadPattern])
 
-  // Also, add a cleanup effect to properly dispose of Three.js resources
-  useEffect(() => {
-    return () => {
-      // Clean up Three.js resources when component unmounts
-      if (typeof window !== "undefined") {
-        // Force Three.js to release WebGL resources
-        const renderers = Object.values(THREE.WebGLRenderer.pool || {})
-        renderers.forEach((renderer) => {
-          if (renderer && typeof renderer.dispose === "function") {
-            renderer.dispose()
-          }
-        })
-      }
-    }
-  }, [])
-
   // In the return statement, add a loading indicator when loading initial config
   if (isLoadingInitialConfig) {
     return (
@@ -830,6 +906,8 @@ export function FurnitureBuilder({ initialConfigId = null }) {
       </div>
     )
   }
+
+  const selectedMaterialColor = getSelectedMaterialColor() || "#FFFFFF"
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] relative">
@@ -873,7 +951,12 @@ export function FurnitureBuilder({ initialConfigId = null }) {
             hasDrawers={false}
             hasDoors={hasDoors}
             shelfCount={shelfCount}
-            materialColor={getSelectedMaterialColor()}
+            materialColor={selectedMaterialColor}
+            colorConfig={{
+              bodyColor: selectedMaterialColor,
+              frontColor: selectedMaterialColor,
+              backColor: backPanelConfig.color || selectedMaterialColor,
+            }}
             doorsOpen={doorsOpen}
             segments={getSegments()}
             segmentConfig={segmentConfig.slice(0, getSegments())}
@@ -920,7 +1003,14 @@ export function FurnitureBuilder({ initialConfigId = null }) {
               <TabsContent value="type" className="space-y-4">
                 <div className="space-y-4">
                   <Label>Select Furniture Type</Label>
-                  <Select value={furnitureType} onValueChange={setFurnitureType}>
+                  <Select
+                    value={furnitureType}
+                    onValueChange={(value) => {
+                      if (isFurnitureTypeKey(value)) {
+                        setFurnitureType(value)
+                      }
+                    }}
+                  >
                     <SelectTrigger>
                       <SelectValue placeholder="Select furniture type" />
                     </SelectTrigger>
@@ -943,7 +1033,11 @@ export function FurnitureBuilder({ initialConfigId = null }) {
                             "border rounded-lg p-4 cursor-pointer hover:border-primary transition-colors",
                             furnitureType === key && "border-primary bg-primary/5",
                           )}
-                          onClick={() => setFurnitureType(key)}
+                          onClick={() => {
+                            if (isFurnitureTypeKey(key)) {
+                              setFurnitureType(key)
+                            }
+                          }}
                         >
                           <div className="aspect-square bg-gray-100 rounded-md mb-2 flex items-center justify-center">
                             <IconComponent className="w-12 h-12 text-gray-700" />
@@ -1077,46 +1171,10 @@ export function FurnitureBuilder({ initialConfigId = null }) {
 
               {/* Back Panel Tab */}
               <TabsContent value="back" className="space-y-6">
-                <div className="space-y-4">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="inset">Inset Back Panel</Label>
-                      <Switch
-                        id="inset"
-                        checked={backPanelConfig.inset}
-                        onCheckedChange={(checked) => setBackPanelConfig({ ...backPanelConfig, inset: checked })}
-                      />
-                    </div>
-                    <p className="text-sm text-gray-500">Set back panel inset or outset.</p>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="no-offset">No Offset</Label>
-                      <Switch
-                        id="no-offset"
-                        checked={backPanelConfig.noOffset}
-                        onCheckedChange={(checked) => setBackPanelConfig({ ...backPanelConfig, noOffset: checked })}
-                      />
-                    </div>
-                    <p className="text-sm text-gray-500">Remove offset between back panel and frame.</p>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between mb-2">
-                      <Label htmlFor="back-panel-thickness">Back Panel Thickness (cm)</Label>
-                      <span className="text-sm text-gray-500">{backPanelConfig.thickness} cm</span>
-                    </div>
-                    <Slider
-                      id="back-panel-thickness"
-                      value={[backPanelConfig.thickness]}
-                      min={0.01}
-                      max={0.03}
-                      step={0.001}
-                      onValueChange={(value) => setBackPanelConfig({ ...backPanelConfig, thickness: value[0] })}
-                    />
-                  </div>
-                </div>
+                <BackTab
+                  backPanelConfig={backPanelConfig}
+                  setBackPanelConfig={(config) => setBackPanelConfig(normalizeBackPanelConfig(config))}
+                />
               </TabsContent>
 
               {/* Base Tab */}
@@ -1133,7 +1191,15 @@ export function FurnitureBuilder({ initialConfigId = null }) {
                     <>
                       <div>
                         <Label>Door Configuration</Label>
-                        <RadioGroup value={doorConfig} onValueChange={setDoorConfig} className="grid grid-cols-2 gap-4">
+                        <RadioGroup
+                          value={doorConfig}
+                          onValueChange={(value) => {
+                            if (isDoorConfigOption(value)) {
+                              setDoorConfig(value)
+                            }
+                          }}
+                          className="grid grid-cols-2 gap-4"
+                        >
                           <div className="flex items-start space-x-2">
                             <RadioGroupItem value="one" id="door-one" className="mt-1" />
                             <Label htmlFor="door-one" className="cursor-pointer">
@@ -1154,7 +1220,11 @@ export function FurnitureBuilder({ initialConfigId = null }) {
                           <Label>Door Direction</Label>
                           <RadioGroup
                             value={doorDirection}
-                            onValueChange={setDoorDirection}
+                            onValueChange={(value) => {
+                              if (isDoorDirection(value)) {
+                                setDoorDirection(value)
+                              }
+                            }}
                             className="grid grid-cols-2 gap-4"
                           >
                             <div className="flex items-start space-x-2">
@@ -1259,15 +1329,15 @@ export function FurnitureBuilder({ initialConfigId = null }) {
               </Button>
             </div>
 
-            {showSavedConfigurations && <SavedConfigurations loadConfiguration={loadConfiguration} />}
+            {showSavedConfigurations && <SavedConfigurations onLoadConfiguration={loadConfiguration} />}
           </div>
         </div>
       )}
 
       <SaveConfigurationModal
         isOpen={isSaveModalOpen}
-        setIsOpen={setIsSaveModalOpen}
-        configuration={getCurrentConfiguration()}
+        onClose={() => setIsSaveModalOpen(false)}
+        currentConfig={getCurrentConfiguration()}
         onSaveSuccess={handleSaveSuccess}
       />
     </div>

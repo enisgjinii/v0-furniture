@@ -34,6 +34,8 @@ interface FurnitureModelProps {
     inset: boolean
     thickness: number
     noOffset?: boolean
+    material?: string
+    color?: string
   }
 }
 
@@ -55,7 +57,7 @@ export function SimplifiedFurnitureModel({
   hasMountingStrip = false,
   columnCount = 0,
   compartmentDoors = [],
-  backPanelConfig = { inset: false, thickness: 0.018, noOffset: false },
+  backPanelConfig = { inset: false, thickness: 8, noOffset: false },
 }: FurnitureModelProps) {
   // Convert dimensions from cm to Three.js units (meters)
   const width = dimensions.width / 100
@@ -79,6 +81,21 @@ export function SimplifiedFurnitureModel({
 
   // Calculate thickness of materials
   const thickness = 0.018 // 18mm standard panel thickness
+  const backPanelThickness = (() => {
+    const value = backPanelConfig?.thickness
+    if (typeof value !== "number") {
+      return 0.008
+    }
+    if (value <= 0) {
+      return 0.008
+    }
+    if (value <= 0.5) {
+      return value
+    }
+    return value / 1000
+  })()
+  const backPanelOffset = backPanelConfig?.inset && !backPanelConfig?.noOffset ? backPanelThickness * 2 : 0
+  const backPanelColor = backPanelConfig?.color || materialColor
 
   // Render a basic bookshelf
   const renderBasicBookshelf = () => {
@@ -106,16 +123,10 @@ export function SimplifiedFurnitureModel({
 
         {/* Back panel */}
         <Box
-          args={[width - 2 * thickness, height - 2 * thickness, backPanelConfig.thickness]}
-          position={[
-            0,
-            height / 2,
-            -depth / 2 +
-              backPanelConfig.thickness / 2 +
-              (backPanelConfig.inset && !backPanelConfig.noOffset ? 0.016 : 0),
-          ]}
+          args={[width - 2 * thickness, height - 2 * thickness, backPanelThickness]}
+          position={[0, height / 2, -depth / 2 + backPanelThickness / 2 + backPanelOffset]}
         >
-          <meshStandardMaterial color={materialColor} {...materialProps} />
+          <meshStandardMaterial {...materialProps} color={backPanelColor} />
         </Box>
 
         {/* Shelves */}
@@ -141,6 +152,13 @@ export function SimplifiedFurnitureModel({
     const legHeight = height - thickness
     const topThickness = thickness
 
+    const legPositions: [number, number, number][] = [
+      [-width / 2 + legThickness / 2, legHeight / 2, -depth / 2 + legThickness / 2],
+      [width / 2 - legThickness / 2, legHeight / 2, -depth / 2 + legThickness / 2],
+      [-width / 2 + legThickness / 2, legHeight / 2, depth / 2 - legThickness / 2],
+      [width / 2 - legThickness / 2, legHeight / 2, depth / 2 - legThickness / 2],
+    ]
+
     return (
       <>
         {/* Table top */}
@@ -149,12 +167,7 @@ export function SimplifiedFurnitureModel({
         </Box>
 
         {/* Table legs */}
-        {[
-          [-width / 2 + legThickness / 2, legHeight / 2, -depth / 2 + legThickness / 2],
-          [width / 2 - legThickness / 2, legHeight / 2, -depth / 2 + legThickness / 2],
-          [-width / 2 + legThickness / 2, legHeight / 2, depth / 2 - legThickness / 2],
-          [width / 2 - legThickness / 2, legHeight / 2, depth / 2 - legThickness / 2],
-        ].map((position, index) => (
+        {legPositions.map((position, index) => (
           <Box key={index} args={[legThickness, legHeight, legThickness]} position={position}>
             <meshStandardMaterial color={materialColor} {...materialProps} />
           </Box>

@@ -1,17 +1,4 @@
-export interface Pattern {
-  id: string
-  name: string
-  imageUrl: string
-  category: string
-  description?: string
-  price?: number
-}
-
-export interface PatternCategory {
-  id: string
-  name: string
-  description?: string
-}
+import type { Pattern, PatternCategory } from "@/types/pattern-types"
 
 class PatternService {
   private patterns: Pattern[] = []
@@ -42,7 +29,7 @@ class PatternService {
   async addPattern(pattern: Omit<Pattern, "id">): Promise<Pattern> {
     const newPattern: Pattern = {
       ...pattern,
-      id: `pattern_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      id: `pattern_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`,
     }
     this.patterns.push(newPattern)
     return newPattern

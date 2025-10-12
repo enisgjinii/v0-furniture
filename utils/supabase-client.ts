@@ -1,15 +1,29 @@
 import { createBrowserClient } from "@supabase/ssr"
+import type { BackPanelConfig, CompartmentDoor, Dimensions } from "@/types/furniture-types"
 
 // Declare SavedConfiguration type
 export type SavedConfiguration = {
   id?: string
-  user_id: string
+  user_id?: string
   furniture_type: string
-  configuration: object
+  configuration?: Record<string, unknown>
   created_at?: string
   updated_at?: string
   model_config?: { type?: string }
   name?: string
+  dimensions?: Dimensions
+  material_category?: string
+  material_option?: string
+  pattern_id?: string | null
+  finish?: string
+  has_doors?: boolean
+  shelf_count?: number
+  door_config?: string
+  door_direction?: string
+  has_mounting_strip?: boolean
+  column_count?: number
+  compartment_doors?: CompartmentDoor[]
+  back_panel_config?: BackPanelConfig
 }
 
 let supabaseClient: ReturnType<typeof createBrowserClient> | null = null

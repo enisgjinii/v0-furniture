@@ -68,6 +68,14 @@ export interface BevelConfig {
   backHeight?: number
 }
 
+export interface BackPanelConfig {
+  inset: boolean
+  thickness: number
+  noOffset?: boolean
+  material?: string
+  color?: string
+}
+
 export interface FurnitureModelProps {
   type: string
   dimensions: Dimensions
