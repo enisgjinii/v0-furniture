@@ -16,9 +16,13 @@ interface DraggableColumnProps {
   dimensions: [number, number, number]
   materialProps: any
   onRemove?: (index: number) => void
+  topProfile?: {
+    left: number
+    right: number
+  }
 }
 
-export function DraggableColumn({ index, minX, maxX, dimensions, materialProps, onRemove }: DraggableColumnProps) {
+export function DraggableColumn({ index, minX, maxX, dimensions, materialProps, onRemove, topProfile }: DraggableColumnProps) {
   const columnPosition = useFurnitureStore(
     (state) => state.columnPositions.find((p) => p.index === index)?.position || 0,
   )
@@ -39,6 +43,49 @@ export function DraggableColumn({ index, minX, maxX, dimensions, materialProps, 
 
   // Get Three.js context at component level
   // const { viewport, camera } = useThree()
+
+  const effectiveHeight = useMemo(() => {
+    if (topProfile) {
+      return Math.max(topProfile.left, topProfile.right)
+    }
+    return dimensions[1]
+  }, [dimensions, topProfile])
+
+  const bevelAdjustedGeometry = useMemo(() => {
+    if (!topProfile) {
+      return null
+    }
+
+    const width = dimensions[0]
+    const depth = dimensions[2]
+    const maxHeight = Math.max(topProfile.left, topProfile.right)
+
+    if (maxHeight <= 0 || width <= 0 || depth <= 0) {
+      return null
+    }
+
+    const geometry = new THREE.BoxGeometry(width, maxHeight, depth, 1, 1, 1)
+    const positionAttr = geometry.attributes.position as THREE.BufferAttribute
+
+    for (let i = 0; i < positionAttr.count; i++) {
+      const y = positionAttr.getY(i)
+      if (y <= 0) {
+        positionAttr.setY(i, -maxHeight / 2)
+        continue
+      }
+
+      const x = positionAttr.getX(i)
+      const lerpFactor = width === 0 ? 0.5 : THREE.MathUtils.clamp((x + width / 2) / width, 0, 1)
+      const targetHeight = THREE.MathUtils.lerp(topProfile.left, topProfile.right, lerpFactor)
+      const adjustedY = -maxHeight / 2 + targetHeight
+      positionAttr.setY(i, adjustedY)
+    }
+
+    positionAttr.needsUpdate = true
+    geometry.computeVertexNormals()
+
+    return geometry
+  }, [dimensions, topProfile])
 
   const allColumnPositions = useMemo(
     () =>
@@ -161,24 +208,41 @@ export function DraggableColumn({ index, minX, maxX, dimensions, materialProps, 
 
   return (
     <group position={position}>
-      <RoundedBox
-        args={dimensions}
-        radius={0.005}
-        smoothness={4}
-        {...bind()}
-        onPointerOver={() => setHovered(true)}
-        onPointerOut={() => setHovered(false)}
-        onPointerEnter={() => {
-          document.body.style.cursor = "grab"
-        }}
-        onPointerLeave={() => {
-          document.body.style.cursor = "auto"
-        }}
-      >
-        <meshStandardMaterial {...materialProps} color={hovered || isDragging ? "#ffea00" : materialProps.color} />
-      </RoundedBox>
+      {bevelAdjustedGeometry ? (
+        <mesh
+          geometry={bevelAdjustedGeometry}
+          {...bind()}
+          onPointerOver={() => setHovered(true)}
+          onPointerOut={() => setHovered(false)}
+          onPointerEnter={() => {
+            document.body.style.cursor = "grab"
+          }}
+          onPointerLeave={() => {
+            document.body.style.cursor = "auto"
+          }}
+        >
+          <meshStandardMaterial {...materialProps} color={hovered || isDragging ? "#ffea00" : materialProps.color} />
+        </mesh>
+      ) : (
+        <RoundedBox
+          args={dimensions}
+          radius={0.005}
+          smoothness={4}
+          {...bind()}
+          onPointerOver={() => setHovered(true)}
+          onPointerOut={() => setHovered(false)}
+          onPointerEnter={() => {
+            document.body.style.cursor = "grab"
+          }}
+          onPointerLeave={() => {
+            document.body.style.cursor = "auto"
+          }}
+        >
+          <meshStandardMaterial {...materialProps} color={hovered || isDragging ? "#ffea00" : materialProps.color} />
+        </RoundedBox>
+      )}
 
-      <group position={[0, dimensions[1] / 2 + 0.02, dimensions[2] / 2 + 0.005]} visible={true}>
+      <group position={[0, effectiveHeight / 2 + 0.02, dimensions[2] / 2 + 0.005]} visible={true}>
         <Html center distanceFactor={10}>
           <div
             className={`
@@ -196,7 +260,7 @@ export function DraggableColumn({ index, minX, maxX, dimensions, materialProps, 
         </Html>
       </group>
 
-      <group position={[0, dimensions[1] / 2 + 0.05, dimensions[2] / 2]} visible={true}>
+      <group position={[0, effectiveHeight / 2 + 0.05, dimensions[2] / 2]} visible={true}>
         <Html center distanceFactor={10}>
           {isEditingPosition ? (
             <div className="bg-white px-2 py-1 rounded shadow-md text-xs border border-gray-200 flex items-center">
@@ -265,7 +329,7 @@ export function DraggableColumn({ index, minX, maxX, dimensions, materialProps, 
       )}
 
       {hovered && (
-        <group position={[0, dimensions[1] / 2 + 0.03, dimensions[2] / 2]} onClick={handleRemove}>
+        <group position={[0, effectiveHeight / 2 + 0.03, dimensions[2] / 2]} onClick={handleRemove}>
           <sprite scale={[0.04, 0.04, 0.04]}>
             <spriteMaterial>
               <meshBasicMaterial color="#ff3333" />
@@ -293,15 +357,15 @@ export function DraggableColumn({ index, minX, maxX, dimensions, materialProps, 
               attach="geometry"
               onUpdate={(self) => {
                 self.setFromPoints([
-                  new THREE.Vector3(snapGuidePosition! - position[0], -dimensions[1], 0),
-                  new THREE.Vector3(snapGuidePosition! - position[0], dimensions[1], 0),
+                  new THREE.Vector3(snapGuidePosition! - position[0], -effectiveHeight, 0),
+                  new THREE.Vector3(snapGuidePosition! - position[0], effectiveHeight, 0),
                 ])
               }}
             />
             <lineBasicMaterial attach="material" color="#22c55e" linewidth={2} />
           </line>
 
-          <group position={[snapGuidePosition! - position[0], dimensions[1] + 0.1, 0]}>
+          <group position={[snapGuidePosition! - position[0], effectiveHeight + 0.1, 0]}>
             <Text
               fontSize={0.03}
               color="#22c55e"

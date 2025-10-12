@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useMemo, useEffect, useState, Suspense } from "react"
+import { useRef, useMemo, useEffect, useState, Suspense, useCallback } from "react"
 import { useFrame } from "@react-three/fiber"
 import { Box, RoundedBox, Cylinder } from "@react-three/drei"
 import * as THREE from "three"
@@ -590,6 +590,7 @@ export function FurnitureModel({
   // Get the shelf and column positions directly from the Zustand store
   const shelfPositionsFromStore = useFurnitureStore((state) => state.shelfPositions)
   const columnPositionsFromStore = useFurnitureStore((state) => state.columnPositions)
+  const updateColumnPosition = useFurnitureStore((state) => state.updateColumnPosition)
 
   // Get actions from the store
   const setShelfCount = useFurnitureStore((state) => state.setShelfCount)
@@ -1334,7 +1335,7 @@ export function FurnitureModel({
     console.log("[v0] Base config:", baseConfig)
     console.log("[v0] Base type:", baseConfig.type)
     console.log("[v0] Leg style:", baseConfig.legStyle)
-    console.log("[v0] Furniture leg ID:", baseConfig.legId)
+  console.log("[v0] Furniture leg ID:", baseConfig.furnitureLegId)
 
     switch (baseConfig.type) {
       case "legs":
@@ -1888,8 +1889,9 @@ export function FurnitureModel({
 
   // Render different furniture types
   const renderFurniture = () => {
-    const furnitureType = FURNITURE_TYPES[type as keyof typeof FURNITURE_TYPES]
-    const hasModel3D = furnitureType?.hasModel3D && furnitureType?.modelUrl
+  const furnitureType = FURNITURE_TYPES[type as keyof typeof FURNITURE_TYPES]
+  const modelUrl = furnitureType && "modelUrl" in furnitureType ? furnitureType.modelUrl : undefined
+  const hasModel3D = Boolean(furnitureType?.hasModel3D && modelUrl)
 
     const GLBFurnitureModel = ({ modelUrl }: { modelUrl: string }) => {
       const { scene } = useGLTF(modelUrl)
@@ -1967,6 +1969,130 @@ export function FurnitureModel({
 
     // Calculate position for top and bottom panels
     const panelZPosition = depth / 2 - topBottomPanelDepth / 2
+
+    const clampXWithinCabinet = (value: number) => Math.max(-width / 2, Math.min(width / 2, value))
+
+    const clampBevelHeightValue = (value?: number) => {
+      if (typeof value !== "number" || Number.isNaN(value)) {
+        return height
+      }
+      const meters = value / 100
+      return Math.max(sideThickness * 2, Math.min(height, meters))
+    }
+
+    const getColumnExteriorHeightAtX = useCallback(
+      (x: number) => {
+        const clampedX = clampXWithinCabinet(x)
+
+        if (!bevelConfig || bevelConfig.bevel === "without" || bevelConfig.bevel === "back") {
+          return height
+        }
+
+        const normalized = width === 0 ? 0.5 : Math.max(0, Math.min(1, (clampedX + width / 2) / width))
+
+        if (bevelConfig.bevel === "left") {
+          const leftHeight = clampBevelHeightValue(bevelConfig.leftSideHeight)
+          const topHeight = clampBevelHeightValue(bevelConfig.topHeight)
+          return leftHeight + (topHeight - leftHeight) * normalized
+        }
+
+        if (bevelConfig.bevel === "right") {
+          const rightHeight = clampBevelHeightValue(bevelConfig.rightSideHeight)
+          const topHeight = clampBevelHeightValue(bevelConfig.topHeight)
+          return topHeight + (rightHeight - topHeight) * normalized
+        }
+
+        return height
+      },
+      [bevelConfig, clampXWithinCabinet, height, sideThickness, width],
+    )
+
+    const columnThickness = sideThickness
+    const halfColumnThickness = columnThickness / 2
+    const defaultMinColumnX = -width / 2 + sideThickness + halfColumnThickness
+    const defaultMaxColumnX = width / 2 - sideThickness - halfColumnThickness
+    const heightClearance = 0.01
+    const minColumnHeight = sideThickness * 2
+
+    const columnPlacementRange = useMemo(() => {
+      if (defaultMinColumnX > defaultMaxColumnX) {
+        return { min: 0, max: -1, hasValidRange: false }
+      }
+
+      if (!bevelConfig || bevelConfig.bevel === "without" || bevelConfig.bevel === "back") {
+        return { min: defaultMinColumnX, max: defaultMaxColumnX, hasValidRange: true }
+      }
+
+      const samples = Math.max(21, columnPositionsFromStore.length * 6 + 15)
+      let foundValid = false
+      let validMin = Number.POSITIVE_INFINITY
+      let validMax = Number.NEGATIVE_INFINITY
+
+      for (let i = 0; i < samples; i++) {
+        const t = samples === 1 ? 0.5 : i / (samples - 1)
+        const sampleX = -width / 2 + t * width
+        const exteriorHeight = getColumnExteriorHeightAtX(sampleX)
+        const usable = exteriorHeight - 2 * sideThickness - heightClearance
+
+        if (usable >= minColumnHeight) {
+          foundValid = true
+          validMin = Math.min(validMin, sampleX)
+          validMax = Math.max(validMax, sampleX)
+        }
+      }
+
+      if (!foundValid) {
+        return { min: 0, max: -1, hasValidRange: false }
+      }
+
+      const adjustedMin = Math.max(defaultMinColumnX, validMin + halfColumnThickness)
+      const adjustedMax = Math.min(defaultMaxColumnX, validMax - halfColumnThickness)
+
+      if (adjustedMin > adjustedMax) {
+        return { min: 0, max: -1, hasValidRange: false }
+      }
+
+      return { min: adjustedMin, max: adjustedMax, hasValidRange: true }
+    }, [
+      bevelConfig,
+      columnPositionsFromStore.length,
+      defaultMaxColumnX,
+      defaultMinColumnX,
+      getColumnExteriorHeightAtX,
+      halfColumnThickness,
+      heightClearance,
+      minColumnHeight,
+      sideThickness,
+      width,
+    ])
+
+    useEffect(() => {
+      if (!columnPlacementRange.hasValidRange && columnPositionsFromStore.length > 0) {
+        setColumnCount(0, width)
+      }
+    }, [columnPlacementRange.hasValidRange, columnPositionsFromStore.length, setColumnCount, width])
+
+    useEffect(() => {
+      if (!columnPlacementRange.hasValidRange) {
+        return
+      }
+
+      columnPositionsFromStore.forEach((column) => {
+        const clamped = Math.min(Math.max(column.position, columnPlacementRange.min), columnPlacementRange.max)
+        if (Math.abs(clamped - column.position) > 1e-4) {
+          updateColumnPosition(column.index, clamped)
+        }
+      })
+    }, [columnPlacementRange, columnPositionsFromStore, updateColumnPosition])
+
+    const computeInteriorHeight = useCallback(
+      (sampleX: number) => {
+        const exteriorHeight = Math.min(height, getColumnExteriorHeightAtX(sampleX))
+        const interiorHeight = exteriorHeight - 2 * sideThickness - heightClearance
+        return Math.max(interiorHeight, 0)
+      },
+      [getColumnExteriorHeightAtX, height, heightClearance, sideThickness],
+    )
 
     return (
       <>
@@ -2089,18 +2215,52 @@ export function FurnitureModel({
         ))}
 
         {/* Column Dividers - inset between top and bottom - replace with draggable columns */}
-        {columnPositionsFromStore.map((column) => (
-          <group key={`column-group-${column.index}`} position={[0, height / 2, backPanelInset / 2]}>
-            <DraggableColumn
-              key={`draggable-column-${column.index}`}
-              index={column.index}
-              minX={-width / 2 + sideThickness * 2}
-              maxX={width / 2 - sideThickness * 2}
-              dimensions={[sideThickness, backPanelHeight - 2 * sideThickness, shelfDepth]}
-              materialProps={materialProps}
-            />
-          </group>
-        ))}
+        {columnPlacementRange.hasValidRange &&
+          columnPositionsFromStore.map((column) => {
+            const columnX = typeof column.position === "number" ? column.position : 0
+
+            const samplePositions = [columnX]
+            if (halfColumnThickness > 0) {
+              samplePositions.push(columnX - halfColumnThickness, columnX + halfColumnThickness)
+            }
+
+            const exteriorHeight = Math.max(
+              sideThickness * 2,
+              Math.min(
+                height,
+                ...samplePositions.map((sampleX) => getColumnExteriorHeightAtX(sampleX)),
+              ),
+            )
+            const leftInteriorHeight = computeInteriorHeight(columnX - halfColumnThickness)
+            const rightInteriorHeight = computeInteriorHeight(columnX + halfColumnThickness)
+            const maxInteriorHeight = Math.max(leftInteriorHeight, rightInteriorHeight)
+            const usableHeight = Math.max(maxInteriorHeight, sideThickness * 0.25)
+            const columnCenterY = sideThickness + usableHeight / 2
+
+            if (usableHeight <= sideThickness * 0.25 || maxInteriorHeight <= 0) {
+              return null
+            }
+
+            return (
+              <group
+                key={`column-group-${column.index}`}
+                position={[0, columnCenterY, backPanelInset / 2]}
+              >
+                <DraggableColumn
+                  key={`draggable-column-${column.index}`}
+                  index={column.index}
+                  minX={columnPlacementRange.min}
+                  maxX={columnPlacementRange.max}
+                  dimensions={[columnThickness, usableHeight, shelfDepth]}
+                  materialProps={materialProps}
+                  topProfile={{
+                    left: leftInteriorHeight,
+                    right: rightInteriorHeight,
+                  }}
+                />
+              </group>
+            )
+          })}
 
         {/* Mounting holes and dowels for adjustable shelves */}
         {hasMountingStrip && (

@@ -207,6 +207,45 @@ export function Furniture2DStructureVisualizer({
     return null
   }, [bevelConfig, clampDepthToFurniture, clampHeightToFurniture, dimensions.height, dimensions.width])
 
+  const containerClipPath = useMemo(() => {
+    if (!bevelParams) {
+      return undefined
+    }
+
+    if (bevelParams.type === "left" || bevelParams.type === "right") {
+      const startYDisplay = bevelParams.line.start.y * scale
+      const endYDisplay = bevelParams.line.end.y * scale
+
+      const points = [
+        `0px ${startYDisplay}px`,
+        `0px ${displayHeight}px`,
+        `${displayWidth}px ${displayHeight}px`,
+        `${displayWidth}px ${endYDisplay}px`,
+      ]
+
+      return `polygon(${points.join(", ")})`
+    }
+
+    if (bevelParams.type === "back") {
+      const bevelDepthDisplay = (bevelParams.bevelDepth / dimensions.width) * displayWidth
+      const bevelStartYDisplay = bevelParams.bevelStartY * scale
+
+      const points = [
+        "0px 0px",
+        `0px ${displayHeight}px`,
+        `${displayWidth}px ${displayHeight}px`,
+        `${displayWidth}px 0px`,
+        `${displayWidth - bevelDepthDisplay}px 0px`,
+        `${displayWidth - bevelDepthDisplay}px ${bevelStartYDisplay}px`,
+        `0px ${bevelStartYDisplay}px`,
+      ]
+
+      return `polygon(${points.join(", ")})`
+    }
+
+    return undefined
+  }, [bevelParams, displayHeight, displayWidth, dimensions.width, scale])
+
   // Calculate if a point is within the beveled area
   const isPointInBeveledArea = useCallback(
     (x: number, y: number) => {
@@ -1386,6 +1425,8 @@ export function Furniture2DStructureVisualizer({
                 top: 0,
                 width: displayWidth,
                 height: displayHeight,
+                clipPath: containerClipPath,
+                WebkitClipPath: containerClipPath,
               }}
             >
               {/* Furniture outline with bevel support */}
