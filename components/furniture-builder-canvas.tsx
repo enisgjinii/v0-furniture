@@ -1104,6 +1104,7 @@ function DetailedFurnitureModel({
   position,
   materialColor = "#D2B48C", // Better default wood color
   colorConfig,
+  backPanelConfig,
   baseConfig,
   bevelConfig,
   isSelected = false,
@@ -1129,6 +1130,13 @@ function DetailedFurnitureModel({
     frontMaterial?: string
     backMaterial?: string
   }
+  backPanelConfig?: {
+    inset: boolean
+    thickness: number
+    noOffset?: boolean
+    material?: string
+    color?: string
+  }
   baseConfig?: BaseConfig
   bevelConfig?: BevelConfig
   isSelected?: boolean
@@ -1152,6 +1160,26 @@ function DetailedFurnitureModel({
   const height = dimensions.height / 100
   const depth = dimensions.depth / 100
   const panelThickness = 0.018 // 18mm panels
+
+  const resolveBackPanelThickness = () => {
+    const value = backPanelConfig?.thickness
+    if (typeof value !== "number") {
+      return 0.008
+    }
+    if (value <= 0) {
+      return 0.008
+    }
+    if (value <= 0.5) {
+      return Math.max(value, 0.003)
+    }
+    return Math.max(value / 1000, 0.003)
+  }
+
+  const backPanelThickness = resolveBackPanelThickness()
+  const backPanelInset = backPanelConfig?.inset && !backPanelConfig?.noOffset ? backPanelThickness * 2 : 0
+  const backPanelSideExtension = backPanelConfig?.inset
+    ? Math.min(backPanelThickness * 0.75, panelThickness)
+    : 0
 
   const bevelType = bevelConfig?.bevel ?? "without"
 
@@ -1192,7 +1220,8 @@ function DetailedFurnitureModel({
   const backRightTopY = -height / 2 + cornerHeights.backRight
 
   const innerWidth = Math.max(width - 2 * panelThickness, 0.01)
-  const innerDepth = Math.max(depth - panelThickness, 0.05)
+  const effectiveBackInset = backPanelConfig?.inset && !backPanelConfig?.noOffset ? backPanelInset : 0
+  const innerDepth = Math.max(depth - backPanelThickness - effectiveBackInset, 0.05)
   const halfInnerWidth = innerWidth / 2
   const frontZ = depth / 2
   const backZ =
@@ -1294,8 +1323,8 @@ function DetailedFurnitureModel({
       return null
     }
 
-    const outerTopZ = usesBackDepthTrim ? backZ : -depth / 2
-    const outerBottomZ = -depth / 2
+  const outerTopZ = (usesBackDepthTrim ? backZ : -depth / 2) + effectiveBackInset
+  const outerBottomZ = -depth / 2 + effectiveBackInset
 
     const topLeft = new THREE.Vector3(-halfInnerWidth, backPanelTopLeftY, outerTopZ)
     const topRight = new THREE.Vector3(halfInnerWidth, backPanelTopRightY, outerTopZ)
@@ -1316,7 +1345,7 @@ function DetailedFurnitureModel({
       normal.negate()
     }
 
-    const offset = normal.clone().multiplyScalar(-panelThickness)
+  const offset = normal.clone().multiplyScalar(-backPanelThickness)
     const innerCorners = [topLeft, topRight, bottomRight, bottomLeft].map((corner) =>
       corner.clone().add(offset),
     )
@@ -1643,11 +1672,11 @@ function DetailedFurnitureModel({
 
   const bodyColor = colorConfig?.bodyColor || materialColor || "#D2B48C"
   const frontColor = colorConfig?.frontColor || materialColor || "#D2B48C"
-  const backColor = colorConfig?.backColor || materialColor || "#D2B48C"
+  const backColor = backPanelConfig?.color || colorConfig?.backColor || materialColor || "#D2B48C"
 
   const bodyMaterialId = colorConfig?.bodyMaterial
   const frontMaterialId = colorConfig?.frontMaterial
-  const backMaterialId = colorConfig?.backMaterial
+  const backMaterialId = backPanelConfig?.material || colorConfig?.backMaterial
 
   console.log("[v0] DetailedFurnitureModel colors:", {
     bodyColor,
@@ -1894,13 +1923,15 @@ function DetailedFurnitureModel({
           </mesh>
         ) : (
           <mesh
-            position={[0, backPanelCenterY, -depth / 2 + panelThickness / 2]}
+            position={[0, backPanelCenterY, -depth / 2 + backPanelThickness / 2 + effectiveBackInset]}
             castShadow
             receiveShadow
             onClick={handleMeshInteraction}
             onPointerDown={handleMeshInteraction}
           >
-            <boxGeometry args={[width - 2 * panelThickness, backPanelHeight, panelThickness]} />
+            <boxGeometry
+              args={[width - 2 * panelThickness + backPanelSideExtension * 2, backPanelHeight, backPanelThickness]}
+            />
             <MaterialTexture materialId={backMaterialId} fallbackColor={backColor} />
           </mesh>
         )}
@@ -2133,6 +2164,13 @@ export function FurnitureBuilderCanvas({
             material: materialProps?.material || "premium-decor",
             materialColor: materialProps?.materialColor || "#FFFFFF",
             finish: materialProps?.finish || "matte",
+            backPanelConfig: {
+              inset: false,
+              thickness: 8,
+              noOffset: false,
+              material: materialProps?.material || "premium-decor",
+              color: materialProps?.materialColor || "#FFFFFF",
+            },
             doorConfig: {
               hasDoors: ["closet", "cabinet", "sideboard", "wardrobe"].includes(furniture.type),
               type: "double",

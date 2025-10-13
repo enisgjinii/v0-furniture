@@ -26,11 +26,11 @@ import { CutListModal } from "@/components/cut-list-modal"
 import { DimensionsTab } from "@/components/furniture-tabs/dimensions-tab"
 import { BevelTab } from "@/components/furniture-tabs/bevel-tab"
 import { CorpusTab } from "@/components/furniture-tabs/corpus-tab"
+import { StructureTab } from "@/components/furniture-tabs/structure-tab"
 import { InteriorTab } from "@/components/furniture-tabs/interior-tab"
 import { FrontsTab } from "@/components/furniture-tabs/fronts-tab"
 import { ColorsTab } from "@/components/furniture-tabs/colors-tab"
 import { BackTab } from "@/components/furniture-tabs/back-tab"
-import { HandlesTab } from "@/components/furniture-tabs/handles-tab"
 
 // Simple Furniture Library Component
 function FurnitureLibrary({ className }: { className?: string }) {
@@ -300,6 +300,14 @@ function FurnitureLibrary({ className }: { className?: string }) {
         material: "premium-decor",
         materialColor: "#FFFFFF",
         finish: "natural",
+        backPanelConfig: {
+          inset: false,
+          thickness: 8,
+          noOffset: false,
+          material: "premium-decor",
+          color: MATERIAL_CATEGORIES[0]?.options?.[0]?.color || "#FFFFFF",
+        },
+        baseConfig: normalizeBaseConfig(DEFAULT_BASE_CONFIG),
         doorConfig: {
           hasDoors: ["closet", "cabinet", "sideboard", "wardrobe"].includes(model.type),
           type: "double",
@@ -533,7 +541,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const [doorsOpen, setDoorsOpen] = useState(false)
 
   // State for mounting strip
-  const [hasMountingStrip, setHasMountingStrip] = useState(false)
+  const [hasMountingStrip, setHasMountingStripState] = useState(false)
 
   // State for fasteners visibility
   const [showFasteners, setShowFasteners] = useState(true)
@@ -649,6 +657,69 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       }
     },
     [selectedFurnitureId, selectedFurniture, updateFurnitureConfiguration],
+  )
+
+  const handleShelfCountChange = useCallback(
+    (count: number) => {
+      const targetHeight = selectedFurniture?.dimensions?.height ?? dimensions.height
+      setShelfCount(count, targetHeight)
+
+      if (selectedFurnitureId && selectedFurniture) {
+        updateFurnitureConfiguration(selectedFurnitureId, {
+          ...selectedFurniture.configuration,
+          shelfCount: count,
+        })
+      }
+    },
+    [
+      dimensions.height,
+      selectedFurniture,
+      selectedFurnitureId,
+      setShelfCount,
+      updateFurnitureConfiguration,
+    ],
+  )
+
+  const handleColumnCountChange = useCallback(
+    (count: number) => {
+      const targetWidth = selectedFurniture?.dimensions?.width ?? dimensions.width
+      setColumnCount(count, targetWidth)
+
+      if (selectedFurnitureId && selectedFurniture) {
+        updateFurnitureConfiguration(selectedFurnitureId, {
+          ...selectedFurniture.configuration,
+          columnCount: count,
+        })
+      }
+    },
+    [
+      dimensions.width,
+      selectedFurniture,
+      selectedFurnitureId,
+      setColumnCount,
+      updateFurnitureConfiguration,
+    ],
+  )
+
+  const handleMountingStripChange = useCallback(
+    (hasStrip: boolean) => {
+      setHasMountingStripState(hasStrip)
+
+      if (selectedFurnitureId && selectedFurniture) {
+        updateFurnitureConfiguration(selectedFurnitureId, {
+          ...selectedFurniture.configuration,
+          hasMountingStrip: hasStrip,
+        })
+      }
+    },
+    [selectedFurniture, selectedFurnitureId, setHasMountingStripState, updateFurnitureConfiguration],
+  )
+
+  const handleBaseTypeChange = useCallback(
+    (type: BaseType) => {
+      handleBaseConfigChange({ ...baseConfig, type })
+    },
+    [baseConfig, handleBaseConfigChange],
   )
 
   // Handle custom dividers change
@@ -1058,7 +1129,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         },
       )
       setDoorsOpen(config.doorsOpen || false)
-      setHasMountingStrip(config.hasMountingStrip || false)
+  setHasMountingStripState(config.hasMountingStrip || false)
       setCompartmentConfigs(config.compartmentConfigs || [])
       setFrontConfigs(config.frontConfigs || [])
       setColorConfig(
@@ -1302,12 +1373,15 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         {selectedFurniture ? (
           <div className="flex-1 overflow-y-auto">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full flex flex-col">
-              <TabsList className="grid w-full grid-cols-3 mx-4 mt-4">
+              <TabsList className="grid w-full grid-cols-4 mx-4 mt-4">
                 <TabsTrigger value="size" className="text-xs">
                   Size
                 </TabsTrigger>
                 <TabsTrigger value="corpus" className="text-xs">
                   Corpus
+                </TabsTrigger>
+                <TabsTrigger value="structure" className="text-xs">
+                  Structure
                 </TabsTrigger>
                 <TabsTrigger value="interior" className="text-xs">
                   Interior
@@ -1340,17 +1414,34 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 <TabsContent value="corpus" className="mt-0">
                   <CorpusTab
                     furnitureType={selectedFurniture.type}
-                    baseConfig={baseConfig as any}
+                    baseConfig={baseConfig}
                     onBaseConfigChange={handleBaseConfigChange}
                     shelfCount={shelfCount}
-                    onShelfCountChange={(count) => setShelfCount(count, selectedFurniture.dimensions.height)}
+                    onShelfCountChange={handleShelfCountChange}
                     columnCount={columnCount}
-                    onColumnCountChange={(count) => setColumnCount(count, selectedFurniture.dimensions.width)}
+                    onColumnCountChange={handleColumnCountChange}
                     hasMountingStrip={hasMountingStrip}
-                    onMountingStripChange={setHasMountingStrip}
+                    onMountingStripChange={handleMountingStripChange}
                     dimensions={selectedFurniture.dimensions}
                     bevelConfig={selectedFurniture.bevelConfig}
                     onCustomDividersChange={handleCustomDividersChange}
+                  />
+                </TabsContent>
+
+                <TabsContent value="structure" className="mt-0">
+                  <StructureTab
+                    furnitureType={selectedFurniture.type}
+                    shelfCount={shelfCount}
+                    setShelfCount={handleShelfCountChange}
+                    columnCount={columnCount}
+                    setColumnCount={handleColumnCountChange}
+                    hasMountingStrip={hasMountingStrip}
+                    setHasMountingStrip={handleMountingStripChange}
+                    dimensions={selectedFurniture.dimensions}
+                    baseType={baseConfig.type}
+                    setBaseType={handleBaseTypeChange}
+                    baseConfig={{ type: baseConfig.type, height: baseConfig.height }}
+                    bevelConfig={selectedFurniture.bevelConfig}
                   />
                 </TabsContent>
 
@@ -1400,7 +1491,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
                 <TabsContent value="back" className="mt-0">
                   <BackTab
-                    furnitureType={selectedFurniture.type}
                     backPanelConfig={backPanelConfig}
                     setBackPanelConfig={handleBackPanelConfigChange}
                   />
