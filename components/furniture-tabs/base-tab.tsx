@@ -1,6 +1,6 @@
 "use client"
 
-import React, { Suspense, useMemo } from "react"
+import { Suspense, useMemo, Component, type ReactNode } from "react"
 import * as THREE from "three"
 import type { Material, Mesh, SkinnedMesh } from "three"
 import { Canvas } from "@react-three/fiber"
@@ -66,8 +66,7 @@ interface BaseOptionGroup {
 }
 
 const isMesh = (object: THREE.Object3D): object is Mesh => (object as Mesh).isMesh === true
-const isSkinnedMesh = (object: THREE.Object3D): object is SkinnedMesh =>
-  (object as SkinnedMesh).isSkinnedMesh === true
+const isSkinnedMesh = (object: THREE.Object3D): object is SkinnedMesh => (object as SkinnedMesh).isSkinnedMesh === true
 
 const applyMaterialSettings = (materials: Material | Material[] | undefined) => {
   if (!materials) return
@@ -129,10 +128,10 @@ const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
       {
         id: "kitchen-leg-60",
         label: "Kitchen Leg 60 mm",
-  type: "legs",
+        type: "legs",
         description: "Compact kitchen leg for low toe-kick applications.",
         height: 6,
-        modelPath: "/models/kitchen leg 60.glb",
+        modelPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/hardware-models/kitchen-leg-60.glb`,
         placement: { type: "corners", insetCm: 4, mount: "ground" },
         targetHeightCm: 6,
         category: "foundations",
@@ -140,10 +139,10 @@ const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
       {
         id: "kitchen-leg-100",
         label: "Kitchen Leg 100 mm",
-  type: "legs",
+        type: "legs",
         description: "Standard kitchen cabinet leg height.",
         height: 10,
-        modelPath: "/models/kitchen leg 100.glb",
+        modelPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/hardware-models/kitchen-leg-100.glb`,
         placement: { type: "corners", insetCm: 4, mount: "ground" },
         targetHeightCm: 10,
         category: "foundations",
@@ -151,10 +150,10 @@ const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
       {
         id: "kitchen-leg-120",
         label: "Kitchen Leg 120 mm",
-  type: "legs",
+        type: "legs",
         description: "Extra clearance for uneven floors or taller toe kicks.",
         height: 12,
-        modelPath: "/models/kitchen leg 120.glb",
+        modelPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/hardware-models/kitchen-leg-120.glb`,
         placement: { type: "corners", insetCm: 4, mount: "ground" },
         targetHeightCm: 12,
         category: "foundations",
@@ -162,10 +161,10 @@ const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
       {
         id: "round-leg-100",
         label: "Round Leg 100 mm",
-  type: "legs",
+        type: "legs",
         description: "Round profile leg for modern cabinetry.",
         height: 10,
-        modelPath: "/models/round leg 100.glb",
+        modelPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/hardware-models/round-leg-100.glb`,
         placement: { type: "corners", insetCm: 3, mount: "ground" },
         targetHeightCm: 10,
         category: "foundations",
@@ -175,10 +174,10 @@ const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
       {
         id: "square-leg-100",
         label: "Square Leg 100 mm",
-  type: "legs",
+        type: "legs",
         description: "Square-profile leg with architectural lines.",
         height: 10,
-        modelPath: "/models/square leg 100.glb",
+        modelPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/hardware-models/square-leg-100.glb`,
         placement: { type: "corners", insetCm: 3, mount: "ground" },
         targetHeightCm: 10,
         category: "foundations",
@@ -188,10 +187,10 @@ const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
       {
         id: "rolling-wheel-48",
         label: "Rolling Wheel Ø48 mm",
-  type: "legs",
+        type: "legs",
         description: "Locking caster for mobile cabinetry.",
         height: 7,
-        modelPath: "/models/rolling wheel diameter 48.glb",
+        modelPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/hardware-models/rolling-wheel-diameter-48.glb`,
         placement: { type: "corners", insetCm: 5, mount: "ground" },
         targetHeightCm: 7,
         category: "foundations",
@@ -199,9 +198,10 @@ const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
       {
         id: "kitchen-leg-150-step",
         label: "Kitchen Leg 150 mm (STEP)",
-  type: "legs",
+        type: "legs",
         description: "Convert the STEP file to GLB/GLTF to preview and use inside the builder.",
         height: 15,
+        modelPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/hardware-models/kitchen-leg-150.glb`,
         placement: { type: "corners", insetCm: 4, mount: "ground" },
         disabled: true,
         category: "foundations",
@@ -214,10 +214,10 @@ const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
       {
         id: "clothes-rail",
         label: "Clothes Rail",
-  type: "standard",
+        type: "standard",
         description: "Horizontal rail spanning the wardrobe interior.",
         height: 0,
-        modelPath: "/models/clothes rail.glb",
+        modelPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/hardware-models/clothes-rail.glb`,
         placement: { type: "center", mount: "body", heightRatio: 0.85, align: "center" },
         targetHeightCm: 4,
         category: "accessories",
@@ -225,10 +225,10 @@ const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
       {
         id: "clothes-rail-support",
         label: "Rail Support",
-  type: "standard",
+        type: "standard",
         description: "Side-mounted supports for additional rail stability.",
         height: 0,
-        modelPath: "/models/clothes rail support.glb",
+        modelPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/hardware-models/clothes-rail-support.glb`,
         placement: { type: "left-right", insetCm: 3, mount: "body", heightRatio: 0.85, align: "center" },
         targetHeightCm: 8,
         category: "accessories",
@@ -236,10 +236,10 @@ const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
       {
         id: "clothes-lift",
         label: "Clothes Lift",
-  type: "standard",
+        type: "standard",
         description: "Lift-assisted rail for tall wardrobes.",
         height: 0,
-        modelPath: "/models/clothes lift.glb",
+        modelPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/hardware-models/clothes-lift.glb`,
         placement: { type: "center", mount: "body", heightRatio: 0.95, align: "top" },
         targetHeightCm: 80,
         category: "accessories",
@@ -252,10 +252,10 @@ const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
       {
         id: "kitchen-cover-support",
         label: "Cover Support",
-  type: "standard",
+        type: "standard",
         description: "Support bracket for kitchen countertop runs.",
         height: 0,
-        modelPath: "/models/kitchen cover support.glb",
+        modelPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/hardware-models/kitchen-cover-support.glb`,
         placement: { type: "front-back", insetCm: 4, mount: "body", heightRatio: 0.05, align: "bottom" },
         targetHeightCm: 6,
         category: "supports",
@@ -268,6 +268,21 @@ export const BASE_OPTIONS = BASE_OPTION_GROUPS.flatMap((group) => group.options)
 
 export const DEFAULT_BASE_CONFIG: BaseConfig = BASE_OPTIONS[0]
 
+const AVAILABLE_GLB_FILES = new Set([
+  "kitchen-leg-60.glb",
+  "kitchen-leg-100.glb",
+  "kitchen-leg-120.glb",
+  "round-leg-100.glb",
+  "square-leg-100.glb",
+])
+
+function isGLBAvailable(modelPath?: string): boolean {
+  if (!modelPath) return false
+  const filename = modelPath.split("/").pop()
+  return filename ? AVAILABLE_GLB_FILES.has(filename) : false
+}
+// </CHANGE>
+
 export function normalizeBaseConfig(config?: Partial<BaseConfig>): BaseConfig {
   if (!config) {
     return { ...DEFAULT_BASE_CONFIG }
@@ -278,9 +293,7 @@ export function normalizeBaseConfig(config?: Partial<BaseConfig>): BaseConfig {
     return { ...byId, ...config, category: byId.category }
   }
 
-  const byTypeHeight = BASE_OPTIONS.find(
-    (option) => option.type === config.type && option.height === config.height,
-  )
+  const byTypeHeight = BASE_OPTIONS.find((option) => option.type === config.type && option.height === config.height)
 
   if (byTypeHeight) {
     return { ...byTypeHeight, ...config, category: byTypeHeight.category }
@@ -317,9 +330,7 @@ function preparePreviewScene(model: THREE.Object3D, option: BaseOption) {
 
   root.scale.setScalar(scale)
 
-  const rotation = option.rotation?.map((deg) => THREE.MathUtils.degToRad(deg)) as
-    | [number, number, number]
-    | undefined
+  const rotation = option.rotation?.map((deg) => THREE.MathUtils.degToRad(deg)) as [number, number, number] | undefined
   if (rotation) {
     root.rotation.set(rotation[0], rotation[1], rotation[2])
   }
@@ -331,6 +342,51 @@ function preparePreviewScene(model: THREE.Object3D, option: BaseOption) {
   return root
 }
 
+class GLBErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { hasError: boolean }> {
+  constructor(props: { children: ReactNode; fallback: ReactNode }) {
+    super(props)
+    this.state = { hasError: false }
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true }
+  }
+
+  componentDidCatch(error: Error) {
+    console.log("[v0] GLB loading error caught:", error.message)
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback
+    }
+    return this.props.children
+  }
+}
+
+function FallbackGeometry({ option }: { option: BaseOption }) {
+  const geometry = useMemo(() => {
+    // Different fallback shapes based on hardware type
+    if (option.id.includes("wheel") || option.id.includes("rolling")) {
+      return <cylinderGeometry args={[0.15, 0.15, 0.2, 16]} />
+    }
+    if (option.id.includes("rail")) {
+      return <cylinderGeometry args={[0.05, 0.05, 0.4, 8]} />
+    }
+    if (option.id.includes("leg")) {
+      return <cylinderGeometry args={[0.08, 0.08, 0.3, 8]} />
+    }
+    return <boxGeometry args={[0.3, 0.3, 0.3]} />
+  }, [option.id])
+
+  return (
+    <mesh rotation={[0, 0, 0]}>
+      {geometry}
+      <meshStandardMaterial color="#888888" metalness={0.3} roughness={0.7} />
+    </mesh>
+  )
+}
+
 function BaseOptionPreview({ option }: { option: BaseOption }) {
   if (!option.modelPath || option.disabled || option.modelPath.endsWith(".step")) {
     return (
@@ -340,30 +396,45 @@ function BaseOptionPreview({ option }: { option: BaseOption }) {
     )
   }
 
+  const isValidSupabaseUrl = option.modelPath.includes("supabase.co/storage")
+  const glbAvailable = isGLBAvailable(option.modelPath)
+  // </CHANGE>
+
   return (
-  <div className="relative h-24 w-full overflow-hidden rounded-md bg-slate-900/80">
-      <Canvas
-        shadows
-        camera={{ position: [0.75, 0.8, 0.75], fov: 32 }}
-        dpr={[1, 1.5]}
-        frameloop="demand"
-      >
+    <div className="relative h-24 w-full overflow-hidden rounded-md bg-slate-900/80">
+      <Canvas shadows camera={{ position: [0.75, 0.8, 0.75], fov: 32 }} dpr={[1, 1.5]} frameloop="demand">
         <ambientLight intensity={0.75} />
         <directionalLight position={[2.5, 3, 2.5]} intensity={1.2} castShadow />
-        <Suspense fallback={null}>
-          <PreviewModel option={option} />
-          <Environment preset="city" />
+        <Suspense fallback={<FallbackGeometry option={option} />}>
+          <GLBErrorBoundary fallback={<FallbackGeometry option={option} />}>
+            {isValidSupabaseUrl && glbAvailable ? (
+              <PreviewModel option={option} />
+            ) : (
+              <FallbackGeometry option={option} />
+            )}
+            {/* </CHANGE> */}
+          </GLBErrorBoundary>
         </Suspense>
+        <Environment preset="city" />
       </Canvas>
     </div>
   )
 }
 
 function PreviewModel({ option }: { option: BaseOption }) {
-  const safeModelPath = useMemo(() => encodeURI(option.modelPath!), [option.modelPath])
-  const { scene } = useGLTF(safeModelPath)
+  const modelPath = option.modelPath
+  const gltf = useGLTF(modelPath)
+  const scene = gltf?.scene
+  const loadError = gltf ? false : true
 
-  const prepared = useMemo(() => preparePreviewScene(scene, option), [scene, option])
+  const prepared = useMemo(() => {
+    if (!scene || loadError) return null
+    return preparePreviewScene(scene, option)
+  }, [scene, option, loadError])
+
+  if (!prepared || loadError) {
+    return <FallbackGeometry option={option} />
+  }
 
   return <primitive object={prepared} />
 }
@@ -401,21 +472,16 @@ function BaseOptionCard({ option, isSelected, onSelect }: BaseOptionCardProps) {
         </div>
         <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">{option.description}</p>
       </div>
-      {disabled && (
-        <p className="text-[10px] text-muted-foreground/80">Convert STEP to GLB to enable this option.</p>
-      )}
+      {disabled && <p className="text-[10px] text-muted-foreground/80">Convert STEP to GLB to enable this option.</p>}
     </button>
   )
 }
 
 export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConfig }: BaseTabProps) => {
-  const normalizedConfig = useMemo(() => normalizeBaseConfig(baseConfig), [baseConfig])
-  const selectedOption = useMemo(
-    () => BASE_OPTIONS.find((option) => option.id === normalizedConfig.id),
-    [normalizedConfig.id],
-  )
+  const normalizedConfig = normalizeBaseConfig(baseConfig)
+  const selectedOption = BASE_OPTIONS.find((option) => option.id === normalizedConfig.id)
 
-  const activeHeightMm = useMemo(() => Math.round((normalizedConfig.height ?? 0) * 10), [normalizedConfig.height])
+  const activeHeightMm = Math.round((normalizedConfig.height ?? 0) * 10)
 
   const handleUpdateConfig = (updates: Partial<BaseConfig>) => {
     setBaseConfig({
@@ -450,16 +516,14 @@ export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConf
       <div className="space-y-1.5">
         <Label className="text-base font-medium">Base Configuration</Label>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
-          Choose a foundation or accessory to mount under the cabinet. 3D previews reflect the hardware that will
-          appear beneath the model.
+          Choose a foundation or accessory to mount under the cabinet. 3D previews reflect the hardware that will appear
+          beneath the model.
         </p>
       </div>
       <div className="space-y-3">
         {BASE_OPTION_GROUPS.map((group) => (
           <div key={group.title} className="space-y-1.5">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              {group.title}
-            </div>
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</div>
             <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-3">
               {group.options.map((option) => (
                 <BaseOptionCard
@@ -555,9 +619,3 @@ export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConf
     </div>
   )
 }
-
-BASE_OPTIONS.forEach((option) => {
-  if (option.modelPath && option.modelPath.endsWith(".glb")) {
-    useGLTF.preload(encodeURI(option.modelPath))
-  }
-})

@@ -434,7 +434,7 @@ function calculateCompartmentBounds(
           bounds.centerY = bounds.y + bounds.height / 2
         } else {
           // Partially overlaps - adjust horizontally
-          const overlapWidth = (bounds.x + bounds.width) - bevelStartX
+          const overlapWidth = bounds.x + bounds.width - bevelStartX
           bounds.width = Math.max(0, bounds.width - overlapWidth)
           bounds.centerX = bounds.x + bounds.width / 2
         }
@@ -453,7 +453,7 @@ function calculateCompartmentBounds(
           bounds.centerY = bounds.y + bounds.height / 2
         } else {
           // Partially overlaps - adjust horizontally
-          const overlapWidth = (bounds.x + bounds.width) - bevelStartX
+          const overlapWidth = bounds.x + bounds.width - bevelStartX
           bounds.width = Math.max(0, bounds.width - overlapWidth)
           bounds.centerX = bounds.x + bounds.width / 2
         }
@@ -499,14 +499,12 @@ const MaterialTexture = React.memo(
     const { materialData, loading } = useMaterialTexture(shouldLoadMaterial ? trimmedMaterialId : undefined)
 
     const preferredTextureUrl =
-      materialData?.textureUrl && materialData.textureUrl !== "/placeholder.svg"
-        ? materialData.textureUrl
-        : undefined
+      materialData?.textureUrl && materialData.textureUrl !== "/placeholder.svg" ? materialData.textureUrl : undefined
     const fallbackTextureUrl =
       materialData?.thumbnailUrl && materialData.thumbnailUrl !== "/placeholder.svg"
         ? materialData.thumbnailUrl
         : undefined
-    const textureUrlToUse = shouldLoadMaterial ? preferredTextureUrl ?? fallbackTextureUrl : undefined
+    const textureUrlToUse = shouldLoadMaterial ? (preferredTextureUrl ?? fallbackTextureUrl) : undefined
     const textureKey = textureUrlToUse ?? trimmedMaterialId ?? "material"
 
     React.useEffect(() => {
@@ -551,7 +549,7 @@ const MaterialTexture = React.memo(
             loadedTexture.repeat.set(repeatX, repeatY)
 
             if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-              ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+              ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
             }
 
             loadedTexture.flipY = false
@@ -667,6 +665,8 @@ type BasePlacement = BaseConfig["placement"]
 interface PreparedBaseModel {
   object: THREE.Object3D
   size: THREE.Vector3
+  scene: THREE.Scene
+  scale: number
 }
 
 const LEG_COLOR_MAP: Record<string, string> = {
@@ -722,26 +722,26 @@ function prepareBaseModel(
 
       if (child.material) {
         if (Array.isArray(child.material)) {
-          child.material = child.material.map((mat: any) =>
-            typeof mat?.clone === "function" ? mat.clone() : mat,
-          )
+          child.material = child.material.map((mat: any) => (typeof mat?.clone === "function" ? mat.clone() : mat))
         } else if (typeof child.material.clone === "function") {
           child.material = child.material.clone()
         }
       }
 
-      const materials = child.material
-        ? Array.isArray(child.material)
-          ? child.material
-          : [child.material]
-        : []
+      const materials = child.material ? (Array.isArray(child.material) ? child.material : [child.material]) : []
 
       materials.forEach((material: any) => {
         if (material && "side" in material) {
           material.side = THREE.DoubleSide
         }
 
-        if (baseColor && material && "color" in material && material.color && typeof material.color.set === "function") {
+        if (
+          baseColor &&
+          material &&
+          "color" in material &&
+          material.color &&
+          typeof material.color.set === "function"
+        ) {
           material.color.set(baseColor)
           if (chromeSelected) {
             if ("metalness" in material) {
@@ -792,6 +792,8 @@ function prepareBaseModel(
   return {
     object: root,
     size,
+    scene: root,
+    scale: scaleMultiplier,
   }
 }
 
@@ -868,6 +870,173 @@ interface BaseHardwareProps {
   innerDepth: number
 }
 
+function isValidModelPath(path: string | null | undefined): boolean {
+  if (!path) return false
+
+  // Accept full Supabase storage URLs
+  if (path.startsWith("http://") || path.startsWith("https://")) {
+    return path.endsWith(".glb")
+  }
+
+  // For local paths, reject ones with spaces or special characters
+  if (path.includes(" ") || path.includes("%20")) {
+    console.log("[v0] Invalid model path detected:", path)
+    return false
+  }
+
+  // Only accept .glb files
+  if (!path.endsWith(".glb")) return false
+  return true
+}
+
+const AVAILABLE_GLB_FILES = [
+  "kitchen-leg-60.glb",
+  "kitchen-leg-100.glb",
+  "kitchen-leg-120.glb",
+  "round-leg-100.glb",
+  "square-leg-100.glb",
+]
+
+function isGLBAvailable(modelPath: string): boolean {
+  if (!modelPath) return false
+  const fileName = modelPath.split("/").pop()
+  return AVAILABLE_GLB_FILES.includes(fileName || "")
+}
+
+function GLBHardwareModel({
+  modelPath,
+  baseConfig,
+  colorOverride,
+  positions,
+}: {
+  modelPath: string
+  baseConfig: BaseConfig
+  colorOverride?: string
+  positions: [number, number, number][]
+}) {
+  const { scene } = useGLTF(modelPath)
+  const preparedModel = useMemo(
+    () => prepareBaseModel(scene.clone(), baseConfig, colorOverride),
+    [scene, baseConfig, colorOverride],
+  )
+
+  return (
+    <>
+      {positions.map((pos, index) => (
+        <primitive key={index} object={preparedModel.scene.clone()} position={pos} scale={preparedModel.scale} />
+      ))}
+    </>
+  )
+}
+
+function FallbackHardwareGeometry({
+  baseConfig,
+  positions,
+  colorOverride,
+}: {
+  baseConfig: BaseConfig
+  positions: [number, number, number][]
+  colorOverride?: string
+}) {
+  const color = colorOverride || baseConfig.color || "#888888"
+  const height = (baseConfig.heightCm || 10) / 100
+  const radius = (baseConfig.legWidthCm || 3) / 100 / 2
+
+  return (
+    <>
+      {positions.map((pos, index) => (
+        <mesh key={index} position={pos}>
+          <cylinderGeometry args={[radius, radius, height, 16]} />
+          <meshStandardMaterial color={color} />
+        </mesh>
+      ))}
+    </>
+  )
+}
+
+function BaseHardwareModel({
+  baseConfig,
+  modelPath,
+  width,
+  depth,
+  furnitureHeight,
+  baseHeight,
+  panelThickness,
+  innerWidth,
+  innerDepth,
+  colorOverride,
+}: {
+  baseConfig: BaseConfig
+  modelPath: string
+  width: number
+  depth: number
+  furnitureHeight: number
+  baseHeight: number
+  panelThickness: number
+  innerWidth: number
+  innerDepth: number
+  colorOverride?: string
+}) {
+  const positions = useMemo(() => {
+    const count = baseConfig.count || 4
+    const positions: [number, number, number][] = []
+
+    if (baseConfig.type === "legs" || baseConfig.category === "foundations") {
+      // Position legs at corners
+      const legWidthOffset = (baseConfig.legWidthCm ?? 3) / 100 / 2 // Half leg width
+      const legDepthOffset = (baseConfig.legDepthCm ?? 3) / 100 / 2 // Half leg depth
+      const inset = (baseConfig.placement?.insetCm ?? 3) / 100
+      const offsetX = (baseConfig.placement?.offsetXCm ?? 0) / 100
+      const offsetZ = (baseConfig.placement?.offsetZCm ?? 0) / 100
+
+      // Use overall width/depth for placement calculation before accounting for inset
+      const effectiveWidth = width - inset * 2 - offsetX * 2
+      const effectiveDepth = depth - inset * 2 - offsetZ * 2
+
+      const posW = effectiveWidth / 2 - legWidthOffset
+      const posD = effectiveDepth / 2 - legDepthOffset
+
+      if (count === 4) {
+        positions.push(
+          [-posW, baseHeight / 2, -posD], // Front left
+          [posW, baseHeight / 2, -posD], // Front right
+          [-posW, baseHeight / 2, posD], // Back left
+          [posW, baseHeight / 2, posD], // Back right
+        )
+      } else if (count === 2) {
+        positions.push(
+          [-posW, baseHeight / 2, 0], // Left
+          [posW, baseHeight / 2, 0], // Right
+        )
+      }
+    } else if (baseConfig.category === "closet-accessories") {
+      // Position closet accessories (rails, lifts, etc.)
+      const yPos = furnitureHeight - baseHeight
+      positions.push([0, yPos, 0])
+    } else if (baseConfig.category === "kitchen-support") {
+      // Position kitchen supports
+      positions.push([0, baseHeight / 2, 0])
+    }
+
+    return positions
+  }, [baseConfig, width, depth, furnitureHeight, baseHeight, panelThickness])
+
+  if (isGLBAvailable(modelPath)) {
+    return (
+      <Suspense fallback={null}>
+        <GLBHardwareModel
+          modelPath={modelPath}
+          baseConfig={baseConfig}
+          colorOverride={colorOverride}
+          positions={positions}
+        />
+      </Suspense>
+    )
+  }
+
+  return <FallbackHardwareGeometry baseConfig={baseConfig} positions={positions} colorOverride={colorOverride} />
+}
+
 const AccessoryHelper: React.FC<{
   baseConfig: BaseConfig
   width: number
@@ -877,16 +1046,7 @@ const AccessoryHelper: React.FC<{
   furnitureHeight: number
   baseHeight: number
   panelThickness: number
-}> = ({
-  baseConfig,
-  width,
-  innerWidth,
-  innerDepth,
-  depth,
-  furnitureHeight,
-  baseHeight,
-  panelThickness,
-}) => {
+}> = ({ baseConfig, width, innerWidth, innerDepth, depth, furnitureHeight, baseHeight, panelThickness }) => {
   const placement = baseConfig.placement
 
   if (!placement || !baseConfig.category || baseConfig.category === "foundations") {
@@ -1000,14 +1160,18 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
   innerDepth,
 }) => {
   const modelPath = baseConfig?.modelPath
-  const normalizedModelPath = useMemo(() => (modelPath ? encodeURI(modelPath) : null), [modelPath])
+  const isValidPath = useMemo(() => isValidModelPath(modelPath), [modelPath])
+  const normalizedModelPath = useMemo(
+    () => (modelPath && isValidPath ? encodeURI(modelPath) : null),
+    [modelPath, isValidPath],
+  )
   const colorOverride = useMemo(() => resolveBaseHardwareColor(baseConfig, materialColor), [baseConfig, materialColor])
 
   useEffect(() => {
-    if (normalizedModelPath && modelPath?.endsWith(".glb")) {
+    if (normalizedModelPath && modelPath?.endsWith(".glb") && isValidPath) {
       useGLTF.preload(normalizedModelPath)
     }
-  }, [normalizedModelPath, modelPath])
+  }, [normalizedModelPath, modelPath, isValidPath])
 
   if (!baseConfig || baseConfig.disabled) {
     return null
@@ -1015,7 +1179,7 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
 
   return (
     <>
-      {normalizedModelPath && !modelPath?.endsWith(".step") && (
+      {normalizedModelPath && isValidPath && !modelPath?.endsWith(".step") && (
         <Suspense fallback={null}>
           <BaseHardwareModel
             baseConfig={baseConfig}
@@ -1030,6 +1194,16 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
             colorOverride={colorOverride}
           />
         </Suspense>
+      )}
+      {(!normalizedModelPath || !isValidPath) && baseConfig.type === "legs" && (
+        <SimpleLegFallback
+          baseConfig={baseConfig}
+          width={width}
+          depth={depth}
+          furnitureHeight={furnitureHeight}
+          baseHeight={baseHeight}
+          colorOverride={colorOverride}
+        />
       )}
       {baseConfig.category && baseConfig.category !== "foundations" && (
         <AccessoryHelper
@@ -1047,41 +1221,41 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
   )
 }
 
-const BaseHardwareModel: React.FC<
-  Required<Omit<BaseHardwareProps, "baseConfig" | "materialColor">> & {
-    baseConfig: BaseConfig
-    modelPath: string
-    colorOverride?: string
-  }
-> = ({
+function SimpleLegFallback({
   baseConfig,
-  modelPath,
   width,
   depth,
   furnitureHeight,
   baseHeight,
-  panelThickness: _panelThickness,
-  innerWidth: _innerWidth,
-  innerDepth: _innerDepth,
   colorOverride,
-}) => {
-  const { scene } = useGLTF(modelPath)
-
-  const prepared = useMemo(() => prepareBaseModel(scene, baseConfig, colorOverride, baseConfig.legColor), [
-    scene,
-    baseConfig,
-    colorOverride,
-    baseConfig.legColor,
-  ])
-  const positions = useMemo(() => computeBasePositions(baseConfig.placement, width, depth), [
-    baseConfig.placement,
-    width,
-    depth,
-  ])
-  const yPosition = useMemo(
-    () => computeBaseY(prepared.size.y, baseConfig, baseHeight, furnitureHeight),
-    [prepared.size.y, baseConfig, baseHeight, furnitureHeight],
+}: {
+  baseConfig: BaseConfig
+  width: number
+  depth: number
+  furnitureHeight: number
+  baseHeight: number
+  colorOverride?: string
+}) {
+  const positions = useMemo(
+    () => computeBasePositions(baseConfig.placement, width, depth),
+    [baseConfig.placement, width, depth],
   )
+
+  const legHeight = useMemo(() => {
+    const targetHeightMeters = baseConfig.targetHeightCm
+      ? baseConfig.targetHeightCm / 100
+      : baseConfig.height > 0
+        ? baseConfig.height / 100
+        : 0.1
+    return targetHeightMeters
+  }, [baseConfig])
+
+  const yPosition = useMemo(
+    () => computeBaseY(legHeight, baseConfig, baseHeight, furnitureHeight),
+    [legHeight, baseConfig, baseHeight, furnitureHeight],
+  )
+
+  const legColor = colorOverride || "#888888"
 
   if (!positions.length) {
     return null
@@ -1090,8 +1264,11 @@ const BaseHardwareModel: React.FC<
   return (
     <>
       {positions.map(([x, z], index) => (
-        <group key={`${baseConfig.id ?? baseConfig.type}-${index}`} position={[x, yPosition, z]}>
-          <primitive object={prepared.object.clone(true)} />
+        <group key={`leg-fallback-${index}`} position={[x, yPosition, z]}>
+          <mesh castShadow receiveShadow>
+            <cylinderGeometry args={[0.015, 0.015, legHeight, 16]} />
+            <meshStandardMaterial color={legColor} metalness={0.3} roughness={0.7} />
+          </mesh>
         </group>
       ))}
     </>
@@ -1177,9 +1354,7 @@ function DetailedFurnitureModel({
 
   const backPanelThickness = resolveBackPanelThickness()
   const backPanelInset = backPanelConfig?.inset && !backPanelConfig?.noOffset ? backPanelThickness * 2 : 0
-  const backPanelSideExtension = backPanelConfig?.inset
-    ? Math.min(backPanelThickness * 0.75, panelThickness)
-    : 0
+  const backPanelSideExtension = backPanelConfig?.inset ? Math.min(backPanelThickness * 0.75, panelThickness) : 0
 
   const bevelType = bevelConfig?.bevel ?? "without"
 
@@ -1224,10 +1399,7 @@ function DetailedFurnitureModel({
   const innerDepth = Math.max(depth - backPanelThickness - effectiveBackInset, 0.05)
   const halfInnerWidth = innerWidth / 2
   const frontZ = depth / 2
-  const backZ =
-    bevelType === "back" && backDepthUpperValue < depth
-      ? frontZ - backDepthUpperValue
-      : -depth / 2
+  const backZ = bevelType === "back" && backDepthUpperValue < depth ? frontZ - backDepthUpperValue : -depth / 2
   const usesBackDepthTrim = bevelType === "back" && backDepthUpperValue < depth - 1e-4
 
   const { topVertices, bottomVertices } = useMemo(() => {
@@ -1265,31 +1437,21 @@ function DetailedFurnitureModel({
     })
 
     return { topVertices: tv, bottomVertices: bv }
-  }, [
-    backLeftTopY,
-    backRightTopY,
-    backZ,
-    frontLeftTopY,
-    frontRightTopY,
-    frontZ,
-    halfInnerWidth,
-    panelThickness,
-  ])
+  }, [backLeftTopY, backRightTopY, backZ, frontLeftTopY, frontRightTopY, frontZ, halfInnerWidth, panelThickness])
 
   const frontLeftBottomY = bottomVertices[0]?.y ?? frontLeftTopY - panelThickness
   const frontRightBottomY = bottomVertices[1]?.y ?? frontRightTopY - panelThickness
   const backRightBottomY = bottomVertices[2]?.y ?? backRightTopY - panelThickness
   const backLeftBottomY = bottomVertices[3]?.y ?? backLeftTopY - panelThickness
 
-  const leftPanelHeight = bevelType === "left" ? cornerHeights.frontLeft : height
-  const rightPanelHeight = bevelType === "right" ? cornerHeights.frontRight : height
+  const leftPanelHeight = bevelType === "back" ? height : bevelType === "left" ? cornerHeights.frontLeft : height
+  const rightPanelHeight = bevelType === "back" ? height : bevelType === "right" ? cornerHeights.frontRight : height
   const leftPanelCenterY = -height / 2 + leftPanelHeight / 2
   const rightPanelCenterY = -height / 2 + rightPanelHeight / 2
   const backPanelBottomY = -height / 2 + panelThickness
   const defaultBackPanelTopY = height / 2 - panelThickness
 
-  const clampBackPanelTop = (value: number) =>
-    Math.min(height / 2 - 0.002, Math.max(backPanelBottomY + 0.005, value))
+  const clampBackPanelTop = (value: number) => Math.min(height / 2 - 0.002, Math.max(backPanelBottomY + 0.005, value))
 
   const backPanelTopLeftCandidate =
     bevelType === "back"
@@ -1315,16 +1477,15 @@ function DetailedFurnitureModel({
   const minBackPanelTopY = Math.min(backPanelTopLeftY, backPanelTopRightY)
   const backPanelHeight = Math.max(minBackPanelTopY - backPanelBottomY, 0.01)
   const backPanelCenterY = backPanelBottomY + backPanelHeight / 2
-  const needsBackPanelGeometry =
-    Math.abs(backPanelTopLeftY - backPanelTopRightY) > 1e-4 || usesBackDepthTrim
+  const needsBackPanelGeometry = Math.abs(backPanelTopLeftY - backPanelTopRightY) > 1e-4 || usesBackDepthTrim
 
   const backPanelGeometry = useMemo(() => {
     if (!needsBackPanelGeometry) {
       return null
     }
 
-  const outerTopZ = (usesBackDepthTrim ? backZ : -depth / 2) + effectiveBackInset
-  const outerBottomZ = -depth / 2 + effectiveBackInset
+    const outerTopZ = (usesBackDepthTrim ? backZ : -depth / 2) + effectiveBackInset
+    const outerBottomZ = -depth / 2 + effectiveBackInset
 
     const topLeft = new THREE.Vector3(-halfInnerWidth, backPanelTopLeftY, outerTopZ)
     const topRight = new THREE.Vector3(halfInnerWidth, backPanelTopRightY, outerTopZ)
@@ -1345,10 +1506,8 @@ function DetailedFurnitureModel({
       normal.negate()
     }
 
-  const offset = normal.clone().multiplyScalar(-backPanelThickness)
-    const innerCorners = [topLeft, topRight, bottomRight, bottomLeft].map((corner) =>
-      corner.clone().add(offset),
-    )
+    const offset = normal.clone().multiplyScalar(-backPanelThickness)
+    const innerCorners = [topLeft, topRight, bottomRight, bottomLeft].map((corner) => corner.clone().add(offset))
 
     const vertices = [topLeft, topRight, bottomRight, bottomLeft, ...innerCorners]
     const positions = new Float32Array(vertices.length * 3)
@@ -1360,31 +1519,20 @@ function DetailedFurnitureModel({
     })
 
     const indices = [
-      0, 1, 2,
-      0, 2, 3,
-      4, 6, 5,
-      4, 7, 6,
-      0, 4, 5,
-      0, 5, 1,
-      1, 5, 6,
-      1, 6, 2,
-      2, 6, 7,
-      2, 7, 3,
-      3, 7, 4,
-      3, 4, 0,
+      0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0,
     ]
 
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
     geometry.setIndex(indices)
-    // Generate simple planar UVs based on X/Y extents so textures can map
+    // Generate planar UVs based on X/Y extents so textures can map
     try {
       const vertexCount = positions.length / 3
       const uvs = new Float32Array(vertexCount * 2)
-      let minX = Infinity
-      let maxX = -Infinity
-      let minY = Infinity
-      let maxY = -Infinity
+      let minX = Number.POSITIVE_INFINITY
+      let maxX = Number.NEGATIVE_INFINITY
+      let minY = Number.POSITIVE_INFINITY
+      let maxY = Number.NEGATIVE_INFINITY
 
       for (let i = 0; i < vertexCount; i++) {
         const x = positions[i * 3]
@@ -1433,7 +1581,7 @@ function DetailedFurnitureModel({
     const halfThickness = panelThickness / 2
     const frontLocalTopY = frontLeftTopY - leftPanelCenterY
     const backLocalTopY = backLeftTopY - leftPanelCenterY
-    const bottomLocalY = (-height / 2) - leftPanelCenterY
+    const bottomLocalY = -height / 2 - leftPanelCenterY
     const backLocalTopZ = usesBackDepthTrim ? backZ : -depth / 2
 
     const positions = new Float32Array([
@@ -1464,18 +1612,7 @@ function DetailedFurnitureModel({
     ])
 
     const indices = [
-      0, 1, 2,
-      0, 2, 3,
-      4, 6, 5,
-      4, 7, 6,
-      0, 4, 5,
-      0, 5, 1,
-      3, 2, 6,
-      3, 6, 7,
-      1, 5, 6,
-      1, 6, 2,
-      0, 3, 7,
-      0, 7, 4,
+      0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7, 1, 5, 6, 1, 6, 2, 0, 3, 7, 0, 7, 4,
     ]
 
     const geometry = new THREE.BufferGeometry()
@@ -1485,10 +1622,10 @@ function DetailedFurnitureModel({
     try {
       const vertexCount = positions.length / 3
       const uvs = new Float32Array(vertexCount * 2)
-      let minX = Infinity
-      let maxX = -Infinity
-      let minZ = Infinity
-      let maxZ = -Infinity
+      let minX = Number.POSITIVE_INFINITY
+      let maxX = Number.NEGATIVE_INFINITY
+      let minZ = Number.POSITIVE_INFINITY
+      let maxZ = Number.NEGATIVE_INFINITY
 
       for (let i = 0; i < vertexCount; i++) {
         const x = positions[i * 3]
@@ -1537,7 +1674,7 @@ function DetailedFurnitureModel({
     const halfThickness = panelThickness / 2
     const frontLocalTopY = frontRightTopY - rightPanelCenterY
     const backLocalTopY = backRightTopY - rightPanelCenterY
-    const bottomLocalY = (-height / 2) - rightPanelCenterY
+    const bottomLocalY = -height / 2 - rightPanelCenterY
     const backLocalTopZ = usesBackDepthTrim ? backZ : -depth / 2
 
     const positions = new Float32Array([
@@ -1568,18 +1705,7 @@ function DetailedFurnitureModel({
     ])
 
     const indices = [
-      0, 1, 2,
-      0, 2, 3,
-      4, 6, 5,
-      4, 7, 6,
-      0, 4, 5,
-      0, 5, 1,
-      3, 2, 6,
-      3, 6, 7,
-      1, 5, 6,
-      1, 6, 2,
-      0, 3, 7,
-      0, 7, 4,
+      0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7, 1, 5, 6, 1, 6, 2, 0, 3, 7, 0, 7, 4,
     ]
 
     const geometry = new THREE.BufferGeometry()
@@ -1588,10 +1714,10 @@ function DetailedFurnitureModel({
     try {
       const vertexCount = positions.length / 3
       const uvs = new Float32Array(vertexCount * 2)
-      let minY = Infinity
-      let maxY = -Infinity
-      let minZ = Infinity
-      let maxZ = -Infinity
+      let minY = Number.POSITIVE_INFINITY
+      let maxY = Number.NEGATIVE_INFINITY
+      let minZ = Number.POSITIVE_INFINITY
+      let maxZ = Number.NEGATIVE_INFINITY
 
       for (let i = 0; i < vertexCount; i++) {
         const y = positions[i * 3 + 1]
@@ -1648,7 +1774,7 @@ function DetailedFurnitureModel({
     height: activeBaseConfig?.height,
     condition1: activeBaseConfig?.showSolidBase,
     condition2: activeBaseConfig?.type === "plinth",
-    condition3: baseHeight > 0
+    condition3: baseHeight > 0,
   })
 
   // Fix positioning - furniture should sit on ground (y=0) plus base height
@@ -1692,10 +1818,10 @@ function DetailedFurnitureModel({
     backMaterialId,
   })
 
-  const frontLeftHeight = cornerHeights.frontLeft
-  const frontRightHeight = cornerHeights.frontRight
-  const backLeftHeight = cornerHeights.backLeft
-  const backRightHeight = cornerHeights.backRight
+  const frontLeftHeight = bevelType === "left" ? cornerHeights.frontLeft : height
+  const frontRightHeight = bevelType === "right" ? cornerHeights.frontRight : height
+  const backLeftHeight = bevelType === "back" ? cornerHeights.backLeft : height
+  const backRightHeight = bevelType === "back" ? cornerHeights.backRight : height
 
   const beveledTopGeometry = useMemo(() => {
     if (bevelType === "without") {
@@ -1730,18 +1856,7 @@ function DetailedFurnitureModel({
     })
 
     const indices = [
-      0, 1, 2,
-      0, 2, 3,
-      4, 6, 5,
-      4, 7, 6,
-      0, 4, 5,
-      0, 5, 1,
-      3, 2, 6,
-      3, 6, 7,
-      1, 5, 6,
-      1, 6, 2,
-      0, 3, 7,
-      0, 7, 4,
+      0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7, 1, 5, 6, 1, 6, 2, 0, 3, 7, 0, 7, 4,
     ]
 
     const geometry = new THREE.BufferGeometry()
@@ -1750,10 +1865,10 @@ function DetailedFurnitureModel({
     try {
       const vertexCount = positions.length / 3
       const uvs = new Float32Array(vertexCount * 2)
-      let minY = Infinity
-      let maxY = -Infinity
-      let minZ = Infinity
-      let maxZ = -Infinity
+      let minY = Number.POSITIVE_INFINITY
+      let maxY = Number.NEGATIVE_INFINITY
+      let minZ = Number.POSITIVE_INFINITY
+      let maxZ = Number.NEGATIVE_INFINITY
 
       for (let i = 0; i < vertexCount; i++) {
         const y = positions[i * 3 + 1]
@@ -1876,12 +1991,7 @@ function DetailedFurnitureModel({
 
         {/* Top panel - using body material texture */}
         {beveledTopGeometry ? (
-          <mesh
-            castShadow
-            receiveShadow
-            onClick={handleMeshInteraction}
-            onPointerDown={handleMeshInteraction}
-          >
+          <mesh castShadow receiveShadow onClick={handleMeshInteraction} onPointerDown={handleMeshInteraction}>
             <primitive object={beveledTopGeometry} attach="geometry" />
             <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
           </mesh>
@@ -1912,12 +2022,7 @@ function DetailedFurnitureModel({
 
         {/* Back panel - using back material texture */}
         {backPanelGeometry ? (
-          <mesh
-            castShadow
-            receiveShadow
-            onClick={handleMeshInteraction}
-            onPointerDown={handleMeshInteraction}
-          >
+          <mesh castShadow receiveShadow onClick={handleMeshInteraction} onPointerDown={handleMeshInteraction}>
             <primitive object={backPanelGeometry} attach="geometry" />
             <MaterialTexture materialId={backMaterialId} fallbackColor={backColor} />
           </mesh>
@@ -2336,6 +2441,17 @@ export function FurnitureBuilderCanvas({
     [selectFurniture, onSelectionChange],
   )
 
+  // Define handleFurnitureClick function here as it was undeclared
+  const handleFurnitureClick = useCallback(
+    (furnitureId: string, event: any) => {
+      console.log("🎨 Handling furniture click for ID:", furnitureId)
+      event.stopPropagation() // Prevent click from propagating to the canvas
+      selectFurniture(furnitureId)
+      onSelectionChange?.(furnitureId)
+    },
+    [selectFurniture, onSelectionChange],
+  )
+
   const handleFurnitureMouseDown = useCallback(
     (furnitureId: string, position: [number, number, number], event: any) => {
       console.log("🎯 Mouse down on furniture:", furnitureId, "Selected:", selectedFurnitureId)
@@ -2359,17 +2475,6 @@ export function FurnitureBuilderCanvas({
       }
     },
     [selectedFurnitureId, selectFurniture, onSelectionChange, handleFurnitureDragStart],
-  )
-
-  const handleFurnitureClick = useCallback(
-    (furnitureId: string, event: any) => {
-      console.log("🎯 Click on furniture:", furnitureId)
-      event.stopPropagation()
-
-      selectFurniture(furnitureId)
-      onSelectionChange?.(furnitureId)
-    },
-    [selectFurniture, onSelectionChange],
   )
 
   const handleMouseMove = useCallback(
@@ -2513,7 +2618,7 @@ export function FurnitureBuilderCanvas({
     let snapX = x
     let snapZ = z
 
-    // Convert dimensions from cm to meters
+    // Convert dimensions from cm to meters and get half dimensions
     const movingW = movingFurniture.dimensions.width / 100 / 2 // Half width
     const movingD = movingFurniture.dimensions.depth / 100 / 2 // Half depth
 
@@ -2598,7 +2703,12 @@ export function FurnitureBuilderCanvas({
     for (const furniture of allFurniture) {
       if (furniture.id === furnitureId) continue
 
-      if (checkFurnitureCollision(testFurniture, furniture)) {
+      if (
+        checkFurnitureCollision(testFurniture, {
+          position: furniture.position,
+          dimensions: furniture.dimensions || { width: 80, height: 180, depth: 60 },
+        })
+      ) {
         console.log("🚫 Collision detected, keeping previous position")
         return movingFurniture.position
       }

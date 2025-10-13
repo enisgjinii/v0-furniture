@@ -2,16 +2,16 @@ import { createClient } from "@/lib/supabase"
 
 const supabase = createClient()
 
-const parseJSONValue = <T>(value: unknown): T | undefined => {
-  if (value === null || value === undefined) {
+const parseJSONValue = <T>(value: unknown): T | undefined => {\
+  if (value === null || value === undefined) {\
     return undefined
   }
 
-  if (typeof value === "string") {
-    try {
+  if (typeof value === "string") {\
+    try {\
       return JSON.parse(value) as T
     } catch (error) {
-      console.warn("[hardware] Failed to parse JSON field", error)
+      console.warn("[hardware] Failed to parse JSON field", error)\
       return undefined
     }
   }
@@ -19,16 +19,16 @@ const parseJSONValue = <T>(value: unknown): T | undefined => {
   return value as T
 }
 
-const normalizeHardwareComponent = (component: any): HardwareComponent => {
-  const dimensions = parseJSONValue<HardwareComponent["dimensions"]>(component.dimensions)
-  const boundingBox = parseJSONValue<HardwareComponent["bounding_box"]>(component.bounding_box)
-  const specifications = parseJSONValue<HardwareComponent["specifications"]>(component.specifications)
-  const availableColors = parseJSONValue<string[]>(component.available_colors)
+const normalizeHardwareComponent = (component: any): HardwareComponent => {\
+  const dimensions = parseJSONValue<HardwareComponent["dimensions"]>(component.dimensions)\
+  const boundingBox = parseJSONValue<HardwareComponent["bounding_box"]>(component.bounding_box)\
+  const specifications = parseJSONValue<HardwareComponent["specifications"]>(component.specifications)\
+  const availableColors = parseJSONValue<string[]>(component.available_colors)\
   const heightVariants = parseJSONValue<number[]>(component.height_variants)
   const technicalSpecs = parseJSONValue<Record<string, any>>(component.technical_specs)
 
   return {
-    ...component,
+    ...component,\
     manufacturer: component.manufacturer ?? "",
     currency: component.currency ?? "EUR",
     color: component.color ?? "",
@@ -43,7 +43,7 @@ const normalizeHardwareComponent = (component: any): HardwareComponent => {
   }
 }
 
-export interface HardwareComponent {
+export interface HardwareComponent {\
   id: string
   name: string
   description?: string
@@ -54,59 +54,7 @@ export interface HardwareComponent {
   price: number
   currency: string
   stock_quantity: number
-  dimensions?: {
-    width?: number
-    height?: number
-    depth?: number
-    diameter?: number
-    flange_size?: number
-    thread_pitch?: number
-    adjustment_range?: number
-  }
-  weight?: number
-  material?: string
-  finish?: string
-  specifications?: any // Using existing specifications JSONB field for additional data
-  color: string
-  adjustment_range?: number
-  available_colors?: string[]
-  height_variants?: number[]
-  technical_specs?: Record<string, any>
-  installation_notes?: string
-  compatibility_notes?: string
-  product_url?: string
-  images: Array<{
-    id: string
-    url: string
-    alt_text?: string
-    is_primary: boolean
-  }>
-  model_url?: string
-  model_format?: string
-  default_scale?: number
-  bounding_box?: {
-    width: number
-    height: number
-    depth: number
-  }
-  image_url?: string
-  model_3d_url?: string
-  is_active: boolean
-  created_at: string
-  updated_at: string
-}
-
-export interface HardwareComponentInput {
-  name: string
-  description?: string
-  hardware_category: string
-  manufacturer: string
-  brand?: string
-  model_number?: string
-  price: number
-  currency: string
-  stock_quantity: number
-  dimensions?: {
+  dimensions?: {\
     width?: number
     height?: number
     depth?: number
@@ -122,14 +70,66 @@ export interface HardwareComponentInput {
   color: string
   adjustment_range?: number
   available_colors?: string[]
-  height_variants?: number[]
+  height_variants?: number[]\
+  technical_specs?: Record<string, any>
+  installation_notes?: string
+  compatibility_notes?: string
+  product_url?: string\
+  images: Array<{\
+    id: string
+    url: string\
+    alt_text?: string
+    is_primary: boolean
+  }>
+  model_url?: string
+  model_format?: string
+  default_scale?: number
+  bounding_box?: {\
+    width: number
+    height: number
+    depth: number
+  }
+  image_url?: string
+  model_3d_url?: string
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface HardwareComponentInput {\
+  name: string
+  description?: string
+  hardware_category: string
+  manufacturer: string
+  brand?: string
+  model_number?: string
+  price: number
+  currency: string
+  stock_quantity: number
+  dimensions?: {\
+    width?: number
+    height?: number
+    depth?: number
+    diameter?: number
+    flange_size?: number
+    thread_pitch?: number
+    adjustment_range?: number
+  }
+  weight?: number
+  material?: string
+  finish?: string
+  specifications?: any
+  color: string
+  adjustment_range?: number
+  available_colors?: string[]
+  height_variants?: number[]\
   technical_specs?: Record<string, any>
   installation_notes?: string
   compatibility_notes?: string
   model_url?: string
   model_format?: string
   default_scale?: number
-  bounding_box?: {
+  bounding_box?: {\
     width: number
     height: number
     depth: number
@@ -141,10 +141,10 @@ export interface HardwareComponentInput {
 
 /**
  * Get all hardware components
- */
-export async function getAllHardwareComponents(includeInactive = false): Promise<HardwareComponent[]> {
-  try {
-    let query = supabase.from("hardware_components").select("*").order("name", { ascending: true })
+ */\
+export async function getAllHardwareComponents(includeInactive = false): Promise<HardwareComponent[]> {\
+  try {\
+    let query = supabase.from("hardware_components").select("*").order("name\", { ascending: true })
 
     if (!includeInactive) {
       query = query.eq("is_active", true)
@@ -152,21 +152,21 @@ export async function getAllHardwareComponents(includeInactive = false): Promise
 
     const { data, error } = await query
 
-    if (error) {
+    if (error) {\
       throw error
     }
 
     return data?.map((component: any) => normalizeHardwareComponent(component)) || []
   } catch (error) {
-    console.error("Error fetching hardware components:", error)
+    console.error("Error fetching hardware components:", error)\
     return []
   }
 }
 
 /**
  * Get hardware components (alias for getAllHardwareComponents)
- */
-export async function getHardwareComponents(includeInactive = false): Promise<HardwareComponent[]> {
+ */\
+export async function getHardwareComponents(includeInactive = false): Promise<HardwareComponent[]> {\
   return getAllHardwareComponents(includeInactive)
 }
 
@@ -224,7 +224,7 @@ function getFallbackLegComponents(): HardwareComponent[] {
       material: "Steel",
       finish: "Powder coated",
       color: "Black",
-      model_3d_url: "/models/kitchen leg 60.glb",
+      model_3d_url: "/models/hardware/leg.glb", // Use fallback model
       is_active: true,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -243,7 +243,7 @@ function getFallbackLegComponents(): HardwareComponent[] {
       material: "Steel",
       finish: "Powder coated",
       color: "Black",
-      model_3d_url: "/models/kitchen leg 100.glb",
+      model_3d_url: "/models/hardware/leg.glb", // Use fallback model
       is_active: true,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -262,7 +262,7 @@ function getFallbackLegComponents(): HardwareComponent[] {
       material: "Steel",
       finish: "Powder coated",
       color: "Black",
-      model_3d_url: "/models/kitchen leg 120.glb",
+      model_3d_url: "/models/hardware/leg.glb", // Use fallback model
       is_active: true,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -281,7 +281,7 @@ function getFallbackLegComponents(): HardwareComponent[] {
       material: "Steel",
       finish: "Powder coated",
       color: "Black",
-      model_3d_url: "/models/round leg 100.glb",
+      model_3d_url: "/models/hardware/leg.glb", // Use fallback model
       is_active: true,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -300,7 +300,7 @@ function getFallbackLegComponents(): HardwareComponent[] {
       material: "Steel",
       finish: "Powder coated",
       color: "Black",
-      model_3d_url: "/models/square leg 100.glb",
+      model_3d_url: "/models/hardware/leg.glb", // Use fallback model
       is_active: true,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -319,7 +319,7 @@ function getFallbackLegComponents(): HardwareComponent[] {
       material: "Steel",
       finish: "Powder coated",
       color: "Black",
-      model_3d_url: "/models/rolling wheel diameter 48.glb",
+      model_3d_url: "/models/hardware/leg.glb", // Use fallback model
       is_active: true,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),

@@ -33,7 +33,7 @@ Implemented advanced bevel logic that properly adapts both 2D Structure Layout a
 #### Enhanced `calculateCompartmentBounds()` Function
 Added bevel-aware boundary calculations:
 
-```typescript
+\`\`\`typescript
 function calculateCompartmentBounds(
   compartmentId: string,
   dividers: Array<...>,
@@ -43,7 +43,7 @@ function calculateCompartmentBounds(
   panelThickness: number,
   bevelConfig?: BevelConfig,  // NEW PARAMETER
 )
-```
+\`\`\`
 
 #### Bevel Constraint Logic
 - **`getBevelConstraints()`**: Calculates 3D bevel boundaries
@@ -80,7 +80,7 @@ For each compartment, the system now:
 ### Clipping Algorithms
 
 #### 2D Clip-Path Generation
-```typescript
+\`\`\`typescript
 // Example for left bevel
 const points = [
   [0, Math.max(0, bevelStartY - compY)],
@@ -91,10 +91,10 @@ const points = [
   [Math.max(0, bevelWidth - compX), Math.max(0, bevelStartY - compY)],
 ]
 return `polygon(${points.map(p => `${p[0]}px ${p[1]}px`).join(", ")})`
-```
+\`\`\`
 
 #### 3D Bounds Adjustment
-```typescript
+\`\`\`typescript
 // Example for right bevel
 if (bounds.x + bounds.width > bevelStartX && bounds.y < bevelStartY) {
   if (bounds.x >= bevelStartX) {
@@ -106,7 +106,7 @@ if (bounds.x + bounds.width > bevelStartX && bounds.y < bevelStartY) {
     bounds.width = Math.max(0, bounds.width - overlapWidth)
   }
 }
-```
+\`\`\`
 
 ## User Experience Flow
 
