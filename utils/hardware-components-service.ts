@@ -138,10 +138,7 @@ export interface HardwareComponentInput {\
   product_url?: string
   is_active?: boolean
 }
-
-/**
- * Get all hardware components
- */\
+\
 export async function getAllHardwareComponents(includeInactive = false): Promise<HardwareComponent[]> {\
   try {\
     let query = supabase.from("hardware_components").select("*").order("name\", { ascending: true })
@@ -162,17 +159,11 @@ export async function getAllHardwareComponents(includeInactive = false): Promise
     return []
   }
 }
-
-/**
- * Get hardware components (alias for getAllHardwareComponents)
- */\
+\
 export async function getHardwareComponents(includeInactive = false): Promise<HardwareComponent[]> {\
   return getAllHardwareComponents(includeInactive)
 }
 
-/**
- * Get hardware components by type
- */
 export async function getHardwareComponentsByType(type: string): Promise<HardwareComponent[]> {
   try {
     const { data, error } = await supabase
@@ -206,9 +197,6 @@ export async function getHardwareComponentsByType(type: string): Promise<Hardwar
   }
 }
 
-/**
- * Get fallback leg components using available models from /public/models folder
- */
 function getFallbackLegComponents(): HardwareComponent[] {
   const availableLegModels = [
     {
@@ -330,9 +318,6 @@ function getFallbackLegComponents(): HardwareComponent[] {
   return availableLegModels.map((component: any) => normalizeHardwareComponent(component))
 }
 
-/**
- * Get a single hardware component by ID
- */
 export async function getHardwareComponentById(id: string): Promise<HardwareComponent | null> {
   try {
     const { data, error } = await supabase.from("hardware_components").select("*").eq("id", id).single()
@@ -357,9 +342,6 @@ export async function getHardwareComponentById(id: string): Promise<HardwareComp
   }
 }
 
-/**
- * Create a new hardware component
- */
 export async function createHardwareComponent(input: HardwareComponentInput): Promise<HardwareComponent | null> {
   try {
     const insertData = {
@@ -417,9 +399,6 @@ export async function createHardwareComponent(input: HardwareComponentInput): Pr
   }
 }
 
-/**
- * Update a hardware component
- */
 export async function updateHardwareComponent(
   id: string,
   input: Partial<HardwareComponentInput>,
@@ -478,9 +457,6 @@ export async function updateHardwareComponent(
   }
 }
 
-/**
- * Update inventory count for a hardware component
- */
 export async function updateInventory(id: string, inventoryCount: number): Promise<boolean> {
   try {
     const { error } = await supabase
@@ -502,9 +478,6 @@ export async function updateInventory(id: string, inventoryCount: number): Promi
   }
 }
 
-/**
- * Toggle hardware component active status
- */
 export async function toggleHardwareComponentStatus(id: string): Promise<boolean> {
   try {
     // First get the current status
@@ -538,9 +511,6 @@ export async function toggleHardwareComponentStatus(id: string): Promise<boolean
   }
 }
 
-/**
- * Delete a hardware component
- */
 export async function deleteHardwareComponent(id: string): Promise<boolean> {
   try {
     const { error } = await supabase.from("hardware_components").delete().eq("id", id)
@@ -556,9 +526,6 @@ export async function deleteHardwareComponent(id: string): Promise<boolean> {
   }
 }
 
-/**
- * Delete all hardware components
- */
 export async function deleteAllHardwareComponents(): Promise<boolean> {
   try {
     const { error } = await supabase
@@ -577,9 +544,6 @@ export async function deleteAllHardwareComponents(): Promise<boolean> {
   }
 }
 
-/**
- * Upload hardware component image
- */
 export async function uploadHardwareComponentImage(componentId: string, file: File): Promise<string | null> {
   try {
     const fileExt = file.name.split(".").pop()
@@ -604,9 +568,6 @@ export async function uploadHardwareComponentImage(componentId: string, file: Fi
   }
 }
 
-/**
- * Upload hardware component 3D model
- */
 export async function uploadHardwareComponentModel(componentId: string, file: File): Promise<string | null> {
   try {
     const fileExt = file.name.split(".").pop()
