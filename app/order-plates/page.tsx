@@ -723,6 +723,12 @@ export default function OrderPlatesPage() {
   const [categories, setCategories] = useState<Category[]>([])
   const [categoriesLoading, setCategoriesLoading] = useState(false)
 
+  const isThicknessUnlocked = !!selectedMaterialType
+  const isDecorsUnlocked = !!selectedMaterialType
+  const isEdgeUnlocked = !!selectedMaterialType
+  const isDimensionsUnlocked = !!selectedMaterialType
+  // </CHANGE>
+
   // Load materials and edge options
   useEffect(() => {
     const loadData = async () => {
@@ -851,11 +857,9 @@ export default function OrderPlatesPage() {
       setMaterialOpen(false)
       setThicknessOpen(true)
     }, 300)
-
-    // setSelectedMaterial("") // Removed - keep current material
-    // </CHANGE>
-    setSelectedThickness(0) // Reset thickness selection
+    // Don't reset thickness to avoid cascading state changes that cause crashes
   }
+  // </CHANGE>
 
   const handleThicknessSelect = (thickness: number) => {
     setSelectedThickness(thickness)
@@ -1269,7 +1273,7 @@ export default function OrderPlatesPage() {
         {/* Right Column - Configuration Sections */}
         <div className="col-span-1 order-2 lg:order-2 space-y-4">
           {/* Material Type Section */}
-          <Card className={selectedMaterialType ? "border-green-200 bg-green-50" : ""}>
+          <Card>
             <Collapsible open={materialOpen} onOpenChange={setMaterialOpen}>
               <CollapsibleTrigger asChild>
                 <CardHeader className="cursor-pointer hover:bg-gray-50 transition-colors">
@@ -1358,11 +1362,18 @@ export default function OrderPlatesPage() {
             </Collapsible>
           </Card>
 
-          {/* Thickness Section */}
-          <Card className={selectedThickness && selectedMaterialType ? "border-green-200 bg-green-50" : ""}>
-            <Collapsible open={thicknessOpen} onOpenChange={setThicknessOpen}>
+          {/* 2. Thickness */}
+          <Card className={!isThicknessUnlocked ? "opacity-50 pointer-events-none" : ""}>
+            <Collapsible
+              open={thicknessOpen}
+              onOpenChange={(open) => {
+                if (isThicknessUnlocked) setThicknessOpen(open)
+              }}
+            >
               <CollapsibleTrigger asChild>
-                <CardHeader className="cursor-pointer hover:bg-gray-50 transition-colors">
+                <CardHeader
+                  className={`cursor-pointer transition-colors ${isThicknessUnlocked ? "hover:bg-gray-50" : "bg-gray-100"}`}
+                >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
                       <CardTitle className="text-lg">2. Thickness</CardTitle>
@@ -1402,11 +1413,18 @@ export default function OrderPlatesPage() {
             </Collapsible>
           </Card>
 
-          {/* Decors Section */}
-          <Card className={selectedMaterial ? "border-green-200 bg-green-50" : ""}>
-            <Collapsible open={decorsOpen} onOpenChange={setDecorsOpen}>
+          {/* 3. Decors */}
+          <Card className={!isDecorsUnlocked ? "opacity-50 pointer-events-none" : ""}>
+            <Collapsible
+              open={decorsOpen}
+              onOpenChange={(open) => {
+                if (isDecorsUnlocked) setDecorsOpen(open)
+              }}
+            >
               <CollapsibleTrigger asChild>
-                <CardHeader className="cursor-pointer hover:bg-gray-50 transition-colors">
+                <CardHeader
+                  className={`cursor-pointer transition-colors ${isDecorsUnlocked ? "hover:bg-gray-50" : "bg-gray-100"}`}
+                >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
                       <CardTitle className="text-lg">3. Decors</CardTitle>
@@ -1451,11 +1469,18 @@ export default function OrderPlatesPage() {
             </Collapsible>
           </Card>
 
-          {/* Edge Options Section - now step 4 */}
-          <Card className={selectedEdgeOption ? "border-green-200 bg-green-50" : ""}>
-            <Collapsible open={edgeOpen} onOpenChange={setEdgeOpen}>
+          {/* 4. Edgebanding */}
+          <Card className={!isEdgeUnlocked ? "opacity-50 pointer-events-none" : ""}>
+            <Collapsible
+              open={edgeOpen}
+              onOpenChange={(open) => {
+                if (isEdgeUnlocked) setEdgeOpen(open)
+              }}
+            >
               <CollapsibleTrigger asChild>
-                <CardHeader className="cursor-pointer hover:bg-gray-50 transition-colors">
+                <CardHeader
+                  className={`cursor-pointer transition-colors ${isEdgeUnlocked ? "hover:bg-gray-50" : "bg-gray-100"}`}
+                >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
                       <CardTitle className="text-lg">4. Edgebanding</CardTitle>
@@ -1489,11 +1514,18 @@ export default function OrderPlatesPage() {
             </Collapsible>
           </Card>
 
-          {/* Plate Dimensions Section - now step 5 */}
-          <Card className={plates.length > 0 ? "border-green-200 bg-green-50" : ""}>
-            <Collapsible open={dimensionsOpen} onOpenChange={setDimensionsOpen}>
+          {/* 5. Plate Dimensions */}
+          <Card className={!isDimensionsUnlocked ? "opacity-50 pointer-events-none" : ""}>
+            <Collapsible
+              open={dimensionsOpen}
+              onOpenChange={(open) => {
+                if (isDimensionsUnlocked) setDimensionsOpen(open)
+              }}
+            >
               <CollapsibleTrigger asChild>
-                <CardHeader className="cursor-pointer hover:bg-gray-50 transition-colors">
+                <CardHeader
+                  className={`cursor-pointer transition-colors ${isDimensionsUnlocked ? "hover:bg-gray-50" : "bg-gray-100"}`}
+                >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
                       <CardTitle className="text-lg">5. Plate Dimensions</CardTitle>
