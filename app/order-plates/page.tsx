@@ -26,8 +26,8 @@ interface PlateOrder {
   id: string
   position: number
   quantity: number
-  length: number
-  width: number
+  length: number | string // Allow string for empty input
+  width: number | string // Allow string for empty input
   lengthEdges: number // 0 = no edges, 1 = one edge, 2 = two edges
   widthEdges: number // 0 = no edges, 1 = one edge, 2 = two edges
   notes: string
@@ -154,15 +154,15 @@ const PlateVisualization = ({
   // </CHANGE>
 
   // Calculate scale factors for both dimensions
-  const scaleByWidth = containerWidth / plate.length
-  const scaleByHeight = containerHeight / plate.width
+  const scaleByWidth = containerWidth / (plate.length as number) // Cast to number after validation
+  const scaleByHeight = containerHeight / (plate.width as number) // Cast to number after validation
 
   // Use the smaller scale factor to ensure both dimensions fit
   const scale = Math.min(scaleByWidth, scaleByHeight)
 
   // Apply the scale to get display dimensions - these will always fit in the container
-  const displayWidth = plate.length * scale
-  const displayHeight = plate.width * scale
+  const displayWidth = (plate.length as number) * scale // Cast to number after validation
+  const displayHeight = (plate.width as number) * scale // Cast to number after validation
 
   console.log("[v0] Plate visualization:", {
     plateLength: plate.length,
@@ -649,15 +649,15 @@ const calculatePlatePrice = (plate: PlateOrder, materialData?: WoodMaterial, edg
   if (!materialData) return 0
 
   // Base price calculation
-  const areaM2 = (plate.length * plate.width) / 1000000 // Convert mm² to m²
+  const areaM2 = (Number(plate.length) * Number(plate.width)) / 1000000 // Convert mm² to m²
   const basePricePerM2 = materialData.price_per_m2 || 50 // Default price if not set
   const basePrice = areaM2 * basePricePerM2
 
   // Edge pricing
   let edgePrice = 0
   if (edgeData && edgeData.price_per_meter) {
-    const lengthM = plate.length / 1000 // Convert mm to m
-    const widthM = plate.width / 1000 // Convert mm to m
+    const lengthM = Number(plate.length) / 1000 // Convert mm to m
+    const widthM = Number(plate.width) / 1000 // Convert mm to m
 
     // Calculate total edge length based on selected edges
     const totalEdgeLength = lengthM * plate.lengthEdges + widthM * plate.widthEdges
@@ -1032,7 +1032,7 @@ export default function OrderPlatesPage() {
 
   const calculateTotalArea = () => {
     return plates.reduce((total, plate) => {
-      const areaPerPlate = (plate.length * plate.width) / 1000000 // Convert to m²
+      const areaPerPlate = (Number(plate.length) * Number(plate.width)) / 1000000 // Convert to m²
       return total + areaPerPlate * plate.quantity
     }, 0)
   }
@@ -1594,7 +1594,7 @@ export default function OrderPlatesPage() {
                               max={selectedMaterialData?.length || 2440}
                               value={plate.length}
                               onChange={(e) => {
-                                const value = Number.parseInt(e.target.value) || 0
+                                const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
                                 updatePlate(plate.id, "length", value)
                               }}
                               onFocus={(e) => e.target.select()}
@@ -1606,7 +1606,7 @@ export default function OrderPlatesPage() {
                                   updatePlate(plate.id, "length", clampedValue)
                                 }
                               }}
-                              className={`h-8 text-xs text-center ${
+                              className={`h-8 text-xs text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
                                 plate.length < 50 || plate.length > (selectedMaterialData?.length || 2440)
                                   ? "border-red-500 focus:border-red-500 focus:ring-red-500"
                                   : ""
@@ -1627,7 +1627,7 @@ export default function OrderPlatesPage() {
                               max={selectedMaterialData?.width || 1220}
                               value={plate.width}
                               onChange={(e) => {
-                                const value = Number.parseInt(e.target.value) || 0
+                                const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
                                 updatePlate(plate.id, "width", value)
                               }}
                               onFocus={(e) => e.target.select()}
@@ -1639,7 +1639,7 @@ export default function OrderPlatesPage() {
                                   updatePlate(plate.id, "width", clampedValue)
                                 }
                               }}
-                              className={`h-8 text-xs text-center ${
+                              className={`h-8 text-xs text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
                                 plate.width < 50 || plate.width > (selectedMaterialData?.width || 1220)
                                   ? "border-red-500 focus:border-red-500 focus:ring-red-500"
                                   : ""
@@ -1795,7 +1795,7 @@ export default function OrderPlatesPage() {
                             max={selectedMaterialData?.length || 2440}
                             value={plate.length}
                             onChange={(e) => {
-                              const value = Number.parseInt(e.target.value) || 0
+                              const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
                               updatePlate(plate.id, "length", value)
                             }}
                             onFocus={(e) => e.target.select()}
@@ -1807,7 +1807,7 @@ export default function OrderPlatesPage() {
                                 updatePlate(plate.id, "length", clampedValue)
                               }
                             }}
-                            className={`h-8 text-xs text-center ${
+                            className={`h-8 text-xs text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
                               plate.length < 50 || plate.length > (selectedMaterialData?.length || 2440)
                                 ? "border-red-500 focus:border-red-500 focus:ring-red-500"
                                 : ""
@@ -1828,7 +1828,7 @@ export default function OrderPlatesPage() {
                             max={selectedMaterialData?.width || 1220}
                             value={plate.width}
                             onChange={(e) => {
-                              const value = Number.parseInt(e.target.value) || 0
+                              const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
                               updatePlate(plate.id, "width", value)
                             }}
                             onFocus={(e) => e.target.select()}
@@ -1840,7 +1840,7 @@ export default function OrderPlatesPage() {
                                 updatePlate(plate.id, "width", clampedValue)
                               }
                             }}
-                            className={`h-8 text-xs text-center ${
+                            className={`h-8 text-xs text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
                               plate.width < 50 || plate.width > (selectedMaterialData?.width || 1220)
                                 ? "border-red-500 focus:border-red-500 focus:ring-red-500"
                                 : ""
