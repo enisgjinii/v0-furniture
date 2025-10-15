@@ -179,7 +179,6 @@ export async function getHardwareComponentsByType(type: string): Promise<Hardwar
 
     const components = data?.map((component: any) => normalizeHardwareComponent(component)) || []
     
-    // If no components found or if it's a leg type, provide fallback components
     if (components.length === 0 && type === "leg") {
       return getFallbackLegComponents()
     }
@@ -188,7 +187,6 @@ export async function getHardwareComponentsByType(type: string): Promise<Hardwar
   } catch (error) {
     console.error("Error fetching hardware components by type:", error)
     
-    // Provide fallback for leg components if database fails
     if (type === "leg") {
       return getFallbackLegComponents()
     }
@@ -212,7 +210,7 @@ function getFallbackLegComponents(): HardwareComponent[] {
       material: "Steel",
       finish: "Powder coated",
       color: "Black",
-      model_3d_url: "/models/hardware/leg.glb", // Use fallback model
+      model_3d_url: "/models/hardware/leg.glb",
       is_active: true,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -231,7 +229,7 @@ function getFallbackLegComponents(): HardwareComponent[] {
       material: "Steel",
       finish: "Powder coated",
       color: "Black",
-      model_3d_url: "/models/hardware/leg.glb", // Use fallback model
+      model_3d_url: "/models/hardware/leg.glb",
       is_active: true,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -250,7 +248,7 @@ function getFallbackLegComponents(): HardwareComponent[] {
       material: "Steel",
       finish: "Powder coated",
       color: "Black",
-      model_3d_url: "/models/hardware/leg.glb", // Use fallback model
+      model_3d_url: "/models/hardware/leg.glb",
       is_active: true,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -269,7 +267,7 @@ function getFallbackLegComponents(): HardwareComponent[] {
       material: "Steel",
       finish: "Powder coated",
       color: "Black",
-      model_3d_url: "/models/hardware/leg.glb", // Use fallback model
+      model_3d_url: "/models/hardware/leg.glb",
       is_active: true,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -288,7 +286,7 @@ function getFallbackLegComponents(): HardwareComponent[] {
       material: "Steel",
       finish: "Powder coated",
       color: "Black",
-      model_3d_url: "/models/hardware/leg.glb", // Use fallback model
+      model_3d_url: "/models/hardware/leg.glb",
       is_active: true,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -307,7 +305,7 @@ function getFallbackLegComponents(): HardwareComponent[] {
       material: "Steel",
       finish: "Powder coated",
       color: "Black",
-      model_3d_url: "/models/hardware/leg.glb", // Use fallback model
+      model_3d_url: "/models/hardware/leg.glb",
       is_active: true,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -330,7 +328,6 @@ export async function getHardwareComponentById(id: string): Promise<HardwareComp
   } catch (error) {
     console.error("Error fetching hardware component:", error)
     
-    // Try to find the component in fallback leg components
     const fallbackComponents = getFallbackLegComponents()
     const fallbackComponent = fallbackComponents.find(comp => comp.id === id)
     
@@ -480,7 +477,6 @@ export async function updateInventory(id: string, inventoryCount: number): Promi
 
 export async function toggleHardwareComponentStatus(id: string): Promise<boolean> {
   try {
-    // First get the current status
     const { data: current, error: fetchError } = await supabase
       .from("hardware_components")
       .select("is_active")
@@ -491,7 +487,6 @@ export async function toggleHardwareComponentStatus(id: string): Promise<boolean
       throw fetchError
     }
 
-    // Toggle the status
     const { error: updateError } = await supabase
       .from("hardware_components")
       .update({
@@ -531,7 +526,7 @@ export async function deleteAllHardwareComponents(): Promise<boolean> {
     const { error } = await supabase
       .from("hardware_components")
       .delete()
-      .neq("id", "00000000-0000-0000-0000-000000000000") // Delete all rows
+      .neq("id", "00000000-0000-0000-0000-000000000000")
 
     if (error) {
       throw error
