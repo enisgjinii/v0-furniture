@@ -2,16 +2,14 @@ import { createClient } from "@/lib/supabase"
 
 const supabase = createClient()
 
-const parseJSONValue = <T>(value: unknown): T | undefined => {\
-  if (value === null || value === undefined) {\
-    return undefined
-  }
+export function parseJSONValue<T>(value: unknown): T | undefined {
+  if (value == null) return undefined
 
-  if (typeof value === "string") {\
-    try {\
+  if (typeof value === "string") {
+    try {
       return JSON.parse(value) as T
     } catch (error) {
-      console.warn("[hardware] Failed to parse JSON field", error)\
+      console.warn("[hardware] Failed to parse JSON field", error)
       return undefined
     }
   }
@@ -19,16 +17,16 @@ const parseJSONValue = <T>(value: unknown): T | undefined => {\
   return value as T
 }
 
-const normalizeHardwareComponent = (component: any): HardwareComponent => {\
-  const dimensions = parseJSONValue<HardwareComponent["dimensions"]>(component.dimensions)\
-  const boundingBox = parseJSONValue<HardwareComponent["bounding_box"]>(component.bounding_box)\
-  const specifications = parseJSONValue<HardwareComponent["specifications"]>(component.specifications)\
-  const availableColors = parseJSONValue<string[]>(component.available_colors)\
+const normalizeHardwareComponent = (component: any): HardwareComponent => {
+  const dimensions = parseJSONValue<HardwareComponent["dimensions"]>(component.dimensions)
+  const boundingBox = parseJSONValue<HardwareComponent["bounding_box"]>(component.bounding_box)
+  const specifications = parseJSONValue<HardwareComponent["specifications"]>(component.specifications)
+  const availableColors = parseJSONValue<string[]>(component.available_colors)
   const heightVariants = parseJSONValue<number[]>(component.height_variants)
   const technicalSpecs = parseJSONValue<Record<string, any>>(component.technical_specs)
 
   return {
-    ...component,\
+    ...component,
     manufacturer: component.manufacturer ?? "",
     currency: component.currency ?? "EUR",
     color: component.color ?? "",
@@ -37,13 +35,15 @@ const normalizeHardwareComponent = (component: any): HardwareComponent => {\
     bounding_box: boundingBox,
     dimensions,
     specifications,
-    available_colors: availableColors || (Array.isArray(component.available_colors) ? component.available_colors : undefined),
-    height_variants: heightVariants || (Array.isArray(component.height_variants) ? component.height_variants : undefined),
+    available_colors:
+      availableColors || (Array.isArray(component.available_colors) ? component.available_colors : undefined),
+    height_variants:
+      heightVariants || (Array.isArray(component.height_variants) ? component.height_variants : undefined),
     technical_specs: technicalSpecs,
   }
 }
 
-export interface HardwareComponent {\
+export interface HardwareComponent {
   id: string
   name: string
   description?: string
@@ -54,7 +54,7 @@ export interface HardwareComponent {\
   price: number
   currency: string
   stock_quantity: number
-  dimensions?: {\
+  dimensions?: {
     width?: number
     height?: number
     depth?: number
@@ -70,21 +70,21 @@ export interface HardwareComponent {\
   color: string
   adjustment_range?: number
   available_colors?: string[]
-  height_variants?: number[]\
+  height_variants?: number[]
   technical_specs?: Record<string, any>
   installation_notes?: string
   compatibility_notes?: string
-  product_url?: string\
-  images: Array<{\
+  product_url?: string
+  images: Array<{
     id: string
-    url: string\
+    url: string
     alt_text?: string
     is_primary: boolean
   }>
   model_url?: string
   model_format?: string
   default_scale?: number
-  bounding_box?: {\
+  bounding_box?: {
     width: number
     height: number
     depth: number
@@ -96,7 +96,7 @@ export interface HardwareComponent {\
   updated_at: string
 }
 
-export interface HardwareComponentInput {\
+export interface HardwareComponentInput {
   name: string
   description?: string
   hardware_category: string
@@ -106,7 +106,7 @@ export interface HardwareComponentInput {\
   price: number
   currency: string
   stock_quantity: number
-  dimensions?: {\
+  dimensions?: {
     width?: number
     height?: number
     depth?: number
@@ -122,14 +122,14 @@ export interface HardwareComponentInput {\
   color: string
   adjustment_range?: number
   available_colors?: string[]
-  height_variants?: number[]\
+  height_variants?: number[]
   technical_specs?: Record<string, any>
   installation_notes?: string
   compatibility_notes?: string
   model_url?: string
   model_format?: string
   default_scale?: number
-  bounding_box?: {\
+  bounding_box?: {
     width: number
     height: number
     depth: number
@@ -138,10 +138,10 @@ export interface HardwareComponentInput {\
   product_url?: string
   is_active?: boolean
 }
-\
-export async function getAllHardwareComponents(includeInactive = false): Promise<HardwareComponent[]> {\
-  try {\
-    let query = supabase.from("hardware_components").select("*").order("name\", { ascending: true })
+
+export async function getAllHardwareComponents(includeInactive = false): Promise<HardwareComponent[]> {
+  try {
+    let query = supabase.from("hardware_components").select("*").order("name", { ascending: true })
 
     if (!includeInactive) {
       query = query.eq("is_active", true)
@@ -149,18 +149,18 @@ export async function getAllHardwareComponents(includeInactive = false): Promise
 
     const { data, error } = await query
 
-    if (error) {\
+    if (error) {
       throw error
     }
 
     return data?.map((component: any) => normalizeHardwareComponent(component)) || []
   } catch (error) {
-    console.error("Error fetching hardware components:", error)\
+    console.error("Error fetching hardware components:", error)
     return []
   }
 }
-\
-export async function getHardwareComponents(includeInactive = false): Promise<HardwareComponent[]> {\
+
+export async function getHardwareComponents(includeInactive = false): Promise<HardwareComponent[]> {
   return getAllHardwareComponents(includeInactive)
 }
 
@@ -178,7 +178,7 @@ export async function getHardwareComponentsByType(type: string): Promise<Hardwar
     }
 
     const components = data?.map((component: any) => normalizeHardwareComponent(component)) || []
-    
+
     if (components.length === 0 && type === "leg") {
       return getFallbackLegComponents()
     }
@@ -186,11 +186,11 @@ export async function getHardwareComponentsByType(type: string): Promise<Hardwar
     return components
   } catch (error) {
     console.error("Error fetching hardware components by type:", error)
-    
+
     if (type === "leg") {
       return getFallbackLegComponents()
     }
-    
+
     return []
   }
 }
@@ -327,14 +327,14 @@ export async function getHardwareComponentById(id: string): Promise<HardwareComp
     return normalizeHardwareComponent(data)
   } catch (error) {
     console.error("Error fetching hardware component:", error)
-    
+
     const fallbackComponents = getFallbackLegComponents()
-    const fallbackComponent = fallbackComponents.find(comp => comp.id === id)
-    
+    const fallbackComponent = fallbackComponents.find((comp) => comp.id === id)
+
     if (fallbackComponent) {
       return fallbackComponent
     }
-    
+
     return null
   }
 }
