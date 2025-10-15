@@ -182,17 +182,17 @@ const PlateVisualization = ({
 
   return (
     <div
-      className="flex items-center justify-center p-2 pl-4 lg:pl-4 overflow-hidden"
+      className="flex items-center justify-center p-2 pl-16 lg:pl-16 overflow-visible"
       style={{ height: availableHeight }}
-      // </CHANGE>
     >
-      {/* </CHANGE> */}
       <div className="relative">
         {/* Width dimension on the left side */}
         <div
-          className="absolute -left-8 lg:-left-10 top-1/2 transform -translate-y-1/2 -rotate-90 text-xs lg:text-sm text-gray-600 font-medium whitespace-nowrap"
-          style={{ transformOrigin: "center" }}
-          // </CHANGE>
+          className="absolute -left-8 lg:-left-10 top-1/2 text-xs lg:text-sm text-gray-600 font-medium whitespace-nowrap"
+          style={{
+            transform: "translateY(-50%) rotate(-90deg)",
+            transformOrigin: "center center",
+          }}
         >
           {plate.width} mm
         </div>
