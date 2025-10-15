@@ -128,9 +128,30 @@ const PlateVisualization = ({
   edgeData?: EdgeOption
 }) => {
   const labelSpace = 64 // Space needed for dimension labels
-  const maxContainerHeight = Math.min(window.innerHeight * 0.5, 400)
-  const containerHeight = maxContainerHeight - labelSpace // Subtract label space from available height
-  const containerWidth = 350 // Container width
+
+  // Use window dimensions with better mobile support
+  const isMobile = typeof window !== "undefined" && window.innerWidth < 1024
+
+  // Calculate available space more intelligently for mobile
+  const availableHeight =
+    typeof window !== "undefined"
+      ? isMobile
+        ? Math.min(window.innerHeight * 0.35, 300) // Smaller percentage on mobile, max 300px
+        : Math.min(window.innerHeight * 0.5, 400) // Desktop: 50% or 400px max
+      : 400
+
+  const containerHeight = availableHeight - labelSpace
+
+  // Make container width responsive to actual viewport
+  const availableWidth =
+    typeof window !== "undefined"
+      ? isMobile
+        ? Math.min(window.innerWidth - 80, 280) // Account for padding, max 280px on mobile
+        : 350 // Desktop: 350px
+      : 350
+
+  const containerWidth = availableWidth
+  // </CHANGE>
 
   // Calculate scale factors for both dimensions
   const scaleByWidth = containerWidth / plate.length
@@ -161,22 +182,25 @@ const PlateVisualization = ({
 
   return (
     <div
-      className="flex items-center justify-center p-2 pl-12 lg:pl-4 overflow-hidden"
-      style={{ height: maxContainerHeight }}
+      className="flex items-center justify-center p-2 pl-4 lg:pl-4 overflow-hidden"
+      style={{ height: availableHeight }}
+      // </CHANGE>
     >
       {/* </CHANGE> */}
       <div className="relative">
         {/* Width dimension on the left side */}
         <div
-          className="absolute -left-10 top-1/2 transform -translate-y-1/2 -rotate-90 text-sm text-gray-600 font-medium whitespace-nowrap"
+          className="absolute -left-8 lg:-left-10 top-1/2 transform -translate-y-1/2 -rotate-90 text-xs lg:text-sm text-gray-600 font-medium whitespace-nowrap"
           style={{ transformOrigin: "center" }}
+          // </CHANGE>
         >
           {plate.width} mm
         </div>
         {/* Length dimension on the bottom */}
-        <div className="absolute -bottom-6 left-1/2 transform -translate-x-1/2 text-sm text-gray-600 font-medium whitespace-nowrap">
+        <div className="absolute -bottom-5 lg:-bottom-6 left-1/2 transform -translate-x-1/2 text-xs lg:text-sm text-gray-600 font-medium whitespace-nowrap">
           {plate.length} mm
         </div>
+        {/* </CHANGE> */}
 
         {/* Main plate */}
         <div
@@ -1163,15 +1187,16 @@ export default function OrderPlatesPage() {
       {/* Main Content - Two Column Layout with Equal Width */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left Column - Current Selection Display */}
-        <div className="col-span-1 order-1 lg:order-1 sticky top-0 z-10 lg:static lg:z-auto h-[40vh] lg:h-auto lg:overflow-visible bg-white lg:bg-transparent">
+        <div className="col-span-1 order-1 lg:order-1 sticky top-0 z-10 lg:static lg:z-auto h-[45vh] lg:h-auto lg:overflow-visible bg-white lg:bg-transparent">
           <div className="lg:sticky lg:top-6 space-y-6 h-full lg:h-auto lg:p-0">
-            {/* Current Selection Card - Half height on mobile, auto height on desktop */}
+            {/* Current Selection Card - Optimized for mobile iOS */}
             <Card className="h-full lg:h-auto flex flex-col overflow-hidden">
               <CardHeader className="flex-shrink-0 pb-2 lg:pb-6">
                 <CardTitle className="text-base lg:text-lg">Current Selection</CardTitle>
               </CardHeader>
 
-              <CardContent className="flex-1 overflow-hidden lg:overflow-visible flex items-center justify-center lg:py-4">
+              <CardContent className="flex-1 overflow-hidden lg:overflow-visible flex items-center justify-center lg:py-4 p-0 lg:p-6">
+                {/* </CHANGE> */}
                 {/* Plate Preview Only */}
                 {selectedPlate && selectedMaterialData && (
                   <div className="w-full h-full flex items-center justify-center">
