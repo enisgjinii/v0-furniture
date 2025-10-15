@@ -1187,7 +1187,8 @@ export default function OrderPlatesPage() {
       {/* Main Content - Two Column Layout with Equal Width */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left Column - Current Selection Display */}
-        <div className="col-span-1 order-1 lg:order-1 sticky top-0 z-10 lg:static lg:z-auto h-[45vh] lg:h-auto lg:overflow-visible bg-white lg:bg-transparent">
+        <div className="col-span-1 order-1 lg:order-1 sticky top-0 z-50 lg:static lg:z-auto h-[45vh] lg:h-auto lg:overflow-visible bg-white lg:bg-transparent">
+          {/* </CHANGE> */}
           <div className="lg:sticky lg:top-6 space-y-6 h-full lg:h-auto lg:p-0">
             {/* Current Selection Card - Optimized for mobile iOS */}
             <Card className="h-full lg:h-auto flex flex-col overflow-hidden">
@@ -1343,10 +1344,8 @@ export default function OrderPlatesPage() {
 
                               {/* Category name */}
                               <div className="p-3 text-center">
-                                <div className="font-medium text-gray-800">
-                                  {category.name}
-                                  <span className="text-sm text-gray-500 ml-1">({category.abbreviation})</span>
-                                </div>
+                                <div className="font-medium text-gray-800">{category.name}</div>
+                                {/* </CHANGE> */}
                               </div>
                             </div>
                           ))}
@@ -1513,7 +1512,8 @@ export default function OrderPlatesPage() {
                   {/* Header - Removed Del column */}
                   <div className="grid grid-cols-6 lg:grid-cols-9 gap-3 text-xs font-medium text-gray-600 border-b pb-2 mb-3">
                     <div className="col-span-1 text-center">#</div>
-                    <div className="col-span-1 text-center">Qty</div>
+                    <div className="col-span-1 lg:col-span-2 text-center font-semibold">Qty</div>
+                    {/* </CHANGE> */}
                     <div className="col-span-2 lg:col-span-2 text-center">
                       <div>Length (mm)</div>
                       <div className="text-xs text-gray-500 mt-1">50 - {selectedMaterialData?.length || 2440}</div>
@@ -1522,7 +1522,8 @@ export default function OrderPlatesPage() {
                       <div>Width (mm</div>
                       <div className="text-xs text-gray-500 mt-1">50 - {selectedMaterialData?.width || 1220}</div>
                     </div>
-                    <div className="hidden lg:block lg:col-span-3 text-center">Notes</div>
+                    <div className="hidden lg:block lg:col-span-2 text-center">Notes</div>
+                    {/* </CHANGE> */}
                   </div>
 
                   {/* Plate Rows */}
@@ -1546,19 +1547,44 @@ export default function OrderPlatesPage() {
 
                           {/* Quantity - col-2 */}
                           <div className="col-span-2">
-                            <Input
-                              type="number"
-                              min="1"
-                              value={plate.quantity}
-                              onChange={(e) => updatePlate(plate.id, "quantity", Number.parseInt(e.target.value) || 1)}
-                              onFocus={(e) => e.target.select()}
-                              className="h-8 w-full text-xs text-center"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setSelectedPlateId(plate.id)
-                              }}
-                            />
+                            <div className="relative">
+                              <button
+                                type="button"
+                                className="absolute left-2 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-lg"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  updatePlate(plate.id, "quantity", Math.max(1, plate.quantity - 1))
+                                }}
+                              >
+                                −
+                              </button>
+                              <Input
+                                type="number"
+                                min="1"
+                                value={plate.quantity}
+                                onChange={(e) =>
+                                  updatePlate(plate.id, "quantity", Number.parseInt(e.target.value) || 1)
+                                }
+                                onFocus={(e) => e.target.select()}
+                                className="h-8 w-full text-xs text-center px-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setSelectedPlateId(plate.id)
+                                }}
+                              />
+                              <button
+                                type="button"
+                                className="absolute right-2 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-lg"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  updatePlate(plate.id, "quantity", plate.quantity + 1)
+                                }}
+                              >
+                                +
+                              </button>
+                            </div>
                           </div>
+                          {/* </CHANGE> */}
 
                           {/* Length input - col-2 */}
                           <div className="col-span-2">
@@ -1650,12 +1676,13 @@ export default function OrderPlatesPage() {
                               value={plate.notes}
                               onChange={(e) => updatePlate(plate.id, "notes", e.target.value)}
                               className="h-8 w-full text-xs"
-                              placeholder="Add note"
+                              placeholder="Notes"
                               onClick={(e) => {
                                 e.stopPropagation()
                                 setSelectedPlateId(plate.id)
                               }}
                             />
+                            {/* </CHANGE> */}
                           </div>
 
                           {/* Length edges - col-2, under length input */}
@@ -1722,20 +1749,43 @@ export default function OrderPlatesPage() {
                         </div>
 
                         {/* Quantity */}
-                        <div className="col-span-1">
-                          <Input
-                            type="number"
-                            min="1"
-                            value={plate.quantity}
-                            onChange={(e) => updatePlate(plate.id, "quantity", Number.parseInt(e.target.value) || 1)}
-                            onFocus={(e) => e.target.select()}
-                            className="h-8 w-full text-xs text-center"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setSelectedPlateId(plate.id)
-                            }}
-                          />
+                        <div className="col-span-2 flex items-center justify-center">
+                          <div className="relative w-full max-w-[120px]">
+                            <button
+                              type="button"
+                              className="absolute left-2 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-base leading-none"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                updatePlate(plate.id, "quantity", Math.max(1, plate.quantity - 1))
+                              }}
+                            >
+                              −
+                            </button>
+                            <Input
+                              type="number"
+                              min="1"
+                              value={plate.quantity}
+                              onChange={(e) => updatePlate(plate.id, "quantity", Number.parseInt(e.target.value) || 1)}
+                              onFocus={(e) => e.target.select()}
+                              className="h-8 w-full text-sm text-center px-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none font-medium"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setSelectedPlateId(plate.id)
+                              }}
+                            />
+                            <button
+                              type="button"
+                              className="absolute right-2 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-base leading-none"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                updatePlate(plate.id, "quantity", plate.quantity + 1)
+                              }}
+                            >
+                              +
+                            </button>
+                          </div>
                         </div>
+                        {/* </CHANGE> */}
 
                         {/* Length input */}
                         <div className="col-span-2">
@@ -1804,13 +1854,13 @@ export default function OrderPlatesPage() {
                         </div>
 
                         {/* Notes */}
-                        <div className="col-span-3">
+                        <div className="col-span-2">
                           <Input
                             type="text"
                             value={plate.notes}
                             onChange={(e) => updatePlate(plate.id, "notes", e.target.value)}
                             className="h-8 w-full text-xs"
-                            placeholder="Add notes"
+                            placeholder="Notes"
                             onClick={(e) => {
                               e.stopPropagation()
                               setSelectedPlateId(plate.id)
@@ -1836,7 +1886,8 @@ export default function OrderPlatesPage() {
                         </div>
 
                         {/* Empty space under Qty */}
-                        <div className="col-span-1"></div>
+                        <div className="col-span-2"></div>
+                        {/* </CHANGE> */}
 
                         {/* Length edges - under length input */}
                         <div className="col-span-2">
