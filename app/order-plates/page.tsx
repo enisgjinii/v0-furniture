@@ -129,25 +129,23 @@ const PlateVisualization = ({
 }) => {
   const labelSpace = 64 // Space needed for dimension labels
 
-  // Use window dimensions with better mobile support
   const isMobile = typeof window !== "undefined" && window.innerWidth < 1024
 
-  // Calculate available space more intelligently for mobile
   const availableHeight =
     typeof window !== "undefined"
       ? isMobile
-        ? Math.min(window.innerHeight * 0.35, 300) // Smaller percentage on mobile, max 300px
+        ? Math.min(window.innerHeight * 0.35, 300) // 35% on mobile
         : Math.min(window.innerHeight * 0.5, 400) // Desktop: 50% or 400px max
       : 400
 
   const containerHeight = availableHeight - labelSpace
 
-  // Make container width responsive to actual viewport
+  // Center the visualization by using full available width
   const availableWidth =
     typeof window !== "undefined"
       ? isMobile
-        ? Math.min(window.innerWidth - 80, 280) // Account for padding, max 280px on mobile
-        : 350 // Desktop: 350px
+        ? Math.min(window.innerWidth - 100, 280) // More padding for centering
+        : 350
       : 350
 
   const containerWidth = availableWidth
@@ -182,9 +180,10 @@ const PlateVisualization = ({
 
   return (
     <div
-      className="flex items-center justify-center p-2 pl-16 lg:pl-16 overflow-visible"
-      style={{ height: availableHeight }}
+      className="flex items-center justify-center mx-auto px-4 overflow-visible"
+      style={{ height: availableHeight, maxWidth: "100%" }}
     >
+      {/* </CHANGE> */}
       <div className="relative">
         {/* Width dimension on the left side */}
         <div
@@ -1191,7 +1190,8 @@ export default function OrderPlatesPage() {
       {/* Main Content - Two Column Layout with Equal Width */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left Column - Current Selection Display */}
-        <div className="col-span-1 order-1 lg:order-1 sticky top-0 z-50 lg:static lg:z-auto h-[45vh] lg:h-auto lg:overflow-visible bg-white lg:bg-transparent">
+        <div className="col-span-1 order-1 lg:order-1 sticky top-0 z-50 lg:static lg:z-auto h-[35vh] lg:h-auto lg:overflow-visible bg-white lg:bg-transparent">
+          {/* </CHANGE> */}
           {/* </CHANGE> */}
           <div className="lg:sticky lg:top-6 space-y-6 h-full lg:h-auto lg:p-0">
             {/* Current Selection Card - Optimized for mobile iOS */}
@@ -1200,7 +1200,7 @@ export default function OrderPlatesPage() {
                 <CardTitle className="text-base lg:text-lg">Current Selection</CardTitle>
               </CardHeader>
 
-              <CardContent className="flex-1 overflow-hidden lg:overflow-visible flex items-center justify-center lg:py-4 p-0 lg:p-6">
+              <CardContent className="flex-1 overflow-hidden lg:overflow-visible flex items-center justify-center lg:py-4 p-2 lg:p-6">
                 {/* </CHANGE> */}
                 {/* Plate Preview Only */}
                 {selectedPlate && selectedMaterialData && (
