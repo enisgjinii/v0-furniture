@@ -1190,9 +1190,7 @@ export default function OrderPlatesPage() {
       {/* Main Content - Two Column Layout with Equal Width */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left Column - Current Selection Display */}
-        <div className="col-span-1 order-1 lg:order-1 sticky top-0 z-50 lg:static lg:z-auto h-[35vh] lg:h-auto lg:overflow-visible bg-white lg:bg-transparent">
-          {/* </CHANGE> */}
-          {/* </CHANGE> */}
+        <div className="col-span-1 order-1 lg:order-1 sticky top-0 z-20 lg:static lg:z-auto h-[35vh] lg:h-auto lg:overflow-visible bg-white lg:bg-transparent">
           <div className="lg:sticky lg:top-6 space-y-6 h-full lg:h-auto lg:p-0">
             {/* Current Selection Card - Optimized for mobile iOS */}
             <Card className="h-full lg:h-auto flex flex-col overflow-hidden">
@@ -1201,7 +1199,6 @@ export default function OrderPlatesPage() {
               </CardHeader>
 
               <CardContent className="flex-1 overflow-hidden lg:overflow-visible flex items-center justify-center lg:py-4 p-2 lg:p-6">
-                {/* </CHANGE> */}
                 {/* Plate Preview Only */}
                 {selectedPlate && selectedMaterialData && (
                   <div className="w-full h-full flex items-center justify-center">
@@ -1395,7 +1392,7 @@ export default function OrderPlatesPage() {
                         {availableThicknesses.map((thickness) => (
                           <div
                             key={thickness}
-                            className={`relative border-2 rounded-lg p-3 transition-all duration-200 hover:shadow-md cursor-pointer text-center ${
+                            className={`relative border-2 rounded-lg p-3 transition-all duration-200 hover:shadow-md cursor-pointer flex items-center justify-center ${
                               selectedThickness === thickness
                                 ? "border-blue-500 shadow-md bg-blue-50"
                                 : "border-gray-200 hover:border-gray-300"
