@@ -1582,7 +1582,7 @@ export default function OrderPlatesPage() {
                             <div className="relative">
                               <button
                                 type="button"
-                                className="absolute left-2 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-lg"
+                                className="absolute left-1 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-lg"
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   updatePlate(plate.id, "quantity", Math.max(1, plate.quantity - 1))
@@ -1598,7 +1598,7 @@ export default function OrderPlatesPage() {
                                   updatePlate(plate.id, "quantity", Number.parseInt(e.target.value) || 1)
                                 }
                                 onFocus={(e) => e.target.select()}
-                                className="h-8 w-full text-xs text-center px-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                className="h-8 w-full text-xs text-center px-7 font-medium [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   setSelectedPlateId(plate.id)
@@ -1606,7 +1606,7 @@ export default function OrderPlatesPage() {
                               />
                               <button
                                 type="button"
-                                className="absolute right-2 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-lg"
+                                className="absolute right-1 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-lg"
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   updatePlate(plate.id, "quantity", plate.quantity + 1)
