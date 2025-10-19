@@ -1,4 +1,5 @@
 import Link from "next/link"
+import Image from "next/image"
 import { useI18n } from "@/contexts/i18n-context"
 import { Facebook, Instagram, Mail } from "lucide-react"
 
@@ -10,7 +11,16 @@ export function Footer() {
       <div className="max-w-7xl mx-auto px-4 py-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="md:col-span-2">
-            <h2 className="text-2xl font-bold text-gray-900 mb-3">mojmizar.si</h2>
+            <div className="flex items-center gap-3 mb-3">
+              <Image
+                src="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/landing/logo_moj_mizar.png"
+                alt="MojMizar Logo"
+                width={32}
+                height={32}
+                className="object-contain"
+              />
+              <h2 className="text-2xl font-bold text-gray-900">MojMizar.si</h2>
+            </div>
             <p className="text-gray-600 text-base leading-relaxed max-w-md">{t("footer.tagline")}</p>
           </div>
 

@@ -13,7 +13,12 @@ const inter = Inter({ subsets: ["latin"] })
 export const metadata: Metadata = {
   title: "MojMizar - Custom Furniture Builder",
   description: "Design and order custom furniture with MojMizar's 3D builder",
-    generator: 'v0.app'
+  generator: "v0.app",
+  icons: {
+    icon: "https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/landing/logo_moj_mizar.png",
+    shortcut: "https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/landing/logo_moj_mizar.png",
+    apple: "https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/landing/logo_moj_mizar.png",
+  },
 }
 
 // Updated to use ClientLayout component for conditional rendering

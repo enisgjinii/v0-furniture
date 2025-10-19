@@ -44,13 +44,13 @@ const dictionaries: Record<Locale, Messages> = {
     },
     landing: {
       hero: {
-        title: "Design Furniture Your Way — In 3D.",
+        title: "Design your space. We build the furniture.",
         subtitle: "Customize, preview, and get it delivered to your door.",
         startDesigning: "Start Designing",
         exploreDesigns: "Explore Templates",
       },
       problem: {
-        title: "Custom Furniture is complicated… Until Now.",
+        title: "Custom Furniture was complicated… Until Now.",
         cantFind: "Can't find the perfect size?",
         hateMeasuring: "Hate measuring and sketching by hand?",
         expensiveQuotes: "Tired of expensive quotes for small changes?",
@@ -262,259 +262,6 @@ const dictionaries: Record<Locale, Messages> = {
         },
       },
     },
-    sl: {
-      brand: "MojMizar",
-      banner: {
-        bespokeFurniture: "Pohištvo po meri",
-        sustainableMaterials: "Trajnostni materiali",
-        freeDelivery: "Brezplačna dostava",
-      },
-      nav: {
-        shop: "Trgovina",
-        design: "Oblikuj",
-        orderPlates: "Plošče",
-        help: "Pomoč",
-        shopForFurniture: "Nakupuj pohištvo",
-        designYourOwn: "Oblikuj svoje",
-        orderPlatesMenu: "Naroči plošče",
-        servicesHelp: "Storitve in pomoč",
-        shoppingCartAria: "Nakupovalni voziček ({count} izdelkov)",
-        authUnavailable: "Prijava ni na voljo",
-        loading: "Nalaganje...",
-        myProjects: "Moji projekti",
-        checkingRoles: "Preverjanje vlog...",
-        operatorDashboard: "Operater",
-        adminDashboard: "Administrator",
-        admin: "Admin",
-        operator: "Operater",
-        profile: "Profil",
-        shoppingCart: "Košarica",
-        settings: "Nastavitve",
-        signOut: "Odjava",
-        signIn: "Prijava",
-        toggleMenu: "Odpri meni",
-        closeMenu: "Zapri meni",
-        databaseNotConfigured: "Podatkovna baza ni konfigurirana",
-      },
-      landing: {
-        hero: {
-          title: "Oblikuj pohištvo po svoje — v 3D.",
-          subtitle: "Prilagodi, predoglej in dostavimo ti na dom.",
-          startDesigning: "Začni z oblikovanjem",
-          exploreDesigns: "Razišči predloge",
-        },
-        problem: {
-          title: "Pohištvo po meri je zapleteno... do zdaj.",
-          cantFind: "Ne najdeš popolne velikosti?",
-          hateMeasuring: "Sovražiš merjenje in skiciranje na roke?",
-          expensiveQuotes: "Naveličan dragih ponudb za majhne spremembe?",
-          solution:
-            "Z našim vizualnim konfiguratorjem dobiš takojšnjo svobodo oblikovanja — in točno to, kar si si zamislil, dostavljeno.",
-        },
-        howItWorks: {
-          title: "Kako deluje",
-          design: {
-            title: "Oblikuj v 3D",
-            description: "Izberi osnovo, prilagodi velikosti, dodaj module.",
-          },
-          preview: {
-            title: "Poglej v živo",
-            description: "Predoglej svoj dizajn v realnem času iz vseh kotov.",
-          },
-          order: {
-            title: "Naroči + Prejmi",
-            description: "Plošče ti natančno razrežemo in dostavimo.",
-          },
-          tryNow: "Preizkusi zdaj",
-        },
-        configurator: {
-          title: "Začni s predlogo ali gradi od začetka",
-          subtitle: "100% prilagodljivo. 3D predogled v živo. Brez CAD znanja.",
-          templates: {
-            tvUnit: "TV omarica",
-            cabinet: "Omara",
-            workDesk: "Delovna miza",
-            closet: "Garderobna omara",
-            customize: "Prilagodi",
-          },
-        },
-        trust: {
-          title: "Zaupajo nam mojstri, oblikovalci in delavnice",
-          rating: "4,9/5",
-          ratingDesc: "iz več kot 1.200 projektov po meri",
-          accuracy: "100%",
-          accuracyDesc: "natančnost velikosti plošč",
-          delivery: "Dostavljamo",
-          deliveryDesc: "po vseh regijah",
-        },
-        showcase: {
-          title: "Kjer ideje postanejo pohištvo",
-          categories: {
-            kitchen: "Kuhinja",
-            bathroom: "Kopalnica",
-            storage: "Shramba",
-            livingRoom: "Dnevna soba",
-            bedroom: "Spalnica",
-            office: "Pisarna",
-          },
-          projects: {
-            modernKitchenIsland: "Moderna kuhinjska otoka",
-            bathroomSetup: "Kopalniška oprema",
-            walkInCloset: "Garderobna soba",
-            entertainmentCenter: "Zabavni center",
-            bedroom: "Spalnica",
-            studyDesk: "Študijska miza",
-          },
-        },
-        panels: {
-          title: "Potrebuješ samo plošče? Poskrbeli bomo.",
-          subtitle: "Naloži svoj dizajn ali vnesi dimenzije plošč. Razrežemo in pošljemo z natančnostjo.",
-          orderPanels: "Naroči razrezane plošče",
-        },
-        faq: {
-          title: "Pogosto zastavljena vprašanja",
-          questions: {
-            experience: "Lahko oblikujem brez izkušenj?",
-            delivery: "Dostavljate povsod?",
-            materials: "Katere materiale ponujate?",
-            measurements: "Kaj če so moje mere napačne?",
-            preview: "Lahko predogledam svoj dizajn pred plačilom?",
-            customization: "Ali lahko prilagodim obstoječe dizajne?",
-            pricing: "Kako se izračunava cena?",
-          },
-          answers: {
-            experience: "Naš intuitivni 3D konfigurator je namenjen vsem. Brez CAD znanja ali oblikovalskih izkušenj.",
-            delivery:
-              "Dostavljamo po vseh glavnih regijah. Stroški in časi dostave se razlikujejo glede na lokacijo - preveri ob nakupu.",
-            materials:
-              "Ponujamo kakovostne lese iz trajnostnega evropskega gozdarstva ter različne zaključke in okovje.",
-            measurements: "Naša 99,8% natančnost govori sama zase, če pa je težava, bomo z vami rešili problem.",
-            preview: "Da! Naš 3D predogled v živo ti omogoča ogled pohištva iz vseh kotov pred naročilom.",
-            customization:
-              "Seveda! Vsak dizajn se lahko spremeni - dimenzije, materiali, barve in konfiguracije so vse prilagodljive.",
-            pricing:
-              "Cena temelji na materialih, dimenzijah, kompleksnosti in dodatnih storitvah, kot sta dostava in montaža.",
-          },
-        },
-        finalCta: {
-          title: "Začni ustvarjati svoje pohištvo po meri danes",
-          subtitle: "Pridruži se tisočem zadovoljnih strank, ki so uresničile svoje pohištvene sanje.",
-          launchConfigurator: "Zaženi konfigurator",
-          orderPanelsOnly: "Naroči samo plošče",
-          guarantee: "Garancija natančnosti",
-        },
-        help: {
-          title: "Pomoč in podpora",
-          subtitle: "Vse, kar morate vedeti o naši storitvi pohištva po meri",
-          services: {
-            title: "Naše storitve",
-            customDesign: {
-              title: "Oblikovanje pohištva po meri",
-              description: "Prilagojeno vašemu prostoru, slogu in potrebam. Digitalni modeli + prilagoditve.",
-              features: {
-                visualization: "3D vizualizacija",
-                revisions: "Neomejene revizije",
-                guidance: "Strokovno vodenje",
-              },
-            },
-            delivery: {
-              title: "Profesionalna dostava",
-              description: "Varno dostavljeno na vaš dom, brezplačno v določenih conah.",
-              features: {
-                whiteGlove: "Bela rokavica storitev",
-                scheduled: "Načrtovana dostava",
-                protection: "Zaščita pred poškodbami",
-              },
-            },
-            assembly: {
-              title: "Storitev montaže",
-              description: "Montaža na domu, tako da vam ni treba dvigniti kladiva.",
-              features: {
-                installation: "Profesionalna namestitev",
-                toolFree: "Brez orodja za vas",
-                guarantee: "Garancija kakovosti",
-              },
-            },
-            consultation: {
-              title: "Oblikovalsko svetovanje",
-              description: "Pogovorite se z oblikovalcem za izboljšanje materialov, barv, oblike.",
-              features: {
-                support: "Individualna podpora",
-                expertise: "Strokovnost materialov",
-                guidance: "Slogovno vodenje",
-              },
-            },
-            warranty: {
-              title: "Garancija in poprodajna oskrba",
-              description: "5-letna garancija, enostavni povračila in nasveti za vzdrževanje.",
-              features: {
-                coverage: "5-letno pokritje",
-                maintenance: "Podpora za vzdrževanje",
-                claims: "Enostaven postopek reklamacij",
-              },
-            },
-            quality: {
-              title: "Kakovost materialov",
-              description: "Vrhunski materiali z rigoroznimi standardi kakovosti in certifikati.",
-              features: {
-                certified: "FSC-certificiran les",
-                inspection: "Pregledi kakovosti",
-                testing: "Testiranje vzdržljivosti",
-              },
-            },
-          },
-          workflow: {
-            title: "Kako deluje",
-            step1: {
-              title: "Oblikuj ali izberi",
-              description: "Uporabi 3D gradnik ali izberi iz obstoječih dizajnov",
-            },
-            step2: {
-              title: "Preglej in potrdi",
-              description: "Model, izberi materiale, dokončaj velikost",
-            },
-            step3: {
-              title: "Izdelava in dostava",
-              description: "Trajnostni materiali, strokovno obrtništvo; dostavljeno in sestavljeno",
-            },
-            step4: {
-              title: "Uživaj in podpora",
-              description: "Oskrba po dostavi, garancija, vračila po potrebi",
-            },
-          },
-          guarantees: {
-            title: "Naša Zaveza do Vas",
-            subtitle: "Garancije kakovosti in transparentne politike",
-            warranty: {
-              title: "5-Letna Garancija",
-              description: "Celovito kritje za proizvodne napake in strukturne težave. Stojimo za našim obrtništvom.",
-            },
-            quality: {
-              title: "Standardi Kakovosti",
-              description:
-                "FSC-certificirani materiali, strokovno obrtništvo in rigorozen nadzor kakovosti na vsakem koraku.",
-            },
-            returns: {
-              title: "Politika Vračil",
-              description:
-                "30-dnevna vračila za standardne izdelke. Kosi po meri podprti z našim postopkom garancije zadovoljstva.",
-            },
-          },
-          contact: {
-            title: "Še vedno potrebujete pomoč?",
-            subtitle: "Naša ekipa za podporo je tu, da vam pomaga pri vseh vprašanjih.",
-            phone: "Telefonska podpora",
-            phoneNumber: "+386 1 234 5678",
-            phoneHours: "Pon-Pet 9:00-18:00 CET",
-            email: "E-poštna podpora",
-            emailAddress: "info@mojmizar.si",
-            emailResponse: "Odgovor v 24 urah",
-            sendEmail: "Pošlji E-pošto",
-            cta: "Pridobi strokovno pomoč",
-          },
-        },
-      },
-    },
     footer: {
       tagline: "Custom furniture, made to fit your life.",
       navigation: {
@@ -574,13 +321,13 @@ const dictionaries: Record<Locale, Messages> = {
     },
     landing: {
       hero: {
-        title: "Oblikuj pohištvo po svoje — v 3D.",
+        title: "Oblikuj svoj prostor. Mi zgradimo pohištvo.",
         subtitle: "Prilagodi, predoglej in dostavimo ti na dom.",
         startDesigning: "Začni z oblikovanjem",
         exploreDesigns: "Razišči predloge",
       },
       problem: {
-        title: "Pohištvo po meri je zapleteno... do zdaj.",
+        title: "Pohištvo po meri je bilo zapleteno... do zdaj.",
         cantFind: "Ne najdeš popolne velikosti?",
         hateMeasuring: "Sovražiš merjenje in skiciranje na roke?",
         expensiveQuotes: "Naveličan dragih ponudb za majhne spremembe?",
@@ -793,8 +540,8 @@ const dictionaries: Record<Locale, Messages> = {
       tagline: "Pohištvo po meri, narejeno za vaše življenje.",
       navigation: {
         home: "Domov",
-        buildFurniture: "Sestavite pohištvo",
-        orderPlates: "Naročite plošče",
+        buildFurniture: "Zgradi svoje pohištvo",
+        orderPlates: "Naroči plošče",
         serviceHelp: "Storitve in pomoč",
       },
       contact: {

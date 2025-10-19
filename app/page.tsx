@@ -265,8 +265,8 @@ export default function HomePage() {
         <div className="container max-w-4xl text-center">
           <h2 className="text-4xl font-bold mb-6">{t("landing.panels.title")}</h2>
           <p className="text-xl text-gray-700 mb-8 max-w-2xl mx-auto">{t("landing.panels.subtitle")}</p>
-          <Button size="lg" className="bg-amber-500 hover:bg-amber-600 text-white text-lg px-8 py-6">
-            {t("landing.panels.orderPanels")}
+          <Button asChild size="lg" className="bg-amber-500 hover:bg-amber-600 text-white text-lg px-8 py-6">
+            <Link href="/order-plates">{t("landing.panels.orderPanels")}</Link>
           </Button>
         </div>
       </section>

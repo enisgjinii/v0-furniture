@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useState, useEffect } from "react"
 import { Menu, ShoppingCart, X, User, ChevronDown, Settings, LogOut, FileText, ShieldCheck, Wrench } from "lucide-react"
 import { useRouter, usePathname } from "next/navigation"
+import Image from "next/image"
 
 import { Button } from "@/components/ui/button"
 import { AuthModal } from "@/components/auth-modal"
@@ -261,6 +262,13 @@ export function Navbar() {
       <div className="container flex h-16 items-center">
         <div className="mr-4 flex">
           <Link href="/" className="flex items-center space-x-2">
+            <Image
+              src="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/landing/logo_moj_mizar.png"
+              alt="MojMizar Logo"
+              width={32}
+              height={32}
+              className="h-8 w-8"
+            />
             <span className="font-bold text-xl">{t("brand")}</span>
           </Link>
         </div>
@@ -506,6 +514,13 @@ export function Navbar() {
         <div className="fixed inset-0 z-50 bg-background md:hidden">
           <div className="flex h-16 items-center justify-between px-4 border-b">
             <Link href="/" className="flex items-center space-x-2">
+              <Image
+                src="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/landing/logo_moj_mizar.png"
+                alt="MojMizar Logo"
+                width={32}
+                height={32}
+                className="h-8 w-8"
+              />
               <span className="font-bold text-xl">{t("brand")}</span>
             </Link>
             <Button variant="ghost" size="icon" onClick={() => setIsMenuOpen(false)}>
