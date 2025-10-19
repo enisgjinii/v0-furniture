@@ -605,7 +605,7 @@ const EdgeOptionRow = ({ edgeOption, isSelected, isDefault, onSelect }: EdgeOpti
         )}
 
         {/* Semi-transparent overlay for better text readability - removed selected state dimming */}
-        <div className="absolute inset-0 bg-black/30 transition-colors"></div>
+        {/* <div className="absolute inset-0 bg-black/30 transition-colors"></div> */}
       </div>
 
       {/* Content overlay */}
@@ -1591,10 +1591,7 @@ export default function OrderPlatesPage() {
                                 type="number"
                                 min="1"
                                 value={plate.quantity}
-                                onChange={(e) =>
-                                  updatePlate(plate.id, "quantity", Number.parseInt(e.target.value) || 1)
-                                }
-                                onFocus={(e) => e.target.select()}
+                                readOnly
                                 className="h-8 w-full text-xs text-center px-7 font-medium [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                 onClick={(e) => {
                                   e.stopPropagation()
@@ -1769,135 +1766,6 @@ export default function OrderPlatesPage() {
                       </div>
 
                       {/* Desktop layout: Single row with edges under inputs */}
-                      <div className="hidden lg:grid lg:grid-cols-9 gap-3 items-start">
-                        {/* Position */}
-                        <div className="col-span-1 flex justify-center pt-1">
-                          <Badge variant={selectedPlateId === plate.id ? "default" : "outline"} className="text-xs">
-                            {plate.position}
-                          </Badge>
-                        </div>
-
-                        {/* Quantity */}
-                        <div className="col-span-2 flex items-center justify-center">
-                          <div className="relative w-full max-w-[120px]">
-                            <button
-                              type="button"
-                              className="absolute left-2 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-base leading-none"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                updatePlate(plate.id, "quantity", Math.max(1, plate.quantity - 1))
-                              }}
-                            >
-                              −
-                            </button>
-                            <Input
-                              type="number"
-                              min="1"
-                              value={plate.quantity}
-                              onChange={(e) => updatePlate(plate.id, "quantity", Number.parseInt(e.target.value) || 1)}
-                              onFocus={(e) => e.target.select()}
-                              className="h-8 w-full text-sm text-center px-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none font-medium"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setSelectedPlateId(plate.id)
-                              }}
-                            />
-                            <button
-                              type="button"
-                              className="absolute right-2 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-base leading-none"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                updatePlate(plate.id, "quantity", plate.quantity + 1)
-                              }}
-                            >
-                              +
-                            </button>
-                          </div>
-                        </div>
-                        {/* </CHANGE> */}
-
-                        {/* Length input */}
-                        <div className="col-span-2">
-                          <Input
-                            type="number"
-                            min="50"
-                            max={selectedMaterialData?.length || 2440}
-                            value={plate.length}
-                            onChange={(e) => {
-                              const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
-                              updatePlate(plate.id, "length", value)
-                            }}
-                            onFocus={(e) => e.target.select()}
-                            onBlur={(e) => {
-                              const value = Number.parseInt(e.target.value) || 0
-                              const maxLength = selectedMaterialData?.length || 2440
-                              const clampedValue = Math.min(Math.max(value, 50), maxLength)
-                              if (value !== clampedValue) {
-                                updatePlate(plate.id, "length", clampedValue)
-                              }
-                            }}
-                            className={`h-8 text-xs text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                              plate.length < 50 || plate.length > (selectedMaterialData?.length || 2440)
-                                ? "border-red-500 focus:border-red-500 focus:ring-red-500"
-                                : ""
-                            }`}
-                            placeholder="mm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setSelectedPlateId(plate.id)
-                            }}
-                          />
-                        </div>
-
-                        {/* Width input */}
-                        <div className="col-span-2">
-                          <Input
-                            type="number"
-                            min="50"
-                            max={selectedMaterialData?.width || 1220}
-                            value={plate.width}
-                            onChange={(e) => {
-                              const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
-                              updatePlate(plate.id, "width", value)
-                            }}
-                            onFocus={(e) => e.target.select()}
-                            onBlur={(e) => {
-                              const value = Number.parseInt(e.target.value) || 0
-                              const maxWidth = selectedMaterialData?.width || 1220
-                              const clampedValue = Math.min(Math.max(value, 50), maxWidth)
-                              if (value !== clampedValue) {
-                                updatePlate(plate.id, "width", clampedValue)
-                              }
-                            }}
-                            className={`h-8 text-xs text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                              plate.width < 50 || plate.width > (selectedMaterialData?.width || 1220)
-                                ? "border-red-500 focus:border-red-500 focus:ring-red-500"
-                                : ""
-                            }`}
-                            placeholder="mm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setSelectedPlateId(plate.id)
-                            }}
-                          />
-                        </div>
-
-                        {/* Notes */}
-                        <div className="col-span-2">
-                          <Input
-                            type="text"
-                            value={plate.notes}
-                            onChange={(e) => updatePlate(plate.id, "notes", e.target.value)}
-                            className="h-8 w-full text-xs"
-                            placeholder="Notes"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setSelectedPlateId(plate.id)
-                            }}
-                          />
-                        </div>
-                      </div>
-
                       <div className="hidden lg:grid lg:grid-cols-9 gap-3 items-start mt-1">
                         {/* Delete button - under # column */}
                         <div className="col-span-1 flex justify-center">
