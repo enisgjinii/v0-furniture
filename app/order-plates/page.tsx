@@ -19,6 +19,7 @@ import { useRouter } from "next/navigation"
 import { useSearchParams } from "next/navigation"
 import { createClient } from "@/utils/supabase-client" // Import createClient
 import { getCategories, type Category } from "@/utils/categories-client-service" // Using getCategories instead of getActiveCategories
+import { useI18n } from "@/contexts/i18n-context"
 
 const getSupabase = () => createClient()
 
@@ -46,6 +47,8 @@ const EdgeIcon = ({
   orientation?: "horizontal" | "vertical"
   edgePosition?: "first" | "second"
 }) => {
+  const { t } = useI18n()
+
   const getEdgeStyle = () => ({
     stroke: "#3b82f6", // Always blue
     strokeWidth: "2",
@@ -53,21 +56,20 @@ const EdgeIcon = ({
 
   // For individual edge buttons, show only the specific edge
   if (edgePosition) {
+    const getTitle = () => {
+      if (orientation === "horizontal") {
+        return edgePosition === "first" ? t("landing.orderPlates.topEdge") : t("landing.orderPlates.bottomEdge")
+      }
+      return edgePosition === "first" ? t("landing.orderPlates.leftEdge") : t("landing.orderPlates.rightEdge")
+    }
+
     return (
       <button
         onClick={onClick}
         className={`p-1 border rounded transition-colors w-8 h-8 ${
           isSelected ? "border-blue-500 border-2 bg-blue-50" : "border-gray-200 hover:border-gray-300"
         }`}
-        title={
-          orientation === "horizontal"
-            ? edgePosition === "first"
-              ? "Top Edge"
-              : "Bottom Edge"
-            : edgePosition === "first"
-              ? "Left Edge"
-              : "Right Edge"
-        }
+        title={getTitle()}
       >
         <svg width="20" height="20" viewBox="0 0 20 20" className="mx-auto">
           <rect x="3" y="3" width="14" height="14" fill="none" stroke="#d1d5db" strokeWidth="1" />
@@ -88,13 +90,19 @@ const EdgeIcon = ({
   }
 
   // Original EdgeIcon for backward compatibility
+  const getEdgeCountTitle = () => {
+    if (edges === 0) return t("landing.orderPlates.noEdge")
+    if (edges === 1) return t("landing.orderPlates.oneEdge")
+    return t("landing.orderPlates.twoEdges")
+  }
+
   return (
     <button
       onClick={onClick}
       className={`p-1 border rounded transition-colors ${
         isSelected ? "border-blue-500 bg-blue-50" : "border-gray-200 hover:border-gray-300"
       }`}
-      title={edges === 0 ? "No Edge" : edges === 1 ? "1 Edge" : "2 Edges"}
+      title={getEdgeCountTitle()}
     >
       <svg width="20" height="16" viewBox="0 0 20 16" className="mx-auto">
         <rect x="2" y="2" width="16" height="12" fill="none" stroke="#d1d5db" strokeWidth="1" />
@@ -677,6 +685,12 @@ const calculateTotalPrice = (
 }
 
 export default function OrderPlatesPage() {
+  const { t, locale } = useI18n()
+
+  console.log("[v0] Current locale:", locale)
+  console.log("[v0] Translation test:", t("landing.orderPlates.materialLabel"))
+  // </CHANGE>
+
   const router = useRouter()
   const searchParams = useSearchParams()
   const editItemId = searchParams.get("edit")
@@ -707,13 +721,15 @@ export default function OrderPlatesPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [loadingError, setLoadingError] = useState<string | null>(null)
 
-  const [materialOpen, setMaterialOpen] = useState(true)
+  // Rename materialOpen to materialTypeOpen to be more specific
+  const [materialTypeOpen, setMaterialTypeOpen] = useState(true)
   const [thicknessOpen, setThicknessOpen] = useState(false)
   const [decorsOpen, setDecorsOpen] = useState(false)
   const [edgeOpen, setEdgeOpen] = useState(false)
   const [dimensionsOpen, setDimensionsOpen] = useState(false)
 
-  const { addItem, formatPrice, state: cartState, removeItem, updateItem } = useCart()
+  const { addItem, formatPrice, state: cartState, removeItem, updateItem: updateCartItem } = useCart() // Renamed addItem to addToCart, updateItem to updateCartItem
+  const addToCart = addItem // Alias for clarity
 
   const [selectedMaterialType, setSelectedMaterialType] = useState<string>("")
   const [materialTypes, setMaterialTypes] = useState<string[]>([])
@@ -735,10 +751,21 @@ export default function OrderPlatesPage() {
         setIsLoading(true)
         setLoadingError(null)
 
-        const [materialsData, edgeOptionsData] = await Promise.all([
+        // Fetch categories here as well, and ensure they are filtered for active ones
+        const [categoriesData, materialsData, edgeOptionsData] = await Promise.all([
+          getCategories(),
           getAllWoodMaterials(false), // Only active materials
           getAllEdgeOptions(false), // Only active edge options
         ])
+
+        if (!categoriesData || categoriesData.length === 0) {
+          setLoadingError(t("landing.orderPlates.errorLoadingCategories"))
+          setIsLoading(false)
+          return
+        }
+        const activeCategories = categoriesData.filter((cat) => cat.active)
+        setCategories(activeCategories)
+        setCategoriesLoading(false) // Ensure categoriesLoading is set to false here
 
         setMaterials(materialsData)
         setEdgeOptions(edgeOptionsData)
@@ -768,6 +795,14 @@ export default function OrderPlatesPage() {
             targetMaterial = materialsData[0]
           }
 
+          // When editing, use the existing material if it's valid
+          if (editItemId && cartState.items.find((item) => item.id === editItemId)?.material) {
+            const existingMaterialId = cartState.items.find((item) => item.id === editItemId)?.material?.id
+            if (existingMaterialId && materialsData.some((m) => m.id === existingMaterialId)) {
+              targetMaterial = materialsData.find((m) => m.id === existingMaterialId)!
+            }
+          }
+
           setSelectedMaterial(targetMaterial.id)
           console.log("[v0] Auto-selected material:", targetMaterial.name || targetMaterial.material_id)
 
@@ -786,14 +821,20 @@ export default function OrderPlatesPage() {
           }
         }
       } catch (error) {
-        setLoadingError(error instanceof Error ? error.message : "Failed to load data")
+        console.error("Error loading data:", error)
+        toast({
+          title: t("landing.orderPlates.errorLoadingData"),
+          description: t("landing.orderPlates.errorLoadingCategories"), // Use a more general error message here if categories failed
+          variant: "destructive",
+        })
+        setLoadingError(t("landing.orderPlates.errorLoadingCategories"))
       } finally {
         setIsLoading(false)
       }
     }
 
     loadData()
-  }, [])
+  }, [t, editItemId, cartState.items]) // Added dependencies to useEffect
 
   const loadCategories = async () => {
     try {
@@ -853,7 +894,7 @@ export default function OrderPlatesPage() {
     setSelectedCategory(categoryId)
 
     setTimeout(() => {
-      setMaterialOpen(false)
+      setMaterialTypeOpen(false)
       setThicknessOpen(true)
     }, 300)
     // Don't reset thickness to avoid cascading state changes that cause crashes
@@ -940,7 +981,7 @@ export default function OrderPlatesPage() {
   useEffect(() => {
     if (!editItemId) {
       // Reset to initial state - only material section open
-      setMaterialOpen(true)
+      setMaterialTypeOpen(true) // Use correct state variable
       setThicknessOpen(false)
       setDecorsOpen(false)
       setEdgeOpen(false)
@@ -985,7 +1026,7 @@ export default function OrderPlatesPage() {
           setSelectedPlateId(itemToEdit.plates[0].id)
         }
 
-        setMaterialOpen(false)
+        setMaterialTypeOpen(false) // Use correct state variable
         setThicknessOpen(false)
         setDecorsOpen(false)
         setEdgeOpen(false)
@@ -995,8 +1036,8 @@ export default function OrderPlatesPage() {
   }, [editItemId, cartState.items, materials])
 
   const addPlate = () => {
-    const maxLength = selectedMaterialData?.length || 2440
-    const maxWidth = selectedMaterialData?.width || 1220
+    const maxLength = selectedMaterialData?.length ? selectedMaterialData.length - 20 : 2420
+    const maxWidth = selectedMaterialData?.width ? selectedMaterialData.width - 20 : 1200
 
     const newPlate: PlateOrder = {
       id: Date.now().toString(),
@@ -1052,6 +1093,7 @@ export default function OrderPlatesPage() {
       editingItemId,
     })
 
+    // Use translated error messages
     if (!selectedCategory || !selectedMaterial || !selectedEdgeOption || plates.length === 0) {
       console.log("[v0] Missing required data:", {
         hasSelectedCategory: !!selectedCategory,
@@ -1060,8 +1102,8 @@ export default function OrderPlatesPage() {
         platesCount: plates.length,
       })
       toast({
-        title: "Missing Information",
-        description: "Please select category, material, edge option, and add at least one plate.",
+        title: t("landing.orderPlates.missingInformation"),
+        description: t("landing.orderPlates.selectCategoryMaterialEdge"),
         variant: "destructive",
       })
       return
@@ -1083,10 +1125,11 @@ export default function OrderPlatesPage() {
       thickness: selectedThickness,
     })
 
+    // Use translated error messages
     if (!selectedCategoryData || !selectedMaterialData || !selectedEdgeData) {
       toast({
-        title: "Error",
-        description: "Please select category, material and edge options",
+        title: t("landing.orderPlates.errorLoadingData"),
+        description: t("landing.orderPlates.selectCategoryMaterialEdgeOptions"),
         variant: "destructive",
       })
       return
@@ -1117,19 +1160,15 @@ export default function OrderPlatesPage() {
         id: editingItemId,
         addedAt: cartState.items.find((item) => item.id === editingItemId)?.addedAt || new Date().toISOString(),
       }
-      updateItem(updatedCartItem)
+      updateCartItem(updatedCartItem) // Use renamed function
+      // Use translated success message
+      toast({
+        title: t("landing.orderPlates.orderUpdated"),
+        description: t("landing.orderPlates.orderUpdatedSuccess"),
+      })
     } else {
       // When not editing, add as new item
-      addItem(cartItem)
-    }
-
-    if (isEditing) {
-      toast({
-        title: "Order Updated",
-        description: "Your plate order has been updated successfully.",
-      })
-      router.push("/cart")
-    } else {
+      addToCart(cartItem) // Use alias
       setIsAddedToCart(true)
       setTimeout(() => setIsAddedToCart(false), 2000)
     }
@@ -1150,7 +1189,8 @@ export default function OrderPlatesPage() {
     return (
       <div className="container mx-auto p-6">
         <div className="flex items-center justify-center h-64">
-          <div className="text-lg">Loading materials and edge options...</div>
+          {/* Translate loading message */}
+          <div className="text-lg">{t("landing.orderPlates.loadingData")}</div>
         </div>
       </div>
     )
@@ -1159,12 +1199,12 @@ export default function OrderPlatesPage() {
   if (loadingError) {
     return (
       <div className="container mx-auto p-6">
-        <div className="flex items-center justify-center h-64">
+        <div className="flex items-center justify-center min-h-[400px]">
           <div className="text-center">
-            <div className="text-lg text-red-600 mb-2">Error loading data</div>
+            <div className="text-lg text-red-600 mb-2">{t("landing.orderPlates.errorLoadingData")}</div>
             <div className="text-sm text-gray-600">{loadingError}</div>
             <Button onClick={() => window.location.reload()} className="mt-4">
-              Retry
+              {t("landing.orderPlates.retry")}
             </Button>
           </div>
         </div>
@@ -1172,13 +1212,13 @@ export default function OrderPlatesPage() {
     )
   }
 
-  if (materials.length === 0) {
+  if (!isLoading && (!materials || materials.length === 0)) {
     return (
       <div className="container mx-auto p-6">
         <div className="flex items-center justify-center h-64">
           <div className="text-center">
-            <div className="text-lg text-gray-600 mb-2">No materials available</div>
-            <div className="text-sm text-gray-500">Please add materials in the admin panel first.</div>
+            <div className="text-lg text-gray-600 mb-2">{t("landing.orderPlates.noMaterialsAvailable")}</div>
+            <div className="text-sm text-gray-500">{t("landing.orderPlates.addMaterialsInAdmin")}</div>
           </div>
         </div>
       </div>
@@ -1195,7 +1235,7 @@ export default function OrderPlatesPage() {
             {/* Current Selection Card - Optimized for mobile iOS */}
             <Card className="h-full lg:h-auto flex flex-col overflow-hidden">
               <CardHeader className="flex-shrink-0 pb-2 lg:pb-6">
-                <CardTitle className="text-base lg:text-lg">Current Selection</CardTitle>
+                <CardTitle className="text-base lg:text-lg">{t("landing.orderPlates.currentSelection")}</CardTitle>
               </CardHeader>
 
               <CardContent className="flex-1 overflow-hidden lg:overflow-visible flex items-center justify-center lg:py-4 p-2 lg:p-6">
@@ -1210,7 +1250,9 @@ export default function OrderPlatesPage() {
                   </div>
                 )}
 
-                {!selectedPlate && <div className="text-center text-gray-500 py-8">Select a plate to see preview</div>}
+                {!selectedPlate && (
+                  <div className="text-center text-gray-500 py-8">{t("landing.orderPlates.selectPlatePreview")}</div>
+                )}
               </CardContent>
             </Card>
 
@@ -1223,10 +1265,10 @@ export default function OrderPlatesPage() {
                     <div>
                       {/* Category Headers */}
                       <div className="grid grid-cols-4 gap-2 text-xs text-gray-500 font-medium">
-                        <div className="text-center">Material</div>
-                        <div className="text-center">Edge</div>
-                        <div className="text-center">Thickness</div>
-                        <div className="text-center">Plates</div>
+                        <div className="text-center">{t("landing.orderPlates.materialLabel")}</div>
+                        <div className="text-center">{t("landing.orderPlates.edgeLabel")}</div>
+                        <div className="text-center">{t("landing.orderPlates.thicknessLabel")}</div>
+                        <div className="text-center">{t("landing.orderPlates.platesLabel")}</div>
                       </div>
 
                       {/* Summary Values */}
@@ -1257,7 +1299,7 @@ export default function OrderPlatesPage() {
                         className={`w-full sm:flex-1 transition-all duration-200 ${isAddedToCart ? "opacity-60" : ""}`}
                         size="lg"
                       >
-                        {isEditing ? "Update Cart" : "Add to Cart"}
+                        {isEditing ? t("landing.orderPlates.updateCart") : t("landing.orderPlates.addToCart")}
                       </Button>
                     </div>
                   </div>
@@ -1267,23 +1309,23 @@ export default function OrderPlatesPage() {
           </div>
         </div>
 
-        {/* Right Column - Configuration Sections */}
+        {/* Right Column - Configuration Steps */}
         <div className="col-span-1 order-2 lg:order-2 space-y-4">
-          {/* Material Type Section */}
+          {/* Step 1: Material Type Selection */}
           <Card>
-            <Collapsible open={materialOpen} onOpenChange={setMaterialOpen}>
+            <Collapsible open={materialTypeOpen} onOpenChange={setMaterialTypeOpen}>
               <CollapsibleTrigger asChild>
                 <CardHeader className="cursor-pointer hover:bg-gray-50 transition-colors">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <CardTitle className="text-lg">1. Type of Material</CardTitle>
+                      <CardTitle className="text-lg">{t("landing.orderPlates.typeOfMaterial")}</CardTitle>
                       {selectedMaterialType && (
                         <Badge variant="secondary" className="ml-2">
                           {selectedMaterialType}
                         </Badge>
                       )}
                     </div>
-                    {materialOpen ? <ChevronDown className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+                    {materialTypeOpen ? <ChevronDown className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
                   </div>
                 </CardHeader>
               </CollapsibleTrigger>
@@ -1359,8 +1401,8 @@ export default function OrderPlatesPage() {
             </Collapsible>
           </Card>
 
-          {/* 2. Thickness */}
-          <Card className={!isThicknessUnlocked ? "opacity-50 pointer-events-none" : ""}>
+          {/* Step 2: Thickness Selection */}
+          <Card>
             <Collapsible
               open={thicknessOpen}
               onOpenChange={(open) => {
@@ -1373,7 +1415,7 @@ export default function OrderPlatesPage() {
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <CardTitle className="text-lg">2. Thickness</CardTitle>
+                      <CardTitle className="text-lg">{t("landing.orderPlates.thickness")}</CardTitle>
                       {selectedThickness > 0 && (
                         <Badge variant="secondary" className="ml-2">
                           {selectedThickness}mm
@@ -1410,8 +1452,8 @@ export default function OrderPlatesPage() {
             </Collapsible>
           </Card>
 
-          {/* 3. Decors */}
-          <Card className={!isDecorsUnlocked ? "opacity-50 pointer-events-none" : ""}>
+          {/* Step 3: Decors Selection */}
+          <Card>
             <Collapsible
               open={decorsOpen}
               onOpenChange={(open) => {
@@ -1424,10 +1466,11 @@ export default function OrderPlatesPage() {
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <CardTitle className="text-lg">3. Decors</CardTitle>
+                      <CardTitle className="text-lg">{t("landing.orderPlates.decors")}</CardTitle>
                       {selectedMaterial && availableDecors && availableDecors.length > 0 && (
                         <Badge variant="secondary" className="ml-2">
-                          {availableDecors.find((m) => m.id === selectedMaterial)?.name || "Selected Material"}
+                          {availableDecors.find((m) => m.id === selectedMaterial)?.name ||
+                            t("landing.orderPlates.selectedMaterial")}
                         </Badge>
                       )}
                     </div>
@@ -1466,8 +1509,8 @@ export default function OrderPlatesPage() {
             </Collapsible>
           </Card>
 
-          {/* 4. Edgebanding */}
-          <Card className={!isEdgeUnlocked ? "opacity-50 pointer-events-none" : ""}>
+          {/* Step 4: Edgebanding */}
+          <Card>
             <Collapsible
               open={edgeOpen}
               onOpenChange={(open) => {
@@ -1480,7 +1523,7 @@ export default function OrderPlatesPage() {
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <CardTitle className="text-lg">4. Edgebanding</CardTitle>
+                      <CardTitle className="text-lg">{t("landing.orderPlates.edgebanding")}</CardTitle>
                       {selectedEdgeOption && (
                         <Badge variant="secondary" className="ml-2">
                           {edgeOptions && edgeOptions.length > 0
@@ -1511,8 +1554,8 @@ export default function OrderPlatesPage() {
             </Collapsible>
           </Card>
 
-          {/* 5. Plate Dimensions */}
-          <Card className={!isDimensionsUnlocked ? "opacity-50 pointer-events-none" : ""}>
+          {/* Step 5: Plate Dimensions */}
+          <Card>
             <Collapsible
               open={dimensionsOpen}
               onOpenChange={(open) => {
@@ -1525,10 +1568,11 @@ export default function OrderPlatesPage() {
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <CardTitle className="text-lg">5. Plate Dimensions</CardTitle>
+                      <CardTitle className="text-lg">{t("landing.orderPlates.plateDimensions")}</CardTitle>
                       {plates.length > 0 && (
                         <Badge variant="secondary" className="ml-2">
-                          {plates.length} plate{plates.length !== 1 ? "s" : ""}
+                          {plates.length}{" "}
+                          {plates.length !== 1 ? t("landing.orderPlates.plates") : t("landing.orderPlates.plate")}
                         </Badge>
                       )}
                     </div>
@@ -1538,21 +1582,23 @@ export default function OrderPlatesPage() {
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <CardContent>
-                  {/* Header - Removed Del column */}
-                  <div className="grid grid-cols-6 lg:grid-cols-9 gap-3 text-xs font-medium text-gray-600 border-b pb-2 mb-3">
-                    <div className="col-span-1 text-center">#</div>
-                    <div className="col-span-1 lg:col-span-2 text-center font-semibold">Qty</div>
-                    {/* </CHANGE> */}
+                  {/* Column Headers */}
+                  <div className="grid grid-cols-8 lg:grid-cols-9 gap-3 text-xs font-medium text-gray-600 pb-2 border-b">
+                    <div className="col-span-1 text-center">{t("landing.orderPlates.position")}</div>
+                    <div className="col-span-2 text-center">{t("landing.orderPlates.quantity")}</div>
                     <div className="col-span-2 lg:col-span-2 text-center">
-                      <div>Length (mm)</div>
-                      <div className="text-xs text-gray-500 mt-1">50 - {selectedMaterialData?.length || 2440}</div>
+                      <div>{t("landing.orderPlates.length")}</div>
+                      <div className="text-xs text-gray-500 mt-1">
+                        50 - {selectedMaterialData?.length ? selectedMaterialData.length - 20 : 2420}
+                      </div>
                     </div>
                     <div className="col-span-2 lg:col-span-2 text-center">
-                      <div>Width (mm</div>
-                      <div className="text-xs text-gray-500 mt-1">50 - {selectedMaterialData?.width || 1220}</div>
+                      <div>{t("landing.orderPlates.width")}</div>
+                      <div className="text-xs text-gray-500 mt-1">
+                        50 - {selectedMaterialData?.width ? selectedMaterialData.width - 20 : 1200}
+                      </div>
                     </div>
-                    <div className="hidden lg:block lg:col-span-2 text-center">Notes</div>
-                    {/* </CHANGE> */}
+                    <div className="hidden lg:block lg:col-span-2 text-center">{t("landing.orderPlates.notes")}</div>
                   </div>
 
                   {/* Plate Rows */}
@@ -1613,13 +1659,12 @@ export default function OrderPlatesPage() {
                             </div>
                           </div>
                           {/* </CHANGE> */}
-
                           {/* Length input - col-2 */}
                           <div className="col-span-2">
                             <Input
                               type="number"
                               min="50"
-                              max={selectedMaterialData?.length || 2440}
+                              max={selectedMaterialData?.length ? selectedMaterialData.length - 20 : 2420}
                               value={plate.length}
                               onChange={(e) => {
                                 const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
@@ -1628,14 +1673,15 @@ export default function OrderPlatesPage() {
                               onFocus={(e) => e.target.select()}
                               onBlur={(e) => {
                                 const value = Number.parseInt(e.target.value) || 0
-                                const maxLength = selectedMaterialData?.length || 2440
+                                const maxLength = selectedMaterialData?.length ? selectedMaterialData.length - 20 : 2420
                                 const clampedValue = Math.min(Math.max(value, 50), maxLength)
                                 if (value !== clampedValue) {
                                   updatePlate(plate.id, "length", clampedValue)
                                 }
                               }}
                               className={`h-8 lg:h-12 text-xs lg:text-base text-center px-2 lg:px-3 font-medium border-2 focus:ring-2 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                                plate.length < 50 || plate.length > (selectedMaterialData?.length || 2440)
+                                plate.length < 50 ||
+                                plate.length > (selectedMaterialData?.length ? selectedMaterialData.length - 20 : 2420)
                                   ? "border-red-500 focus:border-red-500 focus:ring-red-500"
                                   : "border-gray-300 focus:border-blue-500"
                               }`}
@@ -1652,7 +1698,7 @@ export default function OrderPlatesPage() {
                             <Input
                               type="number"
                               min="50"
-                              max={selectedMaterialData?.width || 1220}
+                              max={selectedMaterialData?.width ? selectedMaterialData.width - 20 : 1200}
                               value={plate.width}
                               onChange={(e) => {
                                 const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
@@ -1661,14 +1707,15 @@ export default function OrderPlatesPage() {
                               onFocus={(e) => e.target.select()}
                               onBlur={(e) => {
                                 const value = Number.parseInt(e.target.value) || 0
-                                const maxWidth = selectedMaterialData?.width || 1220
+                                const maxWidth = selectedMaterialData?.width ? selectedMaterialData.width - 20 : 1200
                                 const clampedValue = Math.min(Math.max(value, 50), maxWidth)
                                 if (value !== clampedValue) {
                                   updatePlate(plate.id, "width", clampedValue)
                                 }
                               }}
                               className={`h-8 lg:h-12 text-xs lg:text-base text-center px-2 lg:px-3 font-medium border-2 focus:ring-2 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                                plate.width < 50 || plate.width > (selectedMaterialData?.width || 1220)
+                                plate.width < 50 ||
+                                plate.width > (selectedMaterialData?.width ? selectedMaterialData.width - 20 : 1200)
                                   ? "border-red-500 focus:border-red-500 focus:ring-red-500"
                                   : "border-gray-300 focus:border-blue-500"
                               }`}
@@ -1704,7 +1751,7 @@ export default function OrderPlatesPage() {
                               value={plate.notes}
                               onChange={(e) => updatePlate(plate.id, "notes", e.target.value)}
                               className="h-8 w-full text-xs"
-                              placeholder="Notes"
+                              placeholder={t("landing.orderPlates.notesPlaceholder")}
                               onClick={(e) => {
                                 e.stopPropagation()
                                 setSelectedPlateId(plate.id)
@@ -1820,7 +1867,7 @@ export default function OrderPlatesPage() {
                           <Input
                             type="number"
                             min="50"
-                            max={selectedMaterialData?.length || 2440}
+                            max={selectedMaterialData?.length ? selectedMaterialData.length - 20 : 2420}
                             value={plate.length}
                             onChange={(e) => {
                               const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
@@ -1829,14 +1876,15 @@ export default function OrderPlatesPage() {
                             onFocus={(e) => e.target.select()}
                             onBlur={(e) => {
                               const value = Number.parseInt(e.target.value) || 0
-                              const maxLength = selectedMaterialData?.length || 2440
+                              const maxLength = selectedMaterialData?.length ? selectedMaterialData.length - 20 : 2420
                               const clampedValue = Math.min(Math.max(value, 50), maxLength)
                               if (value !== clampedValue) {
                                 updatePlate(plate.id, "length", clampedValue)
                               }
                             }}
                             className={`h-12 text-base text-center px-3 font-medium border-2 focus:ring-2 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                              plate.length < 50 || plate.length > (selectedMaterialData?.length || 2440)
+                              plate.length < 50 ||
+                              plate.length > (selectedMaterialData?.length ? selectedMaterialData.length - 20 : 2420)
                                 ? "border-red-500 focus:border-red-500 focus:ring-red-500"
                                 : "border-gray-300 focus:border-blue-500"
                             }`}
@@ -1853,7 +1901,7 @@ export default function OrderPlatesPage() {
                           <Input
                             type="number"
                             min="50"
-                            max={selectedMaterialData?.width || 1220}
+                            max={selectedMaterialData?.width ? selectedMaterialData.width - 20 : 1200}
                             value={plate.width}
                             onChange={(e) => {
                               const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
@@ -1862,14 +1910,15 @@ export default function OrderPlatesPage() {
                             onFocus={(e) => e.target.select()}
                             onBlur={(e) => {
                               const value = Number.parseInt(e.target.value) || 0
-                              const maxWidth = selectedMaterialData?.width || 1220
+                              const maxWidth = selectedMaterialData?.width ? selectedMaterialData.width - 20 : 1200
                               const clampedValue = Math.min(Math.max(value, 50), maxWidth)
                               if (value !== clampedValue) {
                                 updatePlate(plate.id, "width", clampedValue)
                               }
                             }}
                             className={`h-12 text-base text-center px-3 font-medium border-2 focus:ring-2 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                              plate.width < 50 || plate.width > (selectedMaterialData?.width || 1220)
+                              plate.width < 50 ||
+                              plate.width > (selectedMaterialData?.width ? selectedMaterialData.width - 20 : 1200)
                                 ? "border-red-500 focus:border-red-500 focus:ring-red-500"
                                 : "border-gray-300 focus:border-blue-500"
                             }`}
@@ -1888,7 +1937,7 @@ export default function OrderPlatesPage() {
                             value={plate.notes}
                             onChange={(e) => updatePlate(plate.id, "notes", e.target.value)}
                             className="h-12 w-full text-base"
-                            placeholder="Notes"
+                            placeholder={t("landing.orderPlates.notesPlaceholder")}
                             onClick={(e) => {
                               e.stopPropagation()
                               setSelectedPlateId(plate.id)
@@ -1981,7 +2030,7 @@ export default function OrderPlatesPage() {
                   {/* Add Plate Button */}
                   <Button variant="secondary" onClick={addPlate} className="w-full justify-center">
                     <Plus className="w-4 h-4 mr-2" />
-                    Add Plate
+                    {t("landing.orderPlates.addPlate")}
                   </Button>
                 </CardContent>
               </CollapsibleContent>
@@ -1999,7 +2048,9 @@ export default function OrderPlatesPage() {
                     {/* Top Row - Material and Edge */}
                     <div className="grid grid-cols-2 gap-3 mb-3">
                       <div className="text-center">
-                        <div className="text-xs text-gray-500 font-medium mb-1">Material</div>
+                        <div className="text-xs text-gray-500 font-medium mb-1">
+                          {t("landing.orderPlates.material")}
+                        </div>
                         <div className="text-sm text-gray-700 font-medium truncate" title={selectedMaterialData?.name}>
                           {selectedMaterialData?.name && selectedMaterialData.name.length > 12
                             ? selectedMaterialData.name.substring(0, 12) + "..."
@@ -2007,7 +2058,7 @@ export default function OrderPlatesPage() {
                         </div>
                       </div>
                       <div className="text-center">
-                        <div className="text-xs text-gray-500 font-medium mb-1">Edge</div>
+                        <div className="text-xs text-gray-500 font-medium mb-1">{t("landing.orderPlates.edge")}</div>
                         <div className="text-sm text-gray-700 font-medium truncate" title={selectedEdgeData?.name}>
                           {selectedEdgeData?.name && selectedEdgeData.name.length > 12
                             ? selectedEdgeData.name.substring(0, 12) + "..."
@@ -2019,11 +2070,13 @@ export default function OrderPlatesPage() {
                     {/* Bottom Row - Thickness and Plates */}
                     <div className="grid grid-cols-2 gap-3">
                       <div className="text-center">
-                        <div className="text-xs text-gray-500 font-medium mb-1">Thickness</div>
+                        <div className="text-xs text-gray-500 font-medium mb-1">
+                          {t("landing.orderPlates.thickness")}
+                        </div>
                         <div className="text-sm text-gray-700 font-medium">{selectedThickness}mm</div>
                       </div>
                       <div className="text-center">
-                        <div className="text-xs text-gray-500 font-medium mb-1">Plates</div>
+                        <div className="text-xs text-gray-500 font-medium mb-1">{t("landing.orderPlates.plates")}</div>
                         <div className="text-sm text-gray-700 font-medium">{calculateTotalPlates()}</div>
                       </div>
                     </div>
@@ -2040,7 +2093,7 @@ export default function OrderPlatesPage() {
                       className={`w-full sm:flex-1 transition-all duration-200 ${isAddedToCart ? "opacity-60" : ""}`}
                       size="lg"
                     >
-                      {isEditing ? "Update Cart" : "Add to Cart"}
+                      {isEditing ? t("landing.orderPlates.updateCart") : t("landing.orderPlates.addToCart")}
                     </Button>
                   </div>
                 </div>
