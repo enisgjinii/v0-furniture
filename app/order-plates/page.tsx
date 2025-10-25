@@ -19,6 +19,9 @@ import { useRouter } from "next/navigation"
 import { useSearchParams } from "next/navigation"
 import { createClient } from "@/utils/supabase-client" // Import createClient
 import { getCategories, type Category } from "@/utils/categories-client-service" // Using getCategories instead of getActiveCategories
+import { useIsMobile } from "@/hooks/use-mobile"
+import { useI18n } from "@/contexts/i18n-context"
+// </CHANGE>
 
 const getSupabase = () => createClient()
 
@@ -129,7 +132,8 @@ const PlateVisualization = ({
 }) => {
   const labelSpace = 64 // Space needed for dimension labels
 
-  const isMobile = typeof window !== "undefined" && window.innerWidth < 1024
+  // Use useIsMobile hook for mobile detection
+  const isMobile = useIsMobile()
 
   const availableHeight =
     typeof window !== "undefined"
@@ -677,9 +681,13 @@ const calculateTotalPrice = (
 }
 
 export default function OrderPlatesPage() {
+  const { t } = useI18n()
+  // </CHANGE>
   const router = useRouter()
   const searchParams = useSearchParams()
   const editItemId = searchParams.get("edit")
+
+  const isMobile = useIsMobile()
 
   const [isEditing, setIsEditing] = useState(false)
   const [editingItemId, setEditingItemId] = useState<string | null>(null)
@@ -712,6 +720,7 @@ export default function OrderPlatesPage() {
   const [decorsOpen, setDecorsOpen] = useState(false)
   const [edgeOpen, setEdgeOpen] = useState(false)
   const [dimensionsOpen, setDimensionsOpen] = useState(false)
+  const [materialSelectOpen, setMaterialSelectOpen] = useState(false) // New state for "Select Material" section
 
   const { addItem, formatPrice, state: cartState, removeItem, updateItem } = useCart()
 
@@ -724,6 +733,7 @@ export default function OrderPlatesPage() {
 
   const isThicknessUnlocked = !!selectedMaterialType
   const isDecorsUnlocked = !!selectedMaterialType
+  const isMaterialUnlocked = !!selectedMaterialType // New condition for Material Select section
   const isEdgeUnlocked = !!selectedMaterialType
   const isDimensionsUnlocked = !!selectedMaterialType
   // </CHANGE>
@@ -960,6 +970,7 @@ export default function OrderPlatesPage() {
           console.log("[v0] Setting category:", itemToEdit.category.id, itemToEdit.category.abbreviation)
           setSelectedCategory(itemToEdit.category.id)
           setSelectedMaterialType(itemToEdit.category.abbreviation)
+          setMaterialSelectOpen(true) // Open the material select section
         }
         // Pre-populate form with existing data
         if (itemToEdit.material) {
@@ -988,8 +999,8 @@ export default function OrderPlatesPage() {
         setMaterialOpen(false)
         setThicknessOpen(false)
         setDecorsOpen(false)
-        setEdgeOpen(false)
-        setDimensionsOpen(true)
+        setEdgeOpen(true) // Open edge section when editing
+        setDimensionsOpen(true) // Open dimensions section when editing
       }
     }
   }, [editItemId, cartState.items, materials])
@@ -1195,7 +1206,8 @@ export default function OrderPlatesPage() {
             {/* Current Selection Card - Optimized for mobile iOS */}
             <Card className="h-full lg:h-auto flex flex-col overflow-hidden">
               <CardHeader className="flex-shrink-0 pb-2 lg:pb-6">
-                <CardTitle className="text-base lg:text-lg">Current Selection</CardTitle>
+                <CardTitle className="text-base lg:text-lg">{t("orderPlates.currentSelection")}</CardTitle>
+                {/* </CHANGE> */}
               </CardHeader>
 
               <CardContent className="flex-1 overflow-hidden lg:overflow-visible flex items-center justify-center lg:py-4 p-2 lg:p-6">
@@ -1210,7 +1222,10 @@ export default function OrderPlatesPage() {
                   </div>
                 )}
 
-                {!selectedPlate && <div className="text-center text-gray-500 py-8">Select a plate to see preview</div>}
+                {!selectedPlate && (
+                  <div className="text-center text-gray-500 py-8">{t("orderPlates.selectPlatePreview")}</div>
+                )}
+                {/* </CHANGE> */}
               </CardContent>
             </Card>
 
@@ -1223,11 +1238,12 @@ export default function OrderPlatesPage() {
                     <div>
                       {/* Category Headers */}
                       <div className="grid grid-cols-4 gap-2 text-xs text-gray-500 font-medium">
-                        <div className="text-center">Material</div>
-                        <div className="text-center">Edge</div>
-                        <div className="text-center">Thickness</div>
-                        <div className="text-center">Plates</div>
+                        <div className="text-center">{t("orderPlates.material")}</div>
+                        <div className="text-center">{t("orderPlates.edge")}</div>
+                        <div className="text-center">{t("orderPlates.thickness")}</div>
+                        <div className="text-center">{t("orderPlates.plates")}</div>
                       </div>
+                      {/* </CHANGE> */}
 
                       {/* Summary Values */}
                       <div className="grid grid-cols-4 gap-2 text-sm text-gray-700 font-medium">
@@ -1257,8 +1273,9 @@ export default function OrderPlatesPage() {
                         className={`w-full sm:flex-1 transition-all duration-200 ${isAddedToCart ? "opacity-60" : ""}`}
                         size="lg"
                       >
-                        {isEditing ? "Update Cart" : "Add to Cart"}
+                        {isEditing ? t("orderPlates.updateCart") : t("orderPlates.addToCart")}
                       </Button>
+                      {/* </CHANGE> */}
                     </div>
                   </div>
                 </CardContent>
@@ -1276,7 +1293,8 @@ export default function OrderPlatesPage() {
                 <CardHeader className="cursor-pointer hover:bg-gray-50 transition-colors">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <CardTitle className="text-lg">1. Type of Material</CardTitle>
+                      <CardTitle className="text-lg">1. {t("orderPlates.typeOfMaterial")}</CardTitle>
+                      {/* </CHANGE> */}
                       {selectedMaterialType && (
                         <Badge variant="secondary" className="ml-2">
                           {selectedMaterialType}
@@ -1346,7 +1364,6 @@ export default function OrderPlatesPage() {
                               {/* Category name */}
                               <div className="p-3 text-center">
                                 <div className="font-medium text-gray-800">{category.name}</div>
-                                {/* </CHANGE> */}
                               </div>
                             </div>
                           ))}
@@ -1373,7 +1390,8 @@ export default function OrderPlatesPage() {
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <CardTitle className="text-lg">2. Thickness</CardTitle>
+                      <CardTitle className="text-lg">2. {t("orderPlates.thickness")}</CardTitle>
+                      {/* </CHANGE> */}
                       {selectedThickness > 0 && (
                         <Badge variant="secondary" className="ml-2">
                           {selectedThickness}mm
@@ -1424,7 +1442,8 @@ export default function OrderPlatesPage() {
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <CardTitle className="text-lg">3. Decors</CardTitle>
+                      <CardTitle className="text-lg">3. {t("orderPlates.selectMaterial")}</CardTitle>
+                      {/* </CHANGE> */}
                       {selectedMaterial && availableDecors && availableDecors.length > 0 && (
                         <Badge variant="secondary" className="ml-2">
                           {availableDecors.find((m) => m.id === selectedMaterial)?.name || "Selected Material"}
@@ -1455,8 +1474,9 @@ export default function OrderPlatesPage() {
                         </div>
                       ) : (
                         <div className="text-center py-8 text-gray-500">
-                          <p>No decors available for the selected material type and thickness.</p>
-                          <p className="text-sm mt-2">Please select a material type and thickness first.</p>
+                          <p>{t("orderPlates.noDecorsAvailable")}</p>
+                          <p className="text-sm mt-2">{t("orderPlates.firstSelectMaterialTypeAndThickness")}</p>
+                          {/* </CHANGE> */}
                         </div>
                       )}
                     </div>
@@ -1480,7 +1500,8 @@ export default function OrderPlatesPage() {
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <CardTitle className="text-lg">4. Edgebanding</CardTitle>
+                      <CardTitle className="text-lg">4. {t("orderPlates.selectEdge")}</CardTitle>
+                      {/* </CHANGE> */}
                       {selectedEdgeOption && (
                         <Badge variant="secondary" className="ml-2">
                           {edgeOptions && edgeOptions.length > 0
@@ -1495,17 +1516,22 @@ export default function OrderPlatesPage() {
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <CardContent>
-                  <div className="space-y-3">
-                    {edgeOptions.map((edge) => (
-                      <EdgeOptionRow
-                        key={edge.id}
-                        edgeOption={edge}
-                        isSelected={selectedEdgeOption === edge.id}
-                        isDefault={defaultEdgeForMaterial?.id === edge.id}
-                        onSelect={() => handleEdgeSelect(edge.id)}
-                      />
-                    ))}
-                  </div>
+                  {!selectedMaterial ? (
+                    <div className="text-center text-gray-500 py-4">{t("orderPlates.firstSelectMaterial")}</div>
+                    /* </CHANGE> */
+                  ) : (
+                    <div className="space-y-3">
+                      {edgeOptions.map((edge) => (
+                        <EdgeOptionRow
+                          key={edge.id}
+                          edgeOption={edge}
+                          isSelected={selectedEdgeOption === edge.id}
+                          isDefault={defaultEdgeForMaterial?.id === edge.id}
+                          onSelect={() => handleEdgeSelect(edge.id)}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </CardContent>
               </CollapsibleContent>
             </Collapsible>
@@ -1525,10 +1551,13 @@ export default function OrderPlatesPage() {
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <CardTitle className="text-lg">5. Plate Dimensions</CardTitle>
+                      <CardTitle className="text-lg">5. {t("orderPlates.plateDimensions")}</CardTitle>
+                      {/* </CHANGE> */}
                       {plates.length > 0 && (
                         <Badge variant="secondary" className="ml-2">
-                          {plates.length} plate{plates.length !== 1 ? "s" : ""}
+                          {plates.length} {t("orderPlates.plate")}
+                          {plates.length !== 1 ? "s" : ""}
+                          {/* </CHANGE> */}
                         </Badge>
                       )}
                     </div>
@@ -1538,451 +1567,472 @@ export default function OrderPlatesPage() {
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <CardContent>
-                  {/* Header - Removed Del column */}
-                  <div className="grid grid-cols-6 lg:grid-cols-9 gap-3 text-xs font-medium text-gray-600 border-b pb-2 mb-3">
-                    <div className="col-span-1 text-center">#</div>
-                    <div className="col-span-1 lg:col-span-2 text-center font-semibold">Qty</div>
-                    {/* </CHANGE> */}
-                    <div className="col-span-2 lg:col-span-2 text-center">
-                      <div>Length (mm)</div>
-                      <div className="text-xs text-gray-500 mt-1">50 - {selectedMaterialData?.length || 2440}</div>
-                    </div>
-                    <div className="col-span-2 lg:col-span-2 text-center">
-                      <div>Width (mm</div>
-                      <div className="text-xs text-gray-500 mt-1">50 - {selectedMaterialData?.width || 1220}</div>
-                    </div>
-                    <div className="hidden lg:block lg:col-span-2 text-center">Notes</div>
-                    {/* </CHANGE> */}
-                  </div>
+                  {!selectedEdgeOption ? (
+                    <div className="text-center text-gray-500 py-4">{t("orderPlates.firstSelectEdge")}</div>
+                    /* </CHANGE> */
+                  ) : (
+                    <>
+                      {/* Header - Removed Del column */}
+                      <div className="grid grid-cols-6 lg:grid-cols-9 gap-3 text-xs font-medium text-gray-600 border-b pb-2 mb-3">
+                        <div className="col-span-1 text-center">{t("orderPlates.position")}</div>
+                        <div className="col-span-1 lg:col-span-2 text-center font-semibold">{t("orderPlates.qty")}</div>
+                        {/* </CHANGE> */}
+                        <div className="col-span-2 lg:col-span-2 text-center">
+                          <div>{t("orderPlates.length")}</div>
+                          <div className="text-xs text-gray-500 mt-1">
+                            {t("orderPlates.minMax", { min: "50", max: String(selectedMaterialData?.length || 2440) })}
+                          </div>
+                        </div>
+                        <div className="col-span-2 lg:col-span-2 text-center">
+                          <div>{t("orderPlates.width")}</div>
+                          <div className="text-xs text-gray-500 mt-1">
+                            {t("orderPlates.minMax", { min: "50", max: String(selectedMaterialData?.width || 1220) })}
+                          </div>
+                        </div>
+                        <div className="hidden lg:block lg:col-span-2 text-center">{t("orderPlates.notes")}</div>
+                      </div>
+                      {/* </CHANGE> */}
 
-                  {/* Plate Rows */}
-                  {plates.map((plate) => (
-                    <div
-                      key={plate.id}
-                      className={`py-3 border-b border-gray-100 cursor-pointer transition-colors ${
-                        selectedPlateId === plate.id ? "bg-blue-50 border-blue-200" : "hover:bg-gray-50"
-                      }`}
-                      onClick={() => setSelectedPlateId(plate.id)}
-                    >
-                      {/* Mobile layout: Two rows */}
-                      <div className="lg:hidden">
-                        <div className="grid grid-cols-7 gap-3 items-start mb-2">
-                          {/* Position - col-1 */}
-                          <div className="col-span-1 flex justify-center pt-1">
-                            <Badge variant={selectedPlateId === plate.id ? "default" : "outline"} className="text-xs">
-                              {plate.position}
-                            </Badge>
+                      {/* Plate Rows */}
+                      {plates.map((plate) => (
+                        <div
+                          key={plate.id}
+                          className={`py-3 border-b border-gray-100 cursor-pointer transition-colors ${
+                            selectedPlateId === plate.id ? "bg-blue-50 border-blue-200" : "hover:bg-gray-50"
+                          }`}
+                          onClick={() => setSelectedPlateId(plate.id)}
+                        >
+                          {/* Mobile layout: Two rows */}
+                          <div className="lg:hidden">
+                            <div className="grid grid-cols-7 gap-3 items-start mb-2">
+                              {/* Position - col-1 */}
+                              <div className="col-span-1 flex justify-center pt-1">
+                                <Badge
+                                  variant={selectedPlateId === plate.id ? "default" : "outline"}
+                                  className="text-xs"
+                                >
+                                  {plate.position}
+                                </Badge>
+                              </div>
+
+                              {/* Quantity - col-2 */}
+                              <div className="col-span-2">
+                                <div className="relative">
+                                  <button
+                                    type="button"
+                                    className="absolute left-1 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-lg"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      updatePlate(plate.id, "quantity", Math.max(1, plate.quantity - 1))
+                                    }}
+                                  >
+                                    −
+                                  </button>
+                                  <Input
+                                    type="number"
+                                    min="1"
+                                    value={plate.quantity}
+                                    onChange={(e) =>
+                                      updatePlate(
+                                        plate.id,
+                                        "quantity",
+                                        Math.max(1, Number.parseInt(e.target.value) || 1),
+                                      )
+                                    }
+                                    className="h-8 w-full text-xs text-center px-7 font-medium [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      setSelectedPlateId(plate.id)
+                                    }}
+                                    readOnly={isMobile}
+                                  />
+                                  <button
+                                    type="button"
+                                    className="absolute right-1 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-lg"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      updatePlate(plate.id, "quantity", plate.quantity + 1)
+                                    }}
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              </div>
+                              {/* </CHANGE> */}
+
+                              {/* Length input - col-2 */}
+                              <div className="col-span-2">
+                                <Input
+                                  type="number"
+                                  min="50"
+                                  max={selectedMaterialData?.length || 2440}
+                                  value={plate.length}
+                                  onChange={(e) => {
+                                    const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
+                                    updatePlate(plate.id, "length", value)
+                                  }}
+                                  onFocus={(e) => e.target.select()}
+                                  onBlur={(e) => {
+                                    const value = Number.parseInt(e.target.value) || 0
+                                    const maxLength = selectedMaterialData?.length || 2440
+                                    const clampedValue = Math.min(Math.max(value, 50), maxLength)
+                                    if (value !== clampedValue) {
+                                      updatePlate(plate.id, "length", clampedValue)
+                                    }
+                                  }}
+                                  className={`h-8 lg:h-12 text-xs lg:text-base text-center px-2 lg:px-3 font-medium border-2 focus:ring-2 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+                                    plate.length < 50 || plate.length > (selectedMaterialData?.length || 2440)
+                                      ? "border-red-500 focus:border-red-500 focus:ring-red-500"
+                                      : "border-gray-300 focus:border-blue-500"
+                                  }`}
+                                  placeholder={t("orderPlates.mm")}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setSelectedPlateId(plate.id)
+                                  }}
+                                />
+                              </div>
+
+                              {/* Width input - col-2 */}
+                              <div className="col-span-2">
+                                <Input
+                                  type="number"
+                                  min="50"
+                                  max={selectedMaterialData?.width || 1220}
+                                  value={plate.width}
+                                  onChange={(e) => {
+                                    const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
+                                    updatePlate(plate.id, "width", value)
+                                  }}
+                                  onFocus={(e) => e.target.select()}
+                                  onBlur={(e) => {
+                                    const value = Number.parseInt(e.target.value) || 0
+                                    const maxWidth = selectedMaterialData?.width || 1220
+                                    const clampedValue = Math.min(Math.max(value, 50), maxWidth)
+                                    if (value !== clampedValue) {
+                                      updatePlate(plate.id, "width", clampedValue)
+                                    }
+                                  }}
+                                  className={`h-8 lg:h-12 text-xs lg:text-base text-center px-2 lg:px-3 font-medium border-2 focus:ring-2 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+                                    plate.width < 50 || plate.width > (selectedMaterialData?.width || 1220)
+                                      ? "border-red-500 focus:border-red-500 focus:ring-red-500"
+                                      : "border-gray-300 focus:border-blue-500"
+                                  }`}
+                                  placeholder={t("orderPlates.mm")}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setSelectedPlateId(plate.id)
+                                  }}
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-7 gap-3 items-start">
+                              {/* Delete button - col-1, under # */}
+                              <div className="col-span-1 flex justify-center">
+                                <Button
+                                  variant="destructive"
+                                  size="icon"
+                                  className="h-8 w-8"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    removePlate(plate.id)
+                                  }}
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              </div>
+
+                              {/* Notes field - col-2 */}
+                              <div className="col-span-2">
+                                <Input
+                                  type="text"
+                                  value={plate.notes}
+                                  onChange={(e) => updatePlate(plate.id, "notes", e.target.value)}
+                                  className="h-8 w-full text-xs"
+                                  placeholder="Notes"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setSelectedPlateId(plate.id)
+                                  }}
+                                />
+                                {/* </CHANGE> */}
+                              </div>
+
+                              {/* Length edges - col-2, under length input */}
+                              <div className="col-span-2">
+                                <div className="flex gap-1 justify-center">
+                                  <EdgeIcon
+                                    edges={0}
+                                    isSelected={(plate.lengthEdges & 1) !== 0}
+                                    onClick={() => {
+                                      const newEdges = plate.lengthEdges ^ 1
+                                      updatePlate(plate.id, "lengthEdges", newEdges)
+                                    }}
+                                    orientation="horizontal"
+                                    edgePosition="first"
+                                  />
+                                  <EdgeIcon
+                                    edges={0}
+                                    isSelected={(plate.lengthEdges & 2) !== 0}
+                                    onClick={() => {
+                                      const newEdges = plate.lengthEdges ^ 2
+                                      updatePlate(plate.id, "lengthEdges", newEdges)
+                                    }}
+                                    orientation="horizontal"
+                                    edgePosition="second"
+                                  />
+                                </div>
+                              </div>
+
+                              {/* Width edges - col-2, under width input */}
+                              <div className="col-span-2">
+                                <div className="flex gap-1 justify-center">
+                                  <EdgeIcon
+                                    edges={0}
+                                    isSelected={(plate.widthEdges & 1) !== 0}
+                                    onClick={() => {
+                                      const newEdges = plate.widthEdges ^ 1
+                                      updatePlate(plate.id, "widthEdges", newEdges)
+                                    }}
+                                    orientation="vertical"
+                                    edgePosition="first"
+                                  />
+                                  <EdgeIcon
+                                    edges={0}
+                                    isSelected={(plate.widthEdges & 2) !== 0}
+                                    onClick={() => {
+                                      const newEdges = plate.widthEdges ^ 2
+                                      updatePlate(plate.id, "widthEdges", newEdges)
+                                    }}
+                                    orientation="vertical"
+                                    edgePosition="second"
+                                  />
+                                </div>
+                              </div>
+                            </div>
                           </div>
 
-                          {/* Quantity - col-2 */}
-                          <div className="col-span-2">
-                            <div className="relative">
-                              <button
-                                type="button"
-                                className="absolute left-1 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-lg"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  updatePlate(plate.id, "quantity", Math.max(1, plate.quantity - 1))
-                                }}
-                              >
-                                −
-                              </button>
+                          {/* Desktop layout: Single row with edges under inputs */}
+                          <div className="hidden lg:grid lg:grid-cols-9 gap-3 items-start mt-1">
+                            {/* Position badge - col-1 */}
+                            <div className="col-span-1 flex justify-center pt-1">
+                              <Badge variant={selectedPlateId === plate.id ? "default" : "outline"} className="text-xs">
+                                {plate.position}
+                              </Badge>
+                            </div>
+
+                            {/* Quantity - col-2 */}
+                            <div className="col-span-2">
+                              <div className="relative">
+                                <button
+                                  type="button"
+                                  className="absolute left-1 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-lg"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    updatePlate(plate.id, "quantity", Math.max(1, plate.quantity - 1))
+                                  }}
+                                >
+                                  −
+                                </button>
+                                <Input
+                                  type="number"
+                                  min="1"
+                                  value={plate.quantity}
+                                  onChange={(e) =>
+                                    updatePlate(plate.id, "quantity", Math.max(1, Number.parseInt(e.target.value) || 1))
+                                  }
+                                  className="h-12 w-full text-base text-center px-7 font-medium [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none cursor-default md:cursor-text"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setSelectedPlateId(plate.id)
+                                  }}
+                                  readOnly
+                                />
+                                <button
+                                  type="button"
+                                  className="absolute right-1 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-lg"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    updatePlate(plate.id, "quantity", plate.quantity + 1)
+                                  }}
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Length input - col-2 */}
+                            <div className="col-span-2">
                               <Input
                                 type="number"
-                                min="1"
-                                value={plate.quantity}
-                                onChange={(e) =>
-                                  updatePlate(plate.id, "quantity", Math.max(1, Number.parseInt(e.target.value) || 1))
-                                }
-                                className="h-8 w-full text-xs text-center px-7 font-medium [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                min="50"
+                                max={selectedMaterialData?.length || 2440}
+                                value={plate.length}
+                                onChange={(e) => {
+                                  const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
+                                  updatePlate(plate.id, "length", value)
+                                }}
+                                onFocus={(e) => e.target.select()}
+                                onBlur={(e) => {
+                                  const value = Number.parseInt(e.target.value) || 0
+                                  const maxLength = selectedMaterialData?.length || 2440
+                                  const clampedValue = Math.min(Math.max(value, 50), maxLength)
+                                  if (value !== clampedValue) {
+                                    updatePlate(plate.id, "length", clampedValue)
+                                  }
+                                }}
+                                className={`h-12 text-base text-center px-3 font-medium border-2 focus:ring-2 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+                                  plate.length < 50 || plate.length > (selectedMaterialData?.length || 2440)
+                                    ? "border-red-500 focus:border-red-500 focus:ring-red-500"
+                                    : "border-gray-300 focus:border-blue-500"
+                                }`}
+                                placeholder="mm"
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   setSelectedPlateId(plate.id)
                                 }}
                               />
-                              <button
-                                type="button"
-                                className="absolute right-1 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-lg"
+                            </div>
+
+                            {/* Width input - col-2 */}
+                            <div className="col-span-2">
+                              <Input
+                                type="number"
+                                min="50"
+                                max={selectedMaterialData?.width || 1220}
+                                value={plate.width}
+                                onChange={(e) => {
+                                  const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
+                                  updatePlate(plate.id, "width", value)
+                                }}
+                                onFocus={(e) => e.target.select()}
+                                onBlur={(e) => {
+                                  const value = Number.parseInt(e.target.value) || 0
+                                  const maxWidth = selectedMaterialData?.width || 1220
+                                  const clampedValue = Math.min(Math.max(value, 50), maxWidth)
+                                  if (value !== clampedValue) {
+                                    updatePlate(plate.id, "width", clampedValue)
+                                  }
+                                }}
+                                className={`h-12 text-base text-center px-3 font-medium border-2 focus:ring-2 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+                                  plate.width < 50 || plate.width > (selectedMaterialData?.width || 1220)
+                                    ? "border-red-500 focus:border-red-500 focus:ring-red-500"
+                                    : "border-gray-300 focus:border-blue-500"
+                                }`}
+                                placeholder="mm"
                                 onClick={(e) => {
                                   e.stopPropagation()
-                                  updatePlate(plate.id, "quantity", plate.quantity + 1)
+                                  setSelectedPlateId(plate.id)
+                                }}
+                              />
+                            </div>
+
+                            {/* Notes - col-2 */}
+                            <div className="col-span-2">
+                              <Input
+                                type="text"
+                                value={plate.notes}
+                                onChange={(e) => updatePlate(plate.id, "notes", e.target.value)}
+                                className="h-12 w-full text-base"
+                                placeholder="Notes"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setSelectedPlateId(plate.id)
+                                }}
+                              />
+                              {/* </CHANGE> */}
+                            </div>
+                          </div>
+
+                          {/* Desktop layout: Second row with delete button and edge icons */}
+                          <div className="hidden lg:grid lg:grid-cols-9 gap-3 items-start mt-1">
+                            {/* Delete button - under # column */}
+                            <div className="col-span-1 flex justify-center">
+                              <Button
+                                variant="destructive"
+                                size="icon"
+                                className="h-8 w-8"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  removePlate(plate.id)
                                 }}
                               >
-                                +
-                              </button>
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
                             </div>
+
+                            {/* Empty space under Qty */}
+                            <div className="col-span-2"></div>
+                            {/* </CHANGE> */}
+
+                            {/* Length edges - under length input */}
+                            <div className="col-span-2">
+                              <div className="flex gap-1 justify-center">
+                                <EdgeIcon
+                                  edges={0}
+                                  isSelected={(plate.lengthEdges & 1) !== 0}
+                                  onClick={() => {
+                                    const newEdges = plate.lengthEdges ^ 1
+                                    updatePlate(plate.id, "lengthEdges", newEdges)
+                                  }}
+                                  orientation="horizontal"
+                                  edgePosition="first"
+                                />
+                                <EdgeIcon
+                                  edges={0}
+                                  isSelected={(plate.lengthEdges & 2) !== 0}
+                                  onClick={() => {
+                                    const newEdges = plate.lengthEdges ^ 2
+                                    updatePlate(plate.id, "lengthEdges", newEdges)
+                                  }}
+                                  orientation="horizontal"
+                                  edgePosition="second"
+                                />
+                              </div>
+                            </div>
+
+                            {/* Width edges - under width input */}
+                            <div className="col-span-2">
+                              <div className="flex gap-1 justify-center">
+                                <EdgeIcon
+                                  edges={0}
+                                  isSelected={(plate.widthEdges & 1) !== 0}
+                                  onClick={() => {
+                                    const newEdges = plate.widthEdges ^ 1
+                                    updatePlate(plate.id, "widthEdges", newEdges)
+                                  }}
+                                  orientation="vertical"
+                                  edgePosition="first"
+                                />
+                                <EdgeIcon
+                                  edges={0}
+                                  isSelected={(plate.widthEdges & 2) !== 0}
+                                  onClick={() => {
+                                    const newEdges = plate.widthEdges ^ 2
+                                    updatePlate(plate.id, "widthEdges", newEdges)
+                                  }}
+                                  orientation="vertical"
+                                  edgePosition="second"
+                                />
+                              </div>
+                            </div>
+
+                            {/* Empty space under Notes */}
+                            <div className="col-span-3"></div>
                           </div>
                           {/* </CHANGE> */}
-
-                          {/* Length input - col-2 */}
-                          <div className="col-span-2">
-                            <Input
-                              type="number"
-                              min="50"
-                              max={selectedMaterialData?.length || 2440}
-                              value={plate.length}
-                              onChange={(e) => {
-                                const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
-                                updatePlate(plate.id, "length", value)
-                              }}
-                              onFocus={(e) => e.target.select()}
-                              onBlur={(e) => {
-                                const value = Number.parseInt(e.target.value) || 0
-                                const maxLength = selectedMaterialData?.length || 2440
-                                const clampedValue = Math.min(Math.max(value, 50), maxLength)
-                                if (value !== clampedValue) {
-                                  updatePlate(plate.id, "length", clampedValue)
-                                }
-                              }}
-                              className={`h-8 lg:h-12 text-xs lg:text-base text-center px-2 lg:px-3 font-medium border-2 focus:ring-2 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                                plate.length < 50 || plate.length > (selectedMaterialData?.length || 2440)
-                                  ? "border-red-500 focus:border-red-500 focus:ring-red-500"
-                                  : "border-gray-300 focus:border-blue-500"
-                              }`}
-                              placeholder="mm"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setSelectedPlateId(plate.id)
-                              }}
-                            />
-                          </div>
-
-                          {/* Width input - col-2 */}
-                          <div className="col-span-2">
-                            <Input
-                              type="number"
-                              min="50"
-                              max={selectedMaterialData?.width || 1220}
-                              value={plate.width}
-                              onChange={(e) => {
-                                const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
-                                updatePlate(plate.id, "width", value)
-                              }}
-                              onFocus={(e) => e.target.select()}
-                              onBlur={(e) => {
-                                const value = Number.parseInt(e.target.value) || 0
-                                const maxWidth = selectedMaterialData?.width || 1220
-                                const clampedValue = Math.min(Math.max(value, 50), maxWidth)
-                                if (value !== clampedValue) {
-                                  updatePlate(plate.id, "width", clampedValue)
-                                }
-                              }}
-                              className={`h-8 lg:h-12 text-xs lg:text-base text-center px-2 lg:px-3 font-medium border-2 focus:ring-2 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                                plate.width < 50 || plate.width > (selectedMaterialData?.width || 1220)
-                                  ? "border-red-500 focus:border-red-500 focus:ring-red-500"
-                                  : "border-gray-300 focus:border-blue-500"
-                              }`}
-                              placeholder="mm"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setSelectedPlateId(plate.id)
-                              }}
-                            />
-                          </div>
                         </div>
+                      ))}
 
-                        <div className="grid grid-cols-7 gap-3 items-start">
-                          {/* Delete button - col-1, under # */}
-                          <div className="col-span-1 flex justify-center">
-                            <Button
-                              variant="destructive"
-                              size="icon"
-                              className="h-8 w-8"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                removePlate(plate.id)
-                              }}
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
-                          </div>
-
-                          {/* Notes field - col-2 */}
-                          <div className="col-span-2">
-                            <Input
-                              type="text"
-                              value={plate.notes}
-                              onChange={(e) => updatePlate(plate.id, "notes", e.target.value)}
-                              className="h-8 w-full text-xs"
-                              placeholder="Notes"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setSelectedPlateId(plate.id)
-                              }}
-                            />
-                            {/* </CHANGE> */}
-                          </div>
-
-                          {/* Length edges - col-2, under length input */}
-                          <div className="col-span-2">
-                            <div className="flex gap-1 justify-center">
-                              <EdgeIcon
-                                edges={0}
-                                isSelected={(plate.lengthEdges & 1) !== 0}
-                                onClick={() => {
-                                  const newEdges = plate.lengthEdges ^ 1
-                                  updatePlate(plate.id, "lengthEdges", newEdges)
-                                }}
-                                orientation="horizontal"
-                                edgePosition="first"
-                              />
-                              <EdgeIcon
-                                edges={0}
-                                isSelected={(plate.lengthEdges & 2) !== 0}
-                                onClick={() => {
-                                  const newEdges = plate.lengthEdges ^ 2
-                                  updatePlate(plate.id, "lengthEdges", newEdges)
-                                }}
-                                orientation="horizontal"
-                                edgePosition="second"
-                              />
-                            </div>
-                          </div>
-
-                          {/* Width edges - col-2, under width input */}
-                          <div className="col-span-2">
-                            <div className="flex gap-1 justify-center">
-                              <EdgeIcon
-                                edges={0}
-                                isSelected={(plate.widthEdges & 1) !== 0}
-                                onClick={() => {
-                                  const newEdges = plate.widthEdges ^ 1
-                                  updatePlate(plate.id, "widthEdges", newEdges)
-                                }}
-                                orientation="vertical"
-                                edgePosition="first"
-                              />
-                              <EdgeIcon
-                                edges={0}
-                                isSelected={(plate.widthEdges & 2) !== 0}
-                                onClick={() => {
-                                  const newEdges = plate.widthEdges ^ 2
-                                  updatePlate(plate.id, "widthEdges", newEdges)
-                                }}
-                                orientation="vertical"
-                                edgePosition="second"
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Desktop layout: Single row with edges under inputs */}
-                      <div className="hidden lg:grid lg:grid-cols-9 gap-3 items-start">
-                        {/* Position badge - col-1 */}
-                        <div className="col-span-1 flex justify-center pt-1">
-                          <Badge variant={selectedPlateId === plate.id ? "default" : "outline"} className="text-xs">
-                            {plate.position}
-                          </Badge>
-                        </div>
-
-                        {/* Quantity - col-2 */}
-                        <div className="col-span-2">
-                          <div className="relative">
-                            <button
-                              type="button"
-                              className="absolute left-1 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-lg"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                updatePlate(plate.id, "quantity", Math.max(1, plate.quantity - 1))
-                              }}
-                            >
-                              −
-                            </button>
-                            <Input
-                              type="number"
-                              min="1"
-                              value={plate.quantity}
-                              onChange={(e) =>
-                                updatePlate(plate.id, "quantity", Math.max(1, Number.parseInt(e.target.value) || 1))
-                              }
-                              className="h-12 w-full text-base text-center px-7 font-medium [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setSelectedPlateId(plate.id)
-                              }}
-                            />
-                            <button
-                              type="button"
-                              className="absolute right-1 top-1/2 -translate-y-1/2 z-10 text-gray-600 hover:text-gray-900 font-bold text-lg"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                updatePlate(plate.id, "quantity", plate.quantity + 1)
-                              }}
-                            >
-                              +
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Length input - col-2 */}
-                        <div className="col-span-2">
-                          <Input
-                            type="number"
-                            min="50"
-                            max={selectedMaterialData?.length || 2440}
-                            value={plate.length}
-                            onChange={(e) => {
-                              const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
-                              updatePlate(plate.id, "length", value)
-                            }}
-                            onFocus={(e) => e.target.select()}
-                            onBlur={(e) => {
-                              const value = Number.parseInt(e.target.value) || 0
-                              const maxLength = selectedMaterialData?.length || 2440
-                              const clampedValue = Math.min(Math.max(value, 50), maxLength)
-                              if (value !== clampedValue) {
-                                updatePlate(plate.id, "length", clampedValue)
-                              }
-                            }}
-                            className={`h-12 text-base text-center px-3 font-medium border-2 focus:ring-2 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                              plate.length < 50 || plate.length > (selectedMaterialData?.length || 2440)
-                                ? "border-red-500 focus:border-red-500 focus:ring-red-500"
-                                : "border-gray-300 focus:border-blue-500"
-                            }`}
-                            placeholder="mm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setSelectedPlateId(plate.id)
-                            }}
-                          />
-                        </div>
-
-                        {/* Width input - col-2 */}
-                        <div className="col-span-2">
-                          <Input
-                            type="number"
-                            min="50"
-                            max={selectedMaterialData?.width || 1220}
-                            value={plate.width}
-                            onChange={(e) => {
-                              const value = e.target.value === "" ? "" : Number.parseInt(e.target.value)
-                              updatePlate(plate.id, "width", value)
-                            }}
-                            onFocus={(e) => e.target.select()}
-                            onBlur={(e) => {
-                              const value = Number.parseInt(e.target.value) || 0
-                              const maxWidth = selectedMaterialData?.width || 1220
-                              const clampedValue = Math.min(Math.max(value, 50), maxWidth)
-                              if (value !== clampedValue) {
-                                updatePlate(plate.id, "width", clampedValue)
-                              }
-                            }}
-                            className={`h-12 text-base text-center px-3 font-medium border-2 focus:ring-2 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                              plate.width < 50 || plate.width > (selectedMaterialData?.width || 1220)
-                                ? "border-red-500 focus:border-red-500 focus:ring-red-500"
-                                : "border-gray-300 focus:border-blue-500"
-                            }`}
-                            placeholder="mm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setSelectedPlateId(plate.id)
-                            }}
-                          />
-                        </div>
-
-                        {/* Notes - col-2 */}
-                        <div className="col-span-2">
-                          <Input
-                            type="text"
-                            value={plate.notes}
-                            onChange={(e) => updatePlate(plate.id, "notes", e.target.value)}
-                            className="h-12 w-full text-base"
-                            placeholder="Notes"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setSelectedPlateId(plate.id)
-                            }}
-                          />
-                        </div>
+                      {/* Add Plate Button */}
+                      <Button onClick={addPlate} variant="outline" className="w-full mt-4 bg-transparent">
+                        <Plus className="w-4 h-4 mr-2" />
+                        {t("orderPlates.addPlate")}
                         {/* </CHANGE> */}
-                      </div>
-
-                      {/* Desktop layout: Second row with delete button and edge icons */}
-                      <div className="hidden lg:grid lg:grid-cols-9 gap-3 items-start mt-1">
-                        {/* Delete button - under # column */}
-                        <div className="col-span-1 flex justify-center">
-                          <Button
-                            variant="destructive"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              removePlate(plate.id)
-                            }}
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        </div>
-
-                        {/* Empty space under Qty */}
-                        <div className="col-span-2"></div>
-                        {/* </CHANGE> */}
-
-                        {/* Length edges - under length input */}
-                        <div className="col-span-2">
-                          <div className="flex gap-1 justify-center">
-                            <EdgeIcon
-                              edges={0}
-                              isSelected={(plate.lengthEdges & 1) !== 0}
-                              onClick={() => {
-                                const newEdges = plate.lengthEdges ^ 1
-                                updatePlate(plate.id, "lengthEdges", newEdges)
-                              }}
-                              orientation="horizontal"
-                              edgePosition="first"
-                            />
-                            <EdgeIcon
-                              edges={0}
-                              isSelected={(plate.lengthEdges & 2) !== 0}
-                              onClick={() => {
-                                const newEdges = plate.lengthEdges ^ 2
-                                updatePlate(plate.id, "lengthEdges", newEdges)
-                              }}
-                              orientation="horizontal"
-                              edgePosition="second"
-                            />
-                          </div>
-                        </div>
-
-                        {/* Width edges - under width input */}
-                        <div className="col-span-2">
-                          <div className="flex gap-1 justify-center">
-                            <EdgeIcon
-                              edges={0}
-                              isSelected={(plate.widthEdges & 1) !== 0}
-                              onClick={() => {
-                                const newEdges = plate.widthEdges ^ 1
-                                updatePlate(plate.id, "widthEdges", newEdges)
-                              }}
-                              orientation="vertical"
-                              edgePosition="first"
-                            />
-                            <EdgeIcon
-                              edges={0}
-                              isSelected={(plate.widthEdges & 2) !== 0}
-                              onClick={() => {
-                                const newEdges = plate.widthEdges ^ 2
-                                updatePlate(plate.id, "widthEdges", newEdges)
-                              }}
-                              orientation="vertical"
-                              edgePosition="second"
-                            />
-                          </div>
-                        </div>
-
-                        {/* Empty space under Notes */}
-                        <div className="col-span-3"></div>
-                      </div>
-                      {/* </CHANGE> */}
-                    </div>
-                  ))}
-
-                  {/* Add Plate Button */}
-                  <Button variant="secondary" onClick={addPlate} className="w-full justify-center">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add Plate
-                  </Button>
+                      </Button>
+                    </>
+                  )}
                 </CardContent>
               </CollapsibleContent>
             </Collapsible>
@@ -1999,7 +2049,7 @@ export default function OrderPlatesPage() {
                     {/* Top Row - Material and Edge */}
                     <div className="grid grid-cols-2 gap-3 mb-3">
                       <div className="text-center">
-                        <div className="text-xs text-gray-500 font-medium mb-1">Material</div>
+                        <div className="text-xs text-gray-500 font-medium mb-1">{t("orderPlates.material")}</div>
                         <div className="text-sm text-gray-700 font-medium truncate" title={selectedMaterialData?.name}>
                           {selectedMaterialData?.name && selectedMaterialData.name.length > 12
                             ? selectedMaterialData.name.substring(0, 12) + "..."
@@ -2007,7 +2057,7 @@ export default function OrderPlatesPage() {
                         </div>
                       </div>
                       <div className="text-center">
-                        <div className="text-xs text-gray-500 font-medium mb-1">Edge</div>
+                        <div className="text-xs text-gray-500 font-medium mb-1">{t("orderPlates.edge")}</div>
                         <div className="text-sm text-gray-700 font-medium truncate" title={selectedEdgeData?.name}>
                           {selectedEdgeData?.name && selectedEdgeData.name.length > 12
                             ? selectedEdgeData.name.substring(0, 12) + "..."
@@ -2019,11 +2069,11 @@ export default function OrderPlatesPage() {
                     {/* Bottom Row - Thickness and Plates */}
                     <div className="grid grid-cols-2 gap-3">
                       <div className="text-center">
-                        <div className="text-xs text-gray-500 font-medium mb-1">Thickness</div>
+                        <div className="text-xs text-gray-500 font-medium mb-1">{t("orderPlates.thickness")}</div>
                         <div className="text-sm text-gray-700 font-medium">{selectedThickness}mm</div>
                       </div>
                       <div className="text-center">
-                        <div className="text-xs text-gray-500 font-medium mb-1">Plates</div>
+                        <div className="text-xs text-gray-500 font-medium mb-1">{t("orderPlates.plates")}</div>
                         <div className="text-sm text-gray-700 font-medium">{calculateTotalPlates()}</div>
                       </div>
                     </div>
@@ -2040,7 +2090,7 @@ export default function OrderPlatesPage() {
                       className={`w-full sm:flex-1 transition-all duration-200 ${isAddedToCart ? "opacity-60" : ""}`}
                       size="lg"
                     >
-                      {isEditing ? "Update Cart" : "Add to Cart"}
+                      {isEditing ? t("orderPlates.updateCart") : t("orderPlates.addToCart")}
                     </Button>
                   </div>
                 </div>
