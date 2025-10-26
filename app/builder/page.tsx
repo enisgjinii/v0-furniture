@@ -26,6 +26,9 @@ export default function BuilderPage() {
   const [templateData, setTemplateData] = useState<TemplateData | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
+  const configId = searchParams.get("config")
+  const templateParam = searchParams.get("template")
+
   // Add CSS to hide navbar and footer for builder page and ensure fullscreen
   useEffect(() => {
     if (pathname === "/builder") {
@@ -75,7 +78,6 @@ export default function BuilderPage() {
       try {
         setIsLoading(true)
 
-        const configId = searchParams.get("config")
         if (configId) {
           const configData = await getConfigurationById(configId)
 
@@ -137,22 +139,18 @@ export default function BuilderPage() {
               variant: "destructive",
             })
           }
-        } else {
-          const templateParam = searchParams.get("template")
-
-          if (templateParam) {
-            try {
-              const decodedTemplate = decodeURIComponent(templateParam)
-              const parsedTemplate = JSON.parse(decodedTemplate)
-              setTemplateData(parsedTemplate)
-            } catch (error) {
-              console.error("Failed to parse template data:", error)
-              toast({
-                title: "Invalid template",
-                description: "The template data could not be parsed.",
-                variant: "destructive",
-              })
-            }
+        } else if (templateParam) {
+          try {
+            const decodedTemplate = decodeURIComponent(templateParam)
+            const parsedTemplate = JSON.parse(decodedTemplate)
+            setTemplateData(parsedTemplate)
+          } catch (error) {
+            console.error("Failed to parse template data:", error)
+            toast({
+              title: "Invalid template",
+              description: "The template data could not be parsed.",
+              variant: "destructive",
+            })
           }
         }
       } catch (error) {
@@ -168,7 +166,7 @@ export default function BuilderPage() {
     }
 
     loadData()
-  }, [searchParams])
+  }, [configId, templateParam])
 
   useEffect(() => {
     // Add class to body for fullscreen mode

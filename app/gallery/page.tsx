@@ -2,15 +2,16 @@
 
 import { useState, useEffect } from "react"
 import Link from "next/link"
-import { ArrowRight, Eye, Settings, Loader2, Filter } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { ArrowRight, Eye, Loader2, Copy } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Canvas } from "@react-three/fiber"
 import { OrbitControls, Environment } from "@react-three/drei"
 import { FurnitureModel } from "@/components/furniture-model"
 import { getSupabaseClient } from "@/utils/supabase-client"
+import { toast } from "@/components/ui/use-toast"
 
 // Gallery item interface based on furniture configurations
 interface GalleryItem {
@@ -48,8 +49,8 @@ export default function GalleryPage() {
   const [error, setError] = useState<string | null>(null)
   const [hoveredItem, setHoveredItem] = useState<string | null>(null)
   const [selectedCategory, setSelectedCategory] = useState("all")
+  const router = useRouter()
 
-  // Load gallery items from furniture configurations
   useEffect(() => {
     async function loadGalleryItems() {
       try {
@@ -58,6 +59,8 @@ export default function GalleryPage() {
 
         const supabase = getSupabaseClient()
 
+        console.log("[v0] Loading gallery items - fetching active projects...")
+
         const { data: configs, error: fetchError } = await supabase
           .from("furniture_configurations")
           .select("*")
@@ -65,7 +68,19 @@ export default function GalleryPage() {
           .order("created_at", { ascending: false })
 
         if (fetchError) {
+          console.error("[v0] Error fetching gallery items:", fetchError)
           throw fetchError
+        }
+
+        console.log(`[v0] Found ${configs?.length || 0} active projects for gallery`)
+        if (configs && configs.length > 0) {
+          console.log("[v0] Sample gallery item:", {
+            id: configs[0].id,
+            name: configs[0].name,
+            category: configs[0].category,
+            furniture_type: configs[0].furniture_type,
+            active: configs[0].active,
+          })
         }
 
         // Transform configurations to gallery items
@@ -73,7 +88,7 @@ export default function GalleryPage() {
           id: config.id,
           name: config.name || "Untitled Design",
           furniture_type: config.furniture_type,
-          category: config.furniture_type || "living room",
+          category: config.category || "living room",
           width: config.dimensions?.width || config.model_config?.width || 800,
           height: config.dimensions?.height || config.model_config?.height || 2000,
           depth: config.dimensions?.depth || config.model_config?.depth || 600,
@@ -93,6 +108,10 @@ export default function GalleryPage() {
           ],
         }))
 
+        console.log(
+          "[v0] Processed gallery items with categories:",
+          items.map((i) => ({ id: i.id, name: i.name, category: i.category })),
+        )
         setGalleryItems(items)
         setFilteredItems(items)
       } catch (err) {
@@ -107,10 +126,13 @@ export default function GalleryPage() {
   }, [])
 
   useEffect(() => {
+    console.log("[v0] Filtering by category:", selectedCategory)
     if (selectedCategory === "all") {
       setFilteredItems(galleryItems)
     } else {
-      setFilteredItems(galleryItems.filter((item) => item.category === selectedCategory))
+      const filtered = galleryItems.filter((item) => item.category === selectedCategory)
+      console.log(`[v0] Filtered to ${filtered.length} items in category ${selectedCategory}`)
+      setFilteredItems(filtered)
     }
   }, [selectedCategory, galleryItems])
 
@@ -186,26 +208,27 @@ export default function GalleryPage() {
         </Button>
       </div>
 
-      <div className="flex items-center gap-4 mb-6">
-        <div className="flex items-center gap-2">
-          <Filter className="h-4 w-4 text-gray-500" />
-          <span className="text-sm font-medium">Filter by category:</span>
+      <div className="mb-6">
+        <div className="flex flex-wrap items-center gap-3">
+          {CATEGORIES.map((category) => (
+            <Button
+              key={category.value}
+              variant={selectedCategory === category.value ? "default" : "outline"}
+              size="sm"
+              onClick={() => setSelectedCategory(category.value)}
+              className={
+                selectedCategory === category.value
+                  ? "bg-black text-white hover:bg-black/90"
+                  : "bg-white hover:bg-gray-50"
+              }
+            >
+              {category.label}
+            </Button>
+          ))}
+          <Badge variant="secondary" className="ml-2">
+            {filteredItems.length} {filteredItems.length === 1 ? "design" : "designs"}
+          </Badge>
         </div>
-        <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-          <SelectTrigger className="w-48">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {CATEGORIES.map((category) => (
-              <SelectItem key={category.value} value={category.value}>
-                {category.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Badge variant="secondary" className="ml-2">
-          {filteredItems.length} {filteredItems.length === 1 ? "design" : "designs"}
-        </Badge>
       </div>
 
       {filteredItems.length === 0 ? (
@@ -215,7 +238,13 @@ export default function GalleryPage() {
               ? "No gallery items available yet."
               : `No designs found in ${CATEGORIES.find((c) => c.value === selectedCategory)?.label} category.`}
           </p>
-          <p className="text-sm text-gray-400">Admins can create and publish furniture designs to appear here.</p>
+          <p className="text-sm text-gray-400 mb-2">
+            Projects appear in the gallery when admins mark them as "Active" in My Projects.
+          </p>
+          <p className="text-sm text-gray-400">Create your own custom furniture design to get started!</p>
+          <Button asChild className="mt-4">
+            <Link href="/builder">Start Designing</Link>
+          </Button>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -245,6 +274,62 @@ interface GalleryItemCardProps {
 }
 
 function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor }: GalleryItemCardProps) {
+  const [isLoading, setIsLoading] = useState(false)
+  const router = useRouter()
+
+  const handleUseAsTemplate = async () => {
+    try {
+      setIsLoading(true)
+      console.log("[v0] Loading template configuration for item:", item.id)
+
+      const supabase = getSupabaseClient()
+
+      // Fetch the full configuration from the database
+      const { data: config, error } = await supabase
+        .from("furniture_configurations")
+        .select("*")
+        .eq("id", item.id)
+        .single()
+
+      if (error || !config) {
+        console.error("[v0] Error fetching configuration:", error)
+        throw new Error("Failed to load template configuration")
+      }
+
+      console.log("[v0] Loaded configuration:", config)
+
+      // Prepare template data for the builder
+      const templateData = {
+        type: config.furniture_type || "closet",
+        dimensions: config.dimensions || {
+          width: item.width,
+          height: item.height,
+          depth: item.depth,
+        },
+        material: config.materials?.material || item.material,
+        materialColor: config.materials?.materialColor || materialColor,
+        configuration: config.configuration || {},
+      }
+
+      console.log("[v0] Prepared template data:", templateData)
+
+      // Encode template data and redirect to builder
+      const encodedTemplate = encodeURIComponent(JSON.stringify(templateData))
+      console.log("[v0] Redirecting to builder with template data")
+
+      router.push(`/builder?template=${encodedTemplate}`)
+    } catch (error) {
+      console.error("[v0] Error loading template:", error)
+      toast({
+        title: "Failed to load template",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
   return (
     <Card
       className="overflow-hidden group shadow-sm hover:shadow-lg transition-all duration-300"
@@ -297,11 +382,9 @@ function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor }: G
 
             <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
               <div className="flex gap-2">
-                <Button size="sm" variant="secondary" asChild>
-                  <Link href={`/builder?config=${item.id}`}>
-                    <Settings className="w-4 h-4 mr-1" />
-                    Customize
-                  </Link>
+                <Button size="sm" variant="secondary" onClick={handleUseAsTemplate} disabled={isLoading}>
+                  <Copy className="w-4 h-4 mr-1" />
+                  {isLoading ? "Loading..." : "Use as Template"}
                 </Button>
                 <Button size="sm" asChild>
                   <Link href={`/gallery/${item.id}`}>
@@ -345,8 +428,15 @@ function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor }: G
         </div>
 
         <div className="flex gap-2">
-          <Button size="sm" variant="outline" className="flex-1 bg-transparent" asChild>
-            <Link href={`/builder?config=${item.id}`}>Customize</Link>
+          <Button
+            size="sm"
+            variant="outline"
+            className="flex-1 bg-transparent"
+            onClick={handleUseAsTemplate}
+            disabled={isLoading}
+          >
+            <Copy className="w-4 h-4 mr-1" />
+            {isLoading ? "Loading..." : "Use Template"}
           </Button>
           <Button size="sm" className="flex-1" asChild>
             <Link href={`/order?item=${item.id}`}>Order Now</Link>

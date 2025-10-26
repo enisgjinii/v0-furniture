@@ -31,6 +31,8 @@ export function AdminDesignControls({ designId, currentActive, currentCategory, 
     try {
       setIsUpdating(true)
 
+      console.log("[v0] Admin Controls - Updating design:", { designId, isActive, category })
+
       const response = await fetch("/api/admin/designs", {
         method: "PATCH",
         headers: {
@@ -44,20 +46,25 @@ export function AdminDesignControls({ designId, currentActive, currentCategory, 
       })
 
       if (!response.ok) {
-        throw new Error("Failed to update design")
+        const errorData = await response.json()
+        console.error("[v0] Admin Controls - Update failed:", errorData)
+        throw new Error(errorData.error || "Failed to update design")
       }
+
+      const result = await response.json()
+      console.log("[v0] Admin Controls - Update successful:", result)
 
       onUpdate(designId, isActive, category)
 
       toast({
         title: "Design updated",
-        description: `Design ${isActive ? "activated" : "deactivated"} and category updated to ${category}`,
+        description: `Design ${isActive ? "activated" : "deactivated"} and category set to ${category}`,
       })
     } catch (error) {
-      console.error("Error updating design:", error)
+      console.error("[v0] Admin Controls - Error updating design:", error)
       toast({
         title: "Update failed",
-        description: "There was a problem updating the design.",
+        description: error instanceof Error ? error.message : "There was a problem updating the design.",
         variant: "destructive",
       })
     } finally {

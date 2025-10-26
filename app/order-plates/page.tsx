@@ -742,6 +742,7 @@ export default function OrderPlatesPage() {
   useEffect(() => {
     const loadData = async () => {
       try {
+        console.log("[v0] Starting data load, isLoading:", isLoading)
         setIsLoading(true)
         setLoadingError(null)
 
@@ -749,6 +750,8 @@ export default function OrderPlatesPage() {
           getAllWoodMaterials(false), // Only active materials
           getAllEdgeOptions(false), // Only active edge options
         ])
+
+        console.log("[v0] Data loaded successfully, materials:", materialsData.length, "edges:", edgeOptionsData.length)
 
         setMaterials(materialsData)
         setEdgeOptions(edgeOptionsData)
@@ -795,15 +798,18 @@ export default function OrderPlatesPage() {
             console.log("[v0] Auto-selected first edge option as fallback:", edgeOptionsData[0].name)
           }
         }
+
+        console.log("[v0] Setting isLoading to false")
+        setIsLoading(false)
       } catch (error) {
+        console.error("[v0] Error loading data:", error)
         setLoadingError(error instanceof Error ? error.message : "Failed to load data")
-      } finally {
         setIsLoading(false)
       }
     }
 
     loadData()
-  }, [])
+  }, []) // Added explicit empty dependency array to prevent re-runs
 
   const loadCategories = async () => {
     try {
@@ -1363,7 +1369,9 @@ export default function OrderPlatesPage() {
 
                               {/* Category name */}
                               <div className="p-3 text-center">
-                                <div className="font-medium text-gray-800">{category.name}</div>
+                                <div className="font-medium text-gray-800">
+                                  {t(`orderPlates.materialCategories.${category.name}`) || category.name}
+                                </div>
                               </div>
                             </div>
                           ))}
