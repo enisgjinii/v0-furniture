@@ -217,7 +217,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Size Configuration</CardTitle>
+          <CardTitle className="text-lg">Size</CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Bevel Type Selection */}
@@ -227,7 +227,6 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
           </div>
 
           {/* Visual Representation */}
-          <BevelVisualization />
 
           <Separator />
 

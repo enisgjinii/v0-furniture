@@ -459,7 +459,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const router = useRouter()
   const supabase = getSupabaseClient()
   const [furnitureType, setFurnitureType] = useState<string>(initialTemplate?.type || "closet")
-  const [activeTab, setActiveTab] = useState<string>("size")
+  const [activeTab, setActiveTab] = useState<string>("bevel")
   const [dimensions, setDimensions] = useState({
     width: initialTemplate?.dimensions?.width || FURNITURE_TYPES.closet.width,
     height: initialTemplate?.dimensions?.height || FURNITURE_TYPES.closet.height,
@@ -671,13 +671,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         })
       }
     },
-    [
-      dimensions.height,
-      selectedFurniture,
-      selectedFurnitureId,
-      setShelfCount,
-      updateFurnitureConfiguration,
-    ],
+    [dimensions.height, selectedFurniture, selectedFurnitureId, setShelfCount, updateFurnitureConfiguration],
   )
 
   const handleColumnCountChange = useCallback(
@@ -692,13 +686,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         })
       }
     },
-    [
-      dimensions.width,
-      selectedFurniture,
-      selectedFurnitureId,
-      setColumnCount,
-      updateFurnitureConfiguration,
-    ],
+    [dimensions.width, selectedFurniture, selectedFurnitureId, setColumnCount, updateFurnitureConfiguration],
   )
 
   const handleMountingStripChange = useCallback(
@@ -1008,7 +996,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.stringify(payload),
+        body: JSON.JSON.stringify(payload),
       })
 
       const json = await res.json()
@@ -1129,7 +1117,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         },
       )
       setDoorsOpen(config.doorsOpen || false)
-  setHasMountingStripState(config.hasMountingStrip || false)
+      setHasMountingStripState(config.hasMountingStrip || false)
       setCompartmentConfigs(config.compartmentConfigs || [])
       setFrontConfigs(config.frontConfigs || [])
       setColorConfig(
@@ -1374,7 +1362,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           <div className="flex-1 overflow-y-auto">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full flex flex-col">
               <TabsList className="grid w-full grid-cols-4 mx-4 mt-4">
-                <TabsTrigger value="size" className="text-xs">
+                <TabsTrigger value="bevel" className="text-xs">
                   Size
                 </TabsTrigger>
                 <TabsTrigger value="corpus" className="text-xs">
@@ -1387,7 +1375,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   Interior
                 </TabsTrigger>
               </TabsList>
-              <TabsList className="grid w-full grid-cols-4 mx-4 mt-2">
+              <TabsList className="grid w-full grid-cols-3 mx-4 mt-2">
                 <TabsTrigger value="fronts" className="text-xs">
                   Fronts
                 </TabsTrigger>
@@ -1396,9 +1384,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 </TabsTrigger>
                 <TabsTrigger value="back" className="text-xs">
                   Back Panel
-                </TabsTrigger>
-                <TabsTrigger value="bevel" className="text-xs">
-                  Bevel
                 </TabsTrigger>
               </TabsList>
 
@@ -1490,20 +1475,19 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 </TabsContent>
 
                 <TabsContent value="back" className="mt-0">
-                  <BackTab
-                    backPanelConfig={backPanelConfig}
-                    setBackPanelConfig={handleBackPanelConfigChange}
-                  />
+                  <BackTab backPanelConfig={backPanelConfig} setBackPanelConfig={handleBackPanelConfigChange} />
                 </TabsContent>
 
                 <TabsContent value="bevel" className="mt-0">
                   <BevelTab
-                    bevelConfig={selectedFurniture.bevelConfig || {
-                      bevel: "without",
-                      width: selectedFurniture.dimensions.width,
-                      height: selectedFurniture.dimensions.height,
-                      depth: selectedFurniture.dimensions.depth,
-                    }}
+                    bevelConfig={
+                      selectedFurniture.bevelConfig || {
+                        bevel: "without",
+                        width: selectedFurniture.dimensions.width,
+                        height: selectedFurniture.dimensions.height,
+                        depth: selectedFurniture.dimensions.depth,
+                      }
+                    }
                     onBevelChange={handleBevelChange}
                     furnitureType={selectedFurniture.type}
                   />

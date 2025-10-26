@@ -12,8 +12,8 @@ import { OrbitControls, Environment } from "@react-three/drei"
 import { FurnitureModel } from "@/components/furniture-model"
 import { getSupabaseClient } from "@/utils/supabase-client"
 import { toast } from "@/components/ui/use-toast"
+import { useI18n } from "@/contexts/i18n-context"
 
-// Gallery item interface based on furniture configurations
 interface GalleryItem {
   id: string
   name: string
@@ -34,15 +34,8 @@ interface GalleryItem {
   tags?: string[]
 }
 
-const CATEGORIES = [
-  { value: "all", label: "All Categories" },
-  { value: "kitchen", label: "Kitchen" },
-  { value: "bedroom", label: "Bedroom" },
-  { value: "bathroom", label: "Bathroom" },
-  { value: "living room", label: "Living Room" },
-]
-
 export default function GalleryPage() {
+  const { t } = useI18n()
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([])
   const [filteredItems, setFilteredItems] = useState<GalleryItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -50,6 +43,14 @@ export default function GalleryPage() {
   const [hoveredItem, setHoveredItem] = useState<string | null>(null)
   const [selectedCategory, setSelectedCategory] = useState("all")
   const router = useRouter()
+
+  const CATEGORIES = [
+    { value: "all", label: t("gallery.allCategories") },
+    { value: "kitchen", label: t("gallery.kitchen") },
+    { value: "bedroom", label: t("gallery.bedroom") },
+    { value: "bathroom", label: t("gallery.bathroom") },
+    { value: "living room", label: t("gallery.livingRoom") },
+  ]
 
   useEffect(() => {
     async function loadGalleryItems() {
@@ -83,7 +84,6 @@ export default function GalleryPage() {
           })
         }
 
-        // Transform configurations to gallery items
         const items: GalleryItem[] = (configs || []).map((config) => ({
           id: config.id,
           name: config.name || "Untitled Design",
@@ -136,7 +136,6 @@ export default function GalleryPage() {
     }
   }, [selectedCategory, galleryItems])
 
-  // Simple price calculation based on dimensions and features
   const calculatePrice = (config: any): number => {
     const basePrice = 200
     const width = config.dimensions?.width || config.model_config?.width || 800
@@ -153,7 +152,6 @@ export default function GalleryPage() {
     return Math.round(basePrice + sizeMultiplier * 300 * materialMultiplier + featurePrice)
   }
 
-  // Get material color for 3D rendering
   const getMaterialColor = (material: string): string => {
     switch (material) {
       case "oak":
@@ -175,7 +173,7 @@ export default function GalleryPage() {
         <div className="flex items-center justify-center min-h-[400px]">
           <div className="text-center">
             <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
-            <p>Loading gallery items...</p>
+            <p>{t("gallery.loadingGallery")}</p>
           </div>
         </div>
       </div>
@@ -187,7 +185,7 @@ export default function GalleryPage() {
       <div className="container py-8 md:py-12">
         <div className="text-center">
           <p className="text-red-600 mb-4">{error}</p>
-          <Button onClick={() => window.location.reload()}>Try Again</Button>
+          <Button onClick={() => window.location.reload()}>{t("gallery.tryAgain")}</Button>
         </div>
       </div>
     )
@@ -197,12 +195,12 @@ export default function GalleryPage() {
     <div className="container py-8 md:py-12">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
-          <h1 className="text-3xl font-bold mb-2">Design Gallery</h1>
-          <p className="text-gray-600">Browse our collection of pre-designed furniture or customize your own</p>
+          <h1 className="text-3xl font-bold mb-2">{t("gallery.title")}</h1>
+          <p className="text-gray-600">{t("gallery.subtitle")}</p>
         </div>
         <Button asChild className="bg-black text-white hover:bg-black/90">
           <Link href="/builder">
-            Design Your Own
+            {t("gallery.designYourOwn")}
             <ArrowRight className="ml-2 h-4 w-4" />
           </Link>
         </Button>
@@ -226,7 +224,7 @@ export default function GalleryPage() {
             </Button>
           ))}
           <Badge variant="secondary" className="ml-2">
-            {filteredItems.length} {filteredItems.length === 1 ? "design" : "designs"}
+            {filteredItems.length} {filteredItems.length === 1 ? t("gallery.design") : t("gallery.designs")}
           </Badge>
         </div>
       </div>
@@ -235,15 +233,15 @@ export default function GalleryPage() {
         <div className="text-center py-12">
           <p className="text-gray-500 mb-4">
             {selectedCategory === "all"
-              ? "No gallery items available yet."
-              : `No designs found in ${CATEGORIES.find((c) => c.value === selectedCategory)?.label} category.`}
+              ? t("gallery.noItemsAvailable")
+              : t("gallery.noDesignsInCategory", {
+                  category: CATEGORIES.find((c) => c.value === selectedCategory)?.label || "",
+                })}
           </p>
-          <p className="text-sm text-gray-400 mb-2">
-            Projects appear in the gallery when admins mark them as "Active" in My Projects.
-          </p>
-          <p className="text-sm text-gray-400">Create your own custom furniture design to get started!</p>
+          <p className="text-sm text-gray-400 mb-2">{t("gallery.projectsAppearWhenActive")}</p>
+          <p className="text-sm text-gray-400">{t("gallery.createYourOwn")}</p>
           <Button asChild className="mt-4">
-            <Link href="/builder">Start Designing</Link>
+            <Link href="/builder">{t("gallery.startDesigning")}</Link>
           </Button>
         </div>
       ) : (
@@ -256,6 +254,7 @@ export default function GalleryPage() {
               onHover={() => setHoveredItem(item.id)}
               onLeave={() => setHoveredItem(null)}
               materialColor={getMaterialColor(item.material)}
+              t={t}
             />
           ))}
         </div>
@@ -264,16 +263,16 @@ export default function GalleryPage() {
   )
 }
 
-// Gallery item card component
 interface GalleryItemCardProps {
   item: GalleryItem
   isHovered: boolean
   onHover: () => void
   onLeave: () => void
   materialColor: string
+  t: (key: string, params?: Record<string, string | number>) => string
 }
 
-function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor }: GalleryItemCardProps) {
+function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor, t }: GalleryItemCardProps) {
   const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
 
@@ -284,7 +283,6 @@ function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor }: G
 
       const supabase = getSupabaseClient()
 
-      // Fetch the full configuration from the database
       const { data: config, error } = await supabase
         .from("furniture_configurations")
         .select("*")
@@ -298,7 +296,6 @@ function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor }: G
 
       console.log("[v0] Loaded configuration:", config)
 
-      // Prepare template data for the builder
       const templateData = {
         type: config.furniture_type || "closet",
         dimensions: config.dimensions || {
@@ -313,7 +310,6 @@ function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor }: G
 
       console.log("[v0] Prepared template data:", templateData)
 
-      // Encode template data and redirect to builder
       const encodedTemplate = encodeURIComponent(JSON.stringify(templateData))
       console.log("[v0] Redirecting to builder with template data")
 
@@ -321,8 +317,8 @@ function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor }: G
     } catch (error) {
       console.error("[v0] Error loading template:", error)
       toast({
-        title: "Failed to load template",
-        description: error instanceof Error ? error.message : "Please try again.",
+        title: t("gallery.failedToLoadTemplate"),
+        description: error instanceof Error ? error.message : t("gallery.pleaseTryAgain"),
         variant: "destructive",
       })
     } finally {
@@ -384,12 +380,12 @@ function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor }: G
               <div className="flex gap-2">
                 <Button size="sm" variant="secondary" onClick={handleUseAsTemplate} disabled={isLoading}>
                   <Copy className="w-4 h-4 mr-1" />
-                  {isLoading ? "Loading..." : "Use as Template"}
+                  {isLoading ? t("gallery.loading") : t("gallery.useAsTemplate")}
                 </Button>
                 <Button size="sm" asChild>
                   <Link href={`/gallery/${item.id}`}>
                     <Eye className="w-4 h-4 mr-1" />
-                    View Details
+                    {t("gallery.viewDetails")}
                   </Link>
                 </Button>
               </div>
@@ -401,7 +397,7 @@ function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor }: G
               <div className="w-16 h-16 bg-gray-300 rounded-lg mb-2 mx-auto flex items-center justify-center">
                 <span className="text-2xl">🪑</span>
               </div>
-              <p className="text-sm text-gray-500">Hover to view 3D</p>
+              <p className="text-sm text-gray-500">{t("gallery.hoverToView3D")}</p>
             </div>
           </div>
         )}
@@ -436,10 +432,10 @@ function GalleryItemCard({ item, isHovered, onHover, onLeave, materialColor }: G
             disabled={isLoading}
           >
             <Copy className="w-4 h-4 mr-1" />
-            {isLoading ? "Loading..." : "Use Template"}
+            {isLoading ? t("gallery.loading") : t("gallery.useTemplate")}
           </Button>
           <Button size="sm" className="flex-1" asChild>
-            <Link href={`/order?item=${item.id}`}>Order Now</Link>
+            <Link href={`/order?item=${item.id}`}>{t("gallery.orderNow")}</Link>
           </Button>
         </div>
       </CardContent>
