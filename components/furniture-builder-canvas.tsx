@@ -109,6 +109,119 @@ function CanvasLoader() {
   )
 }
 
+// FloorPlane Component for the grid floor
+function FloorPlane() {
+  const [floorTexture, setFloorTexture] = React.useState<THREE.Texture | null>(null)
+  const { gl } = useThree()
+
+  const maxSupportedAnisotropy = React.useMemo(() => {
+    try {
+      if (gl?.capabilities && typeof gl.capabilities.getMaxAnisotropy === "function") {
+        return gl.capabilities.getMaxAnisotropy()
+      }
+    } catch (error) {
+      console.warn("[v0] Unable to determine anisotropy support:", error)
+    }
+    return 4
+  }, [gl])
+
+  React.useEffect(() => {
+    const loader = new THREE.TextureLoader()
+    loader.setCrossOrigin("anonymous")
+
+    const floorImageUrl =
+      "https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/laminate_floor.jpg"
+
+    console.log("[v0] Starting to load laminate floor texture for grid floor...")
+
+    loader.load(
+      floorImageUrl,
+      (loadedTexture) => {
+        loadedTexture.wrapS = THREE.RepeatWrapping
+        loadedTexture.wrapT = THREE.RepeatWrapping
+        loadedTexture.repeat.set(16, 16)
+        loadedTexture.needsUpdate = true
+
+        if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
+          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+        }
+
+        const anisotropyTarget = Math.max(1, Math.min(maxSupportedAnisotropy ?? 4, 8))
+        loadedTexture.anisotropy = anisotropyTarget
+
+        setFloorTexture(loadedTexture)
+        console.log("[v0] Successfully loaded laminate floor texture for grid floor")
+        console.log("[v0] FloorPlane texture state updated:", loadedTexture !== null)
+      },
+      (progress) => {
+        console.log("[v0] Loading grid floor texture progress:", (progress.loaded / progress.total) * 100, "%")
+      },
+      (error) => {
+        console.error("[v0] Failed to load floor texture for grid floor:", error)
+        // Fallback to procedural texture if loading fails
+        const canvas = document.createElement("canvas")
+        canvas.width = 512
+        canvas.height = 512
+        const ctx = canvas.getContext("2d")
+
+        if (ctx) {
+          ctx.fillStyle = "#C4A373" // Light brown wood color
+          ctx.fillRect(0, 0, 512, 512)
+
+          ctx.strokeStyle = "#B8956A" // Darker brown for grain
+          ctx.lineWidth = 1
+          for (let i = 0; i < 512; i += 64) {
+            ctx.beginPath()
+            ctx.moveTo(0, i)
+            ctx.lineTo(512, i)
+            ctx.stroke()
+          }
+
+          ctx.strokeStyle = "#A68B5B" // Even darker for grain variation
+          ctx.lineWidth = 0.5
+          for (let i = 0; i < 10; i++) {
+            const x = Math.random() * 512
+            ctx.beginPath()
+            ctx.moveTo(x, 0)
+            ctx.lineTo(x + Math.random() * 20 - 10, 512)
+            ctx.stroke()
+          }
+
+          const texture = new THREE.CanvasTexture(canvas)
+          texture.wrapS = THREE.RepeatWrapping
+          texture.wrapT = THREE.RepeatWrapping
+          texture.repeat.set(16, 16)
+          texture.needsUpdate = true
+          setFloorTexture(texture)
+          console.log("[v0] Using fallback procedural floor texture for grid floor")
+        }
+      },
+    )
+
+    return () => {
+      // Clean up texture if component unmounts
+      if (floorTexture) {
+        floorTexture.dispose()
+      }
+    }
+  }, [maxSupportedAnisotropy]) // Dependency array includes maxSupportedAnisotropy
+
+  console.log("[v0] FloorPlane rendering with texture:", floorTexture !== null)
+
+  return (
+    <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <planeGeometry args={[10, 10]} />
+      <meshStandardMaterial
+        map={floorTexture}
+        color={floorTexture ? "#ffffff" : "#C4A373"} // Use texture color or fallback
+        roughness={0.7}
+        metalness={0.0}
+        needsUpdate={true}
+      />
+    </mesh>
+  )
+}
+
 // Room Walls Component
 function RoomWalls({ showWalls }: { showWalls: boolean }) {
   const wallHeight = 3
@@ -117,65 +230,89 @@ function RoomWalls({ showWalls }: { showWalls: boolean }) {
   const [floorTexture, setFloorTexture] = React.useState<THREE.Texture | null>(null)
 
   React.useEffect(() => {
-    if (!showWalls) return
-
     const loader = new THREE.TextureLoader()
     loader.setCrossOrigin("anonymous")
 
-    // Create a simple wood-like pattern using canvas instead of loading external texture
-    const canvas = document.createElement("canvas")
-    canvas.width = 512
-    canvas.height = 512
-    const ctx = canvas.getContext("2d")
+    const floorImageUrl =
+      "https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/laminate_floor.jpg"
 
-    if (ctx) {
-      // Create a simple wood plank pattern
-      ctx.fillStyle = "#C4A373"
-      ctx.fillRect(0, 0, 512, 512)
+    console.log("[v0] Starting to load laminate floor texture...")
 
-      // Add wood grain lines
-      ctx.strokeStyle = "#B8956A"
-      ctx.lineWidth = 1
-      for (let i = 0; i < 512; i += 64) {
-        ctx.beginPath()
-        ctx.moveTo(0, i)
-        ctx.lineTo(512, i)
-        ctx.stroke()
-      }
+    loader.load(
+      floorImageUrl,
+      (loadedTexture) => {
+        loadedTexture.wrapS = THREE.RepeatWrapping
+        loadedTexture.wrapT = THREE.RepeatWrapping
+        loadedTexture.repeat.set(16, 16)
+        loadedTexture.needsUpdate = true
+        setFloorTexture(loadedTexture)
+        console.log("[v0] Successfully loaded laminate floor texture from Supabase")
+        console.log("[v0] RoomWalls texture state updated:", loadedTexture !== null)
+      },
+      (progress) => {
+        console.log("[v0] Loading floor texture progress:", (progress.loaded / progress.total) * 100, "%")
+      },
+      (error) => {
+        console.error("[v0] Failed to load floor texture:", error)
+        // Fallback to procedural texture if loading fails
+        const canvas = document.createElement("canvas")
+        canvas.width = 512
+        canvas.height = 512
+        const ctx = canvas.getContext("2d")
 
-      // Add vertical wood grain
-      ctx.strokeStyle = "#A68B5B"
-      ctx.lineWidth = 0.5
-      for (let i = 0; i < 10; i++) {
-        const x = Math.random() * 512
-        ctx.beginPath()
-        ctx.moveTo(x, 0)
-        ctx.lineTo(x + Math.random() * 20 - 10, 512)
-        ctx.stroke()
-      }
+        if (ctx) {
+          // Create a simple wood plank pattern
+          ctx.fillStyle = "#C4A373"
+          ctx.fillRect(0, 0, 512, 512)
 
-      const texture = new THREE.CanvasTexture(canvas)
-      texture.wrapS = THREE.RepeatWrapping
-      texture.wrapT = THREE.RepeatWrapping
-      texture.repeat.set(8, 8)
-      texture.needsUpdate = true
-      setFloorTexture(texture)
-      console.log("[v0] Created procedural floor texture")
-    }
-  }, [showWalls])
+          // Add wood grain lines
+          ctx.strokeStyle = "#B8956A"
+          ctx.lineWidth = 1
+          for (let i = 0; i < 512; i += 64) {
+            ctx.beginPath()
+            ctx.moveTo(0, i)
+            ctx.lineTo(512, i)
+            ctx.stroke()
+          }
+
+          // Add vertical wood grain
+          ctx.strokeStyle = "#A68B5B"
+          ctx.lineWidth = 0.5
+          for (let i = 0; i < 10; i++) {
+            const x = Math.random() * 512
+            ctx.beginPath()
+            ctx.moveTo(x, 0)
+            ctx.lineTo(x + Math.random() * 20 - 10, 512)
+            ctx.stroke()
+          }
+
+          const texture = new THREE.CanvasTexture(canvas)
+          texture.wrapS = THREE.RepeatWrapping
+          texture.wrapT = THREE.RepeatWrapping
+          texture.repeat.set(16, 16)
+          texture.needsUpdate = true
+          setFloorTexture(texture)
+          console.log("[v0] Using fallback procedural floor texture")
+        }
+      },
+    )
+  }, []) // Removed showWalls dependency so texture loads immediately
 
   if (!showWalls) return null
+
+  console.log("[v0] RoomWalls rendering with texture:", floorTexture !== null)
 
   return (
     <group>
       {/* Floor */}
-      <mesh position={[0, -0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[roomSize * 1.2, roomSize * 1.2]} />
+      <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[roomSize * 2, roomSize * 2]} />
         <meshStandardMaterial
           map={floorTexture}
           color={floorTexture ? "#ffffff" : "#C4A373"}
           roughness={0.7}
           metalness={0.0}
+          needsUpdate={true}
         />
       </mesh>
 
@@ -1519,7 +1656,7 @@ function DetailedFurnitureModel({
     })
 
     const indices = [
-      0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0,
+      0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7, 1, 5, 6, 1, 6, 2, 0, 3, 7, 0, 7, 4,
     ]
 
     const geometry = new THREE.BufferGeometry()
@@ -1618,7 +1755,7 @@ function DetailedFurnitureModel({
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
     geometry.setIndex(indices)
-    // Generate planar UVs (X,Z or X,Y depending on shape) so textures show
+    // Generate planar UVs (X,Z or X,Y depending on shape) so textures can show
     try {
       const vertexCount = positions.length / 3
       const uvs = new Float32Array(vertexCount * 2)
@@ -2862,12 +2999,9 @@ export function FurnitureBuilderCanvas({
             <RoomWalls showWalls={showWalls} />
 
             {/* Grid */}
-            {showGrid && !showWalls && (
+            {showGrid && (
               <group position={[0, 0, 0]}>
-                <mesh position={[0, -0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-                  <planeGeometry args={[20, 20]} />
-                  <meshStandardMaterial color="#8B4513" roughness={0.8} metalness={0.1} />
-                </mesh>
+                <FloorPlane />
               </group>
             )}
 
