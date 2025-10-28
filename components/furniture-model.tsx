@@ -8,6 +8,7 @@ import { useFurnitureStore } from "@/store/furniture-store"
 import { DraggableShelf } from "@/components/furniture-parts/DraggableShelf"
 import { DraggableColumn } from "@/components/furniture-parts/DraggableColumn"
 import { useGLTF } from "@react-three/drei"
+import { Hardware3DComponent } from "@/components/furniture-parts/Hardware3DComponent"
 
 interface FurnitureModelProps {
   type: string
@@ -1066,11 +1067,85 @@ export function FurnitureModel({
   // Get door material props once to use in all door renderings
   const doorMaterialProps = getDoorMaterialProps()
 
+  // --- Handle model mapping (GLB) ---
+  type HandleSize = "small" | "medium" | "large"
+  const handleModelUrls: Record<string, string> = {
+    knob: "/models/round_handle.glb",
+    bar: "/models/Arch_handle_1.glb",
+    bow: "/models/Arch_handle_2.glb",
+    shell: "/models/elipse_handle.glb",
+  }
+
+  const getHandleModelUrl = (type?: string): string | undefined => {
+    if (!type) return undefined
+    if (type in handleModelUrls) return handleModelUrls[type]
+    // Map a few aliases
+    if (type === "rail" || type === "edge") return handleModelUrls.bar
+    return undefined
+  }
+
+  const sizeToScale = (size?: HandleSize): number => {
+    switch (size) {
+      case "small":
+        return 0.7
+      case "large":
+        return 1.2
+      default:
+        return 1.0
+    }
+  }
+
+  const renderGLBHandle = (
+    position: [number, number, number],
+    opts?: { isRightSide?: boolean; size?: HandleSize; color?: string; rotateY?: number },
+  ) => {
+    const handleType = doorConfig?.handleType || drawerConfig?.handleType
+    const modelUrl = getHandleModelUrl(handleType)
+    if (!modelUrl) return null
+
+    const scale = sizeToScale(opts?.size) * 0.8 // base tweak for typical cabinet scale
+    const rotationY = opts?.rotateY ?? 0
+    // Lightly offset outwards to sit on the front surface
+    const pos: [number, number, number] = [position[0], position[1], position[2]]
+
+    return (
+      <Hardware3DComponent
+        hardwareId={`handle-${handleType}`}
+        name={`Handle ${handleType}`}
+        modelUrl={modelUrl}
+        position={pos}
+        rotation={[0, rotationY, 0]}
+        scale={scale}
+        materialOverride={
+          doorConfig?.handleColor
+            ? {
+                color: doorConfig.handleColor,
+                metalness: 0.7,
+                roughness: 0.3,
+              }
+            : undefined
+        }
+      />
+    )
+  }
+
   // Add a function to render different door handle types
   const renderDoorHandle = (position: [number, number, number], isRightSide = false) => {
     // Get handle type and color from doorConfig, with defaults
     const handleType = doorConfig?.handleType || "bar"
     const handleColor = doorConfig?.handleColor || "#888888"
+
+    // Prefer GLB handle when available
+    const glb = getHandleModelUrl(handleType)
+    if (glb) {
+      // Rotate to face forward; if right side, mirror via rotateY
+      const rotateY = 0
+      return renderGLBHandle([position[0], position[1], position[2]], {
+        isRightSide,
+        size: "medium",
+        rotateY,
+      })
+    }
 
     // Set default position offset for Z
     let [x, y, z] = position
@@ -1159,6 +1234,12 @@ export function FurnitureModel({
     // Get handle type and color from drawerConfig, with defaults
     const handleType = drawerConfig?.handleType || "bar"
     const handleColor = drawerConfig?.handleColor || "#888888"
+
+    // Prefer GLB handle when available
+    const glb = getHandleModelUrl(handleType)
+    if (glb) {
+      return renderGLBHandle([position[0], position[1], position[2]], { size: "medium" })
+    }
 
     // Set default position offset for Z
     const [x, y, z] = position

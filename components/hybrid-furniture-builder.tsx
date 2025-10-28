@@ -32,6 +32,7 @@ import { FrontsTab } from "@/components/furniture-tabs/fronts-tab"
 import { ColorsTab } from "@/components/furniture-tabs/colors-tab"
 import { BackTab } from "@/components/furniture-tabs/back-tab"
 import { BevelTab } from "@/components/furniture-tabs/bevel-tab"
+import { HandlesTab } from "@/components/furniture-tabs/handles-tab"
 
 // Simple Furniture Library Component
 function FurnitureLibrary({ className }: { className?: string }) {
@@ -189,7 +190,7 @@ function FurnitureLibrary({ className }: { className?: string }) {
       height: model.height,
       depth: model.depth,
     }
-    e.dataTransfer.setData("application/json", JSON.JSON.stringify(dragData))
+  e.dataTransfer.setData("application/json", JSON.stringify(dragData))
   }
 
   const handleAddFurniture = (model: any) => {
@@ -604,6 +605,41 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   )
 
   // Configuration change handlers
+  const handleGlobalHandleConfigChange = useCallback((cfg: HandleConfig) => {
+    setGlobalHandleConfig(cfg)
+    // Propagate to door/drawer defaults where relevant
+    setDoorConfig((prev) => ({ ...prev, handleType: cfg.type, handleColor: cfg.color }))
+    setDrawerConfig((prev) => ({ ...prev, handleType: cfg.type, handleColor: cfg.color }))
+
+    // Persist immediately to the selected furniture in the store so the canvas reflects changes
+    const currentId = useFurnitureStore.getState().selectedFurnitureId
+    const furnitureList = useFurnitureStore.getState().roomFurniture || []
+    const current = currentId ? furnitureList.find((f) => f.id === currentId) : null
+    if (current && currentId) {
+      const nextConfig = {
+        ...current.configuration,
+        doorConfig: {
+          ...(current.configuration?.doorConfig || {}),
+          handleType: cfg.type,
+          handleColor: cfg.color,
+        },
+        drawerConfig: {
+          ...(current.configuration?.drawerConfig || {}),
+          handleType: cfg.type,
+          handleColor: cfg.color,
+        },
+      }
+      updateFurnitureConfiguration(currentId, nextConfig)
+    }
+  }, [])
+
+  const handleIndividualHandleConfigChange = useCallback((compartmentId: string, cfg: HandleConfig) => {
+    setIndividualHandleConfigs((prev) => ({ ...prev, [compartmentId]: cfg }))
+  }, [])
+
+  const handleUseGlobalHandlesChange = useCallback((val: boolean) => {
+    setUseGlobalHandles(val)
+  }, [])
   const handleDimensionsChange = useCallback(
     (newDimensions: { width: number; height: number; depth: number }) => {
       setDimensions(newDimensions)
@@ -827,7 +863,16 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     setShowCutListModal(true)
   }
   const handleAddToCart = () => {}
-  const toggleDoors = () => setDoorsOpen(!doorsOpen)
+  const toggleDoors = () => {
+    const next = !doorsOpen
+    setDoorsOpen(next)
+    if (selectedFurnitureId && selectedFurniture) {
+      updateFurnitureConfiguration(selectedFurnitureId, {
+        ...selectedFurniture.configuration,
+        doorsOpen: next,
+      })
+    }
+  }
   const toggleFasteners = () => setShowFasteners(!showFasteners)
   const calculatePrice = () => {
     const resolvedKey = isFurniturePriceKey(selectedFurniture?.type)
@@ -997,7 +1042,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.JSON.stringify(payload),
+  body: JSON.stringify(payload),
       })
 
       const json = await res.json()
@@ -1357,7 +1402,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                             Interior
                           </TabsTrigger>
                         </TabsList>
-                        <TabsList className="grid w-full grid-cols-3 mx-4 mt-2">
+                        <TabsList className="grid w-full grid-cols-4 mx-4 mt-2">
                           <TabsTrigger value="fronts" className="text-xs">
                             Fronts
                           </TabsTrigger>
@@ -1366,6 +1411,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                           </TabsTrigger>
                           <TabsTrigger value="back" className="text-xs">
                             Back Panel
+                          </TabsTrigger>
+                          <TabsTrigger value="handles" className="text-xs">
+                            Handles
                           </TabsTrigger>
                         </TabsList>
 
@@ -1463,6 +1511,20 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                             />
                           </TabsContent>
 
+                          <TabsContent value="handles" className="mt-0">
+                            <HandlesTab
+                              globalHandleConfig={globalHandleConfig}
+                              individualHandleConfigs={individualHandleConfigs}
+                              useGlobalHandles={useGlobalHandles}
+                              onGlobalHandleConfigChange={handleGlobalHandleConfigChange}
+                              onIndividualHandleConfigChange={handleIndividualHandleConfigChange}
+                              onUseGlobalHandlesChange={handleUseGlobalHandlesChange}
+                              shelfCount={shelfCount}
+                              columnCount={columnCount}
+                              frontConfigs={frontConfigs}
+                            />
+                          </TabsContent>
+
                           <TabsContent value="bevel" className="mt-0">
                             <BevelTab
                               bevelConfig={
@@ -1545,6 +1607,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             showWalls={showWalls}
             showFasteners={showFasteners}
             customDividers={customDividers}
+            doorsOpen={doorsOpen}
             onSelectionChange={(furnitureId) => {
               if (furnitureId) {
                 handleFurnitureSelectionChange(furnitureId)
@@ -1606,7 +1669,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   Interior
                 </TabsTrigger>
               </TabsList>
-              <TabsList className="grid w-full grid-cols-3 mx-4 mt-2">
+              <TabsList className="grid w-full grid-cols-4 mx-4 mt-2">
                 <TabsTrigger value="fronts" className="text-xs">
                   Fronts
                 </TabsTrigger>
@@ -1615,6 +1678,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 </TabsTrigger>
                 <TabsTrigger value="back" className="text-xs">
                   Back Panel
+                </TabsTrigger>
+                <TabsTrigger value="handles" className="text-xs">
+                  Handles
                 </TabsTrigger>
               </TabsList>
 
@@ -1707,6 +1773,20 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
                 <TabsContent value="back" className="mt-0">
                   <BackTab backPanelConfig={backPanelConfig} setBackPanelConfig={handleBackPanelConfigChange} />
+                </TabsContent>
+
+                <TabsContent value="handles" className="mt-0">
+                  <HandlesTab
+                    globalHandleConfig={globalHandleConfig}
+                    individualHandleConfigs={individualHandleConfigs}
+                    useGlobalHandles={useGlobalHandles}
+                    onGlobalHandleConfigChange={handleGlobalHandleConfigChange}
+                    onIndividualHandleConfigChange={handleIndividualHandleConfigChange}
+                    onUseGlobalHandlesChange={handleUseGlobalHandlesChange}
+                    shelfCount={shelfCount}
+                    columnCount={columnCount}
+                    frontConfigs={frontConfigs}
+                  />
                 </TabsContent>
 
                 <TabsContent value="bevel" className="mt-0">

@@ -7,6 +7,7 @@ import { Suspense } from "react"
 import { cn } from "@/lib/utils"
 import { Canvas, useThree } from "@react-three/fiber"
 import { OrbitControls, Environment, Html, useGLTF } from "@react-three/drei"
+import { Hardware3DComponent } from "@/components/furniture-parts/Hardware3DComponent"
 import { useMaterialTexture } from "@/utils/material-texture-loader"
 import * as THREE from "three"
 import type { BevelConfig } from "@/types/furniture-types"
@@ -143,7 +144,7 @@ function FloorPlane() {
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         const anisotropyTarget = Math.max(1, Math.min(maxSupportedAnisotropy ?? 4, 8))
@@ -686,7 +687,7 @@ const MaterialTexture = React.memo(
             loadedTexture.repeat.set(repeatX, repeatY)
 
             if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-              ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+              ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
             }
 
             loadedTexture.flipY = false
@@ -802,7 +803,7 @@ type BasePlacement = BaseConfig["placement"]
 interface PreparedBaseModel {
   object: THREE.Object3D
   size: THREE.Vector3
-  scene: THREE.Scene
+  scene: THREE.Object3D
   scale: number
 }
 
@@ -1075,9 +1076,9 @@ function FallbackHardwareGeometry({
   positions: [number, number, number][]
   colorOverride?: string
 }) {
-  const color = colorOverride || baseConfig.color || "#888888"
-  const height = (baseConfig.heightCm || 10) / 100
-  const radius = (baseConfig.legWidthCm || 3) / 100 / 2
+  const color = resolveBaseHardwareColor(baseConfig, colorOverride) || "#888888"
+  const height = ((baseConfig.targetHeightCm ?? baseConfig.height ?? 10) as number) / 100
+  const radius = 0.015
 
   return (
     <>
@@ -1115,13 +1116,13 @@ function BaseHardwareModel({
   colorOverride?: string
 }) {
   const positions = useMemo(() => {
-    const count = baseConfig.count || 4
+    const count = 4 // Default to 4 legs
     const positions: [number, number, number][] = []
 
     if (baseConfig.type === "legs" || baseConfig.category === "foundations") {
       // Position legs at corners
-      const legWidthOffset = (baseConfig.legWidthCm ?? 3) / 100 / 2 // Half leg width
-      const legDepthOffset = (baseConfig.legDepthCm ?? 3) / 100 / 2 // Half leg depth
+      const legWidthOffset = 3 / 100 / 2 // Half leg width (default 3cm)
+      const legDepthOffset = 3 / 100 / 2 // Half leg depth (default 3cm)
       const inset = (baseConfig.placement?.insetCm ?? 3) / 100
       const offsetX = (baseConfig.placement?.offsetXCm ?? 0) / 100
       const offsetZ = (baseConfig.placement?.offsetZCm ?? 0) / 100
@@ -1431,6 +1432,9 @@ function DetailedFurnitureModel({
   onPanelMouseDown,
   onShelfMouseDown,
   onDividerMouseDown,
+  doorConfig,
+  drawerConfig,
+  doorsOpen = false,
 }: {
   type: string
   dimensions: { width: number; height: number; depth: number }
@@ -1468,6 +1472,26 @@ function DetailedFurnitureModel({
   onPanelMouseDown?: (event: any) => void
   onShelfMouseDown?: (event: any) => void
   onDividerMouseDown?: (event: any) => void
+  doorConfig?: {
+    hasDoors: boolean
+    type: string
+    material?: string
+    color?: string
+    handleType?: string
+    handleColor?: string
+    softClose?: boolean
+  }
+  drawerConfig?: {
+    hasDrawers: boolean
+    count: number
+    material?: string
+    color?: string
+    handleType?: string
+    handleColor?: string
+    softClose?: boolean
+    fullExtension?: boolean
+  }
+  doorsOpen?: boolean
 }) {
   // Convert cm to meters for 3D scene
   const width = dimensions.width / 100
@@ -1494,6 +1518,14 @@ function DetailedFurnitureModel({
   const backPanelSideExtension = backPanelConfig?.inset ? Math.min(backPanelThickness * 0.75, panelThickness) : 0
 
   const bevelType = bevelConfig?.bevel ?? "without"
+
+  // Extract color and material properties from colorConfig
+  const bodyColor = colorConfig?.bodyColor || materialColor || "#D2B48C"
+  const frontColor = colorConfig?.frontColor || materialColor || "#D2B48C"
+  const backColor = colorConfig?.backColor || materialColor || "#D2B48C"
+  const bodyMaterialId = colorConfig?.bodyMaterial || undefined
+  const frontMaterialId = colorConfig?.frontMaterial || undefined
+  const backMaterialId = colorConfig?.backMaterial || undefined
 
   const convertCmToMeters = (value: number | undefined, fallbackCm: number) => {
     const source = typeof value === "number" ? value : fallbackCm
@@ -1925,35 +1957,95 @@ function DetailedFurnitureModel({
   const handleMeshInteraction = (event: any) => {
     console.log("🎯 Mesh interaction detected:", event.type)
     event.stopPropagation()
-
-    if (event.type === "click" && onPanelClick) {
-      onPanelClick(event)
-    } else if (event.type === "pointerdown" && onPanelMouseDown) {
-      onPanelMouseDown(event)
-    }
   }
 
-  const bodyColor = colorConfig?.bodyColor || materialColor || "#D2B48C"
-  const frontColor = colorConfig?.frontColor || materialColor || "#D2B48C"
-  const backColor = backPanelConfig?.color || colorConfig?.backColor || materialColor || "#D2B48C"
+  const handleModelUrls = useMemo(
+    () => ({
+      knob: "/models/round_handle.glb",
+      bar: "/models/Arch_handle_1.glb",
+      bow: "/models/Arch_handle_2.glb",
+      shell: "/models/elipse_handle.glb",
+    } as const),
+    [],
+  )
 
-  const bodyMaterialId = colorConfig?.bodyMaterial
-  const frontMaterialId = colorConfig?.frontMaterial
-  const backMaterialId = backPanelConfig?.material || colorConfig?.backMaterial
+  const getHandleModelUrl = useCallback(
+    (type?: string) => {
+      if (!type) return undefined
+      if (type in handleModelUrls) return handleModelUrls[type as keyof typeof handleModelUrls]
+      if (type === "rail" || type === "edge") return handleModelUrls.bar
+      return undefined
+    },
+    [handleModelUrls],
+  )
 
-  console.log("[v0] DetailedFurnitureModel colors:", {
-    bodyColor,
-    frontColor,
-    backColor,
-    colorConfig,
-    materialColor,
-  })
+  const doorHandleModelUrl = getHandleModelUrl(doorConfig?.handleType)
+  const doorHandleColor = doorConfig?.handleColor || "#C0C0C0"
+  const handleMaterialOverride = doorHandleModelUrl
+    ? {
+      color: doorHandleColor,
+      metalness: 0.7,
+      roughness: 0.3,
+    }
+    : undefined
 
-  console.log("[v0] Material IDs for textures:", {
-    bodyMaterialId,
-    frontMaterialId,
-    backMaterialId,
-  })
+  const renderDoorHandle = (key: string, position: [number, number, number]) => {
+    if (doorHandleModelUrl) {
+      return (
+        <Hardware3DComponent
+          key={key}
+          hardwareId={`${key}-${doorConfig?.handleType || "handle"}`}
+          name={`Handle ${doorConfig?.handleType || "handle"}`}
+          modelUrl={doorHandleModelUrl}
+          position={position}
+          rotation={[0, 0, 0]}
+          scale={0.8}
+          materialOverride={handleMaterialOverride}
+        />
+      )
+    }
+
+    return (
+      <mesh key={key} position={position}>
+        <boxGeometry args={[0.02, 0.02, 0.005]} />
+        <meshStandardMaterial color={doorHandleColor} metalness={0.7} roughness={0.3} />
+      </mesh>
+    )
+  }
+
+  const drawerHandleModelUrl = getHandleModelUrl(drawerConfig?.handleType)
+  const drawerHandleColor = drawerConfig?.handleColor || "#C0C0C0"
+  const drawerHandleMaterialOverride = drawerHandleModelUrl
+    ? {
+      color: drawerHandleColor,
+      metalness: 0.7,
+      roughness: 0.3,
+    }
+    : undefined
+
+  const renderDrawerHandle = (key: string, position: [number, number, number]) => {
+    if (drawerHandleModelUrl) {
+      return (
+        <Hardware3DComponent
+          key={key}
+          hardwareId={`${key}-${drawerConfig?.handleType || "handle"}`}
+          name={`Handle ${drawerConfig?.handleType || "handle"}`}
+          modelUrl={drawerHandleModelUrl}
+          position={position}
+          rotation={[0, 0, 0]}
+          scale={0.7}
+          materialOverride={drawerHandleMaterialOverride}
+        />
+      )
+    }
+
+    return (
+      <mesh key={key} position={position}>
+        <boxGeometry args={[0.02, 0.02, 0.005]} />
+        <meshStandardMaterial color={drawerHandleColor} metalness={0.7} roughness={0.3} />
+      </mesh>
+    )
+  }
 
   const frontLeftHeight = bevelType === "left" ? cornerHeights.frontLeft : height
   const frontRightHeight = bevelType === "right" ? cornerHeights.frontRight : height
@@ -2274,6 +2366,94 @@ function DetailedFurnitureModel({
           }
         })}
 
+        {/* Door assemblies with handles */}
+        {doorConfig?.hasDoors && (() => {
+          const doorType = (doorConfig.type || "single").toLowerCase()
+          const doorThickness = 0.018
+          const doorGap = 0.004
+          const doorHeight = Math.max(height - panelThickness * 2, 0.01)
+          const availableWidth = Math.max(width - panelThickness * 2, panelThickness * 2)
+          const openAngle = doorsOpen ? Math.PI / 2.2 : 0
+          const frontSurfaceZ = depth / 2 - doorThickness / 2 + 0.001
+          const handleOffsetZ = doorThickness / 2 + 0.002
+          const hingeClearance = panelThickness
+
+          const doorElements: React.ReactNode[] = []
+
+          if (doorType === "double") {
+            const leafWidth = Math.max(availableWidth / 2 - doorGap / 2, panelThickness * 2)
+            const hingeXLeft = -width / 2 + hingeClearance
+            const hingeXRight = width / 2 - hingeClearance
+            const handleInset = Math.min(leafWidth / 2 - 0.02, 0.08)
+
+            doorElements.push(
+              <group key="door-left" position={[hingeXLeft, 0, frontSurfaceZ]} rotation={[0, openAngle, 0]}>
+                <mesh position={[leafWidth / 2, 0, 0]} castShadow receiveShadow>
+                  <boxGeometry args={[leafWidth, doorHeight, doorThickness]} />
+                  <MaterialTexture materialId={frontMaterialId} fallbackColor={frontColor} />
+                </mesh>
+                {renderDoorHandle("handle-left", [leafWidth / 2 - handleInset, 0, handleOffsetZ])}
+              </group>,
+            )
+
+            doorElements.push(
+              <group key="door-right" position={[hingeXRight, 0, frontSurfaceZ]} rotation={[0, -openAngle, 0]}>
+                <mesh position={[-leafWidth / 2, 0, 0]} castShadow receiveShadow>
+                  <boxGeometry args={[leafWidth, doorHeight, doorThickness]} />
+                  <MaterialTexture materialId={frontMaterialId} fallbackColor={frontColor} />
+                </mesh>
+                {renderDoorHandle("handle-right", [-leafWidth / 2 + handleInset, 0, handleOffsetZ])}
+              </group>,
+            )
+          } else {
+            const leafWidth = Math.max(availableWidth - doorGap, panelThickness * 2)
+            const hingeX = width / 2 - hingeClearance
+            const handleInset = Math.min(leafWidth / 2 - 0.02, 0.08)
+
+            doorElements.push(
+              <group key="door-single" position={[hingeX, 0, frontSurfaceZ]} rotation={[0, -openAngle, 0]}>
+                <mesh position={[-leafWidth / 2, 0, 0]} castShadow receiveShadow>
+                  <boxGeometry args={[leafWidth, doorHeight, doorThickness]} />
+                  <MaterialTexture materialId={frontMaterialId} fallbackColor={frontColor} />
+                </mesh>
+                {renderDoorHandle("handle-single", [-leafWidth / 2 + handleInset, 0, handleOffsetZ])}
+              </group>,
+            )
+          }
+
+          return doorElements
+        })()}
+
+        {/* Drawer fronts with handles */}
+        {drawerConfig?.hasDrawers && drawerConfig.count > 0 && (
+          (() => {
+            const count = Math.max(1, Math.floor(drawerConfig.count))
+            const frontThickness = 0.018
+            const gap = 0.004
+            const frontSurfaceZ = depth / 2 - frontThickness / 2 + 0.001
+            const usableHeight = height - panelThickness * 2
+            const eachFrontHeight = Math.max((usableHeight - gap * (count + 1)) / count, 0.05)
+            const frontWidth = Math.max(width - panelThickness * 2, panelThickness * 2)
+            const handleOffsetZ = frontThickness / 2 + 0.002
+
+            const items: React.ReactNode[] = []
+            for (let i = 0; i < count; i++) {
+              const centerY = -height / 2 + panelThickness + gap * (i + 1) + eachFrontHeight * (i + 0.5)
+              const key = `drawer-front-${i}`
+              items.push(
+                <group key={key} position={[0, centerY, frontSurfaceZ]}>
+                  <mesh castShadow receiveShadow>
+                    <boxGeometry args={[frontWidth, eachFrontHeight, frontThickness]} />
+                    <MaterialTexture materialId={frontMaterialId} fallbackColor={frontColor} />
+                  </mesh>
+                  {renderDrawerHandle(`drawer-handle-${i}`, [0, 0, handleOffsetZ])}
+                </group>,
+              )
+            }
+            return items
+          })()
+        )}
+
         {/* Selection outline for better visibility */}
         {isSelected && (
           <mesh>
@@ -2281,6 +2461,7 @@ function DetailedFurnitureModel({
             <meshBasicMaterial color="#00ff00" wireframe transparent opacity={0.3} />
           </mesh>
         )}
+
       </group>
     </group>
   )
@@ -3038,12 +3219,15 @@ export function FurnitureBuilderCanvas({
                     shelfCount={item.configuration?.shelfCount || 0}
                     columnCount={item.configuration?.columnCount || 0}
                     customDividers={itemCustomDividers}
+                    doorConfig={item.configuration?.doorConfig}
+                    drawerConfig={item.configuration?.drawerConfig}
                     onPanelClick={(event) => handleFurnitureClick(item.id, event)}
                     onShelfClick={(event) => handleFurnitureClick(item.id, event)}
                     onDividerClick={(event) => handleFurnitureClick(item.id, event)}
                     onPanelMouseDown={(event) => handleFurnitureMouseDown(item.id, item.position, event)}
                     onShelfMouseDown={(event) => handleFurnitureMouseDown(item.id, item.position, event)}
                     onDividerMouseDown={(event) => handleFurnitureMouseDown(item.id, item.position, event)}
+                    doorsOpen={item.id === selectedFurnitureId ? doorsOpen : item.configuration?.doorsOpen || false}
                   />
 
                   {isSelected && !dragState.isDragging && (
