@@ -1546,6 +1546,8 @@ function DetailedFurnitureModel({
     typeof bevelConfig?.backDepthUpper === "number" ? bevelConfig.backDepthUpper / 100 : depth,
   )
 
+  // Corner heights define the height at each corner of the furniture
+  // These are used to create slanted/beveled tops
   const cornerHeights = {
     frontLeft: topHeight,
     frontRight: topHeight,
@@ -1553,10 +1555,22 @@ function DetailedFurnitureModel({
     backRight: topHeight,
   }
 
+  // Apply bevel-specific corner height adjustments
+  // Left bevel: Left side shorter, slopes up to right (diagonal from left to right)
+  // Right bevel: Right side shorter, slopes up to left (diagonal from right to left)
+  // Back bevel: Back edge lower on both back corners
   if (bevelType === "left") {
-    cornerHeights.frontLeft = cornerHeights.backLeft = leftSideHeight
+    // Left bevel: left side is shorter, creating a diagonal top from left to right
+    cornerHeights.frontLeft = leftSideHeight
+    cornerHeights.backLeft = leftSideHeight
+    cornerHeights.frontRight = topHeight
+    cornerHeights.backRight = topHeight
   } else if (bevelType === "right") {
-    cornerHeights.frontRight = cornerHeights.backRight = rightSideHeight
+    // Right bevel: right side is shorter, creating a diagonal top from right to left
+    cornerHeights.frontLeft = topHeight
+    cornerHeights.backLeft = topHeight
+    cornerHeights.frontRight = rightSideHeight
+    cornerHeights.backRight = rightSideHeight
   } else if (bevelType === "back") {
     cornerHeights.backLeft = cornerHeights.backRight = backSideHeight
   }
@@ -1616,8 +1630,8 @@ function DetailedFurnitureModel({
   const backRightBottomY = bottomVertices[2]?.y ?? backRightTopY - panelThickness
   const backLeftBottomY = bottomVertices[3]?.y ?? backLeftTopY - panelThickness
 
-  const leftPanelHeight = bevelType === "back" ? height : bevelType === "left" ? cornerHeights.frontLeft : height
-  const rightPanelHeight = bevelType === "back" ? height : bevelType === "right" ? cornerHeights.frontRight : height
+  const leftPanelHeight = bevelType === "back" ? height : bevelType === "left" ? leftSideHeight : height
+  const rightPanelHeight = bevelType === "back" ? height : bevelType === "right" ? rightSideHeight : height
   const leftPanelCenterY = -height / 2 + leftPanelHeight / 2
   const rightPanelCenterY = -height / 2 + rightPanelHeight / 2
   const backPanelBottomY = -height / 2 + panelThickness
@@ -1746,7 +1760,7 @@ function DetailedFurnitureModel({
   ])
 
   const leftPanelGeometry = useMemo(() => {
-    if (bevelType !== "back") {
+    if (bevelType !== "back" && bevelType !== "left") {
       return null
     }
 
@@ -1839,7 +1853,7 @@ function DetailedFurnitureModel({
   ])
 
   const rightPanelGeometry = useMemo(() => {
-    if (bevelType !== "back") {
+    if (bevelType !== "back" && bevelType !== "right") {
       return null
     }
 
@@ -2056,10 +2070,11 @@ function DetailedFurnitureModel({
     )
   }
 
-  const frontLeftHeight = bevelType === "left" ? cornerHeights.frontLeft : height
-  const frontRightHeight = bevelType === "right" ? cornerHeights.frontRight : height
-  const backLeftHeight = bevelType === "back" ? cornerHeights.backLeft : height
-  const backRightHeight = bevelType === "back" ? cornerHeights.backRight : height
+  // Use corner heights for beveled top geometry - these represent actual corner positions
+  const frontLeftHeight = cornerHeights.frontLeft
+  const frontRightHeight = cornerHeights.frontRight
+  const backLeftHeight = cornerHeights.backLeft
+  const backRightHeight = cornerHeights.backRight
 
   const beveledTopGeometry = useMemo(() => {
     if (bevelType === "without") {
