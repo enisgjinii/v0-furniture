@@ -1956,7 +1956,13 @@ function DetailedFurnitureModel({
 
   const handleMeshInteraction = (event: any) => {
     console.log("🎯 Mesh interaction detected:", event.type)
-    event.stopPropagation()
+    // Don't stop propagation - let the click bubble up to parent group
+    // event.stopPropagation()
+    
+    // Call the appropriate handler if provided
+    if (onPanelClick) {
+      onPanelClick(event)
+    }
   }
 
   const handleModelUrls = useMemo(
