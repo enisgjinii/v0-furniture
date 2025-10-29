@@ -14,6 +14,65 @@ import type { BevelConfig } from "@/types/furniture-types"
 import type { BaseConfig } from "@/components/furniture-tabs/base-tab"
 import { normalizeBaseConfig } from "@/components/furniture-tabs/base-tab"
 
+function createSlopedDoorGeometry(
+  leafWidth: number,
+  doorThickness: number,
+  bottomY: number,
+  topLeftY: number,
+  topRightY: number,
+) {
+  const geometry = new THREE.BufferGeometry()
+
+  const minY = Math.min(bottomY, topLeftY, topRightY)
+  const maxY = Math.max(bottomY, topLeftY, topRightY)
+  const centerY = (minY + maxY) / 2
+
+  const bottom = bottomY - centerY
+  const topLeft = topLeftY - centerY
+  const topRight = topRightY - centerY
+
+  const positions = new Float32Array([
+    -leafWidth / 2, topLeft, doorThickness / 2,
+    leafWidth / 2, topRight, doorThickness / 2,
+    leafWidth / 2, bottom, doorThickness / 2,
+    -leafWidth / 2, bottom, doorThickness / 2,
+    -leafWidth / 2, topLeft, -doorThickness / 2,
+    leafWidth / 2, topRight, -doorThickness / 2,
+    leafWidth / 2, bottom, -doorThickness / 2,
+    -leafWidth / 2, bottom, -doorThickness / 2,
+  ])
+
+  const indices = [
+    0, 1, 2, 0, 2, 3, // front face
+    4, 6, 5, 4, 7, 6, // back face
+    4, 5, 1, 4, 1, 0, // top face
+    3, 2, 6, 3, 6, 7, // bottom face
+    4, 0, 3, 4, 3, 7, // left face
+    1, 5, 6, 1, 6, 2, // right face
+  ]
+
+  const uvs = new Float32Array([
+    0, 1,
+    1, 1,
+    1, 0,
+    0, 0,
+    0, 1,
+    1, 1,
+    1, 0,
+    0, 0,
+  ])
+
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+
+  const averageTop = (topLeftY + topRightY) / 2
+  const handleY = bottomY + (averageTop - bottomY) * 0.5 - centerY
+
+  return { geometry, handleY, centerY }
+}
+
 interface MaterialProps {
   material: string
   materialColor: string
@@ -59,6 +118,16 @@ interface FurnitureBuilderCanvasProps {
     compartmentId: string
   }>
   onSelectionChange?: (furnitureId: string | null) => void
+}
+
+interface DoorAssembly {
+  key: string
+  hingePosition: [number, number, number]
+  rotation: [number, number, number]
+  meshPosition: [number, number, number]
+  geometry: THREE.BufferGeometry
+  handleKey: string
+  handlePosition: [number, number, number]
 }
 
 class ErrorBoundary extends Component<{ children: React.ReactNode; fallback: React.ReactNode }> {
@@ -1588,6 +1657,140 @@ function DetailedFurnitureModel({
   const backZ = bevelType === "back" && backDepthUpperValue < depth ? frontZ - backDepthUpperValue : -depth / 2
   const usesBackDepthTrim = bevelType === "back" && backDepthUpperValue < depth - 1e-4
 
+  const doorPanelThickness = 0.018
+  const doorPanelGap = 0.004
+  const hingeClearance = panelThickness
+  const availableDoorWidth = Math.max(width - panelThickness * 2, panelThickness * 2)
+  const doorBottomY = -height / 2 + panelThickness
+
+  const getFrontTopYAtX = useCallback(
+    (x: number) => {
+      if (width === 0) return frontLeftTopY
+      const clampedX = Math.max(-width / 2, Math.min(width / 2, x))
+      const t = (clampedX + width / 2) / width
+      return frontLeftTopY + (frontRightTopY - frontLeftTopY) * t
+    },
+    [frontLeftTopY, frontRightTopY, width],
+  )
+
+  const doorAssemblies = useMemo<DoorAssembly[]>(() => {
+    if (!doorConfig?.hasDoors || showDoors) {
+      return []
+    }
+
+    const doorType = (doorConfig.type || "single").toLowerCase()
+    const frontSurfaceZ = depth / 2 - doorPanelThickness / 2 + 0.001
+    const openAngle = doorsOpen ? Math.PI / 2.2 : 0
+    const handleOffsetZ = doorPanelThickness / 2 + 0.002
+    const topClearance = 0.002
+    const minTopSeparation = 0.004
+
+    const assemblies: DoorAssembly[] = []
+
+    const addDoor = (params: {
+      key: string
+      hingeX: number
+      rotationY: number
+      meshX: number
+      leafWidth: number
+      leftEdgeX: number
+      rightEdgeX: number
+      handleKey: string
+      handleDirection: 1 | -1
+    }) => {
+      if (params.leafWidth <= 0.02) {
+        return
+      }
+
+      const leftTop = Math.max(getFrontTopYAtX(params.leftEdgeX) - topClearance, doorBottomY + minTopSeparation)
+      const rightTop = Math.max(getFrontTopYAtX(params.rightEdgeX) - topClearance, doorBottomY + minTopSeparation)
+
+      const { geometry, handleY, centerY } = createSlopedDoorGeometry(
+        params.leafWidth,
+        doorPanelThickness,
+        doorBottomY,
+        leftTop,
+        rightTop,
+      )
+
+      const maxInsetCandidate = Math.max(params.leafWidth / 2 - 0.02, 0.02)
+      const handleInset = Math.min(maxInsetCandidate, 0.08)
+      const handleX =
+        params.handleDirection === 1
+          ? params.leafWidth / 2 - handleInset
+          : -params.leafWidth / 2 + handleInset
+
+      assemblies.push({
+        key: params.key,
+        hingePosition: [params.hingeX, 0, frontSurfaceZ],
+        rotation: [0, params.rotationY, 0],
+        meshPosition: [params.meshX, centerY, 0],
+        geometry,
+        handleKey: params.handleKey,
+        handlePosition: [handleX, centerY + handleY, handleOffsetZ],
+      })
+    }
+
+    if (doorType === "double") {
+      const leafWidth = Math.max(availableDoorWidth / 2 - doorPanelGap / 2, 0.05)
+      const hingeXLeft = -width / 2 + hingeClearance
+      const hingeXRight = width / 2 - hingeClearance
+
+      addDoor({
+        key: "door-left",
+        hingeX: hingeXLeft,
+        rotationY: openAngle,
+        meshX: leafWidth / 2,
+        leafWidth,
+        leftEdgeX: hingeXLeft,
+        rightEdgeX: hingeXLeft + leafWidth,
+        handleKey: "handle-left",
+        handleDirection: 1,
+      })
+
+      addDoor({
+        key: "door-right",
+        hingeX: hingeXRight,
+        rotationY: -openAngle,
+        meshX: -leafWidth / 2,
+        leafWidth,
+        leftEdgeX: hingeXRight - leafWidth,
+        rightEdgeX: hingeXRight,
+        handleKey: "handle-right",
+        handleDirection: -1,
+      })
+    } else {
+      const leafWidth = Math.max(availableDoorWidth - doorPanelGap, 0.05)
+      const hingeX = width / 2 - hingeClearance
+
+      addDoor({
+        key: "door-single",
+        hingeX,
+        rotationY: -openAngle,
+        meshX: -leafWidth / 2,
+        leafWidth,
+        leftEdgeX: hingeX - leafWidth,
+        rightEdgeX: hingeX,
+        handleKey: "handle-single",
+        handleDirection: -1,
+      })
+    }
+
+    return assemblies
+  }, [
+    doorConfig,
+    showDoors,
+    depth,
+    doorPanelThickness,
+    doorsOpen,
+    doorBottomY,
+    doorPanelGap,
+    availableDoorWidth,
+    hingeClearance,
+    width,
+    getFrontTopYAtX,
+  ])
+
   const { topVertices, bottomVertices } = useMemo(() => {
     const tv = [
       new THREE.Vector3(-halfInnerWidth, frontLeftTopY, frontZ),
@@ -2028,12 +2231,157 @@ function DetailedFurnitureModel({
       )
     }
 
-    return (
-      <mesh key={key} position={position}>
-        <boxGeometry args={[0.02, 0.02, 0.005]} />
-        <meshStandardMaterial color={doorHandleColor} metalness={0.7} roughness={0.3} />
-      </mesh>
-    )
+    // Advanced fallback handle with realistic bar design
+    const handleType = doorConfig?.handleType || "bar"
+    
+    if (handleType === "knob") {
+      // Round knob handle
+      return (
+        <group key={key} position={position}>
+          {/* Base plate */}
+          <mesh position={[0, 0, -0.003]} castShadow>
+            <cylinderGeometry args={[0.012, 0.012, 0.002, 32]} />
+            <meshStandardMaterial 
+              color={doorHandleColor} 
+              metalness={0.8} 
+              roughness={0.2}
+              envMapIntensity={1.5}
+            />
+          </mesh>
+          {/* Mounting screws detail */}
+          <mesh position={[0.008, 0, -0.0025]} castShadow>
+            <cylinderGeometry args={[0.0015, 0.0015, 0.001, 8]} />
+            <meshStandardMaterial 
+              color={doorHandleColor} 
+              metalness={0.7} 
+              roughness={0.4}
+            />
+          </mesh>
+          <mesh position={[-0.008, 0, -0.0025]} castShadow>
+            <cylinderGeometry args={[0.0015, 0.0015, 0.001, 8]} />
+            <meshStandardMaterial 
+              color={doorHandleColor} 
+              metalness={0.7} 
+              roughness={0.4}
+            />
+          </mesh>
+          {/* Knob sphere */}
+          <mesh position={[0, 0, 0.008]} castShadow>
+            <sphereGeometry args={[0.01, 32, 32]} />
+            <meshStandardMaterial 
+              color={doorHandleColor} 
+              metalness={0.9} 
+              roughness={0.15}
+              envMapIntensity={1.5}
+            />
+          </mesh>
+        </group>
+      )
+    } else if (handleType === "shell" || handleType === "bow") {
+      // Cup/shell handle
+      return (
+        <group key={key} position={position}>
+          {/* Handle body - curved shell */}
+          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <torusGeometry args={[0.04, 0.004, 16, 32, Math.PI]} />
+            <meshStandardMaterial 
+              color={doorHandleColor} 
+              metalness={0.85} 
+              roughness={0.2}
+              envMapIntensity={1.5}
+            />
+          </mesh>
+          {/* Left mount */}
+          <mesh position={[-0.04, 0, -0.002]} castShadow>
+            <cylinderGeometry args={[0.005, 0.005, 0.004, 16]} />
+            <meshStandardMaterial 
+              color={doorHandleColor} 
+              metalness={0.8} 
+              roughness={0.25}
+            />
+          </mesh>
+          {/* Left screw detail */}
+          <mesh position={[-0.04, 0, -0.0035]} castShadow>
+            <cylinderGeometry args={[0.0015, 0.0015, 0.001, 8]} />
+            <meshStandardMaterial 
+              color={doorHandleColor} 
+              metalness={0.7} 
+              roughness={0.4}
+            />
+          </mesh>
+          {/* Right mount */}
+          <mesh position={[0.04, 0, -0.002]} castShadow>
+            <cylinderGeometry args={[0.005, 0.005, 0.004, 16]} />
+            <meshStandardMaterial 
+              color={doorHandleColor} 
+              metalness={0.8} 
+              roughness={0.25}
+            />
+          </mesh>
+          {/* Right screw detail */}
+          <mesh position={[0.04, 0, -0.0035]} castShadow>
+            <cylinderGeometry args={[0.0015, 0.0015, 0.001, 8]} />
+            <meshStandardMaterial 
+              color={doorHandleColor} 
+              metalness={0.7} 
+              roughness={0.4}
+            />
+          </mesh>
+        </group>
+      )
+    } else {
+      // Default bar handle with detailed geometry
+      return (
+        <group key={key} position={position}>
+          {/* Main bar */}
+          <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+            <capsuleGeometry args={[0.006, 0.08, 8, 16]} />
+            <meshStandardMaterial 
+              color={doorHandleColor} 
+              metalness={0.85} 
+              roughness={0.2}
+              envMapIntensity={1.5}
+            />
+          </mesh>
+          {/* Left end cap/mount */}
+          <mesh position={[-0.045, 0, -0.003]} castShadow>
+            <cylinderGeometry args={[0.008, 0.008, 0.006, 16]} />
+            <meshStandardMaterial 
+              color={doorHandleColor} 
+              metalness={0.8} 
+              roughness={0.25}
+            />
+          </mesh>
+          {/* Left screw detail */}
+          <mesh position={[-0.045, 0, -0.0055]} castShadow>
+            <cylinderGeometry args={[0.002, 0.002, 0.001, 8]} />
+            <meshStandardMaterial 
+              color={doorHandleColor} 
+              metalness={0.7} 
+              roughness={0.4}
+            />
+          </mesh>
+          {/* Right end cap/mount */}
+          <mesh position={[0.045, 0, -0.003]} castShadow>
+            <cylinderGeometry args={[0.008, 0.008, 0.006, 16]} />
+            <meshStandardMaterial 
+              color={doorHandleColor} 
+              metalness={0.8} 
+              roughness={0.25}
+            />
+          </mesh>
+          {/* Right screw detail */}
+          <mesh position={[0.045, 0, -0.0055]} castShadow>
+            <cylinderGeometry args={[0.002, 0.002, 0.001, 8]} />
+            <meshStandardMaterial 
+              color={doorHandleColor} 
+              metalness={0.7} 
+              roughness={0.4}
+            />
+          </mesh>
+        </group>
+      )
+    }
   }
 
   const drawerHandleModelUrl = getHandleModelUrl(drawerConfig?.handleType)
@@ -2062,12 +2410,157 @@ function DetailedFurnitureModel({
       )
     }
 
-    return (
-      <mesh key={key} position={position}>
-        <boxGeometry args={[0.02, 0.02, 0.005]} />
-        <meshStandardMaterial color={drawerHandleColor} metalness={0.7} roughness={0.3} />
-      </mesh>
-    )
+    // Advanced fallback handle for drawers
+    const handleType = drawerConfig?.handleType || "bar"
+    
+    if (handleType === "knob") {
+      // Round knob handle for drawers
+      return (
+        <group key={key} position={position}>
+          {/* Base plate */}
+          <mesh position={[0, 0, -0.003]} castShadow>
+            <cylinderGeometry args={[0.01, 0.01, 0.002, 32]} />
+            <meshStandardMaterial 
+              color={drawerHandleColor} 
+              metalness={0.8} 
+              roughness={0.2}
+              envMapIntensity={1.5}
+            />
+          </mesh>
+          {/* Mounting screws detail */}
+          <mesh position={[0.006, 0, -0.0025]} castShadow>
+            <cylinderGeometry args={[0.0012, 0.0012, 0.001, 8]} />
+            <meshStandardMaterial 
+              color={drawerHandleColor} 
+              metalness={0.7} 
+              roughness={0.4}
+            />
+          </mesh>
+          <mesh position={[-0.006, 0, -0.0025]} castShadow>
+            <cylinderGeometry args={[0.0012, 0.0012, 0.001, 8]} />
+            <meshStandardMaterial 
+              color={drawerHandleColor} 
+              metalness={0.7} 
+              roughness={0.4}
+            />
+          </mesh>
+          {/* Knob sphere */}
+          <mesh position={[0, 0, 0.007]} castShadow>
+            <sphereGeometry args={[0.008, 32, 32]} />
+            <meshStandardMaterial 
+              color={drawerHandleColor} 
+              metalness={0.9} 
+              roughness={0.15}
+              envMapIntensity={1.5}
+            />
+          </mesh>
+        </group>
+      )
+    } else if (handleType === "shell" || handleType === "bow") {
+      // Cup/shell handle for drawers
+      return (
+        <group key={key} position={position}>
+          {/* Handle body - curved shell */}
+          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <torusGeometry args={[0.03, 0.003, 16, 32, Math.PI]} />
+            <meshStandardMaterial 
+              color={drawerHandleColor} 
+              metalness={0.85} 
+              roughness={0.2}
+              envMapIntensity={1.5}
+            />
+          </mesh>
+          {/* Left mount */}
+          <mesh position={[-0.03, 0, -0.002]} castShadow>
+            <cylinderGeometry args={[0.004, 0.004, 0.004, 16]} />
+            <meshStandardMaterial 
+              color={drawerHandleColor} 
+              metalness={0.8} 
+              roughness={0.25}
+            />
+          </mesh>
+          {/* Left screw detail */}
+          <mesh position={[-0.03, 0, -0.0035]} castShadow>
+            <cylinderGeometry args={[0.0012, 0.0012, 0.001, 8]} />
+            <meshStandardMaterial 
+              color={drawerHandleColor} 
+              metalness={0.7} 
+              roughness={0.4}
+            />
+          </mesh>
+          {/* Right mount */}
+          <mesh position={[0.03, 0, -0.002]} castShadow>
+            <cylinderGeometry args={[0.004, 0.004, 0.004, 16]} />
+            <meshStandardMaterial 
+              color={drawerHandleColor} 
+              metalness={0.8} 
+              roughness={0.25}
+            />
+          </mesh>
+          {/* Right screw detail */}
+          <mesh position={[0.03, 0, -0.0035]} castShadow>
+            <cylinderGeometry args={[0.0012, 0.0012, 0.001, 8]} />
+            <meshStandardMaterial 
+              color={drawerHandleColor} 
+              metalness={0.7} 
+              roughness={0.4}
+            />
+          </mesh>
+        </group>
+      )
+    } else {
+      // Default bar handle for drawers - slightly smaller than door handles
+      return (
+        <group key={key} position={position}>
+          {/* Main bar */}
+          <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+            <capsuleGeometry args={[0.005, 0.06, 8, 16]} />
+            <meshStandardMaterial 
+              color={drawerHandleColor} 
+              metalness={0.85} 
+              roughness={0.2}
+              envMapIntensity={1.5}
+            />
+          </mesh>
+          {/* Left end cap/mount */}
+          <mesh position={[-0.035, 0, -0.003]} castShadow>
+            <cylinderGeometry args={[0.007, 0.007, 0.006, 16]} />
+            <meshStandardMaterial 
+              color={drawerHandleColor} 
+              metalness={0.8} 
+              roughness={0.25}
+            />
+          </mesh>
+          {/* Left screw detail */}
+          <mesh position={[-0.035, 0, -0.0055]} castShadow>
+            <cylinderGeometry args={[0.0015, 0.0015, 0.001, 8]} />
+            <meshStandardMaterial 
+              color={drawerHandleColor} 
+              metalness={0.7} 
+              roughness={0.4}
+            />
+          </mesh>
+          {/* Right end cap/mount */}
+          <mesh position={[0.035, 0, -0.003]} castShadow>
+            <cylinderGeometry args={[0.007, 0.007, 0.006, 16]} />
+            <meshStandardMaterial 
+              color={drawerHandleColor} 
+              metalness={0.8} 
+              roughness={0.25}
+            />
+          </mesh>
+          {/* Right screw detail */}
+          <mesh position={[0.035, 0, -0.0055]} castShadow>
+            <cylinderGeometry args={[0.0015, 0.0015, 0.001, 8]} />
+            <meshStandardMaterial 
+              color={drawerHandleColor} 
+              metalness={0.7} 
+              roughness={0.4}
+            />
+          </mesh>
+        </group>
+      )
+    }
   }
 
   // Use corner heights for beveled top geometry - these represent actual corner positions
@@ -2186,6 +2679,12 @@ function DetailedFurnitureModel({
       backPanelGeometry?.dispose()
     }
   }, [backPanelGeometry])
+
+  useEffect(() => {
+    return () => {
+      doorAssemblies.forEach((door) => door.geometry.dispose())
+    }
+  }, [doorAssemblies])
 
   return (
     <group position={position}>
@@ -2391,62 +2890,16 @@ function DetailedFurnitureModel({
         })}
 
         {/* Door assemblies with handles */}
-        {doorConfig?.hasDoors && !showDoors && (() => {
-          const doorType = (doorConfig.type || "single").toLowerCase()
-          const doorThickness = 0.018
-          const doorGap = 0.004
-          const doorHeight = Math.max(height - panelThickness * 2, 0.01)
-          const availableWidth = Math.max(width - panelThickness * 2, panelThickness * 2)
-          const openAngle = doorsOpen ? Math.PI / 2.2 : 0
-          const frontSurfaceZ = depth / 2 - doorThickness / 2 + 0.001
-          const handleOffsetZ = doorThickness / 2 + 0.002
-          const hingeClearance = panelThickness
-
-          const doorElements: React.ReactNode[] = []
-
-          if (doorType === "double") {
-            const leafWidth = Math.max(availableWidth / 2 - doorGap / 2, panelThickness * 2)
-            const hingeXLeft = -width / 2 + hingeClearance
-            const hingeXRight = width / 2 - hingeClearance
-            const handleInset = Math.min(leafWidth / 2 - 0.02, 0.08)
-
-            doorElements.push(
-              <group key="door-left" position={[hingeXLeft, 0, frontSurfaceZ]} rotation={[0, openAngle, 0]}>
-                <mesh position={[leafWidth / 2, 0, 0]} castShadow receiveShadow>
-                  <boxGeometry args={[leafWidth, doorHeight, doorThickness]} />
-                  <MaterialTexture materialId={frontMaterialId} fallbackColor={frontColor} />
-                </mesh>
-                {renderDoorHandle("handle-left", [leafWidth / 2 - handleInset, 0, handleOffsetZ])}
-              </group>,
-            )
-
-            doorElements.push(
-              <group key="door-right" position={[hingeXRight, 0, frontSurfaceZ]} rotation={[0, -openAngle, 0]}>
-                <mesh position={[-leafWidth / 2, 0, 0]} castShadow receiveShadow>
-                  <boxGeometry args={[leafWidth, doorHeight, doorThickness]} />
-                  <MaterialTexture materialId={frontMaterialId} fallbackColor={frontColor} />
-                </mesh>
-                {renderDoorHandle("handle-right", [-leafWidth / 2 + handleInset, 0, handleOffsetZ])}
-              </group>,
-            )
-          } else {
-            const leafWidth = Math.max(availableWidth - doorGap, panelThickness * 2)
-            const hingeX = width / 2 - hingeClearance
-            const handleInset = Math.min(leafWidth / 2 - 0.02, 0.08)
-
-            doorElements.push(
-              <group key="door-single" position={[hingeX, 0, frontSurfaceZ]} rotation={[0, -openAngle, 0]}>
-                <mesh position={[-leafWidth / 2, 0, 0]} castShadow receiveShadow>
-                  <boxGeometry args={[leafWidth, doorHeight, doorThickness]} />
-                  <MaterialTexture materialId={frontMaterialId} fallbackColor={frontColor} />
-                </mesh>
-                {renderDoorHandle("handle-single", [-leafWidth / 2 + handleInset, 0, handleOffsetZ])}
-              </group>,
-            )
-          }
-
-          return doorElements
-        })()}
+        {doorAssemblies.length > 0 &&
+          doorAssemblies.map((door) => (
+            <group key={door.key} position={door.hingePosition} rotation={door.rotation}>
+              <mesh position={door.meshPosition} castShadow receiveShadow>
+                <primitive object={door.geometry} attach="geometry" />
+                <MaterialTexture materialId={frontMaterialId} fallbackColor={frontColor} />
+              </mesh>
+              {renderDoorHandle(door.handleKey, door.handlePosition)}
+            </group>
+          ))}
 
         {/* Drawer fronts with handles */}
         {drawerConfig?.hasDrawers && drawerConfig.count > 0 && (
