@@ -51,6 +51,7 @@ interface FurnitureBuilderCanvasProps {
   }
   showFasteners?: boolean
   showWalls?: boolean
+  showDoors?: boolean
   customDividers?: Array<{
     id: string
     type: "horizontal" | "vertical"
@@ -1435,6 +1436,7 @@ function DetailedFurnitureModel({
   doorConfig,
   drawerConfig,
   doorsOpen = false,
+  showDoors = true,
 }: {
   type: string
   dimensions: { width: number; height: number; depth: number }
@@ -1492,6 +1494,7 @@ function DetailedFurnitureModel({
     fullExtension?: boolean
   }
   doorsOpen?: boolean
+  showDoors?: boolean
 }) {
   // Convert cm to meters for 3D scene
   const width = dimensions.width / 100
@@ -2373,7 +2376,7 @@ function DetailedFurnitureModel({
         })}
 
         {/* Door assemblies with handles */}
-        {doorConfig?.hasDoors && (() => {
+        {doorConfig?.hasDoors && !showDoors && (() => {
           const doorType = (doorConfig.type || "single").toLowerCase()
           const doorThickness = 0.018
           const doorGap = 0.004
@@ -2483,6 +2486,7 @@ export function FurnitureBuilderCanvas({
   drawerConfig,
   showFasteners,
   showWalls = false,
+  showDoors = true,
   customDividers = [],
   onSelectionChange,
 }: FurnitureBuilderCanvasProps) {
@@ -2491,6 +2495,7 @@ export function FurnitureBuilderCanvas({
   const [showGrid] = useState(true)
   const [isOver, setIsOver] = useState(false)
   const [isClient, setIsClient] = useState(false)
+  const [hideDoors, setHideDoors] = useState(false)
   const [dragState, setDragState] = useState<{
     isDragging: boolean
     furnitureId: string | null
@@ -3234,6 +3239,7 @@ export function FurnitureBuilderCanvas({
                     onShelfMouseDown={(event) => handleFurnitureMouseDown(item.id, item.position, event)}
                     onDividerMouseDown={(event) => handleFurnitureMouseDown(item.id, item.position, event)}
                     doorsOpen={item.id === selectedFurnitureId ? doorsOpen : item.configuration?.doorsOpen || false}
+                    showDoors={!hideDoors}
                   />
 
                   {isSelected && !dragState.isDragging && (
@@ -3418,6 +3424,39 @@ export function FurnitureBuilderCanvas({
       <div className="absolute top-4 left-4 bg-black/75 text-white px-3 py-1 rounded text-sm">
         Furniture: {roomFurniture.length} | Selected: {selectedFurnitureId || "none"}
       </div>
+
+      {/* Door visibility toggle button */}
+      {selectedFurnitureId && roomFurniture.find(f => f.id === selectedFurnitureId)?.configuration?.doorConfig?.hasDoors && (
+        <button
+          onClick={() => setHideDoors(!hideDoors)}
+          className="absolute top-16 left-4 bg-white hover:bg-gray-100 text-gray-800 px-3 py-2 rounded-lg shadow-lg border border-gray-300 transition-all duration-200 flex items-center gap-2 text-sm font-medium"
+          title={hideDoors ? "Show Doors" : "Hide Doors"}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            {hideDoors ? (
+              <>
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </>
+            ) : (
+              <>
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                <line x1="1" y1="1" x2="23" y2="23" />
+              </>
+            )}
+          </svg>
+          {hideDoors ? "Show Doors" : "Hide Doors"}
+        </button>
+      )}
     </div>
   )
 }
