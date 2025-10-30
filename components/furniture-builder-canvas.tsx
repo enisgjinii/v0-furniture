@@ -14,10 +14,11 @@ import type { BevelConfig } from "@/types/furniture-types"
 import type { BaseConfig } from "@/components/furniture-tabs/base-tab"
 import { normalizeBaseConfig } from "@/components/furniture-tabs/base-tab"
 
-// Default rotations keep handles perpendicular to the door face (Y axis tweak commonly adjusted)
-const DEFAULT_DOOR_HANDLE_ROTATION: [number, number, number] = [0, Math.PI / 2, 0]
-const DEFAULT_DRAWER_HANDLE_ROTATION: [number, number, number] = [0, Math.PI / 2, 0]
+// Default rotations: vertical handles (rotated 90° on X axis to point upward)
+const DEFAULT_DOOR_HANDLE_ROTATION: [number, number, number] = [Math.PI / 2, Math.PI / 2, 0]
+const DEFAULT_DRAWER_HANDLE_ROTATION: [number, number, number] = [Math.PI / 2, Math.PI / 2, 0]
 const HANDLE_ROTATION_STEP = Math.PI / 12 // 15° increments give fine control
+const DOOR_HANDLE_HEIGHT_RATIO = 0.5 // keep handles aligned at mid-height regardless of local bevel
 
 const wrapToPiRange = (angle: number) => {
   const twoPi = Math.PI * 2
@@ -79,8 +80,9 @@ function createSlopedDoorGeometry(
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
 
-  const averageTop = (topLeftY + topRightY) / 2
-  const handleY = bottomY + (averageTop - bottomY) * 0.5 - centerY
+  const handleReferenceTop = Math.max(topLeftY, topRightY)
+  const handleWorldY = bottomY + (handleReferenceTop - bottomY) * DOOR_HANDLE_HEIGHT_RATIO
+  const handleY = handleWorldY - centerY
 
   return { geometry, handleY, centerY }
 }
@@ -142,6 +144,7 @@ interface DoorAssembly {
   geometry: THREE.BufferGeometry
   handleKey: string
   handlePosition: [number, number, number]
+  handleRotationOffsetY: number
 }
 
 class ErrorBoundary extends Component<{ children: React.ReactNode; fallback: React.ReactNode }> {
@@ -1744,6 +1747,7 @@ function DetailedFurnitureModel({
         geometry,
         handleKey: params.handleKey,
         handlePosition: [handleX, centerY + handleY, handleOffsetZ],
+        handleRotationOffsetY: params.handleDirection === 1 ? 0 : Math.PI,
       })
     }
 
@@ -2234,7 +2238,17 @@ function DetailedFurnitureModel({
   // Rotate Y-value here or override through doorConfig.handleRotation when testing orientations
   const doorHandleRotation = doorConfig?.handleRotation ?? DEFAULT_DOOR_HANDLE_ROTATION
 
-  const renderDoorHandle = (key: string, position: [number, number, number]) => {
+  const renderDoorHandle = (
+    key: string,
+    position: [number, number, number],
+    rotationOffsetY: number = 0,
+  ) => {
+    const finalRotation: [number, number, number] = [
+      doorHandleRotation[0],
+      wrapToPiRange(doorHandleRotation[1] + rotationOffsetY),
+      doorHandleRotation[2],
+    ]
+
     if (doorHandleModelUrl) {
       return (
         <Hardware3DComponent
@@ -2243,7 +2257,7 @@ function DetailedFurnitureModel({
           name={`Handle ${doorConfig?.handleType || "handle"}`}
           modelUrl={doorHandleModelUrl}
           position={position}
-          rotation={doorHandleRotation}
+          rotation={finalRotation}
           scale={0.8}
           materialOverride={handleMaterialOverride}
         />
@@ -2256,7 +2270,7 @@ function DetailedFurnitureModel({
     if (handleType === "knob") {
       // Round knob handle
       return (
-        <group key={key} position={position}>
+        <group key={key} position={position} rotation={finalRotation}>
           {/* Base plate */}
           <mesh position={[0, 0, -0.003]} castShadow>
             <cylinderGeometry args={[0.012, 0.012, 0.002, 32]} />
@@ -2299,7 +2313,7 @@ function DetailedFurnitureModel({
     } else if (handleType === "shell" || handleType === "bow") {
       // Cup/shell handle
       return (
-        <group key={key} position={position}>
+        <group key={key} position={position} rotation={finalRotation}>
           {/* Handle body - curved shell */}
           <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
             <torusGeometry args={[0.04, 0.004, 16, 32, Math.PI]} />
@@ -2351,7 +2365,7 @@ function DetailedFurnitureModel({
     } else {
       // Default bar handle with detailed geometry
       return (
-        <group key={key} position={position}>
+        <group key={key} position={position} rotation={finalRotation}>
           {/* Main bar */}
           <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
             <capsuleGeometry args={[0.006, 0.08, 8, 16]} />
@@ -2919,7 +2933,7 @@ function DetailedFurnitureModel({
                 <primitive object={door.geometry} attach="geometry" />
                 <MaterialTexture materialId={frontMaterialId} fallbackColor={frontColor} />
               </mesh>
-              {renderDoorHandle(door.handleKey, door.handlePosition)}
+              {renderDoorHandle(door.handleKey, door.handlePosition, door.handleRotationOffsetY)}
             </group>
           ))}
 
@@ -3197,6 +3211,21 @@ export function FurnitureBuilderCanvas({
     [roomFurniture, setDoorHandleRotation],
   )
 
+  // New: rotate door handle by specific axis (x|y|z)
+  const adjustDoorHandleRotationAxis = useCallback(
+    (id: string, axis: 'x' | 'y' | 'z', delta: number) => {
+      const furniture = roomFurniture.find((item) => item.id === id)
+      if (!furniture?.configuration?.doorConfig?.hasDoors) return
+
+      const current = furniture.configuration.doorConfig.handleRotation ?? DEFAULT_DOOR_HANDLE_ROTATION
+      const next: [number, number, number] = [current[0], current[1], current[2]]
+      const idx = axis === 'x' ? 0 : axis === 'y' ? 1 : 2
+      next[idx] = wrapToPiRange(next[idx] + delta)
+      setDoorHandleRotation(id, next)
+    },
+    [roomFurniture, setDoorHandleRotation],
+  )
+
   const resetDoorHandleRotation = useCallback(
     (id: string) => {
       setDoorHandleRotation(id, DEFAULT_DOOR_HANDLE_ROTATION)
@@ -3231,6 +3260,21 @@ export function FurnitureBuilderCanvas({
         wrapToPiRange(current[1] + deltaY),
         current[2],
       ]
+      setDrawerHandleRotation(id, next)
+    },
+    [roomFurniture, setDrawerHandleRotation],
+  )
+
+  // New: rotate drawer handle by specific axis (x|y|z)
+  const adjustDrawerHandleRotationAxis = useCallback(
+    (id: string, axis: 'x' | 'y' | 'z', delta: number) => {
+      const furniture = roomFurniture.find((item) => item.id === id)
+      if (!furniture?.configuration?.drawerConfig?.hasDrawers) return
+
+      const current = furniture.configuration.drawerConfig.handleRotation ?? DEFAULT_DRAWER_HANDLE_ROTATION
+      const next: [number, number, number] = [current[0], current[1], current[2]]
+      const idx = axis === 'x' ? 0 : axis === 'y' ? 1 : 2
+      next[idx] = wrapToPiRange(next[idx] + delta)
       setDrawerHandleRotation(id, next)
     },
     [roomFurniture, setDrawerHandleRotation],
@@ -3786,12 +3830,12 @@ export function FurnitureBuilderCanvas({
                 item.configuration?.doorConfig?.handleRotation ?? DEFAULT_DOOR_HANDLE_ROTATION
               const drawerHandleRotationValue =
                 item.configuration?.drawerConfig?.handleRotation ?? DEFAULT_DRAWER_HANDLE_ROTATION
-              const doorHandleRotationText = doorHandleRotationValue
-                ? `${radiansToDegrees(doorHandleRotationValue[1]).toFixed(1)}°`
-                : "0.0°"
-              const drawerHandleRotationText = drawerHandleRotationValue
-                ? `${radiansToDegrees(drawerHandleRotationValue[1]).toFixed(1)}°`
-                : "0.0°"
+              const doorRotTextX = `${radiansToDegrees(doorHandleRotationValue[0]).toFixed(0)}°`
+              const doorRotTextY = `${radiansToDegrees(doorHandleRotationValue[1]).toFixed(0)}°`
+              const doorRotTextZ = `${radiansToDegrees(doorHandleRotationValue[2]).toFixed(0)}°`
+              const drawerRotTextX = `${radiansToDegrees(drawerHandleRotationValue[0]).toFixed(0)}°`
+              const drawerRotTextY = `${radiansToDegrees(drawerHandleRotationValue[1]).toFixed(0)}°`
+              const drawerRotTextZ = `${radiansToDegrees(drawerHandleRotationValue[2]).toFixed(0)}°`
 
               console.log(`🎨 Rendering furniture ${item.id} with custom dividers:`, itemCustomDividers)
 
@@ -3966,202 +4010,6 @@ export function FurnitureBuilderCanvas({
                               <path d="M21 3v6h-6" />
                             </svg>
                           </button>
-
-                          {/* Door Handle Rotation Controls */}
-                          {item.configuration?.doorConfig?.hasDoors && (
-                            <>
-                              <div className="w-px h-6 bg-white/30 mx-1" />
-                              
-                              <div className="flex items-center gap-1">
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    adjustDoorHandleRotation(item.id, -HANDLE_ROTATION_STEP)
-                                  }}
-                                  className="bg-purple-500 hover:bg-purple-600 text-white p-1 rounded-full shadow-lg border border-white/50 transition-all duration-200 hover:scale-110 flex items-center justify-center"
-                                  style={{
-                                    pointerEvents: "auto",
-                                    zIndex: 1000,
-                                    position: "relative",
-                                  }}
-                                  title="Rotate Door Handle Left 15°"
-                                >
-                                  <svg
-                                    width="10"
-                                    height="10"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="3"
-                                    style={{ transform: "scaleX(-1)" }}
-                                  >
-                                    <path d="M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9c2.39 0 4.68.94 6.36 2.64L21 3" />
-                                    <path d="M21 3v6h-6" />
-                                  </svg>
-                                </button>
-
-                                <span
-                                  className="text-white text-xs font-mono px-1.5 py-0.5 bg-black/40 rounded"
-                                  style={{ minWidth: "42px", textAlign: "center" }}
-                                  title="Door Handle Y Rotation"
-                                >
-                                  {doorHandleRotationText}
-                                </span>
-
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    adjustDoorHandleRotation(item.id, HANDLE_ROTATION_STEP)
-                                  }}
-                                  className="bg-purple-500 hover:bg-purple-600 text-white p-1 rounded-full shadow-lg border border-white/50 transition-all duration-200 hover:scale-110 flex items-center justify-center"
-                                  style={{
-                                    pointerEvents: "auto",
-                                    zIndex: 1000,
-                                    position: "relative",
-                                  }}
-                                  title="Rotate Door Handle Right 15°"
-                                >
-                                  <svg
-                                    width="10"
-                                    height="10"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="3"
-                                  >
-                                    <path d="M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9c2.39 0 4.68.94 6.36 2.64L21 3" />
-                                    <path d="M21 3v6h-6" />
-                                  </svg>
-                                </button>
-
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    resetDoorHandleRotation(item.id)
-                                  }}
-                                  className="bg-purple-500/70 hover:bg-purple-600 text-white p-1 rounded-full shadow-lg border border-white/50 transition-all duration-200 hover:scale-110 flex items-center justify-center"
-                                  style={{
-                                    pointerEvents: "auto",
-                                    zIndex: 1000,
-                                    position: "relative",
-                                  }}
-                                  title="Reset Door Handle Rotation"
-                                >
-                                  <svg
-                                    width="10"
-                                    height="10"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="3"
-                                  >
-                                    <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
-                                    <path d="M21 3v5h-5" />
-                                    <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
-                                    <path d="M3 21v-5h5" />
-                                  </svg>
-                                </button>
-                              </div>
-                            </>
-                          )}
-
-                          {/* Drawer Handle Rotation Controls */}
-                          {item.configuration?.drawerConfig?.hasDrawers && (
-                            <>
-                              <div className="w-px h-6 bg-white/30 mx-1" />
-                              
-                              <div className="flex items-center gap-1">
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    adjustDrawerHandleRotation(item.id, -HANDLE_ROTATION_STEP)
-                                  }}
-                                  className="bg-amber-500 hover:bg-amber-600 text-white p-1 rounded-full shadow-lg border border-white/50 transition-all duration-200 hover:scale-110 flex items-center justify-center"
-                                  style={{
-                                    pointerEvents: "auto",
-                                    zIndex: 1000,
-                                    position: "relative",
-                                  }}
-                                  title="Rotate Drawer Handle Left 15°"
-                                >
-                                  <svg
-                                    width="10"
-                                    height="10"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="3"
-                                    style={{ transform: "scaleX(-1)" }}
-                                  >
-                                    <path d="M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9c2.39 0 4.68.94 6.36 2.64L21 3" />
-                                    <path d="M21 3v6h-6" />
-                                  </svg>
-                                </button>
-
-                                <span
-                                  className="text-white text-xs font-mono px-1.5 py-0.5 bg-black/40 rounded"
-                                  style={{ minWidth: "42px", textAlign: "center" }}
-                                  title="Drawer Handle Y Rotation"
-                                >
-                                  {drawerHandleRotationText}
-                                </span>
-
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    adjustDrawerHandleRotation(item.id, HANDLE_ROTATION_STEP)
-                                  }}
-                                  className="bg-amber-500 hover:bg-amber-600 text-white p-1 rounded-full shadow-lg border border-white/50 transition-all duration-200 hover:scale-110 flex items-center justify-center"
-                                  style={{
-                                    pointerEvents: "auto",
-                                    zIndex: 1000,
-                                    position: "relative",
-                                  }}
-                                  title="Rotate Drawer Handle Right 15°"
-                                >
-                                  <svg
-                                    width="10"
-                                    height="10"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="3"
-                                  >
-                                    <path d="M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9c2.39 0 4.68.94 6.36 2.64L21 3" />
-                                    <path d="M21 3v6h-6" />
-                                  </svg>
-                                </button>
-
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    resetDrawerHandleRotation(item.id)
-                                  }}
-                                  className="bg-amber-500/70 hover:bg-amber-600 text-white p-1 rounded-full shadow-lg border border-white/50 transition-all duration-200 hover:scale-110 flex items-center justify-center"
-                                  style={{
-                                    pointerEvents: "auto",
-                                    zIndex: 1000,
-                                    position: "relative",
-                                  }}
-                                  title="Reset Drawer Handle Rotation"
-                                >
-                                  <svg
-                                    width="10"
-                                    height="10"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="3"
-                                  >
-                                    <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
-                                    <path d="M21 3v5h-5" />
-                                    <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
-                                    <path d="M3 21v-5h5" />
-                                  </svg>
-                                </button>
-                              </div>
-                            </>
-                          )}
                         </div>
                       </Html>
                     </>
