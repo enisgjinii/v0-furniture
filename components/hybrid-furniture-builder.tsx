@@ -498,8 +498,10 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       type: "double",
       material: initialTemplate?.material || "premium-decor",
       color: initialTemplate?.materialColor || MATERIAL_CATEGORIES[0].options[0].color,
-      handleType: "bar",
-      handleColor: "#C0C0C0",
+      handleType: "edge",
+      handleColor: "#8B4513",
+      handleSize: "small",
+      handlePosition: "bottom",
       softClose: true,
     },
   )
@@ -511,8 +513,10 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       count: initialTemplate?.configuration?.drawerConfig?.count || 2,
       material: initialTemplate?.material || "premium-decor",
       color: initialTemplate?.materialColor || MATERIAL_CATEGORIES[0].options[0].color,
-      handleType: "bar",
-      handleColor: "#C0C0C0",
+      handleType: "edge",
+      handleColor: "#8B4513",
+      handleSize: "small",
+      handlePosition: "bottom",
       softClose: true,
       fullExtension: false,
     },
@@ -530,11 +534,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     backColor: "#FFFFFF",
   })
   const [globalHandleConfig, setGlobalHandleConfig] = useState<HandleConfig>({
-    type: "bar",
-    material: "stainless-steel",
-    color: "#C0C0C0",
-    size: "medium",
-    position: "center",
+    type: "edge",
+    material: "wood",
+    color: "#8B4513",
+    size: "small",
+    position: "bottom",
   })
   const [individualHandleConfigs, setIndividualHandleConfigs] = useState<Record<string, HandleConfig>>({})
   const [useGlobalHandles, setUseGlobalHandles] = useState(true)
@@ -608,8 +612,20 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const handleGlobalHandleConfigChange = useCallback((cfg: HandleConfig) => {
     setGlobalHandleConfig(cfg)
     // Propagate to door/drawer defaults where relevant
-    setDoorConfig((prev) => ({ ...prev, handleType: cfg.type, handleColor: cfg.color }))
-    setDrawerConfig((prev) => ({ ...prev, handleType: cfg.type, handleColor: cfg.color }))
+    setDoorConfig((prev) => ({ 
+      ...prev, 
+      handleType: cfg.type, 
+      handleColor: cfg.color,
+      handleSize: cfg.size,
+      handlePosition: cfg.position,
+    }))
+    setDrawerConfig((prev) => ({ 
+      ...prev, 
+      handleType: cfg.type, 
+      handleColor: cfg.color,
+      handleSize: cfg.size,
+      handlePosition: cfg.position,
+    }))
 
     // Persist immediately to the selected furniture in the store so the canvas reflects changes
     const currentId = useFurnitureStore.getState().selectedFurnitureId
@@ -622,11 +638,15 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           ...(current.configuration?.doorConfig || {}),
           handleType: cfg.type,
           handleColor: cfg.color,
+          handleSize: cfg.size,
+          handlePosition: cfg.position,
         },
         drawerConfig: {
           ...(current.configuration?.drawerConfig || {}),
           handleType: cfg.type,
           handleColor: cfg.color,
+          handleSize: cfg.size,
+          handlePosition: cfg.position,
         },
       }
       updateFurnitureConfiguration(currentId, nextConfig)

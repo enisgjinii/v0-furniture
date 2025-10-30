@@ -18,7 +18,13 @@ import { normalizeBaseConfig } from "@/components/furniture-tabs/base-tab"
 const DEFAULT_DOOR_HANDLE_ROTATION: [number, number, number] = [Math.PI / 2, Math.PI / 2, 0]
 const DEFAULT_DRAWER_HANDLE_ROTATION: [number, number, number] = [Math.PI / 2, Math.PI / 2, 0]
 const HANDLE_ROTATION_STEP = Math.PI / 12 // 15° increments give fine control
-const DOOR_HANDLE_HEIGHT_RATIO = 0.5 // keep handles aligned at mid-height regardless of local bevel
+
+// Handle position ratios based on position setting
+const HANDLE_POSITION_RATIOS = {
+  top: 0.85,
+  center: 0.5,
+  bottom: 0.15,
+} as const
 
 const wrapToPiRange = (angle: number) => {
   const twoPi = Math.PI * 2
@@ -33,6 +39,7 @@ function createSlopedDoorGeometry(
   bottomY: number,
   topLeftY: number,
   topRightY: number,
+  handlePositionRatio: number = 0.5,
 ) {
   const geometry = new THREE.BufferGeometry()
 
@@ -81,7 +88,7 @@ function createSlopedDoorGeometry(
   geometry.computeVertexNormals()
 
   const handleReferenceTop = Math.max(topLeftY, topRightY)
-  const handleWorldY = bottomY + (handleReferenceTop - bottomY) * DOOR_HANDLE_HEIGHT_RATIO
+  const handleWorldY = bottomY + (handleReferenceTop - bottomY) * handlePositionRatio
   const handleY = handleWorldY - centerY
 
   return { geometry, handleY, centerY }
@@ -1703,6 +1710,10 @@ function DetailedFurnitureModel({
     const handleOffsetZ = doorPanelThickness / 2 + 0.002
     const topClearance = 0.002
     const minTopSeparation = 0.004
+    
+    // Get handle position from config (default to center if not specified)
+    const handlePosition = (doorConfig as any).handlePosition || "center"
+    const handlePositionRatio = HANDLE_POSITION_RATIOS[handlePosition as keyof typeof HANDLE_POSITION_RATIOS] || 0.5
 
     const assemblies: DoorAssembly[] = []
 
@@ -1730,6 +1741,7 @@ function DetailedFurnitureModel({
         doorBottomY,
         leftTop,
         rightTop,
+        handlePositionRatio,
       )
 
       const maxInsetCandidate = Math.max(params.leafWidth / 2 - 0.02, 0.02)
@@ -2235,6 +2247,15 @@ function DetailedFurnitureModel({
     }
     : undefined
 
+  // Get handle size from config (default to medium if not specified)
+  const handleSize = (doorConfig as any).handleSize || "medium"
+  const handleSizeScales = {
+    small: 0.6,
+    medium: 0.8,
+    large: 1.0,
+  }
+  const handleScale = handleSizeScales[handleSize as keyof typeof handleSizeScales] || 0.8
+
   // Rotate Y-value here or override through doorConfig.handleRotation when testing orientations
   const doorHandleRotation = doorConfig?.handleRotation ?? DEFAULT_DOOR_HANDLE_ROTATION
 
@@ -2258,7 +2279,7 @@ function DetailedFurnitureModel({
           modelUrl={doorHandleModelUrl}
           position={position}
           rotation={finalRotation}
-          scale={0.8}
+          scale={handleScale}
           materialOverride={handleMaterialOverride}
         />
       )
