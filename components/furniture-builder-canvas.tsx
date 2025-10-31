@@ -143,6 +143,54 @@ interface FurnitureBuilderCanvasProps {
   onSelectionChange?: (furnitureId: string | null) => void
 }
 
+interface CompartmentInteriorConfig {
+  id: string
+  type: "empty" | "shelves" | "drawers" | "hanging-rod" | "shoe-rack" | "pull-out-basket"
+  shelfCount?: number
+  drawerCount?: number
+  rodHeight?: number
+  hasLighting?: boolean
+}
+
+const DEFAULT_INTERIOR_SHELF_COUNT = 2
+const DEFAULT_INTERIOR_DRAWER_COUNT = 3
+const DEFAULT_INTERIOR_ROD_HEIGHT = 170
+
+const clampValue = (value: number, min: number, max: number) => {
+  return Math.min(Math.max(value, min), max)
+}
+
+const normalizeCompartmentConfig = (config: CompartmentInteriorConfig): CompartmentInteriorConfig => {
+  const normalizedType = config?.type ?? "empty"
+  const base: CompartmentInteriorConfig = {
+    id: config.id,
+    type: normalizedType,
+    hasLighting: Boolean(config.hasLighting),
+  }
+
+  if (normalizedType === "shelves") {
+    base.shelfCount = clampValue(
+      Number.isFinite(config.shelfCount) ? Math.round(config.shelfCount as number) : DEFAULT_INTERIOR_SHELF_COUNT,
+      1,
+      6,
+    )
+  } else if (normalizedType === "drawers") {
+    base.drawerCount = clampValue(
+      Number.isFinite(config.drawerCount) ? Math.round(config.drawerCount as number) : DEFAULT_INTERIOR_DRAWER_COUNT,
+      1,
+      8,
+    )
+  } else if (normalizedType === "hanging-rod") {
+    base.rodHeight = clampValue(
+      Number.isFinite(config.rodHeight) ? Math.round(config.rodHeight as number) : DEFAULT_INTERIOR_ROD_HEIGHT,
+      100,
+      200,
+    )
+  }
+
+  return base
+}
+
 interface DoorAssembly {
   key: string
   hingePosition: [number, number, number]
@@ -1520,6 +1568,7 @@ function DetailedFurnitureModel({
   shelfCount = 0,
   columnCount = 0,
   customDividers = [],
+  compartmentConfigs = [],
   onPanelClick,
   onShelfClick,
   onDividerClick,
@@ -1561,6 +1610,7 @@ function DetailedFurnitureModel({
     position: number
     compartmentId: string
   }>
+  compartmentConfigs?: CompartmentInteriorConfig[]
   onPanelClick?: (event: any) => void
   onShelfClick?: (event: any) => void
   onDividerClick?: (event: any) => void
@@ -2206,6 +2256,23 @@ function DetailedFurnitureModel({
 
   console.log("🎨 DetailedFurnitureModel rendering with filtered custom dividers:", filteredDividers)
 
+  const normalizedCompartmentConfigs = useMemo(() => {
+    if (!compartmentConfigs || compartmentConfigs.length === 0) {
+      return [] as CompartmentInteriorConfig[]
+    }
+
+    const map = new Map<string, CompartmentInteriorConfig>()
+
+    compartmentConfigs.forEach((entry) => {
+      if (!entry?.id) {
+        return
+      }
+      map.set(entry.id, normalizeCompartmentConfig(entry))
+    })
+
+    return Array.from(map.values())
+  }, [compartmentConfigs])
+
   const handleMeshInteraction = (event: any) => {
     console.log("🎯 Mesh interaction detected:", event.type)
     // Don't stop propagation - let the click bubble up to parent group
@@ -2216,6 +2283,201 @@ function DetailedFurnitureModel({
       onPanelClick(event)
     }
   }
+
+  const compartmentInteriorElements = useMemo(() => {
+    if (normalizedCompartmentConfigs.length === 0) {
+      return [] as React.ReactNode[]
+    }
+
+    const items: React.ReactNode[] = []
+
+    normalizedCompartmentConfigs.forEach((config) => {
+      const bounds = calculateCompartmentBounds(
+        config.id,
+        filteredDividers,
+        dimensions.width,
+        dimensions.height,
+        dimensions.depth,
+        panelThickness,
+        bevelConfig,
+      )
+
+      if (!bounds) {
+        return
+      }
+
+      const compartmentWidth = bounds.width
+      const compartmentHeight = bounds.height
+      const compartmentDepth = bounds.depth
+      const widthIsValid = compartmentWidth > panelThickness * 1.1
+      const heightIsValid = compartmentHeight > panelThickness * 1.1
+      const depthIsValid = compartmentDepth > panelThickness * 0.8
+
+      const centerX = Number.isFinite(bounds.centerX) ? (bounds.centerX as number) : bounds.x + compartmentWidth / 2
+      const centerY = Number.isFinite(bounds.centerY) ? (bounds.centerY as number) : bounds.y + compartmentHeight / 2
+      const centerZ = Number.isFinite(bounds.centerZ) ? (bounds.centerZ as number) : bounds.z + compartmentDepth / 2
+      const bottomY = bounds.y
+      const topY = bounds.y + compartmentHeight
+      const frontInteriorZ = Math.min(
+        bounds.z + compartmentDepth - panelThickness * 0.4,
+        depth / 2 - panelThickness * 0.6,
+      )
+      const usableWidth = Math.max(compartmentWidth - panelThickness * 0.2, panelThickness * 1.2)
+      const usableDepth = Math.max(compartmentDepth - panelThickness * 0.3, panelThickness * 1.1)
+
+      if (config.type === "shelves" && widthIsValid && heightIsValid && depthIsValid) {
+        const shelfCount = config.shelfCount ?? DEFAULT_INTERIOR_SHELF_COUNT
+        if (shelfCount > 0) {
+          const spacing = compartmentHeight / (shelfCount + 1)
+          for (let index = 0; index < shelfCount; index++) {
+            const y = clampValue(
+              bottomY + spacing * (index + 1),
+              bottomY + panelThickness * 0.6,
+              topY - panelThickness * 0.6,
+            )
+
+            items.push(
+              <mesh
+                key={`${config.id}-shelf-${index}`}
+                position={[centerX, y, centerZ]}
+                castShadow
+                receiveShadow
+              >
+                <boxGeometry args={[usableWidth, panelThickness * 0.9, usableDepth]} />
+                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+              </mesh>,
+            )
+          }
+        }
+      } else if (config.type === "drawers" && widthIsValid && heightIsValid && depthIsValid) {
+        const drawerCount = config.drawerCount ?? DEFAULT_INTERIOR_DRAWER_COUNT
+        if (drawerCount > 0) {
+          const spacing = Math.min(compartmentHeight * 0.04, 0.03)
+          const availableHeight = Math.max(
+            compartmentHeight - spacing * (drawerCount + 1),
+            panelThickness * drawerCount * 1.1,
+          )
+          const drawerHeight = availableHeight / drawerCount
+
+          for (let index = 0; index < drawerCount; index++) {
+            const centerYForDrawer = clampValue(
+              bottomY + spacing * (index + 1) + drawerHeight * (index + 0.5),
+              bottomY + drawerHeight / 2,
+              topY - drawerHeight / 2,
+            )
+
+            items.push(
+              <mesh
+                key={`${config.id}-drawer-${index}`}
+                position={[centerX, centerYForDrawer, centerZ]}
+                castShadow
+                receiveShadow
+              >
+                <boxGeometry args={[usableWidth * 0.96, drawerHeight, usableDepth * 0.85]} />
+                <MaterialTexture
+                  materialId={frontMaterialId || bodyMaterialId}
+                  fallbackColor={frontColor || bodyColor}
+                />
+              </mesh>,
+            )
+          }
+        }
+      } else if (config.type === "hanging-rod" && widthIsValid && depthIsValid) {
+        const rodHeightCm = config.rodHeight ?? DEFAULT_INTERIOR_ROD_HEIGHT
+        const interiorBottom = -height / 2 + panelThickness
+        const rodYGlobal = interiorBottom + rodHeightCm / 100
+        const rodY = clampValue(rodYGlobal, bottomY + panelThickness * 0.8, topY - panelThickness * 0.8)
+
+        items.push(
+          <mesh
+            key={`${config.id}-rod`}
+            position={[centerX, rodY, centerZ]}
+            rotation={[0, 0, Math.PI / 2]}
+            castShadow
+            receiveShadow
+          >
+            <cylinderGeometry args={[0.008, 0.008, usableWidth * 0.94, 18]} />
+            <meshStandardMaterial color="#c0c0c0" metalness={0.85} roughness={0.25} />
+          </mesh>,
+        )
+      } else if (config.type === "shoe-rack" && widthIsValid && depthIsValid) {
+        const rungCount = 4
+        const spacing = compartmentHeight / (rungCount + 2)
+
+        for (let index = 0; index < rungCount; index++) {
+          const y = clampValue(bottomY + spacing * (index + 1), bottomY + panelThickness, topY - panelThickness)
+
+          items.push(
+            <mesh
+              key={`${config.id}-shoe-${index}`}
+              position={[centerX, y, centerZ]}
+              rotation={[-Math.PI / 10, 0, 0]}
+              castShadow
+              receiveShadow
+            >
+              <boxGeometry args={[usableWidth * 0.95, panelThickness * 0.6, usableDepth * 0.7]} />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+            </mesh>,
+          )
+        }
+      } else if (config.type === "pull-out-basket" && widthIsValid && heightIsValid && depthIsValid) {
+        const basketHeight = Math.min(compartmentHeight * 0.45, 0.28)
+        const basketCenterY = clampValue(
+          bottomY + panelThickness + basketHeight / 2,
+          bottomY + basketHeight / 2,
+          topY - basketHeight / 2,
+        )
+
+        items.push(
+          <mesh key={`${config.id}-basket`} position={[centerX, basketCenterY, centerZ]} castShadow>
+            <boxGeometry args={[usableWidth * 0.92, basketHeight, usableDepth * 0.85]} />
+            <meshStandardMaterial color="#bcc8d6" opacity={0.35} transparent wireframe />
+          </mesh>,
+        )
+      }
+
+      if (config.hasLighting && widthIsValid && heightIsValid) {
+        const lightingY = Math.min(topY - panelThickness * 0.4, topY - panelThickness * 0.2)
+        const lightZ = Math.max(centerZ, frontInteriorZ - panelThickness * 0.4)
+
+        items.push(
+          <group key={`${config.id}-lighting`}>
+            <mesh position={[centerX, lightingY, lightZ]} castShadow>
+              <boxGeometry args={[usableWidth * 0.9, panelThickness * 0.3, panelThickness * 0.6]} />
+              <meshStandardMaterial
+                color="#fff8c6"
+                emissive="#ffec8b"
+                emissiveIntensity={1.4}
+                toneMapped={false}
+              />
+            </mesh>
+            <pointLight
+              position={[centerX, lightingY - panelThickness * 0.2, lightZ - panelThickness * 0.3]}
+              intensity={0.6}
+              distance={Math.max(usableDepth * 1.6, 0.8)}
+              color="#ffe8a3"
+            />
+          </group>,
+        )
+      }
+    })
+
+    return items
+  }, [
+    normalizedCompartmentConfigs,
+    filteredDividers,
+    dimensions.width,
+    dimensions.height,
+    dimensions.depth,
+    panelThickness,
+    bevelConfig,
+    bodyMaterialId,
+    bodyColor,
+    frontMaterialId,
+    frontColor,
+    height,
+    depth,
+  ])
 
   const handleModelUrls = useMemo(
     () => ({
@@ -2945,6 +3207,9 @@ function DetailedFurnitureModel({
             )
           }
         })}
+
+        {/* Interior fixtures driven by compartment configurations */}
+        {compartmentInteriorElements}
 
         {/* Door assemblies with handles */}
         {doorAssemblies.length > 0 &&
