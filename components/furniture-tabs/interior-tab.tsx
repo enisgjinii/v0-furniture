@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -22,6 +22,52 @@ interface CompartmentConfig {
   drawerCount?: number
   rodHeight?: number
   hasLighting?: boolean
+}
+
+const DEFAULT_SHELF_COUNT = 2
+const DEFAULT_DRAWER_COUNT = 3
+const DEFAULT_ROD_HEIGHT = 170
+
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
+
+const createBaseConfig = (id: string, type: CompartmentConfig["type"]): CompartmentConfig => {
+  const base: CompartmentConfig = {
+    id,
+    type,
+    hasLighting: false,
+  }
+
+  if (type === "shelves") {
+    base.shelfCount = DEFAULT_SHELF_COUNT
+  } else if (type === "drawers") {
+    base.drawerCount = DEFAULT_DRAWER_COUNT
+  } else if (type === "hanging-rod") {
+    base.rodHeight = DEFAULT_ROD_HEIGHT
+  }
+
+  return base
+}
+
+const sanitizeConfig = (config: CompartmentConfig): CompartmentConfig => {
+  const sanitized: CompartmentConfig = {
+    id: config.id,
+    type: config.type,
+    hasLighting: config.hasLighting ?? false,
+  }
+
+  switch (config.type) {
+    case "shelves":
+      sanitized.shelfCount = clamp(Math.round(config.shelfCount ?? DEFAULT_SHELF_COUNT), 1, 6)
+      break
+    case "drawers":
+      sanitized.drawerCount = clamp(Math.round(config.drawerCount ?? DEFAULT_DRAWER_COUNT), 1, 8)
+      break
+    case "hanging-rod":
+      sanitized.rodHeight = clamp(Math.round(config.rodHeight ?? DEFAULT_ROD_HEIGHT), 100, 200)
+      break
+  }
+
+  return sanitized
 }
 
 interface InteriorTabProps {
@@ -80,14 +126,26 @@ export function InteriorTab({
   const selectedFurniture = selectedFurnitureId ? roomFurniture.find((item) => item.id === selectedFurnitureId) : null
   const corpusDividers = selectedFurniture?.configuration?.customDividers || []
 
-  const compartments = calculateCompartmentsFromDividers(dimensions, corpusDividers).map((comp) => ({
-    ...comp,
-    config: compartmentConfigs.find((c) => c.id === comp.id) || {
-      id: comp.id,
-      type: "empty" as const,
-      hasLighting: false,
-    },
-  }))
+  const normalizedConfigs = useMemo(() => {
+    const map = new Map<string, CompartmentConfig>()
+    compartmentConfigs.forEach((config) => {
+      map.set(config.id, sanitizeConfig(config))
+    })
+    return map
+  }, [compartmentConfigs])
+
+  const compartments = useMemo(
+    () =>
+      calculateCompartmentsFromDividers(dimensions, corpusDividers).map((comp) => {
+        const stored = normalizedConfigs.get(comp.id)
+        const fallback = createBaseConfig(comp.id, stored?.type ?? "empty")
+        return {
+          ...comp,
+          config: sanitizeConfig(stored ?? fallback),
+        }
+      }),
+    [dimensions, corpusDividers, normalizedConfigs],
+  )
 
   const totalCompartments = compartments.length
 
@@ -96,34 +154,18 @@ export function InteriorTab({
     setIsConfigDialogOpen(true)
   }
 
-  const handleCompartmentTypeChange = (compartmentId: string, type: CompartmentConfig["type"]) => {
-    const baseConfig: CompartmentConfig = {
-      id: compartmentId,
-      type,
-      hasLighting: false,
-    }
-
-    switch (type) {
-      case "shelves":
-        baseConfig.shelfCount = 2
-        break
-      case "drawers":
-        baseConfig.drawerCount = 3
-        break
-      case "hanging-rod":
-        baseConfig.rodHeight = 170
-        break
-    }
-
-    onCompartmentConfigChange(compartmentId, baseConfig)
-  }
-
-  const handleCompartmentConfigUpdate = (compartmentId: string, updates: Partial<CompartmentConfig>) => {
-    const existing = compartmentConfigs.find((c) => c.id === compartmentId)
-    if (existing) {
-      onCompartmentConfigChange(compartmentId, { ...existing, ...updates })
-    }
-  }
+  const handleCompartmentTypeChange = useCallback(
+    (compartmentId: string, type: CompartmentConfig["type"]) => {
+      const baseConfig = sanitizeConfig(createBaseConfig(compartmentId, type))
+      const previous = normalizedConfigs.get(compartmentId)
+      const nextConfig = {
+        ...baseConfig,
+        hasLighting: previous?.hasLighting ?? baseConfig.hasLighting ?? false,
+      }
+      onCompartmentConfigChange(compartmentId, nextConfig)
+    },
+    [normalizedConfigs, onCompartmentConfigChange],
+  )
 
   const renderCompartmentInterior = (config: CompartmentConfig) => {
     const elements = []
@@ -295,12 +337,15 @@ export function InteriorTab({
     )
   }
 
-  const stats = {
-    horizontal: corpusDividers.filter((d) => d.type === "horizontal").length,
-    vertical: corpusDividers.filter((d) => d.type === "vertical").length,
-    compartments: totalCompartments,
-    baseType: baseConfig?.type || "standard",
-  }
+  const stats = useMemo(
+    () => ({
+      horizontal: corpusDividers.filter((d) => d.type === "horizontal").length,
+      vertical: corpusDividers.filter((d) => d.type === "vertical").length,
+      compartments: totalCompartments,
+      baseType: baseConfig?.type || "standard",
+    }),
+    [baseConfig?.type, corpusDividers, totalCompartments],
+  )
 
   return (
     <div className="space-y-6">
@@ -328,8 +373,6 @@ export function InteriorTab({
               stats={stats}
               showStats={false}
               className="relative bg-gray-50 rounded-lg p-4 pt-0"
-              baseConfig={baseConfig}
-              bevelConfig={bevelConfig}
             >
               {renderCompartmentsWithDividers()}
             </Furniture2DStandardLayout>
@@ -345,10 +388,12 @@ export function InteriorTab({
           {selectedCompartmentForConfig && (
             <div className="space-y-4">
               {(() => {
-                const config = compartmentConfigs.find((c) => c.id === selectedCompartmentForConfig) || {
-                  id: selectedCompartmentForConfig,
-                  type: "empty" as const,
-                  hasLighting: false,
+                const activeCompartment = compartments.find((comp) => comp.id === selectedCompartmentForConfig)
+                const config = activeCompartment?.config ?? sanitizeConfig(createBaseConfig(selectedCompartmentForConfig, "empty"))
+
+                const updateConfig = (updates: Partial<CompartmentConfig>) => {
+                  const nextConfig = sanitizeConfig({ ...config, ...updates, id: config.id })
+                  onCompartmentConfigChange(config.id, nextConfig)
                 }
 
                 return (
@@ -383,11 +428,7 @@ export function InteriorTab({
                         </div>
                         <Slider
                           value={[config.shelfCount || 2]}
-                          onValueChange={(value) =>
-                            handleCompartmentConfigUpdate(selectedCompartmentForConfig, {
-                              shelfCount: value[0],
-                            })
-                          }
+                          onValueChange={(value) => updateConfig({ shelfCount: value[0] })}
                           min={1}
                           max={6}
                           step={1}
@@ -404,11 +445,7 @@ export function InteriorTab({
                         </div>
                         <Slider
                           value={[config.drawerCount || 3]}
-                          onValueChange={(value) =>
-                            handleCompartmentConfigUpdate(selectedCompartmentForConfig, {
-                              drawerCount: value[0],
-                            })
-                          }
+                          onValueChange={(value) => updateConfig({ drawerCount: value[0] })}
                           min={1}
                           max={8}
                           step={1}
@@ -425,11 +462,7 @@ export function InteriorTab({
                         </div>
                         <Slider
                           value={[config.rodHeight || 170]}
-                          onValueChange={(value) =>
-                            handleCompartmentConfigUpdate(selectedCompartmentForConfig, {
-                              rodHeight: value[0],
-                            })
-                          }
+                          onValueChange={(value) => updateConfig({ rodHeight: value[0] })}
                           min={100}
                           max={200}
                           step={5}
@@ -447,11 +480,7 @@ export function InteriorTab({
                       </div>
                       <Switch
                         checked={config.hasLighting || false}
-                        onCheckedChange={(checked) =>
-                          handleCompartmentConfigUpdate(selectedCompartmentForConfig, {
-                            hasLighting: checked,
-                          })
-                        }
+                        onCheckedChange={(checked) => updateConfig({ hasLighting: checked })}
                       />
                     </div>
 
