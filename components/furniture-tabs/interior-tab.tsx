@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { ShoppingBasket, Grid3X3, Plus } from "lucide-react"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { Furniture2DStandardLayout } from "@/components/furniture-2d-base"
+import { calculateCompartmentsFromDividers } from "@/utils/compartment-helpers"
 
 interface CompartmentConfig {
   id: string
@@ -53,128 +54,6 @@ interface InteriorTabProps {
       compartmentId: string
     }>,
   ) => void
-}
-
-function calculateCompartmentsFromDividers(
-  dimensions: { width: number; height: number; depth: number },
-  dividers: Array<{ id: string; type: "horizontal" | "vertical"; position: number; compartmentId: string }>,
-) {
-  console.log("[v0] Calculating compartments...")
-  console.log("[v0] Existing dividers:", dividers)
-  console.log("[v0] Dimensions:", dimensions)
-
-  // Group dividers by compartmentId
-  const dividersByCompartment = dividers.reduce(
-    (acc, divider) => {
-      if (!acc[divider.compartmentId]) {
-        acc[divider.compartmentId] = []
-      }
-      acc[divider.compartmentId].push(divider)
-      return acc
-    },
-    {} as Record<string, typeof dividers>,
-  )
-
-  // Initialize with root compartment
-  const compartments: Record<string, any> = {
-    root: {
-      id: "root",
-      x: 0,
-      y: 0,
-      width: dimensions.width,
-      height: dimensions.height,
-      level: 0,
-      children: [],
-      dividers: [],
-    },
-  }
-
-  // Recursive function to rebuild compartments (same logic as Furniture2DStructureVisualizer)
-  const rebuildCompartment = (compartmentId: string, compartment: any) => {
-    const compartmentDividers = dividersByCompartment[compartmentId] || []
-
-    if (compartmentDividers.length > 0) {
-      // Handle single divider per compartment
-      const divider = compartmentDividers[0]
-      const child1Id = `${compartmentId}-1`
-      const child2Id = `${compartmentId}-2`
-
-      let child1: any, child2: any
-
-      if (divider.type === "horizontal") {
-        const splitY = compartment.y + compartment.height * divider.position
-
-        child1 = {
-          id: child1Id,
-          x: compartment.x,
-          y: compartment.y,
-          width: compartment.width,
-          height: compartment.height * divider.position,
-          level: compartment.level + 1,
-          children: [],
-          dividers: [],
-        }
-
-        child2 = {
-          id: child2Id,
-          x: compartment.x,
-          y: splitY,
-          width: compartment.width,
-          height: compartment.height * (1 - divider.position),
-          level: compartment.level + 1,
-          children: [],
-          dividers: [],
-        }
-      } else {
-        const splitX = compartment.x + compartment.width * divider.position
-
-        child1 = {
-          id: child1Id,
-          x: compartment.x,
-          y: compartment.y,
-          width: compartment.width * divider.position,
-          height: compartment.height,
-          level: compartment.level + 1,
-          children: [],
-          dividers: [],
-        }
-
-        child2 = {
-          id: child2Id,
-          x: splitX,
-          y: compartment.y,
-          width: compartment.width * (1 - divider.position),
-          height: compartment.height,
-          level: compartment.level + 1,
-          children: [],
-          dividers: [],
-        }
-      }
-
-      // Update parent compartment
-      compartments[compartmentId] = {
-        ...compartment,
-        dividers: compartmentDividers,
-        children: [child1Id, child2Id],
-      }
-
-      // Add child compartments
-      compartments[child1Id] = child1
-      compartments[child2Id] = child2
-
-      // Recursively process children
-      rebuildCompartment(child1Id, child1)
-      rebuildCompartment(child2Id, child2)
-    }
-  }
-
-  rebuildCompartment("root", compartments.root)
-
-  // Return only leaf compartments (compartments without children)
-  const leafCompartments = Object.values(compartments).filter((comp: any) => comp.children.length === 0)
-
-  console.log("[v0] Generated compartments:", leafCompartments)
-  return leafCompartments
 }
 
 export function InteriorTab({

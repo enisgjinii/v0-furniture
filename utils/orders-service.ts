@@ -181,7 +181,7 @@ export async function getMyAssignedOrders(): Promise<OrderWithDetails[]> {
       throw error
     }
 
-    return (data || []).map((order) => {
+    return (data || []).map((order: any) => {
       return {
         ...order,
         customer: {
@@ -497,7 +497,7 @@ export async function getAvailableOperators(): Promise<{ id: string; full_name: 
       throw error
     }
 
-    return profiles.map((profile) => ({
+    return profiles.map((profile: any) => ({
       id: profile.id,
       full_name: profile.full_name || "Unnamed Operator",
     }))
@@ -538,10 +538,10 @@ export async function getOrderStats(): Promise<{
       cancelled: 0,
     }
 
-    data?.forEach((order) => {
+    data?.forEach((order: any) => {
       const status = order.status as OrderStatus
       if (status in stats) {
-        stats[status]++
+        ;(stats as any)[status]++
       }
     })
 

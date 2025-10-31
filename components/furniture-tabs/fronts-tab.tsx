@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -12,14 +12,9 @@ import { DoorOpenIcon as Door } from "lucide-react"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Furniture2DStandardLayout } from "@/components/furniture-2d-base"
-
-interface FrontConfig {
-  id: string
-  type: "none" | "single-door" | "double-door" | "sliding-door" | "fold-door"
-  hingeType?: "standard" | "soft-close" | "push-to-open" | "tip-on"
-  hingePosition?: "left" | "right" | "both"
-  openingAngle?: number
-}
+import { calculateCompartmentsFromDividers } from "@/utils/compartment-helpers"
+import type { DividerConfig } from "@/utils/compartment-helpers"
+import type { FrontConfig } from "@/types/front-config"
 
 interface FrontsTabProps {
   dimensions: { width: number; height: number; depth: number }
@@ -36,144 +31,33 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
   const selectedFurnitureId = useFurnitureStore((state) => state.selectedFurnitureId)
   const roomFurniture = useFurnitureStore((state) => state.roomFurniture || [])
   const selectedFurniture = selectedFurnitureId ? roomFurniture.find((item) => item.id === selectedFurnitureId) : null
-  const existingDividers = selectedFurniture?.configuration?.customDividers || []
+  const rawDividers = selectedFurniture?.configuration?.customDividers
+  const existingDividers: DividerConfig[] = Array.isArray(rawDividers) ? (rawDividers as DividerConfig[]) : []
 
   const safeFrontConfigs = frontConfigs || []
 
-  const calculateCompartments = () => {
-    console.log("[v0] Calculating compartments...")
-    console.log("[v0] Selected furniture ID:", selectedFurnitureId)
-    console.log("[v0] Room furniture count:", roomFurniture.length)
-    console.log("[v0] Selected furniture:", selectedFurniture)
-    console.log("[v0] Existing dividers:", existingDividers)
-    console.log("[v0] Dimensions:", dimensions)
+  const defaultFrontConfig = (id: string): FrontConfig => ({
+    id,
+    type: "none",
+    hingeType: "standard",
+    hingePosition: "left",
+    openingAngle: 110,
+  })
 
-    // Group dividers by compartmentId
-    const dividersByCompartment = existingDividers.reduce(
-      (acc, divider) => {
-        if (!acc[divider.compartmentId]) {
-          acc[divider.compartmentId] = []
-        }
-        acc[divider.compartmentId].push(divider)
-        return acc
-      },
-      {} as Record<string, typeof existingDividers>,
-    )
+  const rawCompartments = useMemo(
+    () => calculateCompartmentsFromDividers(dimensions, existingDividers),
+    [dimensions, existingDividers],
+  )
 
-    // Initialize with root compartment
-    const compartments: Record<string, any> = {
-      root: {
-        id: "root",
-        x: 0,
-        y: 0,
-        width: dimensions.width,
-        height: dimensions.height,
-        level: 0,
-        children: [],
-        dividers: [],
-      },
-    }
+  const compartments = useMemo(
+    () =>
+      rawCompartments.map((compartment) => ({
+        ...compartment,
+        config: safeFrontConfigs.find((config) => config.id === compartment.id) || defaultFrontConfig(compartment.id),
+      })),
+    [rawCompartments, safeFrontConfigs],
+  )
 
-    // Recursive function to rebuild compartments (same logic as Furniture2DStructureVisualizer)
-    const rebuildCompartment = (compartmentId: string, compartment: any) => {
-      const compartmentDividers = dividersByCompartment[compartmentId] || []
-
-      if (compartmentDividers.length > 0) {
-        // Handle single divider per compartment
-        const divider = compartmentDividers[0]
-        const child1Id = `${compartmentId}-1`
-        const child2Id = `${compartmentId}-2`
-
-        let child1: any, child2: any
-
-        if (divider.type === "horizontal") {
-          const splitY = compartment.y + compartment.height * divider.position
-
-          child1 = {
-            id: child1Id,
-            x: compartment.x,
-            y: compartment.y,
-            width: compartment.width,
-            height: compartment.height * divider.position,
-            level: compartment.level + 1,
-            children: [],
-            dividers: [],
-          }
-
-          child2 = {
-            id: child2Id,
-            x: compartment.x,
-            y: splitY,
-            width: compartment.width,
-            height: compartment.height * (1 - divider.position),
-            level: compartment.level + 1,
-            children: [],
-            dividers: [],
-          }
-        } else {
-          const splitX = compartment.x + compartment.width * divider.position
-
-          child1 = {
-            id: child1Id,
-            x: compartment.x,
-            y: compartment.y,
-            width: compartment.width * divider.position,
-            height: compartment.height,
-            level: compartment.level + 1,
-            children: [],
-            dividers: [],
-          }
-
-          child2 = {
-            id: child2Id,
-            x: splitX,
-            y: compartment.y,
-            width: compartment.width * (1 - divider.position),
-            height: compartment.height,
-            level: compartment.level + 1,
-            children: [],
-            dividers: [],
-          }
-        }
-
-        // Update parent compartment
-        compartments[compartmentId] = {
-          ...compartment,
-          dividers: compartmentDividers,
-          children: [child1Id, child2Id],
-        }
-
-        // Add child compartments
-        compartments[child1Id] = child1
-        compartments[child2Id] = child2
-
-        // Recursively process children
-        rebuildCompartment(child1Id, child1)
-        rebuildCompartment(child2Id, child2)
-      }
-    }
-
-    rebuildCompartment("root", compartments.root)
-
-    // Return only leaf compartments (compartments without children) with proper config mapping
-    const leafCompartments = Object.values(compartments)
-      .filter((comp: any) => comp.children.length === 0)
-      .map((comp: any) => ({
-        ...comp,
-        config: safeFrontConfigs.find((c) => c.id === comp.id) || {
-          id: comp.id,
-          type: "none" as const,
-          hingeType: "standard",
-          hingePosition: "left" as const,
-          openingAngle: 110,
-        },
-      }))
-
-    console.log("[v0] Generated compartments:", leafCompartments)
-    return leafCompartments
-  }
-
-  const compartments = calculateCompartments()
   const totalCompartments = compartments.length
 
   const handleCompartmentSelect = (compartmentId: string) => {
@@ -183,18 +67,25 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
 
   const handleFrontTypeChange = (compartmentId: string, type: FrontConfig["type"]) => {
     const baseConfig: FrontConfig = {
-      id: compartmentId,
+      ...defaultFrontConfig(compartmentId),
       type,
-      hingeType: "standard",
-      hingePosition: type === "double-door" ? "both" : "left",
-      openingAngle: 110,
+    }
+
+    if (type === "double-door") {
+      baseConfig.hingePosition = "both"
+    } else if (type === "sliding-door") {
+      baseConfig.hingePosition = undefined
+      baseConfig.openingAngle = undefined
     }
 
     onFrontConfigChange(compartmentId, baseConfig)
   }
 
   const handleFrontConfigUpdate = (compartmentId: string, updates: Partial<FrontConfig>) => {
-    const existing = safeFrontConfigs.find((c) => c.id === compartmentId)
+    const existing =
+      safeFrontConfigs.find((config) => config.id === compartmentId) ||
+      compartments.find((compartment) => compartment.id === compartmentId)?.config
+
     if (existing) {
       onFrontConfigChange(compartmentId, { ...existing, ...updates })
     }

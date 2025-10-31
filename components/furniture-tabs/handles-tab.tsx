@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -10,15 +10,11 @@ import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Settings, Grip, Circle } from "lucide-react"
-
-interface HandleConfig {
-  type: "none" | "bar" | "knob" | "edge" | "rail" | "bow" | "shell"
-  material: "stainless-steel" | "black-steel" | "brass" | "chrome" | "wood" | "leather"
-  color: string
-  size: "small" | "medium" | "large"
-  position: "center" | "top" | "bottom"
-  spacing?: number
-}
+import { useFurnitureStore } from "@/store/furniture-store"
+import { calculateCompartmentsFromDividers } from "@/utils/compartment-helpers"
+import type { DividerConfig } from "@/utils/compartment-helpers"
+import type { FrontConfig } from "@/types/front-config"
+import type { HandleConfig } from "@/types/handle-config"
 
 interface HandlesTabProps {
   globalHandleConfig: HandleConfig
@@ -27,9 +23,13 @@ interface HandlesTabProps {
   onGlobalHandleConfigChange: (config: HandleConfig) => void
   onIndividualHandleConfigChange: (compartmentId: string, config: HandleConfig) => void
   onUseGlobalHandlesChange: (useGlobal: boolean) => void
-  shelfCount: number
   columnCount: number
-  frontConfigs: any[]
+  frontConfigs: FrontConfig[]
+  dimensions: {
+    width: number
+    height: number
+    depth: number
+  }
 }
 
 export function HandlesTab({
@@ -39,32 +39,99 @@ export function HandlesTab({
   onGlobalHandleConfigChange,
   onIndividualHandleConfigChange,
   onUseGlobalHandlesChange,
-  shelfCount,
   columnCount,
   frontConfigs,
+  dimensions,
 }: HandlesTabProps) {
   const [selectedCompartment, setSelectedCompartment] = useState<string | null>(null)
 
-  // Generate compartment grid (only those with fronts)
-  const compartments = []
-  for (let row = 0; row <= shelfCount; row++) {
-    for (let col = 0; col <= columnCount; col++) {
-      const id = `compartment-${row}-${col}`
-      const frontConfig = frontConfigs.find((c) => c.id === id)
+  const selectedFurnitureId = useFurnitureStore((state) => state.selectedFurnitureId)
+  const roomFurniture = useFurnitureStore((state) => state.roomFurniture || [])
+  const selectedFurniture = selectedFurnitureId ? roomFurniture.find((item) => item.id === selectedFurnitureId) : null
+  const rawDividers = selectedFurniture?.configuration?.customDividers
+  const customDividers: DividerConfig[] = Array.isArray(rawDividers) ? (rawDividers as DividerConfig[]) : []
 
-      // Only include compartments that have fronts
-      if (frontConfig && frontConfig.type !== "none") {
-        compartments.push({
-          id,
-          row,
-          col,
-          frontType: frontConfig.type,
-          handleConfig: useGlobalHandles ? globalHandleConfig : individualHandleConfigs[id] || globalHandleConfig,
-        })
+  const compartments = useMemo(
+    () => calculateCompartmentsFromDividers(dimensions, customDividers),
+    [dimensions, customDividers],
+  )
+
+  const tolerance = 0.1
+
+  const uniqueSortedValues = (values: number[]) => {
+    const sorted = [...values].sort((a, b) => a - b)
+    return sorted.reduce((acc: number[], value) => {
+      if (acc.length === 0) {
+        acc.push(value)
+        return acc
       }
-    }
+      const last = acc[acc.length - 1]
+      if (Math.abs(last - value) > tolerance) {
+        acc.push(value)
+      }
+      return acc
+    }, [])
   }
 
+  const columnPositions = useMemo(() => uniqueSortedValues(compartments.map((comp) => comp.x)), [compartments])
+  const rowPositions = useMemo(() => uniqueSortedValues(compartments.map((comp) => comp.y)), [compartments])
+
+  const frontConfigMap = useMemo(() => {
+    const map = new Map<string, FrontConfig>()
+    for (const config of frontConfigs || []) {
+      if (config?.id) {
+        map.set(config.id, config)
+      }
+    }
+    return map
+  }, [frontConfigs])
+
+  const compartmentsWithFronts = useMemo(() => {
+    const results = compartments
+      .map((compartment) => {
+        const frontConfig = frontConfigMap.get(compartment.id)
+        if (!frontConfig || frontConfig.type === "none") {
+          return null
+        }
+
+        const rowIndex = rowPositions.findIndex((y) => Math.abs(y - compartment.y) <= tolerance)
+        const colIndex = columnPositions.findIndex((x) => Math.abs(x - compartment.x) <= tolerance)
+
+        const handleConfig = useGlobalHandles
+          ? globalHandleConfig
+          : individualHandleConfigs[compartment.id] || globalHandleConfig
+
+        return {
+          id: compartment.id,
+          row: rowIndex === -1 ? 0 : rowIndex,
+          col: colIndex === -1 ? 0 : colIndex,
+          frontType: frontConfig.type,
+          handleConfig,
+        }
+      })
+      .filter((entry): entry is {
+        id: string
+        row: number
+        col: number
+        frontType: FrontConfig["type"]
+        handleConfig: HandleConfig
+      } => entry !== null)
+
+    return results.sort((a, b) => (a.row === b.row ? a.col - b.col : a.row - b.row))
+  }, [
+    compartments,
+    frontConfigMap,
+    globalHandleConfig,
+    individualHandleConfigs,
+    useGlobalHandles,
+    rowPositions,
+    columnPositions,
+  ])
+
+  const gridColumnCount = columnPositions.length || Math.max(columnCount + 1, 1)
+  const gridTemplateColumns = `repeat(${gridColumnCount}, minmax(0, 1fr))`
+
+  // Generate compartment grid (only those with fronts)
   const handleGlobalConfigChange = (updates: Partial<HandleConfig>) => {
     onGlobalHandleConfigChange({ ...globalHandleConfig, ...updates })
   }
@@ -251,18 +318,15 @@ export function HandlesTab({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-gray-600">Configure handles for each compartment individually</span>
-                  <Badge variant="secondary">{compartments.length} with fronts</Badge>
+                  <Badge variant="secondary">{compartmentsWithFronts.length} with fronts</Badge>
                 </div>
 
-                {compartments.length > 0 ? (
+                {compartmentsWithFronts.length > 0 ? (
                   <div
                     className="grid gap-2 mx-auto"
-                    style={{
-                      gridTemplateColumns: `repeat(${columnCount + 1}, 1fr)`,
-                      maxWidth: "400px",
-                    }}
+                    style={{ gridTemplateColumns: gridTemplateColumns, maxWidth: "min(400px, 100%)" }}
                   >
-                    {compartments.map((compartment) => (
+                    {compartmentsWithFronts.map((compartment) => (
                       <div
                         key={compartment.id}
                         className={`
@@ -292,7 +356,7 @@ export function HandlesTab({
 
                         {/* Position label */}
                         <div className="absolute -top-2 -left-2 bg-white border border-gray-300 rounded px-1 text-xs">
-                          {compartment.row},{compartment.col}
+                          {compartment.row + 1},{compartment.col + 1}
                         </div>
                       </div>
                     ))}
@@ -452,25 +516,25 @@ export function HandlesTab({
             <div className="space-y-2">
               <div className="flex justify-between">
                 <span className="text-gray-600">Total Fronts:</span>
-                <Badge variant="outline">{compartments.length}</Badge>
+                <Badge variant="outline">{compartmentsWithFronts.length}</Badge>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600">With Handles:</span>
-                <Badge variant="outline">{compartments.filter((c) => c.handleConfig.type !== "none").length}</Badge>
+                <Badge variant="outline">{compartmentsWithFronts.filter((c) => c.handleConfig.type !== "none").length}</Badge>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600">No Handles:</span>
-                <Badge variant="outline">{compartments.filter((c) => c.handleConfig.type === "none").length}</Badge>
+                <Badge variant="outline">{compartmentsWithFronts.filter((c) => c.handleConfig.type === "none").length}</Badge>
               </div>
             </div>
             <div className="space-y-2">
               <div className="flex justify-between">
                 <span className="text-gray-600">Bar Handles:</span>
-                <Badge variant="outline">{compartments.filter((c) => c.handleConfig.type === "bar").length}</Badge>
+                <Badge variant="outline">{compartmentsWithFronts.filter((c) => c.handleConfig.type === "bar").length}</Badge>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600">Knobs:</span>
-                <Badge variant="outline">{compartments.filter((c) => c.handleConfig.type === "knob").length}</Badge>
+                <Badge variant="outline">{compartmentsWithFronts.filter((c) => c.handleConfig.type === "knob").length}</Badge>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600">Configuration:</span>

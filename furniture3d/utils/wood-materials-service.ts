@@ -54,7 +54,6 @@ export interface WoodMaterialInput {
   base_price?: number
   price_per_sqm?: number
   images?: { url: string; alt?: string }[]
-  thumbnail_url?: string
   wait_time_days?: number
   active?: boolean
   metadata?: Record<string, any>

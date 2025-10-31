@@ -220,9 +220,9 @@ export async function getAllUsersWithRoles(): Promise<
     }
 
     // Combine user data with roles
-    const usersWithRoles = users.users.map((user) => {
-      const userAssignments = assignments?.filter((a) => a.user_id === user.id) || []
-      const roles = userAssignments.map((a) => a.user_roles.name)
+    const usersWithRoles = users.users.map((user: any) => {
+      const userAssignments = assignments?.filter((a: any) => a.user_id === user.id) || []
+      const roles = userAssignments.map((a: any) => a.user_roles.name)
 
       return {
         id: user.id,

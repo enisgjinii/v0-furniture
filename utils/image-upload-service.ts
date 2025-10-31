@@ -4,39 +4,24 @@ import { uploadFile, deleteFile, getPublicUrl, type UploadResult } from "./stora
  * Upload material image
  */
 export async function uploadMaterialImage(file: File, materialId?: string): Promise<UploadResult> {
-  return uploadFile(file, {
-    bucket: "materials",
-    folder: "images",
-    fileName: materialId ? `material_${materialId}_${Date.now()}.${file.name.split(".").pop()}` : undefined,
-    maxSizeBytes: 10 * 1024 * 1024, // 10MB for materials
-    allowedTypes: ["image/jpeg", "image/png", "image/webp"],
-  })
+  const fileName = materialId ? `material_${materialId}_${Date.now()}.${file.name.split(".").pop()}` : undefined
+  return uploadFile(file, "materials", fileName)
 }
 
 /**
  * Upload hardware component image
  */
 export async function uploadHardwareImage(file: File, hardwareId?: string): Promise<UploadResult> {
-  return uploadFile(file, {
-    bucket: "hardware",
-    folder: "images",
-    fileName: hardwareId ? `hardware_${hardwareId}_${Date.now()}.${file.name.split(".").pop()}` : undefined,
-    maxSizeBytes: 10 * 1024 * 1024, // 10MB for hardware
-    allowedTypes: ["image/jpeg", "image/png", "image/webp"],
-  })
+  const fileName = hardwareId ? `hardware_${hardwareId}_${Date.now()}.${file.name.split(".").pop()}` : undefined
+  return uploadFile(file, "hardware", fileName)
 }
 
 /**
  * Upload gallery image
  */
 export async function uploadGalleryImage(file: File, projectId?: string): Promise<UploadResult> {
-  return uploadFile(file, {
-    bucket: "gallery",
-    folder: "projects",
-    fileName: projectId ? `project_${projectId}_${Date.now()}.${file.name.split(".").pop()}` : undefined,
-    maxSizeBytes: 20 * 1024 * 1024, // 20MB for gallery
-    allowedTypes: ["image/jpeg", "image/png", "image/webp", "image/gif"],
-  })
+  const fileName = projectId ? `project_${projectId}_${Date.now()}.${file.name.split(".").pop()}` : undefined
+  return uploadFile(file, "gallery", fileName)
 }
 
 /**

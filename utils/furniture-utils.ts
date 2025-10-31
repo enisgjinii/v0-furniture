@@ -33,7 +33,7 @@ export const calculatePrice = (
   compartmentDoors: CompartmentDoor[],
   hasWhiteEdges: boolean,
 ): number => {
-  const basePrice = BASE_PRICES[furnitureType] || 199
+  const basePrice = BASE_PRICES[furnitureType as keyof typeof BASE_PRICES] || 199
   const materialFactor = getSelectedMaterialPrice(materialCategory, materialOption)
   const finishFactor = materialCategory === "solid-wood" ? FINISHES.find((f) => f.id === finish)?.factor || 1 : 1
 

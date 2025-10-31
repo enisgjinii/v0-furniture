@@ -25,8 +25,8 @@ export interface UpdateFinishTypeData extends CreateFinishTypeData {
   id: string
 }
 
-function createSupabaseClient() {
-  const cookieStore = cookies()
+async function createSupabaseClient() {
+  const cookieStore = await cookies()
   return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     cookies: {
       get(name: string) {
@@ -37,7 +37,7 @@ function createSupabaseClient() {
 }
 
 export async function getFinishTypes(): Promise<FinishType[]> {
-  const supabase = createSupabaseClient()
+  const supabase = await createSupabaseClient()
 
   const { data, error } = await supabase.from("finish_types").select("*").order("name")
 
@@ -50,7 +50,7 @@ export async function getFinishTypes(): Promise<FinishType[]> {
 }
 
 export async function getActiveFinishTypes(): Promise<FinishType[]> {
-  const supabase = createSupabaseClient()
+  const supabase = await createSupabaseClient()
 
   const { data, error } = await supabase.from("finish_types").select("*").eq("active", true).order("name")
 
@@ -63,7 +63,7 @@ export async function getActiveFinishTypes(): Promise<FinishType[]> {
 }
 
 export async function getFinishTypeById(id: string): Promise<FinishType | null> {
-  const supabase = createSupabaseClient()
+  const supabase = await createSupabaseClient()
 
   const { data, error } = await supabase.from("finish_types").select("*").eq("id", id).single()
 
@@ -76,7 +76,7 @@ export async function getFinishTypeById(id: string): Promise<FinishType | null> 
 }
 
 export async function createFinishType(finishTypeData: CreateFinishTypeData): Promise<FinishType> {
-  const supabase = createSupabaseClient()
+  const supabase = await createSupabaseClient()
 
   const { data, error } = await supabase.from("finish_types").insert([finishTypeData]).select().single()
 
@@ -89,7 +89,7 @@ export async function createFinishType(finishTypeData: CreateFinishTypeData): Pr
 }
 
 export async function updateFinishType(finishTypeData: UpdateFinishTypeData): Promise<FinishType> {
-  const supabase = createSupabaseClient()
+  const supabase = await createSupabaseClient()
 
   const { id, ...updateData } = finishTypeData
 
@@ -109,7 +109,7 @@ export async function updateFinishType(finishTypeData: UpdateFinishTypeData): Pr
 }
 
 export async function deleteFinishType(id: string): Promise<void> {
-  const supabase = createSupabaseClient()
+  const supabase = await createSupabaseClient()
 
   const { error } = await supabase.from("finish_types").delete().eq("id", id)
 

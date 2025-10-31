@@ -11,6 +11,10 @@ import { DEFAULT_BASE_CONFIG, normalizeBaseConfig } from "@/components/furniture
 import type { DoorConfig } from "@/components/furniture-tabs/doors-tab"
 import type { DrawerConfig } from "@/components/furniture-tabs/drawers-tab"
 import type { BevelConfig } from "@/types/furniture-types"
+import type { FrontConfig, FrontType } from "@/types/front-config"
+import type { HandleConfig } from "@/types/handle-config"
+import { calculateCompartmentsFromDividers } from "@/utils/compartment-helpers"
+import type { DividerConfig } from "@/utils/compartment-helpers"
 import { toast } from "@/components/ui/use-toast"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -33,6 +37,96 @@ import { ColorsTab } from "@/components/furniture-tabs/colors-tab"
 import { BackTab } from "@/components/furniture-tabs/back-tab"
 import { BevelTab } from "@/components/furniture-tabs/bevel-tab"
 import { HandlesTab } from "@/components/furniture-tabs/handles-tab"
+
+const FRONT_GROUPING_TOLERANCE = 0.1
+
+interface CompartmentDoorEntry {
+  type: string
+  frontType: FrontType
+  frontId: string | null
+  compartmentIds: string[]
+}
+
+function deriveDoorStateFromFrontsLocal(
+  frontList: FrontConfig[],
+  dimensions: { width: number; height: number; depth: number },
+  dividers: DividerConfig[],
+  existingDoorConfig: DoorConfig | undefined,
+  globalHandle: HandleConfig,
+): { doorConfig: DoorConfig; compartmentDoors: CompartmentDoorEntry[] } {
+  const compartments = calculateCompartmentsFromDividers(dimensions, dividers)
+  const frontMap = new Map(frontList.map((config) => [config.id, config]))
+
+  const columns: Array<{ x: number; ids: string[] }> = []
+
+  compartments.forEach((compartment) => {
+    let column = columns.find((col) => Math.abs(col.x - compartment.x) <= FRONT_GROUPING_TOLERANCE)
+    if (!column) {
+      column = { x: compartment.x, ids: [] }
+      columns.push(column)
+    }
+    column.ids.push(compartment.id)
+  })
+
+  columns.sort((a, b) => a.x - b.x)
+
+  const mapFrontToDoorType = (front?: FrontConfig): string => {
+    if (!front || front.type === "none") return "none"
+    if (front.type === "single-door") {
+      return front.hingePosition === "right" ? "single-right" : "single-left"
+    }
+    if (front.type === "double-door" || front.type === "fold-door") {
+      return "double"
+    }
+    if (front.type === "sliding-door") {
+      return "double"
+    }
+    return "none"
+  }
+
+  const compartmentDoors: CompartmentDoorEntry[] = columns.map((column) => {
+    const configs = column.ids.map((id) => frontMap.get(id)).filter(Boolean) as FrontConfig[]
+    const selectedFront = configs.find((cfg) => cfg.type !== "none") || configs[0] || null
+
+    const frontType = selectedFront?.type ?? "none"
+    const doorType = mapFrontToDoorType(selectedFront)
+
+    return {
+      type: doorType,
+      frontType,
+      frontId: selectedFront?.id ?? null,
+      compartmentIds: column.ids,
+    }
+  })
+
+  if (compartmentDoors.length === 0) {
+    compartmentDoors.push({ type: "none", frontType: "none", frontId: null, compartmentIds: ["root"] })
+  }
+
+  const hasDoors = compartmentDoors.some((entry) => entry.type !== "none")
+
+  let resolvedDoorType = "none"
+  if (hasDoors) {
+    if (compartmentDoors.length > 1) {
+      resolvedDoorType = "double"
+    } else {
+      const [first] = compartmentDoors
+      resolvedDoorType = first.type === "none" ? "single-left" : first.type
+    }
+  }
+
+  const baseDoorConfig = existingDoorConfig || {}
+
+  const doorConfig: DoorConfig = {
+    ...baseDoorConfig,
+    hasDoors,
+    type: resolvedDoorType,
+    handleType: baseDoorConfig.handleType || globalHandle.type,
+    handleColor: baseDoorConfig.handleColor || globalHandle.color,
+  }
+
+  return { doorConfig, compartmentDoors }
+}
 
 // Simple Furniture Library Component
 function FurnitureLibrary({ className }: { className?: string }) {
@@ -395,14 +489,6 @@ interface CompartmentConfig {
   hasLighting?: boolean
 }
 
-interface FrontConfig {
-  id: string
-  type: "none" | "single-door" | "double-door" | "sliding-door" | "fold-door"
-  hingeType?: "standard" | "soft-close" | "push-to-open" | "tip-on"
-  hingePosition?: "left" | "right" | "both"
-  openingAngle?: number
-}
-
 interface ColorConfig {
   bodyMaterial: string
   bodyColor: string
@@ -412,14 +498,6 @@ interface ColorConfig {
   backColor: string
 }
 
-interface HandleConfig {
-  type: "none" | "bar" | "knob" | "edge" | "rail" | "bow" | "shell"
-  material: "stainless-steel" | "black-steel" | "brass" | "chrome" | "wood" | "leather"
-  color: string
-  size: "small" | "medium" | "large"
-  position: "center" | "top" | "bottom"
-  spacing?: number
-}
 
 // Define the template data interface for loading pre-built designs
 interface TemplateData {
@@ -591,7 +669,177 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const selectedFurniture = selectedFurnitureId ? roomFurniture.find((item) => item.id === selectedFurnitureId) : null
 
   // Get custom dividers from selected furniture (avoid state duplication)
-  const customDividers = selectedFurniture?.configuration?.customDividers || []
+  const rawCustomDividers = selectedFurniture?.configuration?.customDividers
+  const customDividers: DividerConfig[] = Array.isArray(rawCustomDividers)
+    ? (rawCustomDividers as DividerConfig[])
+    : []
+
+  const updateCompartmentConfigsState = useCallback(
+    (updater: (prev: CompartmentConfig[]) => CompartmentConfig[]) => {
+      setCompartmentConfigs((prev) => {
+        const next = updater(prev)
+        if (next === prev) {
+          return prev
+        }
+
+        if (selectedFurnitureId && selectedFurniture) {
+          updateFurnitureConfiguration(selectedFurnitureId, {
+            ...selectedFurniture.configuration,
+            compartmentConfigs: next,
+          })
+        }
+
+        return next
+      })
+    },
+    [selectedFurnitureId, selectedFurniture, updateFurnitureConfiguration],
+  )
+
+  const isSameCompartmentConfig = useCallback(
+    (a: CompartmentConfig, b: CompartmentConfig) =>
+      a.type === b.type &&
+      a.shelfCount === b.shelfCount &&
+      a.drawerCount === b.drawerCount &&
+      a.rodHeight === b.rodHeight &&
+      a.hasLighting === b.hasLighting,
+    [],
+  )
+
+  const updateFrontConfigsState = useCallback(
+    (updater: (prev: FrontConfig[]) => FrontConfig[]) => {
+      setFrontConfigs((prev) => {
+        const next = updater(prev)
+        if (next === prev) {
+          return prev
+        }
+
+        // Persist front configs to local state only. Persisting to the global store
+        // and deriving door state is done in a dedicated effect to avoid
+        // causing store updates during render of this component (which can
+        // trigger React's "setState during render" error in other components).
+
+        return next
+      })
+    },
+    [
+      selectedFurnitureId,
+      selectedFurniture,
+      updateFurnitureConfiguration,
+      customDividers,
+      globalHandleConfig,
+    ],
+  )
+
+  const isSameFrontConfig = useCallback(
+    (a: FrontConfig, b: FrontConfig) =>
+      a.type === b.type &&
+      a.hingeType === b.hingeType &&
+      a.hingePosition === b.hingePosition &&
+      a.openingAngle === b.openingAngle,
+    []);
+
+  // Persist frontConfigs to the furniture store and derive door state in an effect
+  // to avoid updating other components while rendering this one.
+  useEffect(() => {
+    if (!selectedFurnitureId) return
+
+    // Read latest selected furniture from the store inside the effect to avoid
+    // creating a dependency on the selectedFurniture object (its identity
+    // changes when we persist updates which could otherwise trigger a loop).
+    const latestFurniture = useFurnitureStore.getState().roomFurniture?.find((f) => f.id === selectedFurnitureId)
+    if (!latestFurniture) return
+
+    const { doorConfig: derivedDoorConfig, compartmentDoors } = deriveDoorStateFromFrontsLocal(
+      frontConfigs,
+      latestFurniture.dimensions,
+      customDividers,
+      latestFurniture.configuration?.doorConfig,
+      globalHandleConfig,
+    )
+
+    // Update store with new front configs and derived door state
+    updateFurnitureConfiguration(selectedFurnitureId, {
+      ...latestFurniture.configuration,
+      frontConfigs,
+      doorConfig: derivedDoorConfig,
+      compartmentDoors,
+    })
+
+    // Update local derived door config so UI reflects changes
+    setDoorConfig(derivedDoorConfig)
+  }, [frontConfigs, selectedFurnitureId, customDividers, globalHandleConfig, updateFurnitureConfiguration])
+
+  const handleFrontConfigChange = useCallback(
+    (compartmentId: string, config: FrontConfig) => {
+      updateFrontConfigsState((prev) => {
+        const normalized: FrontConfig = { ...config, id: compartmentId }
+        const index = prev.findIndex((entry) => entry.id === compartmentId)
+
+        if (index !== -1) {
+          if (isSameFrontConfig(prev[index], normalized)) {
+            return prev
+          }
+
+          const next = [...prev]
+          next[index] = normalized
+          return next
+        }
+
+        return [...prev, normalized]
+      })
+    },
+    [updateFrontConfigsState, isSameFrontConfig],
+  )
+
+  const handleCompartmentConfigChange = useCallback(
+    (compartmentId: string, config: CompartmentConfig) => {
+      updateCompartmentConfigsState((prev) => {
+        const normalized: CompartmentConfig = { ...config, id: compartmentId }
+        const index = prev.findIndex((entry) => entry.id === compartmentId)
+
+        if (index !== -1) {
+          if (isSameCompartmentConfig(prev[index], normalized)) {
+            return prev
+          }
+
+          const next = [...prev]
+          next[index] = normalized
+          return next
+        }
+
+        return [...prev, normalized]
+      })
+    },
+    [isSameCompartmentConfig, updateCompartmentConfigsState],
+  )
+
+  useEffect(() => {
+    if (!selectedFurnitureId || !selectedFurniture) {
+      return
+    }
+
+    const leafCompartments = calculateCompartmentsFromDividers(selectedFurniture.dimensions, customDividers)
+    const validIds = new Set(leafCompartments.map((compartment) => compartment.id))
+
+    updateFrontConfigsState((prev) => {
+      const filtered = prev.filter((config) => validIds.has(config.id))
+      return filtered.length === prev.length ? prev : filtered
+    })
+  }, [selectedFurnitureId, selectedFurniture, customDividers, updateFrontConfigsState])
+
+  useEffect(() => {
+    if (!selectedFurnitureId || !selectedFurniture) {
+      return
+    }
+
+    const leafCompartments = calculateCompartmentsFromDividers(selectedFurniture.dimensions, customDividers)
+    const validIds = new Set(leafCompartments.map((compartment) => compartment.id))
+
+    updateCompartmentConfigsState((prev) => {
+      const filtered = prev.filter((config) => validIds.has(config.id))
+      return filtered.length === prev.length ? prev : filtered
+    })
+  }, [selectedFurnitureId, selectedFurniture, customDividers, updateCompartmentConfigsState])
 
   // Stable save function into store
   const saveConfigurationToStore = useCallback(
@@ -609,57 +857,84 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   )
 
   // Configuration change handlers
-  const handleGlobalHandleConfigChange = useCallback((cfg: HandleConfig) => {
-    setGlobalHandleConfig(cfg)
-    // Propagate to door/drawer defaults where relevant
-    setDoorConfig((prev) => ({ 
-      ...prev, 
-      handleType: cfg.type, 
-      handleColor: cfg.color,
-      handleSize: cfg.size,
-      handlePosition: cfg.position,
-    }))
-    setDrawerConfig((prev) => ({ 
-      ...prev, 
-      handleType: cfg.type, 
-      handleColor: cfg.color,
-      handleSize: cfg.size,
-      handlePosition: cfg.position,
-    }))
+  const handleGlobalHandleConfigChange = useCallback(
+    (cfg: HandleConfig) => {
+      setGlobalHandleConfig(cfg)
+      setDoorConfig((prev) => ({
+        ...prev,
+        handleType: cfg.type,
+        handleColor: cfg.color,
+        handleSize: cfg.size,
+        handlePosition: cfg.position,
+      }))
+      setDrawerConfig((prev) => ({
+        ...prev,
+        handleType: cfg.type,
+        handleColor: cfg.color,
+        handleSize: cfg.size,
+        handlePosition: cfg.position,
+      }))
 
-    // Persist immediately to the selected furniture in the store so the canvas reflects changes
-    const currentId = useFurnitureStore.getState().selectedFurnitureId
-    const furnitureList = useFurnitureStore.getState().roomFurniture || []
-    const current = currentId ? furnitureList.find((f) => f.id === currentId) : null
-    if (current && currentId) {
-      const nextConfig = {
-        ...current.configuration,
-        doorConfig: {
-          ...(current.configuration?.doorConfig || {}),
-          handleType: cfg.type,
-          handleColor: cfg.color,
-          handleSize: cfg.size,
-          handlePosition: cfg.position,
-        },
-        drawerConfig: {
-          ...(current.configuration?.drawerConfig || {}),
-          handleType: cfg.type,
-          handleColor: cfg.color,
-          handleSize: cfg.size,
-          handlePosition: cfg.position,
-        },
+      if (selectedFurnitureId && selectedFurniture) {
+        updateFurnitureConfiguration(selectedFurnitureId, {
+          ...selectedFurniture.configuration,
+          globalHandleConfig: cfg,
+          doorConfig: {
+            ...(selectedFurniture.configuration?.doorConfig || {}),
+            handleType: cfg.type,
+            handleColor: cfg.color,
+            handleSize: cfg.size,
+            handlePosition: cfg.position,
+          },
+          drawerConfig: {
+            ...(selectedFurniture.configuration?.drawerConfig || {}),
+            handleType: cfg.type,
+            handleColor: cfg.color,
+            handleSize: cfg.size,
+            handlePosition: cfg.position,
+          },
+        })
       }
-      updateFurnitureConfiguration(currentId, nextConfig)
-    }
-  }, [])
+    },
+    [selectedFurnitureId, selectedFurniture, updateFurnitureConfiguration],
+  )
 
-  const handleIndividualHandleConfigChange = useCallback((compartmentId: string, cfg: HandleConfig) => {
-    setIndividualHandleConfigs((prev) => ({ ...prev, [compartmentId]: cfg }))
-  }, [])
+  const handleIndividualHandleConfigChange = useCallback(
+    (compartmentId: string, cfg: HandleConfig) => {
+      setIndividualHandleConfigs((prev) => {
+        const next = { ...prev }
+        if (cfg.type === "none") {
+          delete next[compartmentId]
+        } else {
+          next[compartmentId] = cfg
+        }
 
-  const handleUseGlobalHandlesChange = useCallback((val: boolean) => {
-    setUseGlobalHandles(val)
-  }, [])
+        if (selectedFurnitureId && selectedFurniture) {
+          updateFurnitureConfiguration(selectedFurnitureId, {
+            ...selectedFurniture.configuration,
+            individualHandleConfigs: next,
+          })
+        }
+
+        return next
+      })
+    },
+    [selectedFurnitureId, selectedFurniture, updateFurnitureConfiguration],
+  )
+
+  const handleUseGlobalHandlesChange = useCallback(
+    (val: boolean) => {
+      setUseGlobalHandles(val)
+
+      if (selectedFurnitureId && selectedFurniture) {
+        updateFurnitureConfiguration(selectedFurnitureId, {
+          ...selectedFurniture.configuration,
+          useGlobalHandles: val,
+        })
+      }
+    },
+    [selectedFurnitureId, selectedFurniture, updateFurnitureConfiguration],
+  )
   const handleDimensionsChange = useCallback(
     (newDimensions: { width: number; height: number; depth: number }) => {
       setDimensions(newDimensions)
@@ -1485,16 +1760,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                               shelfCount={shelfCount}
                               columnCount={columnCount}
                               compartmentConfigs={compartmentConfigs}
-                              onCompartmentConfigChange={(compartmentId, config) => {
-                                setCompartmentConfigs((prev) => {
-                                  const existing = prev.find((c) => c.id === compartmentId)
-                                  if (existing) {
-                                    return prev.map((c) => (c.id === compartmentId ? config : c))
-                                  } else {
-                                    return [...prev, config]
-                                  }
-                                })
-                              }}
+                              onCompartmentConfigChange={handleCompartmentConfigChange}
                               dimensions={selectedFurniture.dimensions}
                               baseConfig={baseConfig as any}
                               bevelConfig={selectedFurniture.bevelConfig}
@@ -1507,15 +1773,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                               shelfCount={shelfCount}
                               columnCount={columnCount}
                               frontConfigs={frontConfigs}
-                              onFrontConfigChange={(compartmentId, config) => {
-                                setFrontConfigs((prev) => {
-                                  const existing = prev.find((c) => c.id === compartmentId)
-                                  if (existing) {
-                                    return prev.map((c) => (c.id === compartmentId ? config : c))
-                                  }
-                                  return [...prev, config]
-                                })
-                              }}
+                              onFrontConfigChange={handleFrontConfigChange}
                               dimensions={selectedFurniture.dimensions}
                             />
                           </TabsContent>
@@ -1539,9 +1797,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                               onGlobalHandleConfigChange={handleGlobalHandleConfigChange}
                               onIndividualHandleConfigChange={handleIndividualHandleConfigChange}
                               onUseGlobalHandlesChange={handleUseGlobalHandlesChange}
-                              shelfCount={shelfCount}
                               columnCount={columnCount}
                               frontConfigs={frontConfigs}
+                              dimensions={selectedFurniture.dimensions}
                             />
                           </TabsContent>
 
@@ -1774,15 +2032,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     shelfCount={shelfCount}
                     columnCount={columnCount}
                     frontConfigs={frontConfigs}
-                    onFrontConfigChange={(compartmentId, config) => {
-                      setFrontConfigs((prev) => {
-                        const existing = prev.find((c) => c.id === compartmentId)
-                        if (existing) {
-                          return prev.map((c) => (c.id === compartmentId ? config : c))
-                        }
-                        return [...prev, config]
-                      })
-                    }}
+                    onFrontConfigChange={handleFrontConfigChange}
                     dimensions={selectedFurniture.dimensions}
                   />
                 </TabsContent>
@@ -1803,9 +2053,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     onGlobalHandleConfigChange={handleGlobalHandleConfigChange}
                     onIndividualHandleConfigChange={handleIndividualHandleConfigChange}
                     onUseGlobalHandlesChange={handleUseGlobalHandlesChange}
-                    shelfCount={shelfCount}
                     columnCount={columnCount}
                     frontConfigs={frontConfigs}
+                    dimensions={selectedFurniture.dimensions}
                   />
                 </TabsContent>
 

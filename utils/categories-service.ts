@@ -25,8 +25,8 @@ export interface UpdateCategoryData extends CreateCategoryData {
   id: string
 }
 
-function createSupabaseClient() {
-  const cookieStore = cookies()
+async function createSupabaseClient() {
+  const cookieStore = await cookies()
   return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     cookies: {
       get(name: string) {
@@ -37,7 +37,7 @@ function createSupabaseClient() {
 }
 
 export async function getCategories(): Promise<Category[]> {
-  const supabase = createSupabaseClient()
+  const supabase = await createSupabaseClient()
 
   const { data, error } = await supabase.from("categories").select("*").order("name")
 
@@ -50,7 +50,7 @@ export async function getCategories(): Promise<Category[]> {
 }
 
 export async function getActiveCategories(): Promise<Category[]> {
-  const supabase = createSupabaseClient()
+  const supabase = await createSupabaseClient()
 
   const { data, error } = await supabase.from("categories").select("*").eq("active", true).order("name")
 
@@ -63,7 +63,7 @@ export async function getActiveCategories(): Promise<Category[]> {
 }
 
 export async function createCategory(categoryData: CreateCategoryData): Promise<Category> {
-  const supabase = createSupabaseClient()
+  const supabase = await createSupabaseClient()
 
   const { data, error } = await supabase.from("categories").insert([categoryData]).select().single()
 
@@ -76,7 +76,7 @@ export async function createCategory(categoryData: CreateCategoryData): Promise<
 }
 
 export async function updateCategory(categoryData: UpdateCategoryData): Promise<Category> {
-  const supabase = createSupabaseClient()
+  const supabase = await createSupabaseClient()
 
   const { id, ...updateData } = categoryData
 
@@ -96,7 +96,7 @@ export async function updateCategory(categoryData: UpdateCategoryData): Promise<
 }
 
 export async function deleteCategory(id: string): Promise<void> {
-  const supabase = createSupabaseClient()
+  const supabase = await createSupabaseClient()
 
   const { error } = await supabase.from("categories").delete().eq("id", id)
 
@@ -107,7 +107,7 @@ export async function deleteCategory(id: string): Promise<void> {
 }
 
 export async function getCategoryById(id: string): Promise<Category | null> {
-  const supabase = createSupabaseClient()
+  const supabase = await createSupabaseClient()
 
   const { data, error } = await supabase.from("categories").select("*").eq("id", id).single()
 

@@ -55,3 +55,32 @@ class PatternService {
 // Export singleton instance
 export const patternService = new PatternService()
 export default patternService
+
+// Backwards-compatible named exports used across the codebase
+export async function getAllPatterns() {
+  return patternService.getPatterns()
+}
+
+export async function getPatternById(id: string) {
+  return patternService.getPatternById(id)
+}
+
+export async function getPatternsByCategory(categoryId: string) {
+  return patternService.getPatternsByCategory(categoryId)
+}
+
+export async function getPatternCategories() {
+  return patternService.getCategories()
+}
+
+export async function addPattern(pattern: Omit<Pattern, "id">) {
+  return patternService.addPattern(pattern)
+}
+
+export async function updatePattern(id: string, updates: Partial<Pattern>) {
+  return patternService.updatePattern(id, updates)
+}
+
+export async function deletePattern(id: string) {
+  return patternService.deletePattern(id)
+}

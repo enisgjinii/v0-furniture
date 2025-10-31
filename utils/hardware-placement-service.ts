@@ -220,9 +220,9 @@ export async function getHardwarePlacementStats(furnitureId: string) {
     // Calculate totals
     const stats = {
       totalComponents: data?.length || 0,
-      totalQuantity: data?.reduce((sum, item) => sum + item.quantity, 0) || 0,
+      totalQuantity: data?.reduce((sum: number, item: any) => sum + item.quantity, 0) || 0,
       totalCost:
-        data?.reduce((sum, item) => {
+        data?.reduce((sum: number, item: any) => {
           const price = item.hardware_components?.price || 0
           return sum + price * item.quantity
         }, 0) || 0,
@@ -230,7 +230,7 @@ export async function getHardwarePlacementStats(furnitureId: string) {
     }
 
     // Group by type
-    data?.forEach((item) => {
+    data?.forEach((item: any) => {
       const type = item.hardware_components?.type || "unknown"
       stats.componentsByType[type] = (stats.componentsByType[type] || 0) + item.quantity
     })
