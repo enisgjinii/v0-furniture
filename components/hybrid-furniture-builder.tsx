@@ -18,6 +18,7 @@ import type { DividerConfig } from "@/utils/compartment-helpers"
 import { toast } from "@/components/ui/use-toast"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Home, Grid3X3, Save, ShoppingCart, Package, Settings } from "lucide-react"
 import { FurnitureBuilderCanvas } from "@/components/furniture-builder-canvas"
@@ -115,7 +116,12 @@ function deriveDoorStateFromFrontsLocal(
     }
   }
 
-  const baseDoorConfig = existingDoorConfig || {}
+  const baseDoorConfig = existingDoorConfig || {
+    hasDoors: false,
+    type: "none",
+    handleType: "bar",
+    handleColor: "#C0C0C0",
+  }
 
   const doorConfig: DoorConfig = {
     ...baseDoorConfig,
@@ -284,7 +290,7 @@ function FurnitureLibrary({ className }: { className?: string }) {
       height: model.height,
       depth: model.depth,
     }
-  e.dataTransfer.setData("application/json", JSON.stringify(dragData))
+    e.dataTransfer.setData("application/json", JSON.stringify(dragData))
   }
 
   const handleAddFurniture = (model: any) => {
@@ -632,6 +638,15 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
   // State for walls visibility
   const [showWalls, setShowWalls] = useState(false)
+
+  // State for floor and wall customization
+  const [floorTexture, setFloorTexture] = useState<string>("")
+  const [wallColor, setWallColor] = useState<string>("#e8e8e8")
+  const [wallTexture, setWallTexture] = useState<string>("")
+
+  // Refs for file inputs
+  const floorFileInputRef = useRef<HTMLInputElement>(null)
+  const wallFileInputRef = useRef<HTMLInputElement>(null)
 
   const shelfPositions = useFurnitureStore((state) => state.shelfPositions || [])
   const columnPositions = useFurnitureStore((state) => state.columnPositions || [])
@@ -1151,13 +1166,39 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     router.push("/")
   }
 
-  const toggleMagnetization = () => {}
+  const toggleMagnetization = () => { }
   const toggleWalls = () => setShowWalls(!showWalls)
-  const handleReset = () => {}
+  const handleReset = () => { }
   const handleCutList = () => {
     setShowCutListModal(true)
   }
-  const handleAddToCart = () => {}
+  const handleAddToCart = () => { }
+
+  // Handle floor texture upload
+  const handleFloorUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (file && file.type.startsWith("image/")) {
+      const reader = new FileReader()
+      reader.onload = (e) => {
+        const result = e.target?.result as string
+        setFloorTexture(result)
+      }
+      reader.readAsDataURL(file)
+    }
+  }
+
+  // Handle wall texture upload
+  const handleWallUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (file && file.type.startsWith("image/")) {
+      const reader = new FileReader()
+      reader.onload = (e) => {
+        const result = e.target?.result as string
+        setWallTexture(result)
+      }
+      reader.readAsDataURL(file)
+    }
+  }
   const toggleDoors = () => {
     const next = !doorsOpen
     setDoorsOpen(next)
@@ -1178,7 +1219,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
     return BASE_PRICES[resolvedKey]
   }
-  const handleOrderNow = () => {}
+  const handleOrderNow = () => { }
 
   const handleCloneFurniture = (furnitureId: string) => {
     const furnitureToClone = roomFurniture.find((item) => item.id === furnitureId)
@@ -1337,7 +1378,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
         },
-  body: JSON.stringify(payload),
+        body: JSON.stringify(payload),
       })
 
       const json = await res.json()
@@ -1525,11 +1566,10 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 roomFurniture.map((item) => (
                   <div
                     key={item.id}
-                    className={`p-3 rounded-md cursor-pointer transition-colors ${
-                      selectedFurnitureId === item.id
-                        ? "bg-blue-50 border border-blue-200"
-                        : "hover:bg-gray-50 border border-transparent"
-                    }`}
+                    className={`p-3 rounded-md cursor-pointer transition-colors ${selectedFurnitureId === item.id
+                      ? "bg-blue-50 border border-blue-200"
+                      : "hover:bg-gray-50 border border-transparent"
+                      }`}
                     onClick={() => handleFurnitureSelectionChange(item.id)}
                   >
                     <div className="flex items-center justify-between">
@@ -1613,11 +1653,10 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                           roomFurniture.map((item) => (
                             <div
                               key={item.id}
-                              className={`p-3 rounded-md cursor-pointer transition-colors ${
-                                selectedFurnitureId === item.id
-                                  ? "bg-blue-50 border border-blue-200"
-                                  : "hover:bg-gray-50 border border-transparent"
-                              }`}
+                              className={`p-3 rounded-md cursor-pointer transition-colors ${selectedFurnitureId === item.id
+                                ? "bg-blue-50 border border-blue-200"
+                                : "hover:bg-gray-50 border border-transparent"
+                                }`}
                               onClick={() => {
                                 handleFurnitureSelectionChange(item.id)
                                 setIsLibraryOpen(false)
@@ -1856,6 +1895,66 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               <Grid3X3 className="w-4 h-4 mr-2" />
               {showWalls ? "Hide Walls" : "Show Walls"}
             </Button>
+            <div className="flex items-center gap-2">
+              <Label htmlFor="floor-texture" className="text-sm whitespace-nowrap">Floor:</Label>
+              <select
+                id="floor-texture"
+                value={floorTexture.startsWith("data:") ? "custom" : floorTexture}
+                onChange={(e) => {
+                  if (e.target.value === "upload") {
+                    floorFileInputRef.current?.click()
+                  } else if (e.target.value !== "custom") {
+                    setFloorTexture(e.target.value)
+                  }
+                }}
+                className="h-8 px-2 rounded border text-sm bg-white"
+              >
+                <option value="">Laminate (Default)</option>
+                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/wood_floor_dark.jpg">Dark Wood</option>
+                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/wood_floor_light.jpg">Light Wood</option>
+                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/tile_floor.jpg">Tile</option>
+                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/concrete_floor.jpg">Concrete</option>
+                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/marble_floor.jpg">Marble</option>
+                {floorTexture.startsWith("data:") && <option value="custom">Custom Upload</option>}
+                <option value="upload">📤 Upload Image...</option>
+              </select>
+              <input
+                ref={floorFileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFloorUpload}
+                className="hidden"
+              />
+            </div>
+            {showWalls && (
+              <>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="wall-color" className="text-sm whitespace-nowrap">Wall:</Label>
+                  <input
+                    id="wall-color"
+                    type="color"
+                    value={wallColor}
+                    onChange={(e) => setWallColor(e.target.value)}
+                    className="w-10 h-8 rounded border cursor-pointer"
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => wallFileInputRef.current?.click()}
+                    className="h-8 px-2 text-xs"
+                  >
+                    📤 Upload
+                  </Button>
+                  <input
+                    ref={wallFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleWallUpload}
+                    className="hidden"
+                  />
+                </div>
+              </>
+            )}
           </div>
 
           <div className="flex lg:hidden">
@@ -1886,6 +1985,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             showFasteners={showFasteners}
             customDividers={customDividers}
             doorsOpen={doorsOpen}
+            floorTexture={floorTexture}
+            wallColor={wallColor}
+            wallTexture={wallTexture}
             onSelectionChange={(furnitureId) => {
               if (furnitureId) {
                 handleFurnitureSelectionChange(furnitureId)
