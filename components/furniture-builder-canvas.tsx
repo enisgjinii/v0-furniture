@@ -1760,7 +1760,7 @@ function DetailedFurnitureModel({
     const handleOffsetZ = doorPanelThickness / 2 + 0.002
     const topClearance = 0.002
     const minTopSeparation = 0.004
-    
+
     // Get handle position from config (default to center if not specified)
     const handlePosition = (doorConfig as any).handlePosition || "center"
     const handlePositionRatio = HANDLE_POSITION_RATIOS[handlePosition as keyof typeof HANDLE_POSITION_RATIOS] || 0.5
@@ -2277,7 +2277,7 @@ function DetailedFurnitureModel({
     console.log("🎯 Mesh interaction detected:", event.type)
     // Don't stop propagation - let the click bubble up to parent group
     // event.stopPropagation()
-    
+
     // Call the appropriate handler if provided
     if (onPanelClick) {
       onPanelClick(event)
@@ -2549,7 +2549,7 @@ function DetailedFurnitureModel({
 
     // Advanced fallback handle with realistic bar design
     const handleType = doorConfig?.handleType || "bar"
-    
+
     if (handleType === "knob") {
       // Round knob handle
       return (
@@ -2557,9 +2557,9 @@ function DetailedFurnitureModel({
           {/* Base plate */}
           <mesh position={[0, 0, -0.003]} castShadow>
             <cylinderGeometry args={[0.012, 0.012, 0.002, 32]} />
-            <meshStandardMaterial 
-              color={doorHandleColor} 
-              metalness={0.8} 
+            <meshStandardMaterial
+              color={doorHandleColor}
+              metalness={0.8}
               roughness={0.2}
               envMapIntensity={1.5}
             />
@@ -2567,26 +2567,26 @@ function DetailedFurnitureModel({
           {/* Mounting screws detail */}
           <mesh position={[0.008, 0, -0.0025]} castShadow>
             <cylinderGeometry args={[0.0015, 0.0015, 0.001, 8]} />
-            <meshStandardMaterial 
-              color={doorHandleColor} 
-              metalness={0.7} 
+            <meshStandardMaterial
+              color={doorHandleColor}
+              metalness={0.7}
               roughness={0.4}
             />
           </mesh>
           <mesh position={[-0.008, 0, -0.0025]} castShadow>
             <cylinderGeometry args={[0.0015, 0.0015, 0.001, 8]} />
-            <meshStandardMaterial 
-              color={doorHandleColor} 
-              metalness={0.7} 
+            <meshStandardMaterial
+              color={doorHandleColor}
+              metalness={0.7}
               roughness={0.4}
             />
           </mesh>
           {/* Knob sphere */}
           <mesh position={[0, 0, 0.008]} castShadow>
             <sphereGeometry args={[0.01, 32, 32]} />
-            <meshStandardMaterial 
-              color={doorHandleColor} 
-              metalness={0.9} 
+            <meshStandardMaterial
+              color={doorHandleColor}
+              metalness={0.9}
               roughness={0.15}
               envMapIntensity={1.5}
             />
@@ -2600,9 +2600,9 @@ function DetailedFurnitureModel({
           {/* Handle body - curved shell */}
           <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
             <torusGeometry args={[0.04, 0.004, 16, 32, Math.PI]} />
-            <meshStandardMaterial 
-              color={doorHandleColor} 
-              metalness={0.85} 
+            <meshStandardMaterial
+              color={doorHandleColor}
+              metalness={0.85}
               roughness={0.2}
               envMapIntensity={1.5}
             />
@@ -2610,36 +2610,36 @@ function DetailedFurnitureModel({
           {/* Left mount */}
           <mesh position={[-0.04, 0, -0.002]} castShadow>
             <cylinderGeometry args={[0.005, 0.005, 0.004, 16]} />
-            <meshStandardMaterial 
-              color={doorHandleColor} 
-              metalness={0.8} 
+            <meshStandardMaterial
+              color={doorHandleColor}
+              metalness={0.8}
               roughness={0.25}
             />
           </mesh>
           {/* Left screw detail */}
           <mesh position={[-0.04, 0, -0.0035]} castShadow>
             <cylinderGeometry args={[0.0015, 0.0015, 0.001, 8]} />
-            <meshStandardMaterial 
-              color={doorHandleColor} 
-              metalness={0.7} 
+            <meshStandardMaterial
+              color={doorHandleColor}
+              metalness={0.7}
               roughness={0.4}
             />
           </mesh>
           {/* Right mount */}
           <mesh position={[0.04, 0, -0.002]} castShadow>
             <cylinderGeometry args={[0.005, 0.005, 0.004, 16]} />
-            <meshStandardMaterial 
-              color={doorHandleColor} 
-              metalness={0.8} 
+            <meshStandardMaterial
+              color={doorHandleColor}
+              metalness={0.8}
               roughness={0.25}
             />
           </mesh>
           {/* Right screw detail */}
           <mesh position={[0.04, 0, -0.0035]} castShadow>
             <cylinderGeometry args={[0.0015, 0.0015, 0.001, 8]} />
-            <meshStandardMaterial 
-              color={doorHandleColor} 
-              metalness={0.7} 
+            <meshStandardMaterial
+              color={doorHandleColor}
+              metalness={0.7}
               roughness={0.4}
             />
           </mesh>
@@ -2652,9 +2652,9 @@ function DetailedFurnitureModel({
           {/* Main bar */}
           <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
             <capsuleGeometry args={[0.006, 0.08, 8, 16]} />
-            <meshStandardMaterial 
-              color={doorHandleColor} 
-              metalness={0.85} 
+            <meshStandardMaterial
+              color={doorHandleColor}
+              metalness={0.85}
               roughness={0.2}
               envMapIntensity={1.5}
             />
@@ -2662,36 +2662,36 @@ function DetailedFurnitureModel({
           {/* Left end cap/mount */}
           <mesh position={[-0.045, 0, -0.003]} castShadow>
             <cylinderGeometry args={[0.008, 0.008, 0.006, 16]} />
-            <meshStandardMaterial 
-              color={doorHandleColor} 
-              metalness={0.8} 
+            <meshStandardMaterial
+              color={doorHandleColor}
+              metalness={0.8}
               roughness={0.25}
             />
           </mesh>
           {/* Left screw detail */}
           <mesh position={[-0.045, 0, -0.0055]} castShadow>
             <cylinderGeometry args={[0.002, 0.002, 0.001, 8]} />
-            <meshStandardMaterial 
-              color={doorHandleColor} 
-              metalness={0.7} 
+            <meshStandardMaterial
+              color={doorHandleColor}
+              metalness={0.7}
               roughness={0.4}
             />
           </mesh>
           {/* Right end cap/mount */}
           <mesh position={[0.045, 0, -0.003]} castShadow>
             <cylinderGeometry args={[0.008, 0.008, 0.006, 16]} />
-            <meshStandardMaterial 
-              color={doorHandleColor} 
-              metalness={0.8} 
+            <meshStandardMaterial
+              color={doorHandleColor}
+              metalness={0.8}
               roughness={0.25}
             />
           </mesh>
           {/* Right screw detail */}
           <mesh position={[0.045, 0, -0.0055]} castShadow>
             <cylinderGeometry args={[0.002, 0.002, 0.001, 8]} />
-            <meshStandardMaterial 
-              color={doorHandleColor} 
-              metalness={0.7} 
+            <meshStandardMaterial
+              color={doorHandleColor}
+              metalness={0.7}
               roughness={0.4}
             />
           </mesh>
@@ -2731,7 +2731,7 @@ function DetailedFurnitureModel({
 
     // Advanced fallback handle for drawers
     const handleType = drawerConfig?.handleType || "bar"
-    
+
     if (handleType === "knob") {
       // Round knob handle for drawers
       return (
@@ -2739,9 +2739,9 @@ function DetailedFurnitureModel({
           {/* Base plate */}
           <mesh position={[0, 0, -0.003]} castShadow>
             <cylinderGeometry args={[0.01, 0.01, 0.002, 32]} />
-            <meshStandardMaterial 
-              color={drawerHandleColor} 
-              metalness={0.8} 
+            <meshStandardMaterial
+              color={drawerHandleColor}
+              metalness={0.8}
               roughness={0.2}
               envMapIntensity={1.5}
             />
@@ -2749,26 +2749,26 @@ function DetailedFurnitureModel({
           {/* Mounting screws detail */}
           <mesh position={[0.006, 0, -0.0025]} castShadow>
             <cylinderGeometry args={[0.0012, 0.0012, 0.001, 8]} />
-            <meshStandardMaterial 
-              color={drawerHandleColor} 
-              metalness={0.7} 
+            <meshStandardMaterial
+              color={drawerHandleColor}
+              metalness={0.7}
               roughness={0.4}
             />
           </mesh>
           <mesh position={[-0.006, 0, -0.0025]} castShadow>
             <cylinderGeometry args={[0.0012, 0.0012, 0.001, 8]} />
-            <meshStandardMaterial 
-              color={drawerHandleColor} 
-              metalness={0.7} 
+            <meshStandardMaterial
+              color={drawerHandleColor}
+              metalness={0.7}
               roughness={0.4}
             />
           </mesh>
           {/* Knob sphere */}
           <mesh position={[0, 0, 0.007]} castShadow>
             <sphereGeometry args={[0.008, 32, 32]} />
-            <meshStandardMaterial 
-              color={drawerHandleColor} 
-              metalness={0.9} 
+            <meshStandardMaterial
+              color={drawerHandleColor}
+              metalness={0.9}
               roughness={0.15}
               envMapIntensity={1.5}
             />
@@ -2782,9 +2782,9 @@ function DetailedFurnitureModel({
           {/* Handle body - curved shell */}
           <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
             <torusGeometry args={[0.03, 0.003, 16, 32, Math.PI]} />
-            <meshStandardMaterial 
-              color={drawerHandleColor} 
-              metalness={0.85} 
+            <meshStandardMaterial
+              color={drawerHandleColor}
+              metalness={0.85}
               roughness={0.2}
               envMapIntensity={1.5}
             />
@@ -2792,36 +2792,36 @@ function DetailedFurnitureModel({
           {/* Left mount */}
           <mesh position={[-0.03, 0, -0.002]} castShadow>
             <cylinderGeometry args={[0.004, 0.004, 0.004, 16]} />
-            <meshStandardMaterial 
-              color={drawerHandleColor} 
-              metalness={0.8} 
+            <meshStandardMaterial
+              color={drawerHandleColor}
+              metalness={0.8}
               roughness={0.25}
             />
           </mesh>
           {/* Left screw detail */}
           <mesh position={[-0.03, 0, -0.0035]} castShadow>
             <cylinderGeometry args={[0.0012, 0.0012, 0.001, 8]} />
-            <meshStandardMaterial 
-              color={drawerHandleColor} 
-              metalness={0.7} 
+            <meshStandardMaterial
+              color={drawerHandleColor}
+              metalness={0.7}
               roughness={0.4}
             />
           </mesh>
           {/* Right mount */}
           <mesh position={[0.03, 0, -0.002]} castShadow>
             <cylinderGeometry args={[0.004, 0.004, 0.004, 16]} />
-            <meshStandardMaterial 
-              color={drawerHandleColor} 
-              metalness={0.8} 
+            <meshStandardMaterial
+              color={drawerHandleColor}
+              metalness={0.8}
               roughness={0.25}
             />
           </mesh>
           {/* Right screw detail */}
           <mesh position={[0.03, 0, -0.0035]} castShadow>
             <cylinderGeometry args={[0.0012, 0.0012, 0.001, 8]} />
-            <meshStandardMaterial 
-              color={drawerHandleColor} 
-              metalness={0.7} 
+            <meshStandardMaterial
+              color={drawerHandleColor}
+              metalness={0.7}
               roughness={0.4}
             />
           </mesh>
@@ -2834,9 +2834,9 @@ function DetailedFurnitureModel({
           {/* Main bar */}
           <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
             <capsuleGeometry args={[0.005, 0.06, 8, 16]} />
-            <meshStandardMaterial 
-              color={drawerHandleColor} 
-              metalness={0.85} 
+            <meshStandardMaterial
+              color={drawerHandleColor}
+              metalness={0.85}
               roughness={0.2}
               envMapIntensity={1.5}
             />
@@ -2844,36 +2844,36 @@ function DetailedFurnitureModel({
           {/* Left end cap/mount */}
           <mesh position={[-0.035, 0, -0.003]} castShadow>
             <cylinderGeometry args={[0.007, 0.007, 0.006, 16]} />
-            <meshStandardMaterial 
-              color={drawerHandleColor} 
-              metalness={0.8} 
+            <meshStandardMaterial
+              color={drawerHandleColor}
+              metalness={0.8}
               roughness={0.25}
             />
           </mesh>
           {/* Left screw detail */}
           <mesh position={[-0.035, 0, -0.0055]} castShadow>
             <cylinderGeometry args={[0.0015, 0.0015, 0.001, 8]} />
-            <meshStandardMaterial 
-              color={drawerHandleColor} 
-              metalness={0.7} 
+            <meshStandardMaterial
+              color={drawerHandleColor}
+              metalness={0.7}
               roughness={0.4}
             />
           </mesh>
           {/* Right end cap/mount */}
           <mesh position={[0.035, 0, -0.003]} castShadow>
             <cylinderGeometry args={[0.007, 0.007, 0.006, 16]} />
-            <meshStandardMaterial 
-              color={drawerHandleColor} 
-              metalness={0.8} 
+            <meshStandardMaterial
+              color={drawerHandleColor}
+              metalness={0.8}
               roughness={0.25}
             />
           </mesh>
           {/* Right screw detail */}
           <mesh position={[0.035, 0, -0.0055]} castShadow>
             <cylinderGeometry args={[0.0015, 0.0015, 0.001, 8]} />
-            <meshStandardMaterial 
-              color={drawerHandleColor} 
-              metalness={0.7} 
+            <meshStandardMaterial
+              color={drawerHandleColor}
+              metalness={0.7}
               roughness={0.4}
             />
           </mesh>
@@ -3278,8 +3278,9 @@ export function FurnitureBuilderCanvas({
   showWalls = false,
   showDoors = true,
   customDividers = [],
+  compartmentConfigs = [],
   onSelectionChange,
-}: FurnitureBuilderCanvasProps) {
+}: FurnitureBuilderCanvasProps & { compartmentConfigs?: CompartmentInteriorConfig[] }) {
   const canvasRef = useRef<HTMLDivElement>(null)
   const [isDraggingFurniture, setIsDraggingFurniture] = useState(false)
   const [showGrid] = useState(true)
@@ -4139,6 +4140,7 @@ export function FurnitureBuilderCanvas({
                     shelfCount={item.configuration?.shelfCount || 0}
                     columnCount={item.configuration?.columnCount || 0}
                     customDividers={itemCustomDividers}
+                    compartmentConfigs={item.configuration?.compartmentConfigs || []}
                     doorConfig={item.configuration?.doorConfig}
                     drawerConfig={item.configuration?.drawerConfig}
                     onPanelClick={(event) => handleFurnitureClick(item.id, event)}

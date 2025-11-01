@@ -10,6 +10,15 @@ import { DraggableColumn } from "@/components/furniture-parts/DraggableColumn"
 import { useGLTF } from "@react-three/drei"
 import { Hardware3DComponent } from "@/components/furniture-parts/Hardware3DComponent"
 
+interface CompartmentInteriorConfig {
+  id: string
+  type: "empty" | "shelves" | "drawers" | "hanging-rod" | "shoe-rack" | "pull-out-basket"
+  shelfCount?: number
+  drawerCount?: number
+  rodHeight?: number
+  hasLighting?: boolean
+}
+
 interface FurnitureModelProps {
   type: string
   dimensions: {
@@ -105,6 +114,13 @@ interface FurnitureModelProps {
     backDepthUpper?: number
     backHeight?: number
   }
+  compartmentConfigs?: CompartmentInteriorConfig[]
+  customDividers?: Array<{
+    id: string
+    type: "horizontal" | "vertical"
+    position: number
+    compartmentId: string
+  }>
 }
 
 function HardwareLegModel({
@@ -583,6 +599,8 @@ export function FurnitureModel({
     height: dimensions.height,
     depth: dimensions.depth,
   },
+  compartmentConfigs = [],
+  customDividers = [],
 }: FurnitureModelProps) {
   // Get the grid visibility state from the store
   const isGridVisible = useFurnitureStore((state) => state.isGridVisible)
@@ -1119,10 +1137,10 @@ export function FurnitureModel({
         materialOverride={
           doorConfig?.handleColor
             ? {
-                color: doorConfig.handleColor,
-                metalness: 0.7,
-                roughness: 0.3,
-              }
+              color: doorConfig.handleColor,
+              metalness: 0.7,
+              roughness: 0.3,
+            }
             : undefined
         }
       />
@@ -1372,6 +1390,316 @@ export function FurnitureModel({
     )
   }
 
+  // Render interior elements for compartments
+  const renderInteriorElements = () => {
+    if (!compartmentConfigs || !customDividers) return null
+
+    // Import the compartment helper
+    const { calculateCompartmentsFromDividers } = require("@/utils/compartment-helpers")
+
+    // Calculate compartments from dividers
+    const compartments = calculateCompartmentsFromDividers(
+      { width: dimensions.width, height: dimensions.height, depth: dimensions.depth },
+      customDividers
+    )
+
+    return (
+      <group>
+        {compartments.map((compartment: any) => {
+          // Find the config for this compartment
+          const config = compartmentConfigs.find((c) => c.id === compartment.id)
+          if (!config || config.type === "empty") return null
+
+          // Convert compartment dimensions from cm to meters
+          const compWidth = compartment.width / 100
+          const compHeight = compartment.height / 100
+          const compDepth = depth - panelThickness * 2
+          const compX = (compartment.x - dimensions.width / 2) / 100
+          const compY = (compartment.y - dimensions.height / 2) / 100 + compHeight / 2
+
+          return (
+            <group key={compartment.id} position={[compX, compY, 0]}>
+              {config.type === "shelves" && renderShelvesInterior(config, compWidth, compHeight, compDepth)}
+              {config.type === "drawers" && renderDrawersInterior(config, compWidth, compHeight, compDepth)}
+              {config.type === "hanging-rod" && renderHangingRod(config, compWidth, compHeight, compDepth)}
+              {config.type === "shoe-rack" && renderShoeRack(config, compWidth, compHeight, compDepth)}
+              {config.type === "pull-out-basket" && renderPullOutBasket(config, compWidth, compHeight, compDepth)}
+              {config.hasLighting && renderLEDLighting(compWidth, compHeight, compDepth)}
+            </group>
+          )
+        })}
+      </group>
+    )
+  }
+
+  // Render shelves interior
+  const renderShelvesInterior = (
+    config: CompartmentInteriorConfig,
+    compWidth: number,
+    compHeight: number,
+    compDepth: number
+  ) => {
+    const shelfCount = config.shelfCount || 2
+    const shelfThickness = 0.018
+    const shelves = []
+
+    for (let i = 0; i < shelfCount; i++) {
+      const shelfY = -compHeight / 2 + ((i + 1) * compHeight) / (shelfCount + 1)
+      shelves.push(
+        <RoundedBox
+          key={`interior-shelf-${i}`}
+          args={[compWidth - 0.01, shelfThickness, compDepth]}
+          radius={0.001}
+          position={[0, shelfY, 0]}
+          smoothness={4}
+        >
+          <meshStandardMaterial {...materialProps} />
+        </RoundedBox>
+      )
+    }
+
+    return <group>{shelves}</group>
+  }
+
+  // Render drawers interior
+  const renderDrawersInterior = (
+    config: CompartmentInteriorConfig,
+    compWidth: number,
+    compHeight: number,
+    compDepth: number
+  ) => {
+    const drawerCount = config.drawerCount || 3
+    const drawerHeight = compHeight / drawerCount
+    const drawerThickness = 0.015
+    const drawers = []
+
+    for (let i = 0; i < drawerCount; i++) {
+      const drawerY = -compHeight / 2 + i * drawerHeight + drawerHeight / 2
+
+      // Drawer box
+      drawers.push(
+        <group key={`interior-drawer-${i}`} position={[0, drawerY, 0]}>
+          {/* Drawer front */}
+          <RoundedBox
+            args={[compWidth - 0.02, drawerHeight - 0.01, drawerThickness]}
+            radius={0.001}
+            position={[0, 0, compDepth / 2 - drawerThickness / 2]}
+            smoothness={4}
+          >
+            <meshStandardMaterial {...drawerMaterialProps} />
+          </RoundedBox>
+
+          {/* Drawer sides */}
+          <Box
+            args={[drawerThickness, drawerHeight - 0.01, compDepth - drawerThickness]}
+            position={[-compWidth / 2 + drawerThickness / 2 + 0.01, 0, -drawerThickness / 2]}
+          >
+            <meshStandardMaterial color="#D3D3D3" />
+          </Box>
+          <Box
+            args={[drawerThickness, drawerHeight - 0.01, compDepth - drawerThickness]}
+            position={[compWidth / 2 - drawerThickness / 2 - 0.01, 0, -drawerThickness / 2]}
+          >
+            <meshStandardMaterial color="#D3D3D3" />
+          </Box>
+
+          {/* Drawer back */}
+          <Box
+            args={[compWidth - 0.04, drawerHeight - 0.01, drawerThickness]}
+            position={[0, 0, -compDepth / 2 + drawerThickness / 2]}
+          >
+            <meshStandardMaterial color="#D3D3D3" />
+          </Box>
+
+          {/* Drawer bottom */}
+          <Box
+            args={[compWidth - 0.04, drawerThickness, compDepth - drawerThickness]}
+            position={[0, -drawerHeight / 2 + drawerThickness / 2 + 0.005, -drawerThickness / 2]}
+          >
+            <meshStandardMaterial color="#D3D3D3" />
+          </Box>
+
+          {/* Drawer handle */}
+          {renderDrawerHandle([0, 0, compDepth / 2])}
+        </group>
+      )
+    }
+
+    return <group>{drawers}</group>
+  }
+
+  // Render hanging rod
+  const renderHangingRod = (
+    config: CompartmentInteriorConfig,
+    compWidth: number,
+    compHeight: number,
+    compDepth: number
+  ) => {
+    const rodHeight = (config.rodHeight || 170) / 100 // Convert cm to meters
+    const rodY = -compHeight / 2 + rodHeight
+    const rodRadius = 0.012
+
+    return (
+      <group>
+        {/* Hanging rod */}
+        <Cylinder
+          args={[rodRadius, rodRadius, compWidth - 0.05, 16]}
+          rotation={[0, 0, Math.PI / 2]}
+          position={[0, rodY, 0]}
+        >
+          <meshStandardMaterial color="#C0C0C0" metalness={0.8} roughness={0.2} />
+        </Cylinder>
+
+        {/* Rod supports */}
+        <Cylinder
+          args={[0.015, 0.015, 0.03, 8]}
+          rotation={[Math.PI / 2, 0, 0]}
+          position={[-compWidth / 2 + 0.03, rodY, 0]}
+        >
+          <meshStandardMaterial color="#888888" metalness={0.6} roughness={0.3} />
+        </Cylinder>
+        <Cylinder
+          args={[0.015, 0.015, 0.03, 8]}
+          rotation={[Math.PI / 2, 0, 0]}
+          position={[compWidth / 2 - 0.03, rodY, 0]}
+        >
+          <meshStandardMaterial color="#888888" metalness={0.6} roughness={0.3} />
+        </Cylinder>
+      </group>
+    )
+  }
+
+  // Render shoe rack
+  const renderShoeRack = (
+    config: CompartmentInteriorConfig,
+    compWidth: number,
+    compHeight: number,
+    compDepth: number
+  ) => {
+    const rackCount = 4
+    const rackThickness = 0.008
+    const racks = []
+
+    for (let i = 0; i < rackCount; i++) {
+      const rackY = -compHeight / 2 + ((i + 1) * compHeight) / (rackCount + 1)
+      racks.push(
+        <group key={`shoe-rack-${i}`}>
+          {/* Angled shelf for shoes */}
+          <Box
+            args={[compWidth - 0.02, rackThickness, compDepth * 0.8]}
+            position={[0, rackY, -compDepth * 0.1]}
+            rotation={[-Math.PI / 12, 0, 0]}
+          >
+            <meshStandardMaterial color="#8B7355" />
+          </Box>
+
+          {/* Support bars */}
+          <Cylinder
+            args={[0.008, 0.008, compWidth - 0.02, 8]}
+            rotation={[0, 0, Math.PI / 2]}
+            position={[0, rackY - 0.02, compDepth / 2 - 0.05]}
+          >
+            <meshStandardMaterial color="#666666" />
+          </Cylinder>
+        </group>
+      )
+    }
+
+    return <group>{racks}</group>
+  }
+
+  // Render pull-out basket
+  const renderPullOutBasket = (
+    config: CompartmentInteriorConfig,
+    compWidth: number,
+    compHeight: number,
+    compDepth: number
+  ) => {
+    const basketHeight = Math.min(compHeight - 0.05, 0.25)
+    const basketWidth = compWidth - 0.04
+    const basketDepth = compDepth - 0.02
+    const wireThickness = 0.004
+    const wireSpacing = 0.03
+
+    return (
+      <group position={[0, 0, 0]}>
+        {/* Basket frame */}
+        <Box args={[basketWidth, wireThickness, basketDepth]} position={[0, -basketHeight / 2, 0]}>
+          <meshStandardMaterial color="#888888" metalness={0.7} roughness={0.3} />
+        </Box>
+        <Box args={[basketWidth, wireThickness, basketDepth]} position={[0, basketHeight / 2, 0]}>
+          <meshStandardMaterial color="#888888" metalness={0.7} roughness={0.3} />
+        </Box>
+
+        {/* Vertical wires */}
+        {Array.from({ length: Math.floor(basketWidth / wireSpacing) }).map((_, i) => {
+          const x = -basketWidth / 2 + i * wireSpacing
+          return (
+            <Cylinder
+              key={`wire-v-${i}`}
+              args={[wireThickness / 2, wireThickness / 2, basketHeight, 6]}
+              position={[x, 0, basketDepth / 2 - 0.01]}
+            >
+              <meshStandardMaterial color="#888888" metalness={0.7} roughness={0.3} />
+            </Cylinder>
+          )
+        })}
+
+        {/* Horizontal wires */}
+        {Array.from({ length: Math.floor(basketDepth / wireSpacing) }).map((_, i) => {
+          const z = -basketDepth / 2 + i * wireSpacing
+          return (
+            <Cylinder
+              key={`wire-h-${i}`}
+              args={[wireThickness / 2, wireThickness / 2, basketWidth, 6]}
+              rotation={[0, 0, Math.PI / 2]}
+              position={[0, 0, z]}
+            >
+              <meshStandardMaterial color="#888888" metalness={0.7} roughness={0.3} />
+            </Cylinder>
+          )
+        })}
+
+        {/* Slide rails */}
+        <Box
+          args={[0.01, 0.01, basketDepth]}
+          position={[-basketWidth / 2 - 0.01, 0, 0]}
+        >
+          <meshStandardMaterial color="#666666" metalness={0.6} roughness={0.4} />
+        </Box>
+        <Box
+          args={[0.01, 0.01, basketDepth]}
+          position={[basketWidth / 2 + 0.01, 0, 0]}
+        >
+          <meshStandardMaterial color="#666666" metalness={0.6} roughness={0.4} />
+        </Box>
+      </group>
+    )
+  }
+
+  // Render LED lighting
+  const renderLEDLighting = (compWidth: number, compHeight: number, compDepth: number) => {
+    return (
+      <group>
+        {/* LED strip */}
+        <Box
+          args={[compWidth - 0.02, 0.005, 0.01]}
+          position={[0, compHeight / 2 - 0.01, compDepth / 2 - 0.02]}
+        >
+          <meshStandardMaterial color="#FFFFFF" emissive="#FFFF99" emissiveIntensity={0.5} />
+        </Box>
+
+        {/* Point light for illumination */}
+        <pointLight
+          position={[0, compHeight / 2 - 0.05, compDepth / 4]}
+          intensity={0.3}
+          distance={compHeight}
+          color="#FFFFCC"
+        />
+      </group>
+    )
+  }
+
   // Render a basic table
   const renderTable = () => {
     const legThickness = 0.05
@@ -1419,7 +1747,7 @@ export function FurnitureModel({
     console.log("[v0] Base config:", baseConfig)
     console.log("[v0] Base type:", baseConfig.type)
     console.log("[v0] Leg style:", baseConfig.legStyle)
-  console.log("[v0] Furniture leg ID:", baseConfig.furnitureLegId)
+    console.log("[v0] Furniture leg ID:", baseConfig.furnitureLegId)
 
     switch (baseConfig.type) {
       case "legs":
@@ -1589,18 +1917,18 @@ export function FurnitureModel({
         {/* Basic cabinet structure - back panel with bevel support */}
         <RoundedBox
           args={[
-            width, 
-            bevelConfig?.bevel === "back" && bevelConfig.backHeight 
-              ? bevelConfig.backHeight / 100 
-              : height, 
+            width,
+            bevelConfig?.bevel === "back" && bevelConfig.backHeight
+              ? bevelConfig.backHeight / 100
+              : height,
             panelThickness
           ]}
           radius={edgeRadius}
           position={[
-            0, 
-            bevelConfig?.bevel === "back" && bevelConfig.backHeight 
-              ? (bevelConfig.backHeight / 100) / 2 
-              : height / 2, 
+            0,
+            bevelConfig?.bevel === "back" && bevelConfig.backHeight
+              ? (bevelConfig.backHeight / 100) / 2
+              : height / 2,
             -depth / 2 + panelThickness / 2
           ]}
           smoothness={4}
@@ -1611,18 +1939,18 @@ export function FurnitureModel({
         {/* Left side panel - with bevel support */}
         <RoundedBox
           args={[
-            panelThickness, 
-            bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight 
-              ? bevelConfig.leftSideHeight / 100 
-              : height, 
+            panelThickness,
+            bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight
+              ? bevelConfig.leftSideHeight / 100
+              : height,
             depth
           ]}
           radius={edgeRadius}
           position={[
-            -width / 2 + panelThickness / 2, 
-            bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight 
-              ? (bevelConfig.leftSideHeight / 100) / 2 
-              : height / 2, 
+            -width / 2 + panelThickness / 2,
+            bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight
+              ? (bevelConfig.leftSideHeight / 100) / 2
+              : height / 2,
             0
           ]}
           smoothness={4}
@@ -1633,18 +1961,18 @@ export function FurnitureModel({
         {/* Right side panel - with bevel support */}
         <RoundedBox
           args={[
-            panelThickness, 
-            bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight 
-              ? bevelConfig.rightSideHeight / 100 
-              : height, 
+            panelThickness,
+            bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight
+              ? bevelConfig.rightSideHeight / 100
+              : height,
             depth
           ]}
           radius={edgeRadius}
           position={[
-            width / 2 - panelThickness / 2, 
-            bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight 
-              ? (bevelConfig.rightSideHeight / 100) / 2 
-              : height / 2, 
+            width / 2 - panelThickness / 2,
+            bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight
+              ? (bevelConfig.rightSideHeight / 100) / 2
+              : height / 2,
             0
           ]}
           smoothness={4}
@@ -1973,9 +2301,9 @@ export function FurnitureModel({
 
   // Render different furniture types
   const renderFurniture = () => {
-  const furnitureType = FURNITURE_TYPES[type as keyof typeof FURNITURE_TYPES]
-  const modelUrl = furnitureType && "modelUrl" in furnitureType ? furnitureType.modelUrl : undefined
-  const hasModel3D = Boolean(furnitureType?.hasModel3D && modelUrl)
+    const furnitureType = FURNITURE_TYPES[type as keyof typeof FURNITURE_TYPES]
+    const modelUrl = furnitureType && "modelUrl" in furnitureType ? furnitureType.modelUrl : undefined
+    const hasModel3D = Boolean(furnitureType?.hasModel3D && modelUrl)
 
     const GLBFurnitureModel = ({ modelUrl }: { modelUrl: string }) => {
       const { scene } = useGLTF(modelUrl)
@@ -2198,18 +2526,18 @@ export function FurnitureModel({
         {/* Left side panel - with notch for back panel and bevel support */}
         <RoundedBox
           args={[
-            sideThickness, 
-            bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight 
-              ? bevelConfig.leftSideHeight / 100 
-              : height, 
+            sideThickness,
+            bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight
+              ? bevelConfig.leftSideHeight / 100
+              : height,
             depth
           ]}
           radius={edgeRadius}
           position={[
-            -width / 2 + sideThickness / 2, 
-            bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight 
-              ? (bevelConfig.leftSideHeight / 100) / 2 
-              : height / 2, 
+            -width / 2 + sideThickness / 2,
+            bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight
+              ? (bevelConfig.leftSideHeight / 100) / 2
+              : height / 2,
             0
           ]}
           smoothness={4}
@@ -2220,18 +2548,18 @@ export function FurnitureModel({
         {/* Right side panel - with notch for back panel and bevel support */}
         <RoundedBox
           args={[
-            sideThickness, 
-            bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight 
-              ? bevelConfig.rightSideHeight / 100 
-              : height, 
+            sideThickness,
+            bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight
+              ? bevelConfig.rightSideHeight / 100
+              : height,
             depth
           ]}
           radius={edgeRadius}
           position={[
-            width / 2 - sideThickness / 2, 
-            bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight 
-              ? (bevelConfig.rightSideHeight / 100) / 2 
-              : height / 2, 
+            width / 2 - sideThickness / 2,
+            bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight
+              ? (bevelConfig.rightSideHeight / 100) / 2
+              : height / 2,
             0
           ]}
           smoothness={4}
@@ -2282,17 +2610,17 @@ export function FurnitureModel({
         {/* Back panel - wider to extend into side panels, with bevel support */}
         <Box
           args={[
-            adjustedInternalWidth, 
-            bevelConfig?.bevel === "back" && bevelConfig.backHeight 
-              ? bevelConfig.backHeight / 100 
-              : backPanelHeight, 
+            adjustedInternalWidth,
+            bevelConfig?.bevel === "back" && bevelConfig.backHeight
+              ? bevelConfig.backHeight / 100
+              : backPanelHeight,
             backPanelThickness
           ]}
           position={[
-            0, 
-            bevelConfig?.bevel === "back" && bevelConfig.backHeight 
-              ? (bevelConfig.backHeight / 100) / 2 
-              : height / 2, 
+            0,
+            bevelConfig?.bevel === "back" && bevelConfig.backHeight
+              ? (bevelConfig.backHeight / 100) / 2
+              : height / 2,
             -depth / 2 + backPanelThickness / 2 + backPanelInset
           ]}
         >
@@ -2560,6 +2888,9 @@ export function FurnitureModel({
             </group>
           </>
         )}
+
+        {/* Interior Elements */}
+        {renderInteriorElements()}
 
         {/* Fasteners */}
         {renderFasteners()}
