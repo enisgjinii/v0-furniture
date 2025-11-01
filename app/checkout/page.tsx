@@ -1234,7 +1234,7 @@ export default function CheckoutPage() {
                 {/* Terms */}
                 <div className="text-sm text-gray-600">
                   By clicking on 'Confirm order and pay', I agree to the{" "}
-                  <Link href="/terms" className="text-blue-600 hover:underline">
+                  <Link href="/terms-and-conditions" className="text-blue-600 hover:underline">
                     terms and conditions
                   </Link>{" "}
                   and confirm that I have checked my order and details.

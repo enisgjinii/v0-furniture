@@ -90,15 +90,15 @@ export function Footer() {
         <div className="max-w-7xl mx-auto px-4 py-6">
           <div className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
             <div className="flex flex-wrap justify-center md:justify-start space-x-6 text-sm">
-              <a
+              <Link
                 href="/terms-and-conditions"
                 className="text-gray-500 hover:text-green-600 transition-colors duration-200"
               >
                 {t("footer.legal.termsConditions")}
-              </a>
-              <a href="/terms-of-use" className="text-gray-500 hover:text-green-600 transition-colors duration-200">
+              </Link>
+              <Link href="/terms-of-use" className="text-gray-500 hover:text-green-600 transition-colors duration-200">
                 {t("footer.legal.termsOfUse")}
-              </a>
+              </Link>
             </div>
             <p className="text-sm text-gray-500">{t("footer.legal.copyright")}</p>
           </div>

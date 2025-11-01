@@ -1,11 +1,21 @@
 "use client"
 
 import { Suspense, useEffect, useState } from "react"
-import HybridFurnitureBuilder from "@/components/hybrid-furniture-builder"
+import dynamic from "next/dynamic"
 import { Loader2 } from "lucide-react"
 import { useSearchParams, usePathname } from "next/navigation"
 import { getConfigurationById } from "@/utils/supabase-client"
 import { toast } from "@/components/ui/use-toast"
+
+const HybridFurnitureBuilder = dynamic(() => import("@/components/hybrid-furniture-builder"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex items-center justify-center h-full">
+      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <span className="ml-2 text-gray-600">Loading 3D builder...</span>
+    </div>
+  ),
+})
 
 interface TemplateData {
   type: string
@@ -29,7 +39,6 @@ export default function BuilderPage() {
   const configId = searchParams.get("config")
   const templateParam = searchParams.get("template")
 
-  // Add CSS to hide navbar and footer for builder page and ensure fullscreen
   useEffect(() => {
     if (pathname === "/builder") {
       const style = document.createElement("style")
@@ -169,11 +178,9 @@ export default function BuilderPage() {
   }, [configId, templateParam])
 
   useEffect(() => {
-    // Add class to body for fullscreen mode
     document.body.classList.add("builder-page")
 
     return () => {
-      // Remove class when leaving the page
       document.body.classList.remove("builder-page")
     }
   }, [])

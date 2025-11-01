@@ -1,8 +1,4 @@
 import * as THREE from "three"
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader"
-import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader"
-import { STLLoader } from "three/examples/jsm/loaders/STLLoader"
-import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader"
 
 export interface Hardware3DModel {
   id: string
@@ -13,10 +9,6 @@ export interface Hardware3DModel {
 }
 
 class Hardware3DLoaderService {
-  private gltfLoader = new GLTFLoader()
-  private objLoader = new OBJLoader()
-  private stlLoader = new STLLoader()
-  private fbxLoader = new FBXLoader()
   private modelCache = new Map<string, Hardware3DModel>()
 
   /**
@@ -81,21 +73,27 @@ class Hardware3DLoaderService {
     return url.split(".").pop()?.toLowerCase() || ""
   }
 
-  private loadGLTF(url: string): Promise<THREE.Object3D> {
+  private async loadGLTF(url: string): Promise<THREE.Object3D> {
+    const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader")
+    const loader = new GLTFLoader()
     return new Promise((resolve, reject) => {
-      this.gltfLoader.load(url, (gltf) => resolve(gltf.scene), undefined, reject)
+      loader.load(url, (gltf) => resolve(gltf.scene), undefined, reject)
     })
   }
 
-  private loadOBJ(url: string): Promise<THREE.Object3D> {
+  private async loadOBJ(url: string): Promise<THREE.Object3D> {
+    const { OBJLoader } = await import("three/examples/jsm/loaders/OBJLoader")
+    const loader = new OBJLoader()
     return new Promise((resolve, reject) => {
-      this.objLoader.load(url, resolve, undefined, reject)
+      loader.load(url, resolve, undefined, reject)
     })
   }
 
-  private loadSTL(url: string): Promise<THREE.Object3D> {
+  private async loadSTL(url: string): Promise<THREE.Object3D> {
+    const { STLLoader } = await import("three/examples/jsm/loaders/STLLoader")
+    const loader = new STLLoader()
     return new Promise((resolve, reject) => {
-      this.stlLoader.load(
+      loader.load(
         url,
         (geometry) => {
           const material = new THREE.MeshStandardMaterial({ color: 0x888888 })
@@ -108,9 +106,11 @@ class Hardware3DLoaderService {
     })
   }
 
-  private loadFBX(url: string): Promise<THREE.Object3D> {
+  private async loadFBX(url: string): Promise<THREE.Object3D> {
+    const { FBXLoader } = await import("three/examples/jsm/loaders/FBXLoader")
+    const loader = new FBXLoader()
     return new Promise((resolve, reject) => {
-      this.fbxLoader.load(url, resolve, undefined, reject)
+      loader.load(url, resolve, undefined, reject)
     })
   }
 
