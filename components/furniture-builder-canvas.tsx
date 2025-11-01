@@ -337,9 +337,16 @@ function FloorPlane({ textureUrl }: { textureUrl?: string }) {
 
     console.log("[v0] 🎨 Laminate floor: Loading texture:", floorImageUrl)
 
+    let disposed = false
+
     loader.load(
       floorImageUrl,
       (loadedTexture) => {
+        if (disposed) {
+          loadedTexture.dispose()
+          return
+        }
+
         loadedTexture.wrapS = THREE.RepeatWrapping
         loadedTexture.wrapT = THREE.RepeatWrapping
         loadedTexture.repeat.set(20, 20)
@@ -352,20 +359,26 @@ function FloorPlane({ textureUrl }: { textureUrl?: string }) {
         const anisotropyTarget = Math.max(1, Math.min(maxSupportedAnisotropy ?? 16, 16))
         loadedTexture.anisotropy = anisotropyTarget
 
-        setFloorTexture(loadedTexture)
+        setFloorTexture((prevTexture) => {
+          // Dispose of previous texture if it's not the fallback
+          if (prevTexture && prevTexture !== fallbackTexture) {
+            prevTexture.dispose()
+          }
+          return loadedTexture
+        })
         console.log("[v0] ✅ Laminate floor: Image texture loaded successfully!")
       },
       undefined,
       (error) => {
         console.warn("[v0] ⚠️ Laminate floor: Image failed to load, using fallback texture:", error)
-        // Keep using fallback texture (already set)
+        if (!disposed) {
+          setFloorTexture(fallbackTexture)
+        }
       },
     )
 
     return () => {
-      if (floorTexture && floorTexture !== fallbackTexture) {
-        floorTexture.dispose()
-      }
+      disposed = true
     }
   }, [maxSupportedAnisotropy, fallbackTexture, textureUrl])
 
@@ -447,7 +460,12 @@ function RoomWalls({ showWalls, floorTextureUrl, wallColor, wallTextureUrl }: { 
   // Load wall texture if provided
   React.useEffect(() => {
     if (!wallTextureUrl || wallTextureUrl.trim() === "") {
-      setWallTexture(null)
+      setWallTexture((prevTexture) => {
+        if (prevTexture) {
+          prevTexture.dispose()
+        }
+        return null
+      })
       return
     }
 
@@ -456,9 +474,16 @@ function RoomWalls({ showWalls, floorTextureUrl, wallColor, wallTextureUrl }: { 
 
     console.log("[v0] 🎨 Loading wall texture:", wallTextureUrl)
 
+    let disposed = false
+
     loader.load(
       wallTextureUrl,
       (loadedTexture) => {
+        if (disposed) {
+          loadedTexture.dispose()
+          return
+        }
+
         loadedTexture.wrapS = THREE.RepeatWrapping
         loadedTexture.wrapT = THREE.RepeatWrapping
         loadedTexture.repeat.set(4, 2) // Adjusted for wall size
@@ -470,20 +495,30 @@ function RoomWalls({ showWalls, floorTextureUrl, wallColor, wallTextureUrl }: { 
 
         loadedTexture.anisotropy = 16
 
-        setWallTexture(loadedTexture)
+        setWallTexture((prevTexture) => {
+          if (prevTexture) {
+            prevTexture.dispose()
+          }
+          return loadedTexture
+        })
         console.log("[v0] ✅ Wall texture loaded successfully!")
       },
       undefined,
       (error) => {
         console.warn("[v0] ⚠️ Wall texture failed to load:", error)
-        setWallTexture(null)
+        if (!disposed) {
+          setWallTexture((prevTexture) => {
+            if (prevTexture) {
+              prevTexture.dispose()
+            }
+            return null
+          })
+        }
       },
     )
 
     return () => {
-      if (wallTexture) {
-        wallTexture.dispose()
-      }
+      disposed = true
     }
   }, [wallTextureUrl])
 
@@ -499,9 +534,16 @@ function RoomWalls({ showWalls, floorTextureUrl, wallColor, wallTextureUrl }: { 
 
     console.log("[v0] 🎨 Room floor: Loading texture:", floorImageUrl)
 
+    let disposed = false
+
     loader.load(
       floorImageUrl,
       (loadedTexture) => {
+        if (disposed) {
+          loadedTexture.dispose()
+          return
+        }
+
         loadedTexture.wrapS = THREE.RepeatWrapping
         loadedTexture.wrapT = THREE.RepeatWrapping
         loadedTexture.repeat.set(10, 10) // Adjusted for room size (10m x 10m room)
@@ -513,20 +555,26 @@ function RoomWalls({ showWalls, floorTextureUrl, wallColor, wallTextureUrl }: { 
 
         loadedTexture.anisotropy = 16
 
-        setFloorTexture(loadedTexture)
+        setFloorTexture((prevTexture) => {
+          // Dispose of previous texture if it's not the fallback
+          if (prevTexture && prevTexture !== fallbackTexture) {
+            prevTexture.dispose()
+          }
+          return loadedTexture
+        })
         console.log("[v0] ✅ Room floor: Image texture loaded successfully!")
       },
       undefined,
       (error) => {
         console.warn("[v0] ⚠️ Room floor: Image failed to load, using fallback texture:", error)
-        // Keep using fallback texture (already set)
+        if (!disposed) {
+          setFloorTexture(fallbackTexture)
+        }
       },
     )
 
     return () => {
-      if (floorTexture && floorTexture !== fallbackTexture) {
-        floorTexture.dispose()
-      }
+      disposed = true
     }
   }, [fallbackTexture, floorTextureUrl])
 
