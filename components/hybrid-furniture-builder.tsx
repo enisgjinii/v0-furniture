@@ -20,7 +20,22 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Home, Grid3X3, Save, ShoppingCart, Package, Settings, Ruler, Box, Layers, DoorOpen, Palette, PanelTop, Hand, ChevronUp, ChevronDown, Menu } from "lucide-react"
+import {
+  Home,
+  Grid3X3,
+  Save,
+  ShoppingCart,
+  Package,
+  Ruler,
+  Box,
+  Layers,
+  DoorOpen,
+  Palette,
+  PanelTop,
+  Hand,
+  ChevronDown,
+  Menu,
+} from "lucide-react"
 import { FurnitureBuilderCanvas } from "@/components/furniture-builder-canvas"
 import SaveDesignDialog, { type SaveDesignDialogValues } from "@/components/save-design-dialog"
 import SignInDialog from "@/components/sign-in-dialog"
@@ -504,7 +519,6 @@ interface ColorConfig {
   backColor: string
 }
 
-
 // Define the template data interface for loading pre-built designs
 interface TemplateData {
   type: string
@@ -685,9 +699,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
   // Get custom dividers from selected furniture (avoid state duplication)
   const rawCustomDividers = selectedFurniture?.configuration?.customDividers
-  const customDividers: DividerConfig[] = Array.isArray(rawCustomDividers)
-    ? (rawCustomDividers as DividerConfig[])
-    : []
+  const customDividers: DividerConfig[] = Array.isArray(rawCustomDividers) ? (rawCustomDividers as DividerConfig[]) : []
 
   const updateCompartmentConfigsState = useCallback(
     (updater: (prev: CompartmentConfig[]) => CompartmentConfig[]) => {
@@ -736,13 +748,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         return next
       })
     },
-    [
-      selectedFurnitureId,
-      selectedFurniture,
-      updateFurnitureConfiguration,
-      customDividers,
-      globalHandleConfig,
-    ],
+    [selectedFurnitureId, selectedFurniture, updateFurnitureConfiguration, customDividers, globalHandleConfig],
   )
 
   const isSameFrontConfig = useCallback(
@@ -751,7 +757,8 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       a.hingeType === b.hingeType &&
       a.hingePosition === b.hingePosition &&
       a.openingAngle === b.openingAngle,
-    []);
+    [],
+  )
 
   // Persist frontConfigs to the furniture store and derive door state in an effect
   // to avoid updating other components while rendering this one.
@@ -1166,13 +1173,13 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     router.push("/")
   }
 
-  const toggleMagnetization = () => { }
+  const toggleMagnetization = () => {}
   const toggleWalls = () => setShowWalls(!showWalls)
-  const handleReset = () => { }
+  const handleReset = () => {}
   const handleCutList = () => {
     setShowCutListModal(true)
   }
-  const handleAddToCart = () => { }
+  const handleAddToCart = () => {}
 
   // Handle floor texture upload
   const handleFloorUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1219,7 +1226,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
     return BASE_PRICES[resolvedKey]
   }
-  const handleOrderNow = () => { }
+  const handleOrderNow = () => {}
 
   const handleCloneFurniture = (furnitureId: string) => {
     const furnitureToClone = roomFurniture.find((item) => item.id === furnitureId)
@@ -1441,7 +1448,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           backPanelConfig: initialTemplate.configuration?.backPanelConfig,
           baseConfig: initialTemplate.configuration?.baseConfig,
           doorConfig: initialTemplate.configuration?.doorConfig,
-          drawerConfig: initialTemplate.configuration?.drawerConfig,
           doorsOpen: initialTemplate.configuration?.doorsOpen || false,
           hasMountingStrip: initialTemplate.configuration?.hasMountingStrip || false,
           shelfCount: initialTemplate.configuration?.shelfCount || 0,
@@ -1567,10 +1573,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 roomFurniture.map((item) => (
                   <div
                     key={item.id}
-                    className={`p-3 rounded-md cursor-pointer transition-colors ${selectedFurnitureId === item.id
-                      ? "bg-blue-50 border border-blue-200"
-                      : "hover:bg-gray-50 border border-transparent"
-                      }`}
+                    className={`p-3 rounded-md cursor-pointer transition-colors ${
+                      selectedFurnitureId === item.id
+                        ? "bg-blue-50 border border-blue-200"
+                        : "hover:bg-gray-50 border border-transparent"
+                    }`}
                     onClick={() => handleFurnitureSelectionChange(item.id)}
                   >
                     <div className="flex items-center justify-between">
@@ -1624,7 +1631,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
       {/* Main Canvas Area */}
       <div className="flex-1 flex flex-col min-h-0">
-        {/* Mobile Header - Compact */}
+        {/* Mobile/Tablet Header - Compact */}
         <div className="h-12 bg-white border-b border-gray-200 flex items-center justify-between px-3 lg:hidden flex-shrink-0">
           {/* Left: Hamburger Menu */}
           <Sheet open={isLibraryOpen} onOpenChange={setIsLibraryOpen}>
@@ -1654,10 +1661,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                         roomFurniture.map((item) => (
                           <div
                             key={item.id}
-                            className={`p-3 rounded-md cursor-pointer transition-colors ${selectedFurnitureId === item.id
-                              ? "bg-blue-50 border border-blue-200"
-                              : "hover:bg-gray-50 border border-transparent"
-                              }`}
+                            className={`p-3 rounded-md cursor-pointer transition-colors ${
+                              selectedFurnitureId === item.id
+                                ? "bg-blue-50 border border-blue-200"
+                                : "hover:bg-gray-50 border border-transparent"
+                            }`}
                             onClick={() => {
                               handleFurnitureSelectionChange(item.id)
                               setIsLibraryOpen(false)
@@ -1734,7 +1742,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               {showWalls ? "Hide Walls" : "Show Walls"}
             </Button>
             <div className="flex items-center gap-2">
-              <Label htmlFor="floor-texture" className="text-sm whitespace-nowrap">Floor:</Label>
+              <Label htmlFor="floor-texture" className="text-sm whitespace-nowrap">
+                Floor:
+              </Label>
               <select
                 id="floor-texture"
                 value={floorTexture.startsWith("data:") ? "custom" : floorTexture}
@@ -1748,11 +1758,21 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 className="h-8 px-2 rounded border text-sm bg-white"
               >
                 <option value="">Laminate (Default)</option>
-                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/wood_floor_dark.jpg">Dark Wood</option>
-                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/wood_floor_light.jpg">Light Wood</option>
-                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/tile_floor.jpg">Tile</option>
-                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/concrete_floor.jpg">Concrete</option>
-                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/marble_floor.jpg">Marble</option>
+                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/wood_floor_dark.jpg">
+                  Dark Wood
+                </option>
+                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/wood_floor_light.jpg">
+                  Light Wood
+                </option>
+                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/tile_floor.jpg">
+                  Tile
+                </option>
+                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/concrete_floor.jpg">
+                  Concrete
+                </option>
+                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/marble_floor.jpg">
+                  Marble
+                </option>
                 {floorTexture.startsWith("data:") && <option value="custom">Custom Upload</option>}
                 <option value="upload">📤 Upload Image...</option>
               </select>
@@ -1767,7 +1787,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             {showWalls && (
               <>
                 <div className="flex items-center gap-2">
-                  <Label htmlFor="wall-color" className="text-sm whitespace-nowrap">Wall:</Label>
+                  <Label htmlFor="wall-color" className="text-sm whitespace-nowrap">
+                    Wall:
+                  </Label>
                   <input
                     id="wall-color"
                     type="color"
@@ -1817,6 +1839,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             floorTexture={floorTexture}
             wallColor={wallColor}
             wallTexture={wallTexture}
+            onToggleDoors={toggleDoors}
             onSelectionChange={(furnitureId) => {
               if (furnitureId) {
                 handleFurnitureSelectionChange(furnitureId)
@@ -1854,18 +1877,22 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
         {/* Mobile/Tablet Floating Icon Tabs - Left Side */}
         {selectedFurniture && (
-          <div className={`lg:hidden fixed left-3 z-50 transition-all duration-300 ${isMobileBottomPanelOpen ? 'top-1/3 -translate-y-1/2' : 'top-1/2 -translate-y-1/2'
-            }`}>
+          <div
+            className={`lg:hidden fixed left-3 z-50 transition-all duration-300 ${
+              isMobileBottomPanelOpen ? "top-1/3 -translate-y-1/2" : "top-1/2 -translate-y-1/2"
+            }`}
+          >
             <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-xl border border-gray-200/50 overflow-hidden">
               <button
                 onClick={() => {
-                  setActiveTab('bevel')
+                  setActiveTab("bevel")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === 'bevel' && isMobileBottomPanelOpen
-                  ? 'bg-blue-500 text-white'
-                  : 'text-gray-600 hover:bg-gray-50 active:bg-gray-100'
-                  }`}
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "bevel" && isMobileBottomPanelOpen
+                    ? "bg-blue-500 text-white"
+                    : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
+                }`}
                 title="Size"
               >
                 <Ruler className="w-4 h-4" />
@@ -1874,13 +1901,14 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               <div className="h-px bg-gray-200/70" />
               <button
                 onClick={() => {
-                  setActiveTab('corpus')
+                  setActiveTab("corpus")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === 'corpus' && isMobileBottomPanelOpen
-                  ? 'bg-blue-500 text-white'
-                  : 'text-gray-600 hover:bg-gray-50 active:bg-gray-100'
-                  }`}
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "corpus" && isMobileBottomPanelOpen
+                    ? "bg-blue-500 text-white"
+                    : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
+                }`}
                 title="Corpus"
               >
                 <Box className="w-4 h-4" />
@@ -1889,13 +1917,14 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               <div className="h-px bg-gray-200/70" />
               <button
                 onClick={() => {
-                  setActiveTab('structure')
+                  setActiveTab("structure")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === 'structure' && isMobileBottomPanelOpen
-                  ? 'bg-blue-500 text-white'
-                  : 'text-gray-600 hover:bg-gray-50 active:bg-gray-100'
-                  }`}
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "structure" && isMobileBottomPanelOpen
+                    ? "bg-blue-500 text-white"
+                    : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
+                }`}
                 title="Structure"
               >
                 <Layers className="w-4 h-4" />
@@ -1904,13 +1933,14 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               <div className="h-px bg-gray-200/70" />
               <button
                 onClick={() => {
-                  setActiveTab('interior')
+                  setActiveTab("interior")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === 'interior' && isMobileBottomPanelOpen
-                  ? 'bg-blue-500 text-white'
-                  : 'text-gray-600 hover:bg-gray-50 active:bg-gray-100'
-                  }`}
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "interior" && isMobileBottomPanelOpen
+                    ? "bg-blue-500 text-white"
+                    : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
+                }`}
                 title="Interior"
               >
                 <Grid3X3 className="w-4 h-4" />
@@ -1919,13 +1949,14 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               <div className="h-px bg-gray-200/70" />
               <button
                 onClick={() => {
-                  setActiveTab('fronts')
+                  setActiveTab("fronts")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === 'fronts' && isMobileBottomPanelOpen
-                  ? 'bg-blue-500 text-white'
-                  : 'text-gray-600 hover:bg-gray-50 active:bg-gray-100'
-                  }`}
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "fronts" && isMobileBottomPanelOpen
+                    ? "bg-blue-500 text-white"
+                    : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
+                }`}
                 title="Fronts"
               >
                 <DoorOpen className="w-4 h-4" />
@@ -1934,13 +1965,14 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               <div className="h-px bg-gray-200/70" />
               <button
                 onClick={() => {
-                  setActiveTab('colors')
+                  setActiveTab("colors")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === 'colors' && isMobileBottomPanelOpen
-                  ? 'bg-blue-500 text-white'
-                  : 'text-gray-600 hover:bg-gray-50 active:bg-gray-100'
-                  }`}
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "colors" && isMobileBottomPanelOpen
+                    ? "bg-blue-500 text-white"
+                    : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
+                }`}
                 title="Colors"
               >
                 <Palette className="w-4 h-4" />
@@ -1949,13 +1981,14 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               <div className="h-px bg-gray-200/70" />
               <button
                 onClick={() => {
-                  setActiveTab('back')
+                  setActiveTab("back")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === 'back' && isMobileBottomPanelOpen
-                  ? 'bg-blue-500 text-white'
-                  : 'text-gray-600 hover:bg-gray-50 active:bg-gray-100'
-                  }`}
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "back" && isMobileBottomPanelOpen
+                    ? "bg-blue-500 text-white"
+                    : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
+                }`}
                 title="Back Panel"
               >
                 <PanelTop className="w-4 h-4" />
@@ -1964,13 +1997,14 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               <div className="h-px bg-gray-200/70" />
               <button
                 onClick={() => {
-                  setActiveTab('handles')
+                  setActiveTab("handles")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === 'handles' && isMobileBottomPanelOpen
-                  ? 'bg-blue-500 text-white'
-                  : 'text-gray-600 hover:bg-gray-50 active:bg-gray-100'
-                  }`}
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "handles" && isMobileBottomPanelOpen
+                    ? "bg-blue-500 text-white"
+                    : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
+                }`}
                 title="Handles"
               >
                 <Hand className="w-4 h-4" />
@@ -1984,9 +2018,10 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         <div className="lg:hidden">
           {/* Bottom Panel Content - Slides up from bottom */}
           <div
-            className={`fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-2xl transition-transform duration-300 ease-in-out ${isMobileBottomPanelOpen ? 'translate-y-0' : 'translate-y-full'
-              }`}
-            style={{ height: '40vh', maxHeight: '350px' }}
+            className={`fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-2xl transition-transform duration-300 ease-in-out ${
+              isMobileBottomPanelOpen ? "translate-y-0" : "translate-y-full"
+            }`}
+            style={{ height: "40vh", maxHeight: "350px" }}
           >
             {/* Drag Handle & Close Button */}
             <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200 bg-gray-50/80">
@@ -2005,11 +2040,12 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             {/* Panel Header */}
             <div className="px-4 py-2 border-b border-gray-200 bg-gray-50/50">
               <h3 className="text-sm font-semibold text-gray-900">
-                {selectedFurniture ? `${selectedFurniture.type}` : 'Configuration'}
+                {selectedFurniture ? `${selectedFurniture.type}` : "Configuration"}
               </h3>
               {selectedFurniture && (
                 <p className="text-[10px] text-gray-500 mt-0.5">
-                  {selectedFurniture.dimensions.width}×{selectedFurniture.dimensions.height}×{selectedFurniture.dimensions.depth} cm
+                  {selectedFurniture.dimensions.width}×{selectedFurniture.dimensions.height}×
+                  {selectedFurniture.dimensions.depth} cm
                 </p>
               )}
             </div>
@@ -2017,7 +2053,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             {/* Content Area */}
             {selectedFurniture ? (
               <div className="h-[calc(100%-110px)] overflow-y-auto p-3">
-                {activeTab === 'bevel' && (
+                {activeTab === "bevel" && (
                   <BevelTab
                     bevelConfig={
                       selectedFurniture.bevelConfig || {
@@ -2031,7 +2067,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     furnitureType={selectedFurniture.type}
                   />
                 )}
-                {activeTab === 'corpus' && (
+                {activeTab === "corpus" && (
                   <CorpusTab
                     furnitureType={selectedFurniture.type}
                     baseConfig={baseConfig}
@@ -2047,7 +2083,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     onCustomDividersChange={handleCustomDividersChange}
                   />
                 )}
-                {activeTab === 'structure' && (
+                {activeTab === "structure" && (
                   <StructureTab
                     furnitureType={selectedFurniture.type}
                     shelfCount={shelfCount}
@@ -2063,7 +2099,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     bevelConfig={selectedFurniture.bevelConfig}
                   />
                 )}
-                {activeTab === 'interior' && (
+                {activeTab === "interior" && (
                   <InteriorTab
                     shelfCount={shelfCount}
                     columnCount={columnCount}
@@ -2075,7 +2111,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     onCustomDividersChange={handleCustomDividersChange}
                   />
                 )}
-                {activeTab === 'fronts' && (
+                {activeTab === "fronts" && (
                   <FrontsTab
                     shelfCount={shelfCount}
                     columnCount={columnCount}
@@ -2084,13 +2120,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     dimensions={selectedFurniture.dimensions}
                   />
                 )}
-                {activeTab === 'colors' && (
-                  <ColorsTab colorConfig={colorConfig} onColorConfigChange={setColorConfig} />
-                )}
-                {activeTab === 'back' && (
+                {activeTab === "colors" && <ColorsTab colorConfig={colorConfig} onColorConfigChange={setColorConfig} />}
+                {activeTab === "back" && (
                   <BackTab backPanelConfig={backPanelConfig} setBackPanelConfig={handleBackPanelConfigChange} />
                 )}
-                {activeTab === 'handles' && (
+                {activeTab === "handles" && (
                   <HandlesTab
                     globalHandleConfig={globalHandleConfig}
                     individualHandleConfigs={individualHandleConfigs}
