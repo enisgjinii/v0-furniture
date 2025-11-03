@@ -176,9 +176,9 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
     const [dragging, setDragging] = useState<'height' | 'width' | 'depth' | null>(null)
     const svgRef = useRef<SVGSVGElement>(null)
     
-    // Calculate scale for larger, more prominent view
+    // Calculate scale for larger, more prominent view - increased significantly
     const maxDimension = Math.max(bevelConfig.width, bevelConfig.height, bevelConfig.depth)
-    const scale = 400 / maxDimension // Doubled scale for bigger visualization
+    const scale = 600 / maxDimension // Increased from 400 to 600 for 50% larger visualization
 
     // Isometric projection constants
     const isoWidth = bevelConfig.width * scale
@@ -189,9 +189,9 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
     const depthOffsetX = isoDepth * Math.cos(Math.PI / 6) // cos(30°)
     const depthOffsetY = isoDepth * Math.sin(Math.PI / 6) // sin(30°)
 
-    // Calculate positions for the isometric box (centered)
-    const startX = 300
-    const startY = 550
+    // Calculate positions for the isometric box (centered better for larger size)
+    const startX = 350
+    const startY = 650
 
     // Front face corners
     const frontBottomLeft = { x: startX, y: startY }
@@ -264,11 +264,11 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               ref={svgRef}
               width="100%" 
               height="100%" 
-              viewBox="0 0 800 700" 
+              viewBox="0 0 900 850" 
               className="overflow-visible"
               style={{ 
-                minHeight: "500px", 
-                maxHeight: "700px",
+                minHeight: "600px", 
+                maxHeight: "850px",
                 cursor: dragging ? 'grabbing' : 'default' 
               }}
               onMouseMove={handleDragMove}
@@ -384,18 +384,18 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 y1={startY}
                 x2={startX - 70}
                 y2={startY - isoHeight}
-                stroke="#ef4444"
-                strokeWidth="3"
-                strokeDasharray="8,8"
+                stroke="#f97316"
+                strokeWidth="4"
+                strokeDasharray="10,10"
                 style={{ pointerEvents: 'none' }}
               />
               
-              {/* Height dots at endpoints - larger and more interactive */}
+              {/* Height dots at endpoints - larger and more interactive - ORANGE */}
               <circle 
                 cx={startX - 70} 
                 cy={startY} 
-                r="12" 
-                fill="#ef4444" 
+                r="14" 
+                fill="#f97316" 
                 stroke="#fff"
                 strokeWidth="3"
                 onMouseDown={() => handleDragStart('height')}
@@ -405,8 +405,8 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               <circle 
                 cx={startX - 70} 
                 cy={startY - isoHeight} 
-                r="12" 
-                fill="#ef4444"
+                r="14" 
+                fill="#f97316"
                 stroke="#fff"
                 strokeWidth="3"
                 onMouseDown={() => handleDragStart('height')}
@@ -417,7 +417,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               <circle
                 cx={startX - 70}
                 cy={startY - isoHeight}
-                r="20"
+                r="24"
                 fill="transparent"
                 onMouseDown={() => handleDragStart('height')}
                 style={{ cursor: dragging === 'height' ? 'grabbing' : 'grab' }}
@@ -427,8 +427,8 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               <text
                 x={startX - 95}
                 y={startY - isoHeight / 2}
-                fill="#ef4444"
-                fontSize="20"
+                fill="#f97316"
+                fontSize="24"
                 fontWeight="bold"
                 textAnchor="end"
                 style={{ pointerEvents: 'none', userSelect: 'none' }}
@@ -437,9 +437,9 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               </text>
               <text
                 x={startX - 95}
-                y={startY - isoHeight / 2 + 20}
+                y={startY - isoHeight / 2 + 24}
                 fill="#6b7280"
-                fontSize="14"
+                fontSize="16"
                 textAnchor="end"
                 style={{ pointerEvents: 'none', userSelect: 'none' }}
               >
@@ -549,18 +549,18 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 y1={frontBottomRight.y}
                 x2={backBottomRight.x}
                 y2={backBottomRight.y}
-                stroke="#dc2626"
-                strokeWidth="3"
-                strokeDasharray="8,8"
+                stroke="#f97316"
+                strokeWidth="4"
+                strokeDasharray="10,10"
                 style={{ pointerEvents: 'none' }}
               />
               
-              {/* Depth dots at endpoints - larger and more interactive */}
+              {/* Depth dots at endpoints - larger and more interactive - ORANGE */}
               <circle 
                 cx={frontBottomRight.x} 
                 cy={frontBottomRight.y} 
-                r="12" 
-                fill="#dc2626"
+                r="14" 
+                fill="#f97316"
                 stroke="#fff"
                 strokeWidth="3"
                 onMouseDown={() => handleDragStart('depth')}
@@ -570,8 +570,8 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               <circle 
                 cx={backBottomRight.x} 
                 cy={backBottomRight.y} 
-                r="12" 
-                fill="#dc2626"
+                r="14" 
+                fill="#f97316"
                 stroke="#fff"
                 strokeWidth="3"
                 onMouseDown={() => handleDragStart('depth')}
@@ -582,7 +582,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               <circle
                 cx={backBottomRight.x}
                 cy={backBottomRight.y}
-                r="20"
+                r="24"
                 fill="transparent"
                 onMouseDown={() => handleDragStart('depth')}
                 style={{ cursor: dragging === 'depth' ? 'grabbing' : 'grab' }}
@@ -592,8 +592,8 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               <text
                 x={frontBottomRight.x + depthOffsetX / 2}
                 y={frontBottomRight.y - depthOffsetY / 2 - 15}
-                fill="#dc2626"
-                fontSize="20"
+                fill="#f97316"
+                fontSize="24"
                 fontWeight="bold"
                 textAnchor="middle"
                 style={{ pointerEvents: 'none', userSelect: 'none' }}
@@ -602,9 +602,9 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               </text>
               <text
                 x={frontBottomRight.x + depthOffsetX / 2}
-                y={frontBottomRight.y - depthOffsetY / 2 + 5}
+                y={frontBottomRight.y - depthOffsetY / 2 + 9}
                 fill="#6b7280"
-                fontSize="14"
+                fontSize="16"
                 textAnchor="middle"
                 style={{ pointerEvents: 'none', userSelect: 'none' }}
               >
