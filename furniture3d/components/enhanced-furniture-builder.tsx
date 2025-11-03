@@ -160,6 +160,9 @@ function Scene({
           translationSnap={snapToGrid ? gridSize / 100 : undefined}
           rotationSnap={snapToGrid ? Math.PI / 8 : undefined}
           scaleSnap={snapToGrid ? 0.1 : undefined}
+          showX={false}
+          showY={false}
+          showZ={false}
         />
       )}
 
@@ -555,19 +558,6 @@ export default function EnhancedFurnitureBuilder() {
               handleTransformChange={handleTransformChange}
             />
           </Canvas>
-
-          {/* Axis indicators */}
-          <div className="absolute bottom-4 right-4 flex space-x-2">
-            <div className="w-6 h-6 bg-red-500 rounded-full flex items-center justify-center text-white font-bold">
-              X
-            </div>
-            <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center text-white font-bold">
-              Y
-            </div>
-            <div className="w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center text-white font-bold">
-              Z
-            </div>
-          </div>
         </div>
 
         {/* Right sidebar - Properties */}

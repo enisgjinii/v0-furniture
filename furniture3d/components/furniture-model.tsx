@@ -1849,9 +1849,6 @@ export function FurnitureModel({
       {isGridVisible && (
       <gridHelper args={[10, 10, 0x888888, 0x444444]} position={[0, -0.01, 0]} />
       )}
-
-      {/* XYZ Axes */}
-      <axesHelper args={[1]} position={[0, 0.01, 0]} />
     </group>
   )
 }
