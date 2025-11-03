@@ -2916,9 +2916,6 @@ export function FurnitureModel({
   return (
     <group ref={groupRef} position={position} key={modelKey}>
       <group position={[0, 0, 0]}>{renderFurniture()}</group>
-
-      {/* XYZ Axes */}
-      <axesHelper args={[1]} position={[0, 0.01, 0]} />
     </group>
   )
 }
