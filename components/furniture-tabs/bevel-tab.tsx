@@ -189,18 +189,35 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
 
     useEffect(() => {
       if (dragging) {
-        window.addEventListener("mousemove", handleMouseMove)
-        window.addEventListener("mouseup", handleMouseUp)
+        const handleGlobalMouseMove = (e: MouseEvent) => handleMouseMove(e)
+        const handleGlobalMouseUp = () => handleMouseUp()
+        
+        window.addEventListener("mousemove", handleGlobalMouseMove)
+        window.addEventListener("mouseup", handleGlobalMouseUp)
+        
         return () => {
-          window.removeEventListener("mousemove", handleMouseMove)
-          window.removeEventListener("mouseup", handleMouseUp)
+          window.removeEventListener("mousemove", handleGlobalMouseMove)
+          window.removeEventListener("mouseup", handleGlobalMouseUp)
         }
       }
     }, [dragging, config])
 
     return (
-      <div className="relative bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-8 border" style={{ minHeight: "700px" }}>
-        <svg ref={svgRef} viewBox="0 0 800 700" className="w-full h-auto">
+      <div className="relative bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-8 border">
+        <svg 
+          ref={svgRef} 
+          viewBox="0 0 800 700" 
+          className="w-full h-auto" 
+          style={{ minHeight: "500px", maxHeight: "700px" }}
+          onMouseMove={(e) => {
+            if (dragging) {
+              const event = e.nativeEvent as unknown as MouseEvent;
+              handleMouseMove(event);
+            }
+          }}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
+        >
           <defs>
             {/* Enhanced gradients for better 3D effect */}
             <linearGradient id="frontGradient" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -329,7 +346,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
             opacity="0.5"
           />
 
-          {/* Height dimension - enhanced */}
+          {/* Height dimension - enhanced with full interactivity */}
           <g className="transition-opacity hover:opacity-80">
             <line
               x1={heightArrow.x1}
@@ -339,7 +356,9 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               stroke="#ef4444"
               strokeWidth="5"
               strokeDasharray="10,10"
+              style={{ pointerEvents: 'none' }}
             />
+            {/* Bottom dot */}
             <circle
               cx={heightArrow.x1}
               cy={heightArrow.y1}
@@ -347,7 +366,11 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fill="#ef4444"
               stroke="white"
               strokeWidth="3"
+              onMouseDown={(e) => handleMouseDown("height", e)}
+              style={{ cursor: dragging === "height" ? "grabbing" : "grab" }}
+              className="transition-transform hover:scale-125"
             />
+            {/* Top dot (main draggable) */}
             <circle
               cx={heightArrow.knobX}
               cy={heightArrow.knobY}
@@ -359,6 +382,15 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               style={{ cursor: dragging === "height" ? "grabbing" : "grab" }}
               className="transition-transform hover:scale-125"
             />
+            {/* Invisible larger hit area for easier interaction */}
+            <circle
+              cx={heightArrow.knobX}
+              cy={heightArrow.knobY}
+              r="20"
+              fill="transparent"
+              onMouseDown={(e) => handleMouseDown("height", e)}
+              style={{ cursor: dragging === "height" ? "grabbing" : "grab" }}
+            />
             {/* Height label */}
             <text
               x={heightArrow.x1 - 25}
@@ -367,6 +399,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fontSize="24"
               fontWeight="bold"
               textAnchor="end"
+              style={{ pointerEvents: 'none', userSelect: 'none' }}
             >
               {config.height}
             </text>
@@ -376,12 +409,13 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fill="#6b7280"
               fontSize="16"
               textAnchor="end"
+              style={{ pointerEvents: 'none', userSelect: 'none' }}
             >
               cm
             </text>
           </g>
 
-          {/* Width dimension - enhanced */}
+          {/* Width dimension - enhanced with full interactivity */}
           <g className="transition-opacity hover:opacity-80">
             <line
               x1={widthArrow.x1}
@@ -391,7 +425,9 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               stroke="#1e40af"
               strokeWidth="5"
               strokeDasharray="10,10"
+              style={{ pointerEvents: 'none' }}
             />
+            {/* Right dot */}
             <circle
               cx={widthArrow.x2}
               cy={widthArrow.y2}
@@ -399,7 +435,11 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fill="#1e40af"
               stroke="white"
               strokeWidth="3"
+              onMouseDown={(e) => handleMouseDown("width", e)}
+              style={{ cursor: dragging === "width" ? "grabbing" : "grab" }}
+              className="transition-transform hover:scale-125"
             />
+            {/* Left dot (main draggable) */}
             <circle
               cx={widthArrow.knobX}
               cy={widthArrow.knobY}
@@ -411,6 +451,15 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               style={{ cursor: dragging === "width" ? "grabbing" : "grab" }}
               className="transition-transform hover:scale-125"
             />
+            {/* Invisible larger hit area for easier interaction */}
+            <circle
+              cx={widthArrow.knobX}
+              cy={widthArrow.knobY}
+              r="20"
+              fill="transparent"
+              onMouseDown={(e) => handleMouseDown("width", e)}
+              style={{ cursor: dragging === "width" ? "grabbing" : "grab" }}
+            />
             {/* Width label */}
             <text
               x={(widthArrow.x1 + widthArrow.x2) / 2}
@@ -419,6 +468,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fontSize="24"
               fontWeight="bold"
               textAnchor="middle"
+              style={{ pointerEvents: 'none', userSelect: 'none' }}
             >
               {config.width}
             </text>
@@ -428,12 +478,13 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fill="#6b7280"
               fontSize="16"
               textAnchor="middle"
+              style={{ pointerEvents: 'none', userSelect: 'none' }}
             >
               cm
             </text>
           </g>
 
-          {/* Depth dimension - enhanced */}
+          {/* Depth dimension - enhanced with full interactivity */}
           <g className="transition-opacity hover:opacity-80">
             <line
               x1={depthArrow.x1}
@@ -443,7 +494,9 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               stroke="#dc2626"
               strokeWidth="5"
               strokeDasharray="10,10"
+              style={{ pointerEvents: 'none' }}
             />
+            {/* Front dot */}
             <circle
               cx={depthArrow.x1}
               cy={depthArrow.y1}
@@ -451,7 +504,11 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fill="#dc2626"
               stroke="white"
               strokeWidth="3"
+              onMouseDown={(e) => handleMouseDown("depth", e)}
+              style={{ cursor: dragging === "depth" ? "grabbing" : "grab" }}
+              className="transition-transform hover:scale-125"
             />
+            {/* Back dot (main draggable) */}
             <circle
               cx={depthArrow.knobX}
               cy={depthArrow.knobY}
@@ -463,6 +520,15 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               style={{ cursor: dragging === "depth" ? "grabbing" : "grab" }}
               className="transition-transform hover:scale-125"
             />
+            {/* Invisible larger hit area for easier interaction */}
+            <circle
+              cx={depthArrow.knobX}
+              cy={depthArrow.knobY}
+              r="20"
+              fill="transparent"
+              onMouseDown={(e) => handleMouseDown("depth", e)}
+              style={{ cursor: dragging === "depth" ? "grabbing" : "grab" }}
+            />
             {/* Depth label */}
             <text
               x={(depthArrow.x1 + depthArrow.x2) / 2 + 15}
@@ -471,6 +537,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fontSize="24"
               fontWeight="bold"
               textAnchor="middle"
+              style={{ pointerEvents: 'none', userSelect: 'none' }}
             >
               {config.depth}
             </text>
@@ -480,6 +547,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fill="#6b7280"
               fontSize="16"
               textAnchor="middle"
+              style={{ pointerEvents: 'none', userSelect: 'none' }}
             >
               cm
             </text>

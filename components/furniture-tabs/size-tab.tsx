@@ -259,17 +259,21 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
           <CardTitle className="text-base">Enter the dimensions</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="relative w-full bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-4" style={{ height: "700px" }}>
+          <div className="relative w-full bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-4">
             <svg 
               ref={svgRef}
               width="100%" 
               height="100%" 
               viewBox="0 0 800 700" 
               className="overflow-visible"
+              style={{ 
+                minHeight: "500px", 
+                maxHeight: "700px",
+                cursor: dragging ? 'grabbing' : 'default' 
+              }}
               onMouseMove={handleDragMove}
               onMouseUp={handleDragEnd}
               onMouseLeave={handleDragEnd}
-              style={{ cursor: dragging ? 'grabbing' : 'default' }}
             >
               {/* Add subtle shadow for depth */}
               <defs>
@@ -383,9 +387,10 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 stroke="#ef4444"
                 strokeWidth="3"
                 strokeDasharray="8,8"
+                style={{ pointerEvents: 'none' }}
               />
               
-              {/* Height dots at endpoints - larger and more prominent */}
+              {/* Height dots at endpoints - larger and more interactive */}
               <circle 
                 cx={startX - 70} 
                 cy={startY} 
@@ -393,8 +398,9 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 fill="#ef4444" 
                 stroke="#fff"
                 strokeWidth="3"
-                style={{ cursor: 'grab' }}
-                className="transition-all hover:scale-110"
+                onMouseDown={() => handleDragStart('height')}
+                style={{ cursor: dragging === 'height' ? 'grabbing' : 'grab' }}
+                className="transition-all hover:scale-125"
               />
               <circle 
                 cx={startX - 70} 
@@ -403,9 +409,18 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 fill="#ef4444"
                 stroke="#fff"
                 strokeWidth="3"
-                style={{ cursor: 'grab' }}
-                className="transition-all hover:scale-110"
                 onMouseDown={() => handleDragStart('height')}
+                style={{ cursor: dragging === 'height' ? 'grabbing' : 'grab' }}
+                className="transition-all hover:scale-125"
+              />
+              {/* Invisible larger hit area for easier interaction */}
+              <circle
+                cx={startX - 70}
+                cy={startY - isoHeight}
+                r="20"
+                fill="transparent"
+                onMouseDown={() => handleDragStart('height')}
+                style={{ cursor: dragging === 'height' ? 'grabbing' : 'grab' }}
               />
 
               {/* Height label with better styling */}
@@ -416,6 +431,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 fontSize="20"
                 fontWeight="bold"
                 textAnchor="end"
+                style={{ pointerEvents: 'none', userSelect: 'none' }}
               >
                 {bevelConfig.height}
               </text>
@@ -425,6 +441,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 fill="#6b7280"
                 fontSize="14"
                 textAnchor="end"
+                style={{ pointerEvents: 'none', userSelect: 'none' }}
               >
                 cm
               </text>
@@ -453,9 +470,10 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 stroke="#1e40af"
                 strokeWidth="3"
                 strokeDasharray="8,8"
+                style={{ pointerEvents: 'none' }}
               />
               
-              {/* Width dots at endpoints - larger and more prominent */}
+              {/* Width dots at endpoints - larger and more interactive */}
               <circle 
                 cx={startX} 
                 cy={startY + 70} 
@@ -463,8 +481,9 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 fill="#1e40af"
                 stroke="#fff"
                 strokeWidth="3"
-                style={{ cursor: 'grab' }}
-                className="transition-all hover:scale-110"
+                onMouseDown={() => handleDragStart('width')}
+                style={{ cursor: dragging === 'width' ? 'grabbing' : 'grab' }}
+                className="transition-all hover:scale-125"
               />
               <circle 
                 cx={startX + isoWidth} 
@@ -473,9 +492,18 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 fill="#1e40af"
                 stroke="#fff"
                 strokeWidth="3"
-                style={{ cursor: 'grab' }}
-                className="transition-all hover:scale-110"
                 onMouseDown={() => handleDragStart('width')}
+                style={{ cursor: dragging === 'width' ? 'grabbing' : 'grab' }}
+                className="transition-all hover:scale-125"
+              />
+              {/* Invisible larger hit area for easier interaction */}
+              <circle
+                cx={startX + isoWidth}
+                cy={startY + 70}
+                r="20"
+                fill="transparent"
+                onMouseDown={() => handleDragStart('width')}
+                style={{ cursor: dragging === 'width' ? 'grabbing' : 'grab' }}
               />
 
               {/* Width label with better styling */}
@@ -486,6 +514,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 fontSize="20"
                 fontWeight="bold"
                 textAnchor="middle"
+                style={{ pointerEvents: 'none', userSelect: 'none' }}
               >
                 {bevelConfig.width}
               </text>
@@ -523,9 +552,10 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 stroke="#dc2626"
                 strokeWidth="3"
                 strokeDasharray="8,8"
+                style={{ pointerEvents: 'none' }}
               />
               
-              {/* Depth dots at endpoints - larger and more prominent */}
+              {/* Depth dots at endpoints - larger and more interactive */}
               <circle 
                 cx={frontBottomRight.x} 
                 cy={frontBottomRight.y} 
@@ -533,8 +563,9 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 fill="#dc2626"
                 stroke="#fff"
                 strokeWidth="3"
-                style={{ cursor: 'grab' }}
-                className="transition-all hover:scale-110"
+                onMouseDown={() => handleDragStart('depth')}
+                style={{ cursor: dragging === 'depth' ? 'grabbing' : 'grab' }}
+                className="transition-all hover:scale-125"
               />
               <circle 
                 cx={backBottomRight.x} 
@@ -543,9 +574,18 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 fill="#dc2626"
                 stroke="#fff"
                 strokeWidth="3"
-                style={{ cursor: 'grab' }}
-                className="transition-all hover:scale-110"
                 onMouseDown={() => handleDragStart('depth')}
+                style={{ cursor: dragging === 'depth' ? 'grabbing' : 'grab' }}
+                className="transition-all hover:scale-125"
+              />
+              {/* Invisible larger hit area for easier interaction */}
+              <circle
+                cx={backBottomRight.x}
+                cy={backBottomRight.y}
+                r="20"
+                fill="transparent"
+                onMouseDown={() => handleDragStart('depth')}
+                style={{ cursor: dragging === 'depth' ? 'grabbing' : 'grab' }}
               />
 
               {/* Depth label with better styling */}
@@ -556,6 +596,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 fontSize="20"
                 fontWeight="bold"
                 textAnchor="middle"
+                style={{ pointerEvents: 'none', userSelect: 'none' }}
               >
                 {bevelConfig.depth}
               </text>
@@ -565,6 +606,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 fill="#6b7280"
                 fontSize="14"
                 textAnchor="middle"
+                style={{ pointerEvents: 'none', userSelect: 'none' }}
               >
                 cm
               </text>
