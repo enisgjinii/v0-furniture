@@ -1,5 +1,7 @@
 "use client"
 import { useState, useEffect, useCallback } from "react"
+import type React from "react"
+
 import { Canvas } from "@react-three/fiber"
 import { OrbitControls, PerspectiveCamera, Environment } from "@react-three/drei"
 import {
@@ -21,16 +23,13 @@ import {
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { Slider } from "@/components/ui/slider"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import { FurnitureModel } from "@/components/furniture-model"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { SaveConfigurationModal } from "@/components/save-configuration-modal"
 import { SavedConfigurations } from "@/components/saved-configurations"
 import { type SavedConfiguration, getConfigurationById } from "@/utils/supabase-client"
@@ -250,8 +249,7 @@ const normalizeBackPanelConfig = (config?: Partial<BackPanelConfig>): BackPanelC
     normalizedThickness = Math.round(normalizedThickness * 1000)
   }
 
-  const category =
-    CORE_MATERIAL_CATEGORIES.find((cat) => cat.id === merged.material) ?? CORE_MATERIAL_CATEGORIES[0]
+  const category = CORE_MATERIAL_CATEGORIES.find((cat) => cat.id === merged.material) ?? CORE_MATERIAL_CATEGORIES[0]
 
   const fallbackColor = category?.options?.[0]?.color ?? base.color
 
@@ -432,22 +430,22 @@ export function FurnitureBuilder({ initialConfigId = null }) {
     }
 
     try {
-        const pattern = await patternService.getPatternById(selectedPattern)
+      const pattern = await patternService.getPatternById(selectedPattern)
       setCurrentPattern(pattern)
 
       // Update pattern dimensions
-        if (pattern) {
-          setPatternDimensions({
-            length: pattern.length ?? 100,
-            width: pattern.width ?? 100,
-            thickness: pattern.thickness ?? 18,
-            textureRepeatX: pattern.texture_repeat_x ?? 1,
-            textureRepeatY: pattern.texture_repeat_y ?? 1,
-          })
-        }
+      if (pattern) {
+        setPatternDimensions({
+          length: pattern.length ?? 100,
+          width: pattern.width ?? 100,
+          thickness: pattern.thickness ?? 18,
+          textureRepeatX: pattern.texture_repeat_x ?? 1,
+          textureRepeatY: pattern.texture_repeat_y ?? 1,
+        })
+      }
     } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        console.error("Error loading pattern:", message)
+      const message = error instanceof Error ? error.message : String(error)
+      console.error("Error loading pattern:", message)
     }
   }, [selectedPattern])
 
@@ -540,7 +538,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
 
   // Sync bevel config with dimensions when dimensions change
   useEffect(() => {
-    setBevelConfig(prev => ({
+    setBevelConfig((prev) => ({
       ...prev,
       width: dimensions.width,
       height: dimensions.height,
@@ -992,8 +990,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
                 <TabsTrigger value="back">Back</TabsTrigger>
               </TabsList>
 
-              <TabsList className="grid grid-cols-2 sm:grid-cols-4 mb-4 mt-1">
-                <TabsTrigger value="structure">Structure</TabsTrigger>
+              <TabsList className="grid grid-cols-2 sm:grid-cols-3 mb-4 mt-1">
                 <TabsTrigger value="base">Base</TabsTrigger>
                 <TabsTrigger value="doors">Doors</TabsTrigger>
                 <TabsTrigger value="bevel">Bevel</TabsTrigger>
@@ -1066,107 +1063,6 @@ export function FurnitureBuilder({ initialConfigId = null }) {
                   setSelectedColor={setSelectedColor}
                   onPatternSelect={handlePatternSelect}
                 />
-              </TabsContent>
-
-              {/* Components Tab */}
-              <TabsContent value="structure" className="space-y-6">
-                <div className="space-y-4">
-                  {furnitureType === "closet" && (
-                    <>
-                      <div>
-                        <div className="flex justify-between mb-2">
-                          <Label htmlFor="shelf-count">Shelves</Label>
-                          <span className="text-sm text-gray-500">{shelfCount}</span>
-                        </div>
-                        <Slider
-                          id="shelf-count"
-                          value={[shelfCount]}
-                          min={0}
-                          max={10}
-                          step={1}
-                          onValueChange={(value) => setShelfCount(value[0])}
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between">
-                          <Label htmlFor="mounting-strip">Mounting Strip</Label>
-                          <Switch
-                            id="mounting-strip"
-                            checked={hasMountingStrip}
-                            onCheckedChange={(checked) => setHasMountingStrip(checked)}
-                          />
-                        </div>
-                        <p className="text-sm text-gray-500">Adds a mounting strip for easier wall attachment.</p>
-                      </div>
-                    </>
-                  )}
-
-                  {furnitureType === "cabinet" && (
-                    <>
-                      <div>
-                        <div className="flex justify-between mb-2">
-                          <Label htmlFor="shelf-count">Shelves</Label>
-                          <span className="text-sm text-gray-500">{shelfCount}</span>
-                        </div>
-                        <Slider
-                          id="shelf-count"
-                          value={[shelfCount]}
-                          min={0}
-                          max={5}
-                          step={1}
-                          onValueChange={(value) => setShelfCount(value[0])}
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex justify-between mb-2">
-                          <Label htmlFor="column-count">Columns</Label>
-                          <span className="text-sm text-gray-500">{columnCount}</span>
-                        </div>
-                        <Slider
-                          id="column-count"
-                          value={[columnCount]}
-                          min={0}
-                          max={maxColumns}
-                          step={1}
-                          onValueChange={(value) => setColumnCount(value[0])}
-                        />
-                      </div>
-
-                      {/* Compartment Doors Configuration */}
-                      {columnCount > 0 && (
-                        <Accordion type="single" collapsible>
-                          {Array.from({ length: compartmentCount }).map((_, index) => (
-                            <AccordionItem key={index} value={`compartment-${index}`}>
-                              <AccordionTrigger>Compartment {index + 1}</AccordionTrigger>
-                              <AccordionContent>
-                                <div className="space-y-2">
-                                  <Label>Door Type</Label>
-                                  <Select
-                                    value={compartmentDoors[index]?.type || "none"}
-                                    onValueChange={(value) => updateCompartmentDoorType(index, value)}
-                                  >
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="Select door type" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {DOOR_TYPES.map((doorType) => (
-                                        <SelectItem key={doorType.id} value={doorType.id}>
-                                          {doorType.name}
-                                        </SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                              </AccordionContent>
-                            </AccordionItem>
-                          ))}
-                        </Accordion>
-                      )}
-                    </>
-                  )}
-                </div>
               </TabsContent>
 
               {/* Back Panel Tab */}
@@ -1252,11 +1148,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
 
               {/* Bevel Tab */}
               <TabsContent value="bevel" className="space-y-6">
-                <BevelTab 
-                  bevelConfig={bevelConfig} 
-                  onBevelChange={handleBevelChange} 
-                  furnitureType={furnitureType}
-                />
+                <BevelTab bevelConfig={bevelConfig} onBevelChange={handleBevelChange} furnitureType={furnitureType} />
               </TabsContent>
             </Tabs>
 

@@ -28,7 +28,6 @@ import {
   Package,
   Ruler,
   Box,
-  Layers,
   DoorOpen,
   Palette,
   PanelTop,
@@ -46,7 +45,6 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 // Import all the necessary tab components
 import { DimensionsTab } from "@/components/furniture-tabs/dimensions-tab"
 import { CorpusTab } from "@/components/furniture-tabs/corpus-tab"
-import { StructureTab } from "@/components/furniture-tabs/structure-tab"
 import { InteriorTab } from "@/components/furniture-tabs/interior-tab"
 import { FrontsTab } from "@/components/furniture-tabs/fronts-tab"
 import { ColorsTab } from "@/components/furniture-tabs/colors-tab"
@@ -1385,7 +1383,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.stringify(payload),
+        body: JSON.JSON.stringify(payload),
       })
 
       const json = await res.json()
@@ -1917,22 +1915,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               <div className="h-px bg-gray-200/70" />
               <button
                 onClick={() => {
-                  setActiveTab("structure")
-                  setIsMobileBottomPanelOpen(true)
-                }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
-                  activeTab === "structure" && isMobileBottomPanelOpen
-                    ? "bg-blue-500 text-white"
-                    : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
-                }`}
-                title="Structure"
-              >
-                <Layers className="w-4 h-4" />
-                <span className="text-[8px] mt-0.5 font-semibold leading-tight">Structure</span>
-              </button>
-              <div className="h-px bg-gray-200/70" />
-              <button
-                onClick={() => {
                   setActiveTab("interior")
                   setIsMobileBottomPanelOpen(true)
                 }}
@@ -2083,22 +2065,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     onCustomDividersChange={handleCustomDividersChange}
                   />
                 )}
-                {activeTab === "structure" && (
-                  <StructureTab
-                    furnitureType={selectedFurniture.type}
-                    shelfCount={shelfCount}
-                    setShelfCount={handleShelfCountChange}
-                    columnCount={columnCount}
-                    setColumnCount={handleColumnCountChange}
-                    hasMountingStrip={hasMountingStrip}
-                    setHasMountingStrip={handleMountingStripChange}
-                    dimensions={selectedFurniture.dimensions}
-                    baseType={baseConfig.type}
-                    setBaseType={handleBaseTypeChange}
-                    baseConfig={{ type: baseConfig.type, height: baseConfig.height }}
-                    bevelConfig={selectedFurniture.bevelConfig}
-                  />
-                )}
                 {activeTab === "interior" && (
                   <InteriorTab
                     shelfCount={shelfCount}
@@ -2171,15 +2137,12 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         {selectedFurniture ? (
           <div className="flex-1 overflow-y-auto">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full flex flex-col">
-              <TabsList className="grid w-full grid-cols-4 mx-4 mt-4">
+              <TabsList className="grid w-full grid-cols-3 mx-4 mt-4">
                 <TabsTrigger value="bevel" className="text-xs">
                   Size
                 </TabsTrigger>
                 <TabsTrigger value="corpus" className="text-xs">
                   Corpus
-                </TabsTrigger>
-                <TabsTrigger value="structure" className="text-xs">
-                  Structure
                 </TabsTrigger>
                 <TabsTrigger value="interior" className="text-xs">
                   Interior
@@ -2226,38 +2189,12 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   />
                 </TabsContent>
 
-                <TabsContent value="structure" className="mt-0">
-                  <StructureTab
-                    furnitureType={selectedFurniture.type}
-                    shelfCount={shelfCount}
-                    setShelfCount={handleShelfCountChange}
-                    columnCount={columnCount}
-                    setColumnCount={handleColumnCountChange}
-                    hasMountingStrip={hasMountingStrip}
-                    setHasMountingStrip={handleMountingStripChange}
-                    dimensions={selectedFurniture.dimensions}
-                    baseType={baseConfig.type}
-                    setBaseType={handleBaseTypeChange}
-                    baseConfig={{ type: baseConfig.type, height: baseConfig.height }}
-                    bevelConfig={selectedFurniture.bevelConfig}
-                  />
-                </TabsContent>
-
                 <TabsContent value="interior" className="mt-0">
                   <InteriorTab
                     shelfCount={shelfCount}
                     columnCount={columnCount}
                     compartmentConfigs={compartmentConfigs}
-                    onCompartmentConfigChange={(compartmentId, config) => {
-                      setCompartmentConfigs((prev) => {
-                        const existing = prev.find((c) => c.id === compartmentId)
-                        if (existing) {
-                          return prev.map((c) => (c.id === compartmentId ? config : c))
-                        } else {
-                          return [...prev, config]
-                        }
-                      })
-                    }}
+                    onCompartmentConfigChange={handleCompartmentConfigChange}
                     dimensions={selectedFurniture.dimensions}
                     baseConfig={baseConfig as any}
                     bevelConfig={selectedFurniture.bevelConfig}

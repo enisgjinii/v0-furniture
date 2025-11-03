@@ -31,7 +31,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch"
 import { FurnitureModel } from "@/components/furniture-model"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { SaveConfigurationModal } from "@/components/save-configuration-modal"
 import { SavedConfigurations } from "@/components/saved-configurations"
 import { type SavedConfiguration, getConfigurationById } from "@/utils/supabase-client"
@@ -874,8 +873,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
                 <TabsTrigger value="back">Back</TabsTrigger>
               </TabsList>
 
-              <TabsList className="grid grid-cols-2 sm:grid-cols-4 mb-4 mt-1">
-                <TabsTrigger value="structure">Structure</TabsTrigger>
+              <TabsList className="grid grid-cols-2 sm:grid-cols-3 mb-4 mt-1">
                 <TabsTrigger value="base">Base</TabsTrigger>
                 <TabsTrigger value="doors">Doors</TabsTrigger>
                 <TabsTrigger value="drawers">Drawers</TabsTrigger>
@@ -1017,107 +1015,6 @@ export function FurnitureBuilder({ initialConfigId = null }) {
                   setSelectedColor={setSelectedColor}
                   onPatternSelect={handlePatternSelect}
                 />
-              </TabsContent>
-
-              {/* Components Tab */}
-              <TabsContent value="structure" className="space-y-6">
-                <div className="space-y-4">
-                  {furnitureType === "closet" && (
-                    <>
-                      <div>
-                        <div className="flex justify-between mb-2">
-                          <Label htmlFor="shelf-count">Shelves</Label>
-                          <span className="text-sm text-gray-500">{shelfCount}</span>
-                        </div>
-                        <Slider
-                          id="shelf-count"
-                          value={[shelfCount]}
-                          min={0}
-                          max={10}
-                          step={1}
-                          onValueChange={(value) => setShelfCount(value[0])}
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between">
-                          <Label htmlFor="mounting-strip">Mounting Strip</Label>
-                          <Switch
-                            id="mounting-strip"
-                            checked={hasMountingStrip}
-                            onCheckedChange={(checked) => setHasMountingStrip(checked)}
-                          />
-                        </div>
-                        <p className="text-sm text-gray-500">Adds a mounting strip for easier wall attachment.</p>
-                      </div>
-                    </>
-                  )}
-
-                  {furnitureType === "cabinet" && (
-                    <>
-                      <div>
-                        <div className="flex justify-between mb-2">
-                          <Label htmlFor="shelf-count">Shelves</Label>
-                          <span className="text-sm text-gray-500">{shelfCount}</span>
-                        </div>
-                        <Slider
-                          id="shelf-count"
-                          value={[shelfCount]}
-                          min={0}
-                          max={5}
-                          step={1}
-                          onValueChange={(value) => setShelfCount(value[0])}
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex justify-between mb-2">
-                          <Label htmlFor="column-count">Columns</Label>
-                          <span className="text-sm text-gray-500">{columnCount}</span>
-                        </div>
-                        <Slider
-                          id="column-count"
-                          value={[columnCount]}
-                          min={0}
-                          max={maxColumns}
-                          step={1}
-                          onValueChange={(value) => setColumnCount(value[0])}
-                        />
-                      </div>
-
-                      {/* Compartment Doors Configuration */}
-                      {columnCount > 0 && (
-                        <Accordion type="single" collapsible>
-                          {Array.from({ length: compartmentCount }).map((_, index) => (
-                            <AccordionItem key={index} value={`compartment-${index}`}>
-                              <AccordionTrigger>Compartment {index + 1}</AccordionTrigger>
-                              <AccordionContent>
-                                <div className="space-y-2">
-                                  <Label>Door Type</Label>
-                                  <Select
-                                    value={compartmentDoors[index]?.type || "none"}
-                                    onValueChange={(value) => updateCompartmentDoorType(index, value)}
-                                  >
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="Select door type" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {DOOR_TYPES.map((doorType) => (
-                                        <SelectItem key={doorType.id} value={doorType.id}>
-                                          {doorType.name}
-                                        </SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                              </AccordionContent>
-                            </AccordionItem>
-                          ))}
-                        </Accordion>
-                      )}
-                    </>
-                  )}
-                </div>
               </TabsContent>
 
               {/* Back Panel Tab */}
@@ -1283,7 +1180,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
             </div>
 
             <div className="flex justify-between gap-2">
-              <Button variant="outline" className="w-full" onClick={handleReset}>
+              <Button variant="outline" className="w-full bg-transparent" onClick={handleReset}>
                 <RotateCcw className="w-4 h-4 mr-2" />
                 Reset
               </Button>

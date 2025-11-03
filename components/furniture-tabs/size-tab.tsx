@@ -172,6 +172,176 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
     }
   }
 
+  const IsometricDimensionView = () => {
+    // Calculate scale for the wardrobe to fit nicely in the view
+    const maxDimension = Math.max(bevelConfig.width, bevelConfig.height, bevelConfig.depth)
+    const scale = 200 / maxDimension
+
+    // Isometric projection constants
+    const isoWidth = bevelConfig.width * scale
+    const isoHeight = bevelConfig.height * scale
+    const isoDepth = bevelConfig.depth * scale
+
+    // Isometric angles (30 degrees for depth)
+    const depthOffsetX = isoDepth * Math.cos(Math.PI / 6) // cos(30°)
+    const depthOffsetY = isoDepth * Math.sin(Math.PI / 6) // sin(30°)
+
+    // Calculate positions for the isometric box
+    const startX = 150
+    const startY = 300
+
+    // Front face corners
+    const frontBottomLeft = { x: startX, y: startY }
+    const frontBottomRight = { x: startX + isoWidth, y: startY }
+    const frontTopLeft = { x: startX, y: startY - isoHeight }
+    const frontTopRight = { x: startX + isoWidth, y: startY - isoHeight }
+
+    // Back face corners (offset by depth)
+    const backBottomLeft = { x: startX + depthOffsetX, y: startY - depthOffsetY }
+    const backBottomRight = { x: startX + isoWidth + depthOffsetX, y: startY - depthOffsetY }
+    const backTopLeft = { x: startX + depthOffsetX, y: startY - isoHeight - depthOffsetY }
+    const backTopRight = { x: startX + isoWidth + depthOffsetX, y: startY - isoHeight - depthOffsetY }
+
+    return (
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="text-base">Enter the dimensions</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="relative w-full" style={{ height: "400px" }}>
+            <svg width="100%" height="100%" viewBox="0 0 600 400" className="overflow-visible">
+              {/* Wardrobe isometric box */}
+              {/* Left face (darker) */}
+              <path
+                d={`M ${frontBottomLeft.x} ${frontBottomLeft.y} 
+                    L ${backBottomLeft.x} ${backBottomLeft.y} 
+                    L ${backTopLeft.x} ${backTopLeft.y} 
+                    L ${frontTopLeft.x} ${frontTopLeft.y} Z`}
+                fill="#d1d5db"
+                stroke="#6b7280"
+                strokeWidth="2"
+              />
+
+              {/* Top face (lightest) */}
+              <path
+                d={`M ${frontTopLeft.x} ${frontTopLeft.y} 
+                    L ${backTopLeft.x} ${backTopLeft.y} 
+                    L ${backTopRight.x} ${backTopRight.y} 
+                    L ${frontTopRight.x} ${frontTopRight.y} Z`}
+                fill="#e5e7eb"
+                stroke="#6b7280"
+                strokeWidth="2"
+              />
+
+              {/* Front face (medium) */}
+              <path
+                d={`M ${frontBottomLeft.x} ${frontBottomLeft.y} 
+                    L ${frontBottomRight.x} ${frontBottomRight.y} 
+                    L ${frontTopRight.x} ${frontTopRight.y} 
+                    L ${frontTopLeft.x} ${frontTopLeft.y} Z`}
+                fill="#f3f4f6"
+                stroke="#6b7280"
+                strokeWidth="2"
+              />
+
+              {/* Height arrow and input (left side) */}
+              <defs>
+                <marker id="arrowhead-up" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto">
+                  <polygon points="0 0, 10 5, 0 10" fill="#3b82f6" />
+                </marker>
+              </defs>
+
+              {/* Height arrow */}
+              <line
+                x1={startX - 40}
+                y1={startY}
+                x2={startX - 40}
+                y2={startY - isoHeight}
+                stroke="#3b82f6"
+                strokeWidth="2"
+                markerEnd="url(#arrowhead-up)"
+                markerStart="url(#arrowhead-up)"
+              />
+
+              {/* Height input */}
+              <foreignObject x={startX - 120} y={startY - isoHeight / 2 - 20} width="140" height="50">
+                <div className="flex items-center gap-1">
+                  <Input
+                    type="number"
+                    value={bevelConfig.height}
+                    onChange={(e) => updateField("height", Number(e.target.value) || 0)}
+                    className="w-16 h-8 text-sm"
+                    min={constraints.height.min}
+                    max={constraints.height.max}
+                  />
+                  <span className="text-sm text-gray-600">cm</span>
+                </div>
+              </foreignObject>
+
+              {/* Width arrow and input (bottom) */}
+              <line
+                x1={startX}
+                y1={startY + 40}
+                x2={startX + isoWidth}
+                y2={startY + 40}
+                stroke="#3b82f6"
+                strokeWidth="2"
+                markerEnd="url(#arrowhead-up)"
+                markerStart="url(#arrowhead-up)"
+              />
+
+              {/* Width input */}
+              <foreignObject x={startX + isoWidth / 2 - 40} y={startY + 50} width="140" height="50">
+                <div className="flex items-center gap-1">
+                  <Input
+                    type="number"
+                    value={bevelConfig.width}
+                    onChange={(e) => updateField("width", Number(e.target.value) || 0)}
+                    className="w-16 h-8 text-sm"
+                    min={constraints.width.min}
+                    max={constraints.width.max}
+                  />
+                  <span className="text-sm text-gray-600">cm</span>
+                </div>
+              </foreignObject>
+
+              {/* Depth arrow and input (bottom right diagonal) */}
+              <line
+                x1={frontBottomRight.x}
+                y1={frontBottomRight.y}
+                x2={backBottomRight.x}
+                y2={backBottomRight.y}
+                stroke="#3b82f6"
+                strokeWidth="2"
+                markerEnd="url(#arrowhead-up)"
+              />
+
+              {/* Depth input */}
+              <foreignObject
+                x={frontBottomRight.x + depthOffsetX / 2 + 10}
+                y={frontBottomRight.y - depthOffsetY / 2 + 10}
+                width="140"
+                height="50"
+              >
+                <div className="flex items-center gap-1">
+                  <Input
+                    type="number"
+                    value={bevelConfig.depth}
+                    onChange={(e) => updateField("depth", Number(e.target.value) || 0)}
+                    className="w-16 h-8 text-sm"
+                    min={constraints.depth.min}
+                    max={constraints.depth.max}
+                  />
+                  <span className="text-sm text-gray-600">cm</span>
+                </div>
+              </foreignObject>
+            </svg>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
   const BevelTypeSelector = () => (
     <div className="grid grid-cols-4 gap-2 p-1 bg-gray-100 rounded-lg">
       {BEVEL_TYPES.map((bevel) => (
@@ -396,7 +566,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
         </Button>
       </div>
 
-      <Wardrobe2DVisualization />
+      <IsometricDimensionView />
 
       <Card>
         <CardHeader>
