@@ -90,10 +90,10 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
     const svgRef = useRef<SVGSVGElement>(null)
     const startPosRef = useRef({ x: 0, y: 0, value: 0 })
 
-    // Scale factors for visualization
-    const scale = 2.0
-    const baseX = 200
-    const baseY = 200
+    // Scale factors for larger, more prominent visualization
+    const scale = 3.5
+    const baseX = 400
+    const baseY = 450
 
     // Calculate isometric coordinates
     const widthScale = config.width / 300
@@ -199,12 +199,13 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
     }, [dragging, config])
 
     return (
-      <div className="relative bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-8 border">
-        <svg ref={svgRef} viewBox="0 0 400 400" className="w-full h-auto">
+      <div className="relative bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-8 border" style={{ minHeight: "700px" }}>
+        <svg ref={svgRef} viewBox="0 0 800 700" className="w-full h-auto">
           <defs>
+            {/* Enhanced gradients for better 3D effect */}
             <linearGradient id="frontGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#f9fafb" />
-              <stop offset="100%" stopColor="#e5e7eb" />
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="100%" stopColor="#f9fafb" />
             </linearGradient>
             <linearGradient id="rightGradient" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#d1d5db" />
@@ -212,20 +213,32 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
             </linearGradient>
             <linearGradient id="topGradient" x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stopColor="#f3f4f6" />
-              <stop offset="100%" stopColor="#d1d5db" />
+              <stop offset="100%" stopColor="#e5e7eb" />
             </linearGradient>
+            {/* Add shadow filter */}
+            <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
+              <feOffset dx="4" dy="4" result="offsetblur"/>
+              <feComponentTransfer>
+                <feFuncA type="linear" slope="0.3"/>
+              </feComponentTransfer>
+              <feMerge>
+                <feMergeNode/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
           </defs>
 
-          {/* Back edges (dashed) */}
+          {/* Back edges (dashed) - more visible */}
           <line
             x1={corners.backBottomLeft.x}
             y1={corners.backBottomLeft.y}
             x2={corners.backTopLeft.x}
             y2={corners.backTopLeft.y}
             stroke="#9ca3af"
-            strokeWidth="1"
-            strokeDasharray="4 2"
-            opacity="0.5"
+            strokeWidth="2"
+            strokeDasharray="6 4"
+            opacity="0.6"
           />
           <line
             x1={corners.backBottomLeft.x}
@@ -233,9 +246,9 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
             x2={corners.backBottomRight.x}
             y2={corners.backBottomRight.y}
             stroke="#9ca3af"
-            strokeWidth="1"
-            strokeDasharray="4 2"
-            opacity="0.5"
+            strokeWidth="2"
+            strokeDasharray="6 4"
+            opacity="0.6"
           />
           <line
             x1={corners.backTopLeft.x}
@@ -243,178 +256,292 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
             x2={corners.backTopRight.x}
             y2={corners.backTopRight.y}
             stroke="#9ca3af"
-            strokeWidth="1"
-            strokeDasharray="4 2"
-            opacity="0.5"
+            strokeWidth="2"
+            strokeDasharray="6 4"
+            opacity="0.6"
           />
 
-          {/* Top face */}
+          {/* Top face - enhanced with shadow */}
           <path
             d={`M ${corners.frontTopLeft.x} ${corners.frontTopLeft.y} 
                 L ${corners.frontTopRight.x} ${corners.frontTopRight.y} 
                 L ${corners.backTopRight.x} ${corners.backTopRight.y} 
                 L ${corners.backTopLeft.x} ${corners.backTopLeft.y} Z`}
             fill="url(#topGradient)"
-            stroke="#6b7280"
-            strokeWidth="1.5"
+            stroke="#4b5563"
+            strokeWidth="3"
+            filter="url(#shadow)"
           />
 
-          {/* Right face */}
+          {/* Right face - enhanced with shadow */}
           <path
             d={`M ${corners.frontBottomRight.x} ${corners.frontBottomRight.y} 
                 L ${corners.backBottomRight.x} ${corners.backBottomRight.y} 
                 L ${corners.backTopRight.x} ${corners.backTopRight.y} 
                 L ${corners.frontTopRight.x} ${corners.frontTopRight.y} Z`}
             fill="url(#rightGradient)"
-            stroke="#6b7280"
-            strokeWidth="1.5"
+            stroke="#4b5563"
+            strokeWidth="3"
+            filter="url(#shadow)"
           />
 
-          {/* Front face */}
+          {/* Front face - brightest with shadow */}
           <path
             d={`M ${corners.frontBottomLeft.x} ${corners.frontBottomLeft.y} 
                 L ${corners.frontBottomRight.x} ${corners.frontBottomRight.y} 
                 L ${corners.frontTopRight.x} ${corners.frontTopRight.y} 
                 L ${corners.frontTopLeft.x} ${corners.frontTopLeft.y} Z`}
             fill="url(#frontGradient)"
-            stroke="#374151"
-            strokeWidth="2"
+            stroke="#4b5563"
+            strokeWidth="3"
+            filter="url(#shadow)"
           />
 
-          {/* Left edge shadow */}
+          {/* Add internal lines for more 3D detail */}
           <line
-            x1={corners.frontBottomLeft.x}
-            y1={corners.frontBottomLeft.y}
-            x2={corners.frontTopLeft.x}
-            y2={corners.frontTopLeft.y}
-            stroke="#1f2937"
-            strokeWidth="2.5"
-            opacity="0.3"
+            x1={corners.frontTopLeft.x}
+            y1={corners.frontTopLeft.y + h * 0.25}
+            x2={corners.frontTopRight.x}
+            y2={corners.frontTopRight.y + h * 0.25}
+            stroke="#d1d5db"
+            strokeWidth="1.5"
+            strokeDasharray="4,4"
+            opacity="0.5"
+          />
+          <line
+            x1={corners.frontTopLeft.x}
+            y1={corners.frontTopLeft.y + h * 0.5}
+            x2={corners.frontTopRight.x}
+            y2={corners.frontTopRight.y + h * 0.5}
+            stroke="#d1d5db"
+            strokeWidth="1.5"
+            strokeDasharray="4,4"
+            opacity="0.5"
+          />
+          <line
+            x1={corners.frontTopLeft.x}
+            y1={corners.frontTopLeft.y + h * 0.75}
+            x2={corners.frontTopRight.x}
+            y2={corners.frontTopRight.y + h * 0.75}
+            stroke="#d1d5db"
+            strokeWidth="1.5"
+            strokeDasharray="4,4"
+            opacity="0.5"
           />
 
+          {/* Height dimension - enhanced */}
           <g className="transition-opacity hover:opacity-80">
             <line
               x1={heightArrow.x1}
               y1={heightArrow.y1}
               x2={heightArrow.x2}
               y2={heightArrow.y2}
-              stroke="#f97316"
-              strokeWidth="4"
+              stroke="#ef4444"
+              strokeWidth="5"
+              strokeDasharray="10,10"
+            />
+            <circle
+              cx={heightArrow.x1}
+              cy={heightArrow.y1}
+              r="12"
+              fill="#ef4444"
+              stroke="white"
+              strokeWidth="3"
             />
             <circle
               cx={heightArrow.knobX}
               cy={heightArrow.knobY}
-              r="8"
-              fill="#f97316"
+              r="12"
+              fill="#ef4444"
               stroke="white"
-              strokeWidth="2"
+              strokeWidth="3"
               onMouseDown={(e) => handleMouseDown("height", e)}
               style={{ cursor: dragging === "height" ? "grabbing" : "grab" }}
-              className="transition-transform hover:scale-110"
+              className="transition-transform hover:scale-125"
             />
+            {/* Height label */}
+            <text
+              x={heightArrow.x1 - 25}
+              y={(heightArrow.y1 + heightArrow.y2) / 2}
+              fill="#ef4444"
+              fontSize="24"
+              fontWeight="bold"
+              textAnchor="end"
+            >
+              {config.height}
+            </text>
+            <text
+              x={heightArrow.x1 - 25}
+              y={(heightArrow.y1 + heightArrow.y2) / 2 + 22}
+              fill="#6b7280"
+              fontSize="16"
+              textAnchor="end"
+            >
+              cm
+            </text>
           </g>
 
+          {/* Width dimension - enhanced */}
           <g className="transition-opacity hover:opacity-80">
             <line
               x1={widthArrow.x1}
               y1={widthArrow.y1}
               x2={widthArrow.x2}
               y2={widthArrow.y2}
-              stroke="#f97316"
-              strokeWidth="4"
+              stroke="#1e40af"
+              strokeWidth="5"
+              strokeDasharray="10,10"
+            />
+            <circle
+              cx={widthArrow.x2}
+              cy={widthArrow.y2}
+              r="12"
+              fill="#1e40af"
+              stroke="white"
+              strokeWidth="3"
             />
             <circle
               cx={widthArrow.knobX}
               cy={widthArrow.knobY}
-              r="8"
-              fill="#f97316"
+              r="12"
+              fill="#1e40af"
               stroke="white"
-              strokeWidth="2"
+              strokeWidth="3"
               onMouseDown={(e) => handleMouseDown("width", e)}
               style={{ cursor: dragging === "width" ? "grabbing" : "grab" }}
-              className="transition-transform hover:scale-110"
+              className="transition-transform hover:scale-125"
             />
+            {/* Width label */}
+            <text
+              x={(widthArrow.x1 + widthArrow.x2) / 2}
+              y={widthArrow.y1 + 45}
+              fill="#1e40af"
+              fontSize="24"
+              fontWeight="bold"
+              textAnchor="middle"
+            >
+              {config.width}
+            </text>
+            <text
+              x={(widthArrow.x1 + widthArrow.x2) / 2}
+              y={widthArrow.y1 + 67}
+              fill="#6b7280"
+              fontSize="16"
+              textAnchor="middle"
+            >
+              cm
+            </text>
           </g>
 
+          {/* Depth dimension - enhanced */}
           <g className="transition-opacity hover:opacity-80">
             <line
               x1={depthArrow.x1}
               y1={depthArrow.y1}
               x2={depthArrow.x2}
               y2={depthArrow.y2}
-              stroke="#f97316"
-              strokeWidth="4"
+              stroke="#dc2626"
+              strokeWidth="5"
+              strokeDasharray="10,10"
+            />
+            <circle
+              cx={depthArrow.x1}
+              cy={depthArrow.y1}
+              r="12"
+              fill="#dc2626"
+              stroke="white"
+              strokeWidth="3"
             />
             <circle
               cx={depthArrow.knobX}
               cy={depthArrow.knobY}
-              r="8"
-              fill="#f97316"
+              r="12"
+              fill="#dc2626"
               stroke="white"
-              strokeWidth="2"
+              strokeWidth="3"
               onMouseDown={(e) => handleMouseDown("depth", e)}
               style={{ cursor: dragging === "depth" ? "grabbing" : "grab" }}
-              className="transition-transform hover:scale-110"
+              className="transition-transform hover:scale-125"
             />
+            {/* Depth label */}
+            <text
+              x={(depthArrow.x1 + depthArrow.x2) / 2 + 15}
+              y={(depthArrow.y1 + depthArrow.y2) / 2 - 15}
+              fill="#dc2626"
+              fontSize="24"
+              fontWeight="bold"
+              textAnchor="middle"
+            >
+              {config.depth}
+            </text>
+            <text
+              x={(depthArrow.x1 + depthArrow.x2) / 2 + 15}
+              y={(depthArrow.y1 + depthArrow.y2) / 2 + 7}
+              fill="#6b7280"
+              fontSize="16"
+              textAnchor="middle"
+            >
+              cm
+            </text>
           </g>
 
-          {/* Height input */}
+          {/* Height input - enhanced */}
           <foreignObject
-            x={corners.frontBottomLeft.x - 140}
-            y={(corners.frontBottomLeft.y + corners.frontTopLeft.y) / 2 - 20}
-            width="70"
-            height="40"
+            x={corners.frontBottomLeft.x - 210}
+            y={(corners.frontBottomLeft.y + corners.frontTopLeft.y) / 2 - 25}
+            width="100"
+            height="50"
           >
-            <div className="flex items-center gap-1 bg-white rounded border border-gray-300 px-2 py-1 shadow-sm">
+            <div className="flex items-center gap-2 bg-white rounded-lg border-2 border-gray-300 px-3 py-2 shadow-md">
               <input
                 type="number"
                 value={config.height}
                 onChange={(e) => updateField("height", Number(e.target.value) || 0)}
-                className="w-12 text-sm font-medium text-center border-none outline-none"
+                className="w-16 text-base font-bold text-center border-none outline-none"
                 min={constraints.height.min}
                 max={constraints.height.max}
               />
-              <span className="text-xs text-gray-500">cm</span>
+              <span className="text-sm font-medium text-gray-600">cm</span>
             </div>
           </foreignObject>
 
-          {/* Width input */}
+          {/* Width input - enhanced */}
           <foreignObject
-            x={(corners.frontBottomLeft.x + corners.frontBottomRight.x) / 2 - 35}
-            y={corners.frontBottomLeft.y + 60}
-            width="70"
-            height="40"
+            x={(corners.frontBottomLeft.x + corners.frontBottomRight.x) / 2 - 50}
+            y={corners.frontBottomLeft.y + 90}
+            width="100"
+            height="50"
           >
-            <div className="flex items-center gap-1 bg-white rounded border border-gray-300 px-2 py-1 shadow-sm">
+            <div className="flex items-center gap-2 bg-white rounded-lg border-2 border-gray-300 px-3 py-2 shadow-md">
               <input
                 type="number"
                 value={config.width}
                 onChange={(e) => updateField("width", Number(e.target.value) || 0)}
-                className="w-12 text-sm font-medium text-center border-none outline-none"
+                className="w-16 text-base font-bold text-center border-none outline-none"
                 min={constraints.width.min}
                 max={constraints.width.max}
               />
-              <span className="text-xs text-gray-500">cm</span>
+              <span className="text-sm font-medium text-gray-600">cm</span>
             </div>
           </foreignObject>
 
-          {/* Depth input */}
+          {/* Depth input - enhanced */}
           <foreignObject
-            x={corners.backBottomRight.x + 60}
-            y={(corners.frontBottomRight.y + corners.backBottomRight.y) / 2 - 20}
-            width="70"
-            height="40"
+            x={corners.backBottomRight.x + 80}
+            y={(corners.frontBottomRight.y + corners.backBottomRight.y) / 2 - 25}
+            width="100"
+            height="50"
           >
-            <div className="flex items-center gap-1 bg-white rounded border border-gray-300 px-2 py-1 shadow-sm">
+            <div className="flex items-center gap-2 bg-white rounded-lg border-2 border-gray-300 px-3 py-2 shadow-md">
               <input
                 type="number"
                 value={config.depth}
                 onChange={(e) => updateField("depth", Number(e.target.value) || 0)}
-                className="w-12 text-sm font-medium text-center border-none outline-none"
+                className="w-16 text-base font-bold text-center border-none outline-none"
                 min={constraints.depth.min}
                 max={constraints.depth.max}
               />
-              <span className="text-xs text-gray-500">cm</span>
+              <span className="text-sm font-medium text-gray-600">cm</span>
             </div>
           </foreignObject>
         </svg>

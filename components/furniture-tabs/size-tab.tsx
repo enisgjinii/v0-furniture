@@ -176,9 +176,9 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
     const [dragging, setDragging] = useState<'height' | 'width' | 'depth' | null>(null)
     const svgRef = useRef<SVGSVGElement>(null)
     
-    // Calculate scale for the wardrobe to fit nicely in the view
+    // Calculate scale for larger, more prominent view
     const maxDimension = Math.max(bevelConfig.width, bevelConfig.height, bevelConfig.depth)
-    const scale = 200 / maxDimension
+    const scale = 400 / maxDimension // Doubled scale for bigger visualization
 
     // Isometric projection constants
     const isoWidth = bevelConfig.width * scale
@@ -189,9 +189,9 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
     const depthOffsetX = isoDepth * Math.cos(Math.PI / 6) // cos(30°)
     const depthOffsetY = isoDepth * Math.sin(Math.PI / 6) // sin(30°)
 
-    // Calculate positions for the isometric box
-    const startX = 150
-    const startY = 300
+    // Calculate positions for the isometric box (centered)
+    const startX = 300
+    const startY = 550
 
     // Front face corners
     const frontBottomLeft = { x: startX, y: startY }
@@ -259,50 +259,112 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
           <CardTitle className="text-base">Enter the dimensions</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="relative w-full" style={{ height: "400px" }}>
+          <div className="relative w-full bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-4" style={{ height: "700px" }}>
             <svg 
               ref={svgRef}
               width="100%" 
               height="100%" 
-              viewBox="0 0 600 400" 
+              viewBox="0 0 800 700" 
               className="overflow-visible"
               onMouseMove={handleDragMove}
               onMouseUp={handleDragEnd}
               onMouseLeave={handleDragEnd}
               style={{ cursor: dragging ? 'grabbing' : 'default' }}
             >
-              {/* Wardrobe isometric box */}
-              {/* Left face (darker) */}
+              {/* Add subtle shadow for depth */}
+              <defs>
+                <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+                  <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
+                  <feOffset dx="4" dy="4" result="offsetblur"/>
+                  <feComponentTransfer>
+                    <feFuncA type="linear" slope="0.3"/>
+                  </feComponentTransfer>
+                  <feMerge>
+                    <feMergeNode/>
+                    <feMergeNode in="SourceGraphic"/>
+                  </feMerge>
+                </filter>
+                <linearGradient id="leftFaceGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" style={{ stopColor: '#9ca3af', stopOpacity: 1 }} />
+                  <stop offset="100%" style={{ stopColor: '#d1d5db', stopOpacity: 1 }} />
+                </linearGradient>
+                <linearGradient id="topFaceGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" style={{ stopColor: '#f3f4f6', stopOpacity: 1 }} />
+                  <stop offset="100%" style={{ stopColor: '#e5e7eb', stopOpacity: 1 }} />
+                </linearGradient>
+                <linearGradient id="frontFaceGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" style={{ stopColor: '#ffffff', stopOpacity: 1 }} />
+                  <stop offset="100%" style={{ stopColor: '#f9fafb', stopOpacity: 1 }} />
+                </linearGradient>
+              </defs>
+
+              {/* Wardrobe isometric box with improved 3D appearance */}
+              {/* Left face (darker with gradient) */}
               <path
                 d={`M ${frontBottomLeft.x} ${frontBottomLeft.y} 
                     L ${backBottomLeft.x} ${backBottomLeft.y} 
                     L ${backTopLeft.x} ${backTopLeft.y} 
                     L ${frontTopLeft.x} ${frontTopLeft.y} Z`}
-                fill="#d1d5db"
-                stroke="#6b7280"
-                strokeWidth="2"
+                fill="url(#leftFaceGradient)"
+                stroke="#4b5563"
+                strokeWidth="3"
+                filter="url(#shadow)"
               />
 
-              {/* Top face (lightest) */}
+              {/* Top face (lightest with gradient) */}
               <path
                 d={`M ${frontTopLeft.x} ${frontTopLeft.y} 
                     L ${backTopLeft.x} ${backTopLeft.y} 
                     L ${backTopRight.x} ${backTopRight.y} 
                     L ${frontTopRight.x} ${frontTopRight.y} Z`}
-                fill="#e5e7eb"
-                stroke="#6b7280"
-                strokeWidth="2"
+                fill="url(#topFaceGradient)"
+                stroke="#4b5563"
+                strokeWidth="3"
+                filter="url(#shadow)"
               />
 
-              {/* Front face (medium) */}
+              {/* Front face (brightest with gradient) */}
               <path
                 d={`M ${frontBottomLeft.x} ${frontBottomLeft.y} 
                     L ${frontBottomRight.x} ${frontBottomRight.y} 
                     L ${frontTopRight.x} ${frontTopRight.y} 
                     L ${frontTopLeft.x} ${frontTopLeft.y} Z`}
-                fill="#f3f4f6"
-                stroke="#6b7280"
-                strokeWidth="2"
+                fill="url(#frontFaceGradient)"
+                stroke="#4b5563"
+                strokeWidth="3"
+                filter="url(#shadow)"
+              />
+
+              {/* Add internal lines for more 3D detail */}
+              <line
+                x1={frontTopLeft.x}
+                y1={frontTopLeft.y + isoHeight * 0.2}
+                x2={frontTopRight.x}
+                y2={frontTopRight.y + isoHeight * 0.2}
+                stroke="#d1d5db"
+                strokeWidth="1.5"
+                strokeDasharray="4,4"
+                opacity="0.5"
+              />
+              <line
+                x1={frontTopLeft.x}
+                y1={frontTopLeft.y + isoHeight * 0.5}
+                x2={frontTopRight.x}
+                y2={frontTopRight.y + isoHeight * 0.5}
+                stroke="#d1d5db"
+                strokeWidth="1.5"
+                strokeDasharray="4,4"
+                opacity="0.5"
+              />
+              <line
+                x1={frontTopLeft.x}
+                y1={frontTopLeft.y + isoHeight * 0.8}
+                x2={frontTopRight.x}
+                y2={frontTopRight.y + isoHeight * 0.8}
+                stroke="#d1d5db"
+                strokeWidth="1.5"
+                strokeDasharray="4,4"
+                opacity="0.5"
               />
 
               {/* Height arrow and input (left side) */}
@@ -312,97 +374,139 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 </marker>
               </defs>
 
-              {/* Height arrow */}
+              {/* Height dimension line */}
               <line
-                x1={startX - 40}
+                x1={startX - 70}
                 y1={startY}
-                x2={startX - 40}
+                x2={startX - 70}
                 y2={startY - isoHeight}
                 stroke="#ef4444"
-                strokeWidth="2"
-                strokeDasharray="5,5"
+                strokeWidth="3"
+                strokeDasharray="8,8"
               />
               
-              {/* Height dots at endpoints */}
+              {/* Height dots at endpoints - larger and more prominent */}
               <circle 
-                cx={startX - 40} 
+                cx={startX - 70} 
                 cy={startY} 
-                r="8" 
+                r="12" 
                 fill="#ef4444" 
                 stroke="#fff"
-                strokeWidth="2"
+                strokeWidth="3"
                 style={{ cursor: 'grab' }}
-                className="transition-all hover:r-10"
+                className="transition-all hover:scale-110"
               />
               <circle 
-                cx={startX - 40} 
+                cx={startX - 70} 
                 cy={startY - isoHeight} 
-                r="8" 
+                r="12" 
                 fill="#ef4444"
                 stroke="#fff"
-                strokeWidth="2"
+                strokeWidth="3"
                 style={{ cursor: 'grab' }}
-                className="transition-all hover:r-10"
+                className="transition-all hover:scale-110"
                 onMouseDown={() => handleDragStart('height')}
               />
 
+              {/* Height label with better styling */}
+              <text
+                x={startX - 95}
+                y={startY - isoHeight / 2}
+                fill="#ef4444"
+                fontSize="20"
+                fontWeight="bold"
+                textAnchor="end"
+              >
+                {bevelConfig.height}
+              </text>
+              <text
+                x={startX - 95}
+                y={startY - isoHeight / 2 + 20}
+                fill="#6b7280"
+                fontSize="14"
+                textAnchor="end"
+              >
+                cm
+              </text>
+
               {/* Height input */}
-              <foreignObject x={startX - 120} y={startY - isoHeight / 2 - 20} width="140" height="50">
-                <div className="flex items-center gap-1">
+              <foreignObject x={startX - 200} y={startY - isoHeight / 2 - 25} width="180" height="60">
+                <div className="flex items-center gap-2">
                   <Input
                     type="number"
                     value={bevelConfig.height}
                     onChange={(e) => updateField("height", Number(e.target.value) || 0)}
-                    className="w-16 h-8 text-sm"
+                    className="w-20 h-10 text-base font-semibold"
                     min={constraints.height.min}
                     max={constraints.height.max}
                   />
-                  <span className="text-sm text-gray-600">cm</span>
+                  <span className="text-base font-medium text-gray-600">cm</span>
                 </div>
               </foreignObject>
 
-              {/* Width arrow and input (bottom) */}
+              {/* Width dimension line */}
               <line
                 x1={startX}
-                y1={startY + 40}
+                y1={startY + 70}
                 x2={startX + isoWidth}
-                y2={startY + 40}
+                y2={startY + 70}
                 stroke="#1e40af"
-                strokeWidth="2"
-                strokeDasharray="5,5"
+                strokeWidth="3"
+                strokeDasharray="8,8"
               />
               
-              {/* Width dots at endpoints */}
+              {/* Width dots at endpoints - larger and more prominent */}
               <circle 
                 cx={startX} 
-                cy={startY + 40} 
-                r="8" 
+                cy={startY + 70} 
+                r="12" 
                 fill="#1e40af"
                 stroke="#fff"
-                strokeWidth="2"
+                strokeWidth="3"
                 style={{ cursor: 'grab' }}
-                className="transition-all hover:r-10"
+                className="transition-all hover:scale-110"
               />
               <circle 
                 cx={startX + isoWidth} 
-                cy={startY + 40} 
-                r="8" 
+                cy={startY + 70} 
+                r="12" 
                 fill="#1e40af"
                 stroke="#fff"
-                strokeWidth="2"
+                strokeWidth="3"
                 style={{ cursor: 'grab' }}
-                className="transition-all hover:r-10"
+                className="transition-all hover:scale-110"
                 onMouseDown={() => handleDragStart('width')}
               />
 
+              {/* Width label with better styling */}
+              <text
+                x={startX + isoWidth / 2}
+                y={startY + 110}
+                fill="#1e40af"
+                fontSize="20"
+                fontWeight="bold"
+                textAnchor="middle"
+              >
+                {bevelConfig.width}
+              </text>
+              <text
+                x={startX + isoWidth / 2}
+                y={startY + 130}
+                fill="#6b7280"
+                fontSize="14"
+                textAnchor="middle"
+              >
+                cm
+              </text>
+
               {/* Width input */}
-              <foreignObject x={startX + isoWidth / 2 - 40} y={startY + 50} width="140" height="50">
-                <div className="flex items-center gap-1">
+              <foreignObject x={startX + isoWidth / 2 - 70} y={startY + 140} width="180" height="60">
+                <div className="flex items-center gap-2">
                   <Input
                     type="number"
                     value={bevelConfig.width}
                     onChange={(e) => updateField("width", Number(e.target.value) || 0)}
-                    className="w-16 h-8 text-sm"
+                    className="w-20 h-10 text-base font-semibold"
                     min={constraints.width.min}
                     max={constraints.width.max}
                   />
@@ -410,46 +514,67 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 </div>
               </foreignObject>
 
-              {/* Depth arrow and input (bottom right diagonal) */}
+              {/* Depth dimension line (bottom right diagonal) */}
               <line
                 x1={frontBottomRight.x}
                 y1={frontBottomRight.y}
                 x2={backBottomRight.x}
                 y2={backBottomRight.y}
                 stroke="#dc2626"
-                strokeWidth="2"
-                strokeDasharray="5,5"
+                strokeWidth="3"
+                strokeDasharray="8,8"
               />
               
-              {/* Depth dots at endpoints */}
+              {/* Depth dots at endpoints - larger and more prominent */}
               <circle 
                 cx={frontBottomRight.x} 
                 cy={frontBottomRight.y} 
-                r="8" 
+                r="12" 
                 fill="#dc2626"
                 stroke="#fff"
-                strokeWidth="2"
+                strokeWidth="3"
                 style={{ cursor: 'grab' }}
-                className="transition-all hover:r-10"
+                className="transition-all hover:scale-110"
               />
               <circle 
                 cx={backBottomRight.x} 
                 cy={backBottomRight.y} 
-                r="8" 
+                r="12" 
                 fill="#dc2626"
                 stroke="#fff"
-                strokeWidth="2"
+                strokeWidth="3"
                 style={{ cursor: 'grab' }}
-                className="transition-all hover:r-10"
+                className="transition-all hover:scale-110"
                 onMouseDown={() => handleDragStart('depth')}
               />
 
+              {/* Depth label with better styling */}
+              <text
+                x={frontBottomRight.x + depthOffsetX / 2}
+                y={frontBottomRight.y - depthOffsetY / 2 - 15}
+                fill="#dc2626"
+                fontSize="20"
+                fontWeight="bold"
+                textAnchor="middle"
+              >
+                {bevelConfig.depth}
+              </text>
+              <text
+                x={frontBottomRight.x + depthOffsetX / 2}
+                y={frontBottomRight.y - depthOffsetY / 2 + 5}
+                fill="#6b7280"
+                fontSize="14"
+                textAnchor="middle"
+              >
+                cm
+              </text>
+
               {/* Depth input */}
               <foreignObject
-                x={frontBottomRight.x + depthOffsetX / 2 + 10}
-                y={frontBottomRight.y - depthOffsetY / 2 + 10}
-                width="140"
-                height="50"
+                x={frontBottomRight.x + depthOffsetX / 2 - 70}
+                y={frontBottomRight.y - depthOffsetY / 2 + 15}
+                width="180"
+                height="60"
               >
                 <div className="flex items-center gap-1">
                   <Input
