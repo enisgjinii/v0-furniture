@@ -6,7 +6,7 @@ import { useFurnitureStore } from "@/store/furniture-store"
 import { Suspense } from "react"
 import { cn } from "@/lib/utils"
 import { Canvas, useThree } from "@react-three/fiber"
-import { OrbitControls, Environment, Html, useGLTF } from "@react-three/drei"
+import { Line, OrbitControls, Environment, Html, useGLTF } from "@react-three/drei"
 import { Hardware3DComponent } from "@/components/furniture-parts/Hardware3DComponent"
 import { useMaterialTexture } from "@/utils/material-texture-loader"
 import * as THREE from "three"
@@ -1668,6 +1668,99 @@ function SimpleLegFallback({
   )
 }
 
+interface DimensionOverlayProps {
+  width: number
+  height: number
+  depth: number
+}
+
+const DimensionOverlay: React.FC<DimensionOverlayProps> = ({ width, height, depth }) => {
+  const safeWidth = Math.max(width, 1e-3)
+  const safeHeight = Math.max(height, 1e-3)
+  const safeDepth = Math.max(depth, 1e-3)
+
+  const overlayConfig = useMemo(() => {
+    const halfWidth = safeWidth / 2
+    const halfHeight = safeHeight / 2
+    const halfDepth = safeDepth / 2
+    const baseOffset = Math.max(Math.max(safeWidth, safeDepth, safeHeight) * 0.04, 0.02)
+
+    const toCm = (value: number) => `${Math.round(value * 100)} cm`
+
+    return [
+      {
+        key: "width",
+        points: [
+          [-halfWidth, -halfHeight - baseOffset, halfDepth + baseOffset],
+          [halfWidth, -halfHeight - baseOffset, halfDepth + baseOffset],
+        ] as Array<[number, number, number]>,
+        labelPosition: [0, -halfHeight - baseOffset * 1.7, halfDepth + baseOffset] as [number, number, number],
+        label: toCm(safeWidth),
+      },
+      {
+        key: "depth",
+        points: [
+          [halfWidth + baseOffset, -halfHeight - baseOffset, -halfDepth],
+          [halfWidth + baseOffset, -halfHeight - baseOffset, halfDepth],
+        ] as Array<[number, number, number]>,
+        labelPosition: [halfWidth + baseOffset, -halfHeight - baseOffset * 1.7, 0] as [number, number, number],
+        label: toCm(safeDepth),
+      },
+      {
+        key: "height",
+        points: [
+          [halfWidth + baseOffset, -halfHeight, halfDepth + baseOffset],
+          [halfWidth + baseOffset, halfHeight, halfDepth + baseOffset],
+        ] as Array<[number, number, number]>,
+        labelPosition: [halfWidth + baseOffset * 1.2, 0, halfDepth + baseOffset] as [number, number, number],
+        label: toCm(safeHeight),
+      },
+    ]
+  }, [safeWidth, safeHeight, safeDepth])
+
+  return (
+    <group renderOrder={10}>
+      {overlayConfig.map(({ key, points, labelPosition, label }) => (
+        <group key={key}>
+          <Line
+            points={points}
+            color="#2563eb"
+            lineWidth={1.2}
+            dashed
+            dashSize={0.06}
+            gapSize={0.04}
+            depthTest={false}
+            depthWrite={false}
+            opacity={0.9}
+          />
+          {points.map((point, index) => (
+            <mesh key={`${key}-dot-${index}`} position={point} renderOrder={11}>
+              <sphereGeometry args={[0.01, 12, 12]} />
+              <meshBasicMaterial
+                color="#2563eb"
+                depthTest={false}
+                depthWrite={false}
+                transparent
+                opacity={0.95}
+              />
+            </mesh>
+          ))}
+          <Html
+            position={labelPosition}
+            distanceFactor={10}
+            occlude={false}
+            style={{ pointerEvents: "none" }}
+          >
+            <div className="select-none rounded-full bg-blue-600/90 px-2 py-1 text-[10px] font-semibold text-white shadow-md">
+              {label}
+            </div>
+          </Html>
+        </group>
+      ))}
+    </group>
+  )
+}
+
 function DetailedFurnitureModel({
   type,
   dimensions,
@@ -3201,10 +3294,13 @@ function DetailedFurnitureModel({
 
         {/* Selection outline for better visibility */}
         {isSelected && (
-          <mesh>
-            <boxGeometry args={[width + 0.01, height + 0.01, depth + 0.01]} />
-            <meshBasicMaterial color="#00ff00" wireframe transparent opacity={0.3} />
-          </mesh>
+          <>
+            <mesh>
+              <boxGeometry args={[width + 0.01, height + 0.01, depth + 0.01]} />
+              <meshBasicMaterial color="#00ff00" wireframe transparent opacity={0.3} />
+            </mesh>
+            <DimensionOverlay width={width} height={height} depth={depth} />
+          </>
         )}
       </group>
     </group>

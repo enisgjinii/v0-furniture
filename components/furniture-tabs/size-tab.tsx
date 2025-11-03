@@ -247,7 +247,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               {/* Height arrow and input (left side) */}
               <defs>
                 <marker id="arrowhead-up" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto">
-                  <polygon points="0 0, 10 5, 0 10" fill="#3b82f6" />
+                  <polygon points="0 0, 10 5, 0 10" fill="#ef4444" />
                 </marker>
               </defs>
 
@@ -257,11 +257,14 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 y1={startY}
                 x2={startX - 40}
                 y2={startY - isoHeight}
-                stroke="#3b82f6"
+                stroke="#ef4444"
                 strokeWidth="2"
-                markerEnd="url(#arrowhead-up)"
-                markerStart="url(#arrowhead-up)"
+                strokeDasharray="5,5"
               />
+              
+              {/* Height dots at endpoints */}
+              <circle cx={startX - 40} cy={startY} r="5" fill="#ef4444" />
+              <circle cx={startX - 40} cy={startY - isoHeight} r="5" fill="#ef4444" />
 
               {/* Height input */}
               <foreignObject x={startX - 120} y={startY - isoHeight / 2 - 20} width="140" height="50">
@@ -284,11 +287,14 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 y1={startY + 40}
                 x2={startX + isoWidth}
                 y2={startY + 40}
-                stroke="#3b82f6"
+                stroke="#1e40af"
                 strokeWidth="2"
-                markerEnd="url(#arrowhead-up)"
-                markerStart="url(#arrowhead-up)"
+                strokeDasharray="5,5"
               />
+              
+              {/* Width dots at endpoints */}
+              <circle cx={startX} cy={startY + 40} r="5" fill="#1e40af" />
+              <circle cx={startX + isoWidth} cy={startY + 40} r="5" fill="#1e40af" />
 
               {/* Width input */}
               <foreignObject x={startX + isoWidth / 2 - 40} y={startY + 50} width="140" height="50">
@@ -311,10 +317,14 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 y1={frontBottomRight.y}
                 x2={backBottomRight.x}
                 y2={backBottomRight.y}
-                stroke="#3b82f6"
+                stroke="#dc2626"
                 strokeWidth="2"
-                markerEnd="url(#arrowhead-up)"
+                strokeDasharray="5,5"
               />
+              
+              {/* Depth dots at endpoints */}
+              <circle cx={frontBottomRight.x} cy={frontBottomRight.y} r="5" fill="#dc2626" />
+              <circle cx={backBottomRight.x} cy={backBottomRight.y} r="5" fill="#dc2626" />
 
               {/* Depth input */}
               <foreignObject
