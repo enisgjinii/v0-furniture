@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -173,6 +173,9 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
   }
 
   const IsometricDimensionView = () => {
+    const [dragging, setDragging] = useState<'height' | 'width' | 'depth' | null>(null)
+    const svgRef = useRef<SVGSVGElement>(null)
+    
     // Calculate scale for the wardrobe to fit nicely in the view
     const maxDimension = Math.max(bevelConfig.width, bevelConfig.height, bevelConfig.depth)
     const scale = 200 / maxDimension
@@ -202,6 +205,54 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
     const backTopLeft = { x: startX + depthOffsetX, y: startY - isoHeight - depthOffsetY }
     const backTopRight = { x: startX + isoWidth + depthOffsetX, y: startY - isoHeight - depthOffsetY }
 
+    // Handle mouse/touch drag events
+    const handleDragStart = (dimension: 'height' | 'width' | 'depth') => {
+      setDragging(dimension)
+    }
+
+    const handleDragMove = (e: React.MouseEvent<SVGSVGElement>) => {
+      if (!dragging || !svgRef.current) return
+
+      const svg = svgRef.current
+      const rect = svg.getBoundingClientRect()
+      const point = svg.createSVGPoint()
+      point.x = e.clientX
+      point.y = e.clientY
+      const svgPoint = point.matrixTransform(svg.getScreenCTM()?.inverse())
+
+      if (dragging === 'height') {
+        // Calculate new height based on vertical position
+        const newHeight = Math.max(
+          constraints.height.min,
+          Math.min(constraints.height.max, (startY - svgPoint.y) / scale)
+        )
+        updateField('height', Math.round(newHeight))
+      } else if (dragging === 'width') {
+        // Calculate new width based on horizontal position
+        const newWidth = Math.max(
+          constraints.width.min,
+          Math.min(constraints.width.max, (svgPoint.x - startX) / scale)
+        )
+        updateField('width', Math.round(newWidth))
+      } else if (dragging === 'depth') {
+        // Calculate new depth based on diagonal distance
+        const dx = svgPoint.x - frontBottomRight.x
+        const dy = frontBottomRight.y - svgPoint.y
+        const newDepth = Math.max(
+          constraints.depth.min,
+          Math.min(
+            constraints.depth.max,
+            Math.sqrt(dx * dx + dy * dy) / scale / Math.cos(Math.PI / 6)
+          )
+        )
+        updateField('depth', Math.round(newDepth))
+      }
+    }
+
+    const handleDragEnd = () => {
+      setDragging(null)
+    }
+
     return (
       <Card className="mb-6">
         <CardHeader>
@@ -209,7 +260,17 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
         </CardHeader>
         <CardContent>
           <div className="relative w-full" style={{ height: "400px" }}>
-            <svg width="100%" height="100%" viewBox="0 0 600 400" className="overflow-visible">
+            <svg 
+              ref={svgRef}
+              width="100%" 
+              height="100%" 
+              viewBox="0 0 600 400" 
+              className="overflow-visible"
+              onMouseMove={handleDragMove}
+              onMouseUp={handleDragEnd}
+              onMouseLeave={handleDragEnd}
+              style={{ cursor: dragging ? 'grabbing' : 'default' }}
+            >
               {/* Wardrobe isometric box */}
               {/* Left face (darker) */}
               <path
@@ -263,8 +324,27 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               />
               
               {/* Height dots at endpoints */}
-              <circle cx={startX - 40} cy={startY} r="5" fill="#ef4444" />
-              <circle cx={startX - 40} cy={startY - isoHeight} r="5" fill="#ef4444" />
+              <circle 
+                cx={startX - 40} 
+                cy={startY} 
+                r="8" 
+                fill="#ef4444" 
+                stroke="#fff"
+                strokeWidth="2"
+                style={{ cursor: 'grab' }}
+                className="transition-all hover:r-10"
+              />
+              <circle 
+                cx={startX - 40} 
+                cy={startY - isoHeight} 
+                r="8" 
+                fill="#ef4444"
+                stroke="#fff"
+                strokeWidth="2"
+                style={{ cursor: 'grab' }}
+                className="transition-all hover:r-10"
+                onMouseDown={() => handleDragStart('height')}
+              />
 
               {/* Height input */}
               <foreignObject x={startX - 120} y={startY - isoHeight / 2 - 20} width="140" height="50">
@@ -293,8 +373,27 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               />
               
               {/* Width dots at endpoints */}
-              <circle cx={startX} cy={startY + 40} r="5" fill="#1e40af" />
-              <circle cx={startX + isoWidth} cy={startY + 40} r="5" fill="#1e40af" />
+              <circle 
+                cx={startX} 
+                cy={startY + 40} 
+                r="8" 
+                fill="#1e40af"
+                stroke="#fff"
+                strokeWidth="2"
+                style={{ cursor: 'grab' }}
+                className="transition-all hover:r-10"
+              />
+              <circle 
+                cx={startX + isoWidth} 
+                cy={startY + 40} 
+                r="8" 
+                fill="#1e40af"
+                stroke="#fff"
+                strokeWidth="2"
+                style={{ cursor: 'grab' }}
+                className="transition-all hover:r-10"
+                onMouseDown={() => handleDragStart('width')}
+              />
 
               {/* Width input */}
               <foreignObject x={startX + isoWidth / 2 - 40} y={startY + 50} width="140" height="50">
@@ -323,8 +422,27 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               />
               
               {/* Depth dots at endpoints */}
-              <circle cx={frontBottomRight.x} cy={frontBottomRight.y} r="5" fill="#dc2626" />
-              <circle cx={backBottomRight.x} cy={backBottomRight.y} r="5" fill="#dc2626" />
+              <circle 
+                cx={frontBottomRight.x} 
+                cy={frontBottomRight.y} 
+                r="8" 
+                fill="#dc2626"
+                stroke="#fff"
+                strokeWidth="2"
+                style={{ cursor: 'grab' }}
+                className="transition-all hover:r-10"
+              />
+              <circle 
+                cx={backBottomRight.x} 
+                cy={backBottomRight.y} 
+                r="8" 
+                fill="#dc2626"
+                stroke="#fff"
+                strokeWidth="2"
+                style={{ cursor: 'grab' }}
+                className="transition-all hover:r-10"
+                onMouseDown={() => handleDragStart('depth')}
+              />
 
               {/* Depth input */}
               <foreignObject
