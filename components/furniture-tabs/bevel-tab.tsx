@@ -143,7 +143,7 @@ export function BevelTab({
         // Scale based on canvas size
         const scale = (canvasWidth / 900) * 3.2;
         const baseX = canvasWidth / 2;
-        const baseY = canvasHeight * 0.63;
+        const baseY = canvasHeight * 0.73;
 
         const w = scale * (config.depth / 200) * 100;
         const h = scale * (config.height / 200) * 100;
@@ -506,7 +506,7 @@ export function BevelTab({
       // Scale based on canvas size
       const scale = (canvasWidth / 900) * 3.2;
       const baseX = canvasWidth / 2;
-      const baseY = canvasHeight * 0.63;
+      const baseY = canvasHeight * 0.73;
 
       const w = scale * (config.depth / 200) * 100;
       const h = scale * (config.height / 200) * 100;
@@ -567,6 +567,123 @@ export function BevelTab({
         className="relative bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-8 border"
       >
         <canvas ref={canvasRef} className="w-full" />
+
+        {/* Height Input */}
+        <div
+          className="absolute flex items-center gap-2 bg-white rounded-xl border-2 border-gray-300 px-4 py-2 shadow-lg"
+          style={{
+            left: '5%',
+            top: '35%',
+            transform: 'translateY(-50%)'
+          }}
+        >
+          <input
+            type="number"
+            value={config.height}
+            onChange={(e) => {
+              const numValue = Number(e.target.value);
+              if (!isNaN(numValue) && numValue >= constraints.height.min && numValue <= constraints.height.max) {
+                updateField("height", numValue);
+              }
+            }}
+            onBlur={(e) => {
+              const value = Number(e.target.value);
+              if (isNaN(value) || value < constraints.height.min) {
+                clampField("height", constraints.height.min);
+              } else if (value > constraints.height.max) {
+                clampField("height", constraints.height.max);
+              } else {
+                clampField("height", value);
+              }
+            }}
+            onClick={(e) => {
+              const target = e.target as HTMLInputElement;
+              target.select();
+            }}
+            className="w-20 text-2xl font-semibold text-center border-none outline-none bg-transparent"
+            min={constraints.height.min}
+            max={constraints.height.max}
+          />
+          <span className="text-xl font-medium text-gray-600">cm</span>
+        </div>
+
+        {/* Width Input */}
+        <div
+          className="absolute flex items-center gap-2 bg-white rounded-xl border-2 border-gray-300 px-4 py-2 shadow-lg"
+          style={{
+            left: '35%',
+            bottom: '15%',
+            transform: 'translateX(-50%)'
+          }}
+        >
+          <input
+            type="number"
+            value={config.width}
+            onChange={(e) => {
+              const numValue = Number(e.target.value);
+              if (!isNaN(numValue) && numValue >= constraints.width.min && numValue <= constraints.width.max) {
+                updateField("width", numValue);
+              }
+            }}
+            onBlur={(e) => {
+              const value = Number(e.target.value);
+              if (isNaN(value) || value < constraints.width.min) {
+                clampField("width", constraints.width.min);
+              } else if (value > constraints.width.max) {
+                clampField("width", constraints.width.max);
+              } else {
+                clampField("width", value);
+              }
+            }}
+            onClick={(e) => {
+              const target = e.target as HTMLInputElement;
+              target.select();
+            }}
+            className="w-20 text-2xl font-semibold text-center border-none outline-none bg-transparent"
+            min={constraints.width.min}
+            max={constraints.width.max}
+          />
+          <span className="text-xl font-medium text-gray-600">cm</span>
+        </div>
+
+        {/* Depth Input */}
+        <div
+          className="absolute flex items-center gap-2 bg-white rounded-xl border-2 border-gray-300 px-4 py-2 shadow-lg"
+          style={{
+            right: '15%',
+            bottom: '25%',
+            transform: 'translateX(50%)'
+          }}
+        >
+          <input
+            type="number"
+            value={config.depth}
+            onChange={(e) => {
+              const numValue = Number(e.target.value);
+              if (!isNaN(numValue) && numValue >= constraints.depth.min && numValue <= constraints.depth.max) {
+                updateField("depth", numValue);
+              }
+            }}
+            onBlur={(e) => {
+              const value = Number(e.target.value);
+              if (isNaN(value) || value < constraints.depth.min) {
+                clampField("depth", constraints.depth.min);
+              } else if (value > constraints.depth.max) {
+                clampField("depth", constraints.depth.max);
+              } else {
+                clampField("depth", value);
+              }
+            }}
+            onClick={(e) => {
+              const target = e.target as HTMLInputElement;
+              target.select();
+            }}
+            className="w-20 text-2xl font-semibold text-center border-none outline-none bg-transparent"
+            min={constraints.depth.min}
+            max={constraints.depth.max}
+          />
+          <span className="text-xl font-medium text-gray-600">cm</span>
+        </div>
       </div>
     );
   };
