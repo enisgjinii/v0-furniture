@@ -120,7 +120,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       backTopRight: { x: isoX(w, d), y: isoY(w, d, h) },
     }
 
-    const heightArrowOffset = 60
+    const heightArrowOffset = 0 // Changed from 240 to 0 to align with the left front edge
     const heightArrow = {
       x1: corners.frontBottomLeft.x - heightArrowOffset,
       y1: corners.frontBottomLeft.y,
@@ -130,7 +130,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       knobY: corners.frontTopLeft.y,
     }
 
-    const widthArrowOffset = 50
+    const widthArrowOffset = 0 // Changed from 50 to 0 to align with the front bottom edge
     const widthArrow = {
       x1: corners.frontBottomLeft.x,
       y1: corners.frontBottomLeft.y + widthArrowOffset,
@@ -191,7 +191,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       if (dragging) {
         window.addEventListener("mousemove", handleMouseMove)
         window.addEventListener("mouseup", handleMouseUp)
-        
+
         return () => {
           window.removeEventListener("mousemove", handleMouseMove)
           window.removeEventListener("mouseup", handleMouseUp)
@@ -201,15 +201,15 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
 
     return (
       <div className="relative bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-8 border">
-        <svg 
-          ref={svgRef} 
-          viewBox="0 0 900 850" 
-          className="w-full h-auto" 
+        <svg
+          ref={svgRef}
+          viewBox="0 0 900 850"
+          className="w-full h-auto"
           style={{ minHeight: "600px", maxHeight: "850px" }}
           onMouseMove={(e) => {
             if (dragging) {
-              const event = e.nativeEvent as unknown as MouseEvent;
-              handleMouseMove(event);
+              const event = e.nativeEvent as unknown as MouseEvent
+              handleMouseMove(event)
             }
           }}
           onMouseUp={handleMouseUp}
@@ -231,14 +231,14 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
             </linearGradient>
             {/* Add shadow filter */}
             <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
-              <feOffset dx="4" dy="4" result="offsetblur"/>
+              <feGaussianBlur in="SourceAlpha" stdDeviation="3" />
+              <feOffset dx="4" dy="4" result="offsetblur" />
               <feComponentTransfer>
-                <feFuncA type="linear" slope="0.3"/>
+                <feFuncA type="linear" slope="0.3" />
               </feComponentTransfer>
               <feMerge>
-                <feMergeNode/>
-                <feMergeNode in="SourceGraphic"/>
+                <feMergeNode />
+                <feMergeNode in="SourceGraphic" />
               </feMerge>
             </filter>
           </defs>
@@ -353,7 +353,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               stroke="#f97316"
               strokeWidth="5"
               strokeDasharray="10,10"
-              style={{ pointerEvents: 'none' }}
+              style={{ pointerEvents: "none" }}
             />
             {/* Bottom dot */}
             <circle
@@ -396,7 +396,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fontSize="28"
               fontWeight="bold"
               textAnchor="end"
-              style={{ pointerEvents: 'none', userSelect: 'none' }}
+              style={{ pointerEvents: "none", userSelect: "none" }}
             >
               {config.height}
             </text>
@@ -406,7 +406,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fill="#6b7280"
               fontSize="18"
               textAnchor="end"
-              style={{ pointerEvents: 'none', userSelect: 'none' }}
+              style={{ pointerEvents: "none", userSelect: "none" }}
             >
               cm
             </text>
@@ -422,7 +422,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               stroke="#f97316"
               strokeWidth="5"
               strokeDasharray="10,10"
-              style={{ pointerEvents: 'none' }}
+              style={{ pointerEvents: "none" }}
             />
             {/* Right dot */}
             <circle
@@ -465,7 +465,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fontSize="28"
               fontWeight="bold"
               textAnchor="middle"
-              style={{ pointerEvents: 'none', userSelect: 'none' }}
+              style={{ pointerEvents: "none", userSelect: "none" }}
             >
               {config.width}
             </text>
@@ -475,7 +475,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fill="#6b7280"
               fontSize="18"
               textAnchor="middle"
-              style={{ pointerEvents: 'none', userSelect: 'none' }}
+              style={{ pointerEvents: "none", userSelect: "none" }}
             >
               cm
             </text>
@@ -491,7 +491,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               stroke="#f97316"
               strokeWidth="5"
               strokeDasharray="10,10"
-              style={{ pointerEvents: 'none' }}
+              style={{ pointerEvents: "none" }}
             />
             {/* Front dot */}
             <circle
@@ -534,7 +534,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fontSize="28"
               fontWeight="bold"
               textAnchor="middle"
-              style={{ pointerEvents: 'none', userSelect: 'none' }}
+              style={{ pointerEvents: "none", userSelect: "none" }}
             >
               {config.depth}
             </text>
@@ -544,7 +544,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fill="#6b7280"
               fontSize="18"
               textAnchor="middle"
-              style={{ pointerEvents: 'none', userSelect: 'none' }}
+              style={{ pointerEvents: "none", userSelect: "none" }}
             >
               cm
             </text>
@@ -552,7 +552,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
 
           {/* Height input - enhanced and bigger */}
           <foreignObject
-            x={corners.frontBottomLeft.x - 250}
+            x={corners.frontBottomLeft.x - 190} // Adjusted from -430 to -190 to align with the new height line position (0 offset + 190 for input width and spacing)
             y={(corners.frontBottomLeft.y + corners.frontTopLeft.y) / 2 - 30}
             width="130"
             height="60"
@@ -573,7 +573,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
           {/* Width input - enhanced and bigger */}
           <foreignObject
             x={(corners.frontBottomLeft.x + corners.frontBottomRight.x) / 2 - 65}
-            y={corners.frontBottomLeft.y + 100}
+            y={corners.frontBottomLeft.y + 60} // Adjusted from +100 to +60 to align with the new width line position (0 offset + 60 for spacing)
             width="130"
             height="60"
           >
