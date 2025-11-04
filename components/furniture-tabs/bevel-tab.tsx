@@ -90,6 +90,14 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
 
   const IsometricVisualization = () => {
     const svgRef = useRef<SVGSVGElement>(null)
+    const [dragging, setDragging] = useState<'height' | 'width' | 'depth' | null>(null)
+    const [dragStart, setDragStart] = useState({ x: 0, y: 0, value: 0 })
+    const dragRef = useRef<{ dimension: string | null; startX: number; startY: number; startValue: number }>({
+      dimension: null,
+      startX: 0,
+      startY: 0,
+      startValue: 0
+    })
 
     // Scale factors for larger, more prominent visualization - increased significantly
     const scale = 3.5 // Reduced to make it more compact
@@ -146,15 +154,105 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       knobY: corners.frontBottomLeft.y + depthArrowOffset,
     }
 
+    const handleMouseDown = (dimension: 'height' | 'width' | 'depth', e: React.MouseEvent<SVGCircleElement>) => {
+      e.preventDefault()
+      e.stopPropagation()
+
+      const currentValue = config[dimension]
+      dragRef.current = {
+        dimension,
+        startX: e.clientX,
+        startY: e.clientY,
+        startValue: currentValue
+      }
+      setDragging(dimension)
+      setDragStart({
+        x: e.clientX,
+        y: e.clientY,
+        value: currentValue
+      })
+
+      // Prevent text selection
+      document.body.style.userSelect = 'none'
+      document.body.style.cursor = 'grabbing'
+    }
+
+    const handleMouseMove = useRef((e: MouseEvent) => {
+      if (!dragRef.current.dimension || !svgRef.current) return
+
+      e.preventDefault()
+
+      const dimension = dragRef.current.dimension as 'height' | 'width' | 'depth'
+      const deltaX = e.clientX - dragRef.current.startX
+      const deltaY = e.clientY - dragRef.current.startY
+
+      let delta = 0
+      const sensitivity = 0.5
+
+      if (dimension === 'height') {
+        // Vertical drag - negative because SVG Y increases downward
+        delta = -deltaY * sensitivity
+      } else if (dimension === 'width') {
+        // Diagonal drag for width
+        delta = deltaX * sensitivity
+      } else if (dimension === 'depth') {
+        // Horizontal drag for depth
+        delta = deltaX * sensitivity
+      }
+
+      const newValue = Math.round(dragRef.current.startValue + delta)
+      const constraint = constraints[dimension]
+      const clampedValue = Math.max(constraint.min, Math.min(constraint.max, newValue))
+
+      if (clampedValue !== config[dimension]) {
+        updateField(dimension, clampedValue)
+      }
+    }).current
+
+    const handleMouseUp = useRef(() => {
+      dragRef.current = {
+        dimension: null,
+        startX: 0,
+        startY: 0,
+        startValue: 0
+      }
+      setDragging(null)
+
+      // Restore cursor and text selection
+      document.body.style.userSelect = ''
+      document.body.style.cursor = ''
+    }).current
+
+    useEffect(() => {
+      if (dragging) {
+        window.addEventListener('mousemove', handleMouseMove, { passive: false })
+        window.addEventListener('mouseup', handleMouseUp)
+        return () => {
+          window.removeEventListener('mousemove', handleMouseMove)
+          window.removeEventListener('mouseup', handleMouseUp)
+        }
+      }
+    }, [dragging])
+
 
 
     return (
-      <div className="relative bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-8 border">
+      <div
+        className="relative bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-8 border"
+        style={{
+          cursor: dragging ? 'grabbing' : 'default',
+          userSelect: dragging ? 'none' : 'auto'
+        }}
+      >
         <svg
           ref={svgRef}
           viewBox="0 0 900 900"
           className="w-full h-auto"
-          style={{ maxHeight: "600px" }}
+          style={{
+            maxHeight: "600px",
+            cursor: dragging ? 'grabbing' : 'default',
+            userSelect: 'none'
+          }}
         >
           <defs>
             {/* Enhanced gradients for better 3D effect */}
@@ -308,6 +406,27 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               markerEnd="url(#arrowhead-height)"
               markerStart="url(#arrowhead-height)"
             />
+            {/* Draggable orange dot for height */}
+            <circle
+              cx={heightArrow.x2}
+              cy={heightArrow.y2}
+              r="12"
+              fill="#ff8c00"
+              stroke="#fff"
+              strokeWidth="3"
+              style={{ cursor: 'grab', pointerEvents: 'all' }}
+              onMouseDown={(e) => handleMouseDown('height', e)}
+            />
+            <circle
+              cx={heightArrow.x1}
+              cy={heightArrow.y1}
+              r="12"
+              fill="#ff8c00"
+              stroke="#fff"
+              strokeWidth="3"
+              style={{ cursor: 'grab', pointerEvents: 'all' }}
+              onMouseDown={(e) => handleMouseDown('height', e)}
+            />
             {/* Height label */}
             <text
               x={heightArrow.x1 - 25}
@@ -344,6 +463,27 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               markerEnd="url(#arrowhead-height)"
               markerStart="url(#arrowhead-height)"
             />
+            {/* Draggable orange dots for depth */}
+            <circle
+              cx={widthArrow.x1}
+              cy={widthArrow.y1}
+              r="12"
+              fill="#ff8c00"
+              stroke="#fff"
+              strokeWidth="3"
+              style={{ cursor: 'grab', pointerEvents: 'all' }}
+              onMouseDown={(e) => handleMouseDown('depth', e)}
+            />
+            <circle
+              cx={widthArrow.x2}
+              cy={widthArrow.y2}
+              r="12"
+              fill="#ff8c00"
+              stroke="#fff"
+              strokeWidth="3"
+              style={{ cursor: 'grab', pointerEvents: 'all' }}
+              onMouseDown={(e) => handleMouseDown('depth', e)}
+            />
             {/* Depth label */}
             <text
               x={(widthArrow.x1 + widthArrow.x2) / 2}
@@ -379,6 +519,27 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               strokeWidth="3"
               markerEnd="url(#arrowhead-height)"
               markerStart="url(#arrowhead-height)"
+            />
+            {/* Draggable orange dots for width */}
+            <circle
+              cx={depthArrow.x1}
+              cy={depthArrow.y1}
+              r="12"
+              fill="#ff8c00"
+              stroke="#fff"
+              strokeWidth="3"
+              style={{ cursor: 'grab', pointerEvents: 'all' }}
+              onMouseDown={(e) => handleMouseDown('width', e)}
+            />
+            <circle
+              cx={depthArrow.x2}
+              cy={depthArrow.y2}
+              r="12"
+              fill="#ff8c00"
+              stroke="#fff"
+              strokeWidth="3"
+              style={{ cursor: 'grab', pointerEvents: 'all' }}
+              onMouseDown={(e) => handleMouseDown('width', e)}
             />
             {/* Width label */}
             <text
