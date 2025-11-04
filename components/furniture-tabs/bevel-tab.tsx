@@ -182,54 +182,246 @@ export function BevelTab({
           canvas.add(line);
         });
 
-        // Draw faces
-        const topFace = new Polygon(
-          [
-            corners.frontTopLeft,
-            corners.frontTopRight,
-            corners.backTopRight,
-            corners.backTopLeft,
-          ],
-          {
-            fill: "#f3f4f6",
-            stroke: "#4b5563",
-            strokeWidth: lineWidth,
-            selectable: false,
-          },
-        );
-        canvas.add(topFace);
+        // Draw faces based on bevel type
+        if (config.bevel === "without") {
+          // Standard rectangular box
+          const topFace = new Polygon(
+            [
+              corners.frontTopLeft,
+              corners.frontTopRight,
+              corners.backTopRight,
+              corners.backTopLeft,
+            ],
+            {
+              fill: "#f3f4f6",
+              stroke: "#4b5563",
+              strokeWidth: lineWidth,
+              selectable: false,
+            },
+          );
+          canvas.add(topFace);
 
-        const rightFace = new Polygon(
-          [
-            corners.frontBottomRight,
-            corners.backBottomRight,
-            corners.backTopRight,
-            corners.frontTopRight,
-          ],
-          {
-            fill: "#d1d5db",
-            stroke: "#4b5563",
-            strokeWidth: lineWidth,
-            selectable: false,
-          },
-        );
-        canvas.add(rightFace);
+          const rightFace = new Polygon(
+            [
+              corners.frontBottomRight,
+              corners.backBottomRight,
+              corners.backTopRight,
+              corners.frontTopRight,
+            ],
+            {
+              fill: "#d1d5db",
+              stroke: "#4b5563",
+              strokeWidth: lineWidth,
+              selectable: false,
+            },
+          );
+          canvas.add(rightFace);
 
-        const frontFace = new Polygon(
-          [
-            corners.frontBottomLeft,
-            corners.frontBottomRight,
-            corners.frontTopRight,
-            corners.frontTopLeft,
-          ],
-          {
-            fill: "#ffffff",
-            stroke: "#4b5563",
-            strokeWidth: lineWidth,
-            selectable: false,
-          },
-        );
-        canvas.add(frontFace);
+          const frontFace = new Polygon(
+            [
+              corners.frontBottomLeft,
+              corners.frontBottomRight,
+              corners.frontTopRight,
+              corners.frontTopLeft,
+            ],
+            {
+              fill: "#ffffff",
+              stroke: "#4b5563",
+              strokeWidth: lineWidth,
+              selectable: false,
+            },
+          );
+          canvas.add(frontFace);
+        } else if (config.bevel === "left") {
+          // Bevel on left side
+          const bevelHeight = scale * ((config.leftSideHeight || 120) / 200) * 100;
+          const leftBevelPoint = { x: isoX(0, 0), y: isoY(0, 0, bevelHeight) };
+
+          const topFace = new Polygon(
+            [
+              leftBevelPoint,
+              corners.frontTopRight,
+              corners.backTopRight,
+              corners.backTopLeft,
+            ],
+            {
+              fill: "#f3f4f6",
+              stroke: "#4b5563",
+              strokeWidth: lineWidth,
+              selectable: false,
+            },
+          );
+          canvas.add(topFace);
+
+          const rightFace = new Polygon(
+            [
+              corners.frontBottomRight,
+              corners.backBottomRight,
+              corners.backTopRight,
+              corners.frontTopRight,
+            ],
+            {
+              fill: "#d1d5db",
+              stroke: "#4b5563",
+              strokeWidth: lineWidth,
+              selectable: false,
+            },
+          );
+          canvas.add(rightFace);
+
+          const frontFace = new Polygon(
+            [
+              corners.frontBottomLeft,
+              corners.frontBottomRight,
+              corners.frontTopRight,
+              leftBevelPoint,
+            ],
+            {
+              fill: "#ffffff",
+              stroke: "#4b5563",
+              strokeWidth: lineWidth,
+              selectable: false,
+            },
+          );
+          canvas.add(frontFace);
+
+          const leftBevelFace = new Polygon(
+            [
+              corners.frontBottomLeft,
+              leftBevelPoint,
+              corners.backTopLeft,
+              corners.backBottomLeft,
+            ],
+            {
+              fill: "#e5e7eb",
+              stroke: "#4b5563",
+              strokeWidth: lineWidth,
+              selectable: false,
+            },
+          );
+          canvas.add(leftBevelFace);
+        } else if (config.bevel === "right") {
+          // Bevel on right side
+          const bevelHeight = scale * ((config.rightSideHeight || 120) / 200) * 100;
+          const rightBevelPoint = { x: isoX(w, 0), y: isoY(w, 0, bevelHeight) };
+
+          const topFace = new Polygon(
+            [
+              corners.frontTopLeft,
+              rightBevelPoint,
+              corners.backTopRight,
+              corners.backTopLeft,
+            ],
+            {
+              fill: "#f3f4f6",
+              stroke: "#4b5563",
+              strokeWidth: lineWidth,
+              selectable: false,
+            },
+          );
+          canvas.add(topFace);
+
+          const frontFace = new Polygon(
+            [
+              corners.frontBottomLeft,
+              corners.frontBottomRight,
+              rightBevelPoint,
+              corners.frontTopLeft,
+            ],
+            {
+              fill: "#ffffff",
+              stroke: "#4b5563",
+              strokeWidth: lineWidth,
+              selectable: false,
+            },
+          );
+          canvas.add(frontFace);
+
+          const rightBevelFace = new Polygon(
+            [
+              corners.frontBottomRight,
+              corners.backBottomRight,
+              corners.backTopRight,
+              rightBevelPoint,
+            ],
+            {
+              fill: "#d1d5db",
+              stroke: "#4b5563",
+              strokeWidth: lineWidth,
+              selectable: false,
+            },
+          );
+          canvas.add(rightBevelFace);
+        } else if (config.bevel === "back") {
+          // Bevel on back
+          const bevelHeight = scale * ((config.backHeight || 120) / 200) * 100;
+          const bevelDepth = scale * ((config.backDepthUpper || 34) / 200) * 100;
+          const backBevelPoint = { x: isoX(0, bevelDepth), y: isoY(0, bevelDepth, bevelHeight) };
+
+          const topFace = new Polygon(
+            [
+              corners.frontTopLeft,
+              corners.frontTopRight,
+              corners.backTopRight,
+              backBevelPoint,
+            ],
+            {
+              fill: "#f3f4f6",
+              stroke: "#4b5563",
+              strokeWidth: lineWidth,
+              selectable: false,
+            },
+          );
+          canvas.add(topFace);
+
+          const rightFace = new Polygon(
+            [
+              corners.frontBottomRight,
+              corners.backBottomRight,
+              corners.backTopRight,
+              corners.frontTopRight,
+            ],
+            {
+              fill: "#d1d5db",
+              stroke: "#4b5563",
+              strokeWidth: lineWidth,
+              selectable: false,
+            },
+          );
+          canvas.add(rightFace);
+
+          const frontFace = new Polygon(
+            [
+              corners.frontBottomLeft,
+              corners.frontBottomRight,
+              corners.frontTopRight,
+              corners.frontTopLeft,
+            ],
+            {
+              fill: "#ffffff",
+              stroke: "#4b5563",
+              strokeWidth: lineWidth,
+              selectable: false,
+            },
+          );
+          canvas.add(frontFace);
+
+          const backBevelFace = new Polygon(
+            [
+              corners.backBottomLeft,
+              { x: isoX(0, bevelDepth), y: isoY(0, bevelDepth, 0) },
+              backBevelPoint,
+              corners.backTopLeft,
+            ],
+            {
+              fill: "#e5e7eb",
+              stroke: "#4b5563",
+              strokeWidth: lineWidth,
+              selectable: false,
+            },
+          );
+          canvas.add(backBevelFace);
+        }
 
         // Create draggable control
         const circleRadius = Math.max(8, Math.min(12, canvasWidth / 75));
@@ -570,11 +762,11 @@ export function BevelTab({
 
         {/* Height Input */}
         <div
-          className="absolute flex items-center gap-2 bg-white rounded-xl border-2 border-gray-300 px-4 py-2 shadow-lg"
+          className="absolute flex items-center gap-1 bg-white rounded-lg border border-gray-300 px-2 py-1 shadow-md"
           style={{
-            left: '5%',
-            top: '35%',
-            transform: 'translateY(-50%)'
+            left: '15%',
+            top: '8%',
+            transform: 'translateX(-50%)'
           }}
         >
           <input
@@ -600,19 +792,19 @@ export function BevelTab({
               const target = e.target as HTMLInputElement;
               target.select();
             }}
-            className="w-20 text-2xl font-semibold text-center border-none outline-none bg-transparent"
+            className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900"
             min={constraints.height.min}
             max={constraints.height.max}
           />
-          <span className="text-xl font-medium text-gray-600">cm</span>
+          <span className="text-sm font-medium text-gray-500">cm</span>
         </div>
 
         {/* Width Input */}
         <div
-          className="absolute flex items-center gap-2 bg-white rounded-xl border-2 border-gray-300 px-4 py-2 shadow-lg"
+          className="absolute flex items-center gap-1 bg-white rounded-lg border border-gray-300 px-2 py-1 shadow-md"
           style={{
-            left: '35%',
-            bottom: '15%',
+            left: '15%',
+            bottom: '8%',
             transform: 'translateX(-50%)'
           }}
         >
@@ -639,20 +831,19 @@ export function BevelTab({
               const target = e.target as HTMLInputElement;
               target.select();
             }}
-            className="w-20 text-2xl font-semibold text-center border-none outline-none bg-transparent"
+            className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900"
             min={constraints.width.min}
             max={constraints.width.max}
           />
-          <span className="text-xl font-medium text-gray-600">cm</span>
+          <span className="text-sm font-medium text-gray-500">cm</span>
         </div>
 
         {/* Depth Input */}
         <div
-          className="absolute flex items-center gap-2 bg-white rounded-xl border-2 border-gray-300 px-4 py-2 shadow-lg"
+          className="absolute flex items-center gap-1 bg-white rounded-lg border border-gray-300 px-2 py-1 shadow-md"
           style={{
-            right: '15%',
-            bottom: '25%',
-            transform: 'translateX(50%)'
+            right: '8%',
+            bottom: '25%'
           }}
         >
           <input
@@ -678,11 +869,11 @@ export function BevelTab({
               const target = e.target as HTMLInputElement;
               target.select();
             }}
-            className="w-20 text-2xl font-semibold text-center border-none outline-none bg-transparent"
+            className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900"
             min={constraints.depth.min}
             max={constraints.depth.max}
           />
-          <span className="text-xl font-medium text-gray-600">cm</span>
+          <span className="text-sm font-medium text-gray-500">cm</span>
         </div>
       </div>
     );

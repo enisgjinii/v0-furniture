@@ -1980,6 +1980,67 @@ export function FurnitureModel({
           <primitive object={furnitureMaterial} attach="material" />
         </RoundedBox>
 
+        {/* Bevel diagonal panels */}
+        {bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight && (
+          <mesh position={[-width / 2 + panelThickness / 2, 0, 0]}>
+            <extrudeGeometry
+              args={[
+                new THREE.Shape([
+                  new THREE.Vector2(0, bevelConfig.leftSideHeight / 100),
+                  new THREE.Vector2(0, height),
+                  new THREE.Vector2(panelThickness, height),
+                  new THREE.Vector2(panelThickness, bevelConfig.leftSideHeight / 100),
+                ]),
+                {
+                  depth: depth,
+                  bevelEnabled: false,
+                },
+              ]}
+            />
+            <primitive object={furnitureMaterial} attach="material" />
+          </mesh>
+        )}
+
+        {bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight && (
+          <mesh position={[width / 2 - panelThickness / 2, 0, 0]}>
+            <extrudeGeometry
+              args={[
+                new THREE.Shape([
+                  new THREE.Vector2(0, bevelConfig.rightSideHeight / 100),
+                  new THREE.Vector2(0, height),
+                  new THREE.Vector2(panelThickness, height),
+                  new THREE.Vector2(panelThickness, bevelConfig.rightSideHeight / 100),
+                ]),
+                {
+                  depth: depth,
+                  bevelEnabled: false,
+                },
+              ]}
+            />
+            <primitive object={furnitureMaterial} attach="material" />
+          </mesh>
+        )}
+
+        {bevelConfig?.bevel === "back" && bevelConfig.backHeight && bevelConfig.backDepthUpper && (
+          <mesh position={[0, 0, -depth / 2 + panelThickness / 2]} rotation={[0, Math.PI / 2, 0]}>
+            <extrudeGeometry
+              args={[
+                new THREE.Shape([
+                  new THREE.Vector2(0, bevelConfig.backHeight / 100),
+                  new THREE.Vector2(0, height),
+                  new THREE.Vector2(bevelConfig.backDepthUpper / 100, height),
+                  new THREE.Vector2(bevelConfig.backDepthUpper / 100, bevelConfig.backHeight / 100),
+                ]),
+                {
+                  depth: width,
+                  bevelEnabled: false,
+                },
+              ]}
+            />
+            <primitive object={furnitureMaterial} attach="material" />
+          </mesh>
+        )}
+
         {/* Top panel */}
         <RoundedBox
           args={[width, panelThickness, depth]}
