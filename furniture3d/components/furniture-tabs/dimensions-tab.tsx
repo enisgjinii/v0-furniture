@@ -25,8 +25,8 @@ export const DimensionsTab = ({ dimensions, setDimensions }: DimensionsTabProps)
             min={30}
             max={300}
             value={dimensions.width}
-            onChange={(e) => setDimensions({ ...dimensions, width: Number.parseInt(e.target.value) || 30 })}
-            className="w-20"
+            onChange={(e) => setDimensions({ ...dimensions, width: Math.min(300, Math.max(30, Number(e.target.value) || 30)) })}
+            className="w-32 h-14 text-xl font-medium px-4 py-3"
           />
           <Slider
             value={[dimensions.width]}
@@ -34,6 +34,9 @@ export const DimensionsTab = ({ dimensions, setDimensions }: DimensionsTabProps)
             max={300}
             step={1}
             onValueChange={(value) => setDimensions({ ...dimensions, width: value[0] })}
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerMove={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
             className="flex-1"
           />
         </div>
@@ -51,8 +54,8 @@ export const DimensionsTab = ({ dimensions, setDimensions }: DimensionsTabProps)
             min={30}
             max={300}
             value={dimensions.height}
-            onChange={(e) => setDimensions({ ...dimensions, height: Number.parseInt(e.target.value) || 30 })}
-            className="w-20"
+            onChange={(e) => setDimensions({ ...dimensions, height: Math.min(300, Math.max(30, Number(e.target.value) || 30)) })}
+            className="w-32 h-14 text-xl font-medium px-4 py-3"
           />
           <Slider
             value={[dimensions.height]}
@@ -60,6 +63,9 @@ export const DimensionsTab = ({ dimensions, setDimensions }: DimensionsTabProps)
             max={300}
             step={1}
             onValueChange={(value) => setDimensions({ ...dimensions, height: value[0] })}
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerMove={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
             className="flex-1"
           />
         </div>
@@ -77,8 +83,8 @@ export const DimensionsTab = ({ dimensions, setDimensions }: DimensionsTabProps)
             min={20}
             max={150}
             value={dimensions.depth}
-            onChange={(e) => setDimensions({ ...dimensions, depth: Number.parseInt(e.target.value) || 20 })}
-            className="w-20"
+            onChange={(e) => setDimensions({ ...dimensions, depth: Math.min(150, Math.max(20, Number(e.target.value) || 20)) })}
+            className="w-32 h-14 text-xl font-medium px-4 py-3"
           />
           <Slider
             value={[dimensions.depth]}
@@ -86,6 +92,9 @@ export const DimensionsTab = ({ dimensions, setDimensions }: DimensionsTabProps)
             max={150}
             step={1}
             onValueChange={(value) => setDimensions({ ...dimensions, depth: value[0] })}
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerMove={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
             className="flex-1"
           />
         </div>

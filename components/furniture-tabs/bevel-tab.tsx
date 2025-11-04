@@ -891,7 +891,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                     const target = e.target as HTMLInputElement
                     target.select()
                   }}
-                  className="w-20"
+                  className="w-36 h-16 text-2xl font-semibold px-5 py-4"
                   min={constraints.width.min}
                   max={constraints.width.max}
                 />
@@ -942,7 +942,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                     const target = e.target as HTMLInputElement
                     target.select()
                   }}
-                  className="w-20"
+                  className="w-36 h-16 text-2xl font-semibold px-5 py-4"
                   min={constraints.height.min}
                   max={constraints.height.max}
                 />
@@ -993,7 +993,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                     const target = e.target as HTMLInputElement
                     target.select()
                   }}
-                  className="w-20"
+                  className="w-36 h-16 text-2xl font-semibold px-5 py-4"
                   min={constraints.depth.min}
                   max={constraints.depth.max}
                 />
