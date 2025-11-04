@@ -69,6 +69,10 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
   }
 
   const updateField = (field: keyof BevelConfig, value: number) => {
+    setConfig((prev) => ({ ...prev, [field]: value }))
+  }
+
+  const clampField = (field: keyof BevelConfig, value: number) => {
     let clampedValue = value
     if (field === "width") {
       clampedValue = Math.max(constraints.width.min, Math.min(constraints.width.max, value))
@@ -77,7 +81,6 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
     } else if (field === "depth") {
       clampedValue = Math.max(constraints.depth.min, Math.min(constraints.depth.max, value))
     }
-
     setConfig((prev) => ({ ...prev, [field]: clampedValue }))
   }
 
@@ -91,24 +94,19 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
     const startPosRef = useRef({ x: 0, y: 0, value: 0 })
 
     // Scale factors for larger, more prominent visualization - increased significantly
-    const scale = 5.0 // Increased from 3.5 to 5.0 for bigger visualization
+    const scale = 4.5 // Reduced from 7.0 to fit the model properly
     const baseX = 450
-    const baseY = 550
+    const baseY = 650 // Increased from 550 to center the wardrobe better vertically
 
-    // Calculate isometric coordinates
-    const widthScale = config.width / 300
-    const heightScale = config.height / 200
-    const depthScale = config.depth / 60
-
-    const w = 120 * widthScale * scale
-    const h = 100 * heightScale * scale
-    const d = 60 * depthScale * scale
+    // Calculate isometric coordinates with proper proportions
+    const w = scale * (config.depth / 200) * 100 // Front face (left-to-right) uses depth
+    const h = scale * (config.height / 200) * 100 // Height
+    const d = scale * (config.width / 200) * 100 // Side (back-to-front) uses width
 
     // Isometric projection angles (30 degrees)
     const isoX = (x: number, y: number) => baseX + x * 0.866 - y * 0.866
     const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
 
-    // Define the 8 corners of the box
     const corners = {
       frontBottomLeft: { x: isoX(0, 0), y: isoY(0, 0, 0) },
       frontBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
@@ -120,34 +118,34 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       backTopRight: { x: isoX(w, d), y: isoY(w, d, h) },
     }
 
-    const heightArrowOffset = 0 // Changed from 240 to 0 to align with the left front edge
+    const heightArrowOffset = d * 0.866 // Position on the left-most visible edge
     const heightArrow = {
-      x1: corners.frontBottomLeft.x - heightArrowOffset,
-      y1: corners.frontBottomLeft.y,
-      x2: corners.frontTopLeft.x - heightArrowOffset,
-      y2: corners.frontTopLeft.y,
-      knobX: corners.frontTopLeft.x - heightArrowOffset, // Knob at top endpoint
-      knobY: corners.frontTopLeft.y,
+      x1: corners.backBottomLeft.x,
+      y1: corners.backBottomLeft.y,
+      x2: corners.backTopLeft.x,
+      y2: corners.backTopLeft.y,
+      knobX: corners.backTopLeft.x,
+      knobY: corners.backTopLeft.y,
     }
 
-    const widthArrowOffset = 0 // Changed from 50 to 0 to align with the front bottom edge
+    const widthArrowOffset = 0 // Align with the front bottom edge
     const widthArrow = {
       x1: corners.frontBottomLeft.x,
       y1: corners.frontBottomLeft.y + widthArrowOffset,
       x2: corners.frontBottomRight.x,
       y2: corners.frontBottomRight.y + widthArrowOffset,
-      knobX: corners.frontBottomLeft.x, // Knob at left endpoint
-      knobY: corners.frontBottomLeft.y + widthArrowOffset,
+      knobX: corners.frontBottomRight.x,
+      knobY: corners.frontBottomRight.y + widthArrowOffset,
     }
 
-    const depthArrowOffset = 50
+    const depthArrowOffset = 0 // Align with the right edge
     const depthArrow = {
-      x1: corners.frontBottomRight.x + depthArrowOffset * 0.866,
-      y1: corners.frontBottomRight.y + depthArrowOffset * 0.5,
-      x2: corners.backBottomRight.x + depthArrowOffset * 0.866,
-      y2: corners.backBottomRight.y + depthArrowOffset * 0.5,
-      knobX: corners.backBottomRight.x + depthArrowOffset * 0.866, // Knob at back endpoint
-      knobY: corners.backBottomRight.y + depthArrowOffset * 0.5,
+      x1: corners.backBottomLeft.x,
+      y1: corners.backBottomLeft.y + depthArrowOffset,
+      x2: corners.frontBottomLeft.x,
+      y2: corners.frontBottomLeft.y + depthArrowOffset,
+      knobX: corners.frontBottomLeft.x,
+      knobY: corners.frontBottomLeft.y + depthArrowOffset,
     }
 
     const handleMouseDown = (dimension: "height" | "width" | "depth", e: React.MouseEvent) => {
@@ -203,9 +201,9 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       <div className="relative bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-8 border">
         <svg
           ref={svgRef}
-          viewBox="0 0 900 850"
+          viewBox="0 0 900 950"
           className="w-full h-auto"
-          style={{ minHeight: "600px", maxHeight: "850px" }}
+          style={{ minHeight: "600px", maxHeight: "950px" }}
           onMouseMove={(e) => {
             if (dragging) {
               const event = e.nativeEvent as unknown as MouseEvent
@@ -277,9 +275,9 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
 
           {/* Top face - enhanced with shadow */}
           <path
-            d={`M ${corners.frontTopLeft.x} ${corners.frontTopLeft.y} 
-                L ${corners.frontTopRight.x} ${corners.frontTopRight.y} 
-                L ${corners.backTopRight.x} ${corners.backTopRight.y} 
+            d={`M ${corners.frontTopLeft.x} ${corners.frontTopLeft.y}
+                L ${corners.frontTopRight.x} ${corners.frontTopRight.y}
+                L ${corners.backTopRight.x} ${corners.backTopRight.y}
                 L ${corners.backTopLeft.x} ${corners.backTopLeft.y} Z`}
             fill="url(#topGradient)"
             stroke="#4b5563"
@@ -289,9 +287,9 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
 
           {/* Right face - enhanced with shadow */}
           <path
-            d={`M ${corners.frontBottomRight.x} ${corners.frontBottomRight.y} 
-                L ${corners.backBottomRight.x} ${corners.backBottomRight.y} 
-                L ${corners.backTopRight.x} ${corners.backTopRight.y} 
+            d={`M ${corners.frontBottomRight.x} ${corners.frontBottomRight.y}
+                L ${corners.backBottomRight.x} ${corners.backBottomRight.y}
+                L ${corners.backTopRight.x} ${corners.backTopRight.y}
                 L ${corners.frontTopRight.x} ${corners.frontTopRight.y} Z`}
             fill="url(#rightGradient)"
             stroke="#4b5563"
@@ -301,9 +299,9 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
 
           {/* Front face - brightest with shadow */}
           <path
-            d={`M ${corners.frontBottomLeft.x} ${corners.frontBottomLeft.y} 
-                L ${corners.frontBottomRight.x} ${corners.frontBottomRight.y} 
-                L ${corners.frontTopRight.x} ${corners.frontTopRight.y} 
+            d={`M ${corners.frontBottomLeft.x} ${corners.frontBottomLeft.y}
+                L ${corners.frontBottomRight.x} ${corners.frontBottomRight.y}
+                L ${corners.frontTopRight.x} ${corners.frontTopRight.y}
                 L ${corners.frontTopLeft.x} ${corners.frontTopLeft.y} Z`}
             fill="url(#frontGradient)"
             stroke="#4b5563"
@@ -432,8 +430,8 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fill="#f97316"
               stroke="white"
               strokeWidth="3"
-              onMouseDown={(e) => handleMouseDown("width", e)}
-              style={{ cursor: dragging === "width" ? "grabbing" : "grab" }}
+              onMouseDown={(e) => handleMouseDown("depth", e)}
+              style={{ cursor: dragging === "depth" ? "grabbing" : "grab" }}
               className="transition-transform hover:scale-125"
             />
             {/* Left dot (main draggable) */}
@@ -444,8 +442,8 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fill="#f97316"
               stroke="white"
               strokeWidth="3"
-              onMouseDown={(e) => handleMouseDown("width", e)}
-              style={{ cursor: dragging === "width" ? "grabbing" : "grab" }}
+              onMouseDown={(e) => handleMouseDown("depth", e)}
+              style={{ cursor: dragging === "depth" ? "grabbing" : "grab" }}
               className="transition-transform hover:scale-125"
             />
             {/* Invisible larger hit area for easier interaction */}
@@ -454,10 +452,10 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               cy={widthArrow.knobY}
               r="24"
               fill="transparent"
-              onMouseDown={(e) => handleMouseDown("width", e)}
-              style={{ cursor: dragging === "width" ? "grabbing" : "grab" }}
+              onMouseDown={(e) => handleMouseDown("depth", e)}
+              style={{ cursor: dragging === "depth" ? "grabbing" : "grab" }}
             />
-            {/* Width label */}
+            {/* Width label - now showing depth */}
             <text
               x={(widthArrow.x1 + widthArrow.x2) / 2}
               y={widthArrow.y1 + 50}
@@ -467,7 +465,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               textAnchor="middle"
               style={{ pointerEvents: "none", userSelect: "none" }}
             >
-              {config.width}
+              {config.depth}
             </text>
             <text
               x={(widthArrow.x1 + widthArrow.x2) / 2}
@@ -501,8 +499,8 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fill="#f97316"
               stroke="white"
               strokeWidth="3"
-              onMouseDown={(e) => handleMouseDown("depth", e)}
-              style={{ cursor: dragging === "depth" ? "grabbing" : "grab" }}
+              onMouseDown={(e) => handleMouseDown("width", e)}
+              style={{ cursor: dragging === "width" ? "grabbing" : "grab" }}
               className="transition-transform hover:scale-125"
             />
             {/* Back dot (main draggable) */}
@@ -513,8 +511,8 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               fill="#f97316"
               stroke="white"
               strokeWidth="3"
-              onMouseDown={(e) => handleMouseDown("depth", e)}
-              style={{ cursor: dragging === "depth" ? "grabbing" : "grab" }}
+              onMouseDown={(e) => handleMouseDown("width", e)}
+              style={{ cursor: dragging === "width" ? "grabbing" : "grab" }}
               className="transition-transform hover:scale-125"
             />
             {/* Invisible larger hit area for easier interaction */}
@@ -523,10 +521,10 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               cy={depthArrow.knobY}
               r="24"
               fill="transparent"
-              onMouseDown={(e) => handleMouseDown("depth", e)}
-              style={{ cursor: dragging === "depth" ? "grabbing" : "grab" }}
+              onMouseDown={(e) => handleMouseDown("width", e)}
+              style={{ cursor: dragging === "width" ? "grabbing" : "grab" }}
             />
-            {/* Depth label */}
+            {/* Depth label - now showing width */}
             <text
               x={(depthArrow.x1 + depthArrow.x2) / 2 + 15}
               y={(depthArrow.y1 + depthArrow.y2) / 2 - 15}
@@ -536,7 +534,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               textAnchor="middle"
               style={{ pointerEvents: "none", userSelect: "none" }}
             >
-              {config.depth}
+              {config.width}
             </text>
             <text
               x={(depthArrow.x1 + depthArrow.x2) / 2 + 15}
@@ -550,63 +548,144 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
             </text>
           </g>
 
-          {/* Height input - enhanced and bigger */}
+          {/* Height input - enhanced and bigger with better visibility */}
           <foreignObject
-            x={corners.frontBottomLeft.x - 190} // Adjusted from -430 to -190 to align with the new height line position (0 offset + 190 for input width and spacing)
-            y={(corners.frontBottomLeft.y + corners.frontTopLeft.y) / 2 - 30}
-            width="130"
-            height="60"
+            x={corners.backBottomLeft.x - 250}
+            y={(corners.backBottomLeft.y + corners.backTopLeft.y) / 2 - 50}
+            width="220"
+            height="100"
+            style={{ pointerEvents: "auto" }}
           >
-            <div className="flex items-center gap-2 bg-white rounded-lg border-2 border-orange-500 px-4 py-3 shadow-lg">
+            <div
+              className="flex items-center gap-3 bg-white rounded-xl border-3 border-orange-500 px-6 py-4 shadow-2xl ring-2 ring-orange-200"
+              style={{ pointerEvents: "auto" }}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+            >
               <input
                 type="number"
                 value={config.height}
-                onChange={(e) => updateField("height", Number(e.target.value) || 0)}
-                className="w-20 text-xl font-bold text-center border-none outline-none"
+                onChange={(e) => {
+                  const numValue = Number(e.target.value)
+                  if (!isNaN(numValue)) {
+                    updateField("height", numValue)
+                  }
+                }}
+                onBlur={(e) => {
+                  const value = Number(e.target.value)
+                  if (isNaN(value)) {
+                    clampField("height", constraints.height.min)
+                  } else {
+                    clampField("height", value)
+                  }
+                }}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  const target = e.target as HTMLInputElement
+                  target.select()
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+                className="w-32 text-3xl font-bold text-center border-none outline-none text-gray-900"
+                style={{ pointerEvents: "auto" }}
                 min={constraints.height.min}
                 max={constraints.height.max}
               />
-              <span className="text-base font-semibold text-gray-700">cm</span>
+              <span className="text-xl font-bold text-gray-700">cm</span>
             </div>
           </foreignObject>
 
-          {/* Width input - enhanced and bigger */}
+          {/* Width input - enhanced and bigger with better visibility */}
           <foreignObject
-            x={(corners.frontBottomLeft.x + corners.frontBottomRight.x) / 2 - 65}
-            y={corners.frontBottomLeft.y + 60} // Adjusted from +100 to +60 to align with the new width line position (0 offset + 60 for spacing)
-            width="130"
-            height="60"
+            x={(corners.frontBottomLeft.x + corners.frontBottomRight.x) / 2 - 110}
+            y={corners.frontBottomRight.y + widthArrowOffset + 40}
+            width="220"
+            height="100"
+            style={{ pointerEvents: "auto" }}
           >
-            <div className="flex items-center gap-2 bg-white rounded-lg border-2 border-orange-500 px-4 py-3 shadow-lg">
-              <input
-                type="number"
-                value={config.width}
-                onChange={(e) => updateField("width", Number(e.target.value) || 0)}
-                className="w-20 text-xl font-bold text-center border-none outline-none"
-                min={constraints.width.min}
-                max={constraints.width.max}
-              />
-              <span className="text-base font-semibold text-gray-700">cm</span>
-            </div>
-          </foreignObject>
-
-          {/* Depth input - enhanced and bigger */}
-          <foreignObject
-            x={corners.backBottomRight.x + 90}
-            y={(corners.frontBottomRight.y + corners.backBottomRight.y) / 2 - 30}
-            width="130"
-            height="60"
-          >
-            <div className="flex items-center gap-2 bg-white rounded-lg border-2 border-orange-500 px-4 py-3 shadow-lg">
+            <div
+              className="flex items-center gap-3 bg-white rounded-xl border-3 border-orange-500 px-6 py-4 shadow-2xl ring-2 ring-orange-200"
+              style={{ pointerEvents: "auto" }}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+            >
               <input
                 type="number"
                 value={config.depth}
-                onChange={(e) => updateField("depth", Number(e.target.value) || 0)}
-                className="w-20 text-xl font-bold text-center border-none outline-none"
+                onChange={(e) => {
+                  const numValue = Number(e.target.value)
+                  if (!isNaN(numValue)) {
+                    updateField("depth", numValue)
+                  }
+                }}
+                onBlur={(e) => {
+                  const value = Number(e.target.value)
+                  if (isNaN(value)) {
+                    clampField("depth", constraints.depth.min)
+                  } else {
+                    clampField("depth", value)
+                  }
+                }}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  const target = e.target as HTMLInputElement
+                  target.select()
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+                className="w-32 text-3xl font-bold text-center border-none outline-none text-gray-900"
+                style={{ pointerEvents: "auto" }}
                 min={constraints.depth.min}
                 max={constraints.depth.max}
               />
-              <span className="text-base font-semibold text-gray-700">cm</span>
+              <span className="text-xl font-bold text-gray-700">cm</span>
+            </div>
+          </foreignObject>
+
+          {/* Depth input - enhanced and bigger with better visibility, moved right and down */}
+          <foreignObject
+            x={(corners.backBottomLeft.x + corners.frontBottomLeft.x) / 2 - 110}
+            y={corners.frontBottomLeft.y + depthArrowOffset + 40}
+            width="220"
+            height="100"
+            style={{ pointerEvents: "auto" }}
+          >
+            <div
+              className="flex items-center gap-3 bg-white rounded-xl border-3 border-orange-500 px-6 py-4 shadow-2xl ring-2 ring-orange-200"
+              style={{ pointerEvents: "auto" }}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <input
+                type="number"
+                value={config.width}
+                onChange={(e) => {
+                  const numValue = Number(e.target.value)
+                  if (!isNaN(numValue)) {
+                    updateField("width", numValue)
+                  }
+                }}
+                onBlur={(e) => {
+                  const value = Number(e.target.value)
+                  if (isNaN(value)) {
+                    clampField("width", constraints.width.min)
+                  } else {
+                    clampField("width", value)
+                  }
+                }}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  const target = e.target as HTMLInputElement
+                  target.select()
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+                className="w-32 text-3xl font-bold text-center border-none outline-none text-gray-900"
+                style={{ pointerEvents: "auto" }}
+                min={constraints.width.min}
+                max={constraints.width.max}
+              />
+              <span className="text-xl font-bold text-gray-700">cm</span>
             </div>
           </foreignObject>
         </svg>
@@ -794,7 +873,24 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                 <Input
                   type="number"
                   value={config.width}
-                  onChange={(e) => updateField("width", Number(e.target.value) || 0)}
+                  onChange={(e) => {
+                    const numValue = Number(e.target.value)
+                    if (!isNaN(numValue)) {
+                      updateField("width", numValue)
+                    }
+                  }}
+                  onBlur={(e) => {
+                    const value = Number(e.target.value)
+                    if (isNaN(value)) {
+                      clampField("width", constraints.width.min)
+                    } else {
+                      clampField("width", value)
+                    }
+                  }}
+                  onClick={(e) => {
+                    const target = e.target as HTMLInputElement
+                    target.select()
+                  }}
                   className="w-20"
                   min={constraints.width.min}
                   max={constraints.width.max}
@@ -828,7 +924,24 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                 <Input
                   type="number"
                   value={config.height}
-                  onChange={(e) => updateField("height", Number(e.target.value) || 0)}
+                  onChange={(e) => {
+                    const numValue = Number(e.target.value)
+                    if (!isNaN(numValue)) {
+                      updateField("height", numValue)
+                    }
+                  }}
+                  onBlur={(e) => {
+                    const value = Number(e.target.value)
+                    if (isNaN(value)) {
+                      clampField("height", constraints.height.min)
+                    } else {
+                      clampField("height", value)
+                    }
+                  }}
+                  onClick={(e) => {
+                    const target = e.target as HTMLInputElement
+                    target.select()
+                  }}
                   className="w-20"
                   min={constraints.height.min}
                   max={constraints.height.max}
@@ -862,7 +975,24 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                 <Input
                   type="number"
                   value={config.depth}
-                  onChange={(e) => updateField("depth", Number(e.target.value) || 0)}
+                  onChange={(e) => {
+                    const numValue = Number(e.target.value)
+                    if (!isNaN(numValue)) {
+                      updateField("depth", numValue)
+                    }
+                  }}
+                  onBlur={(e) => {
+                    const value = Number(e.target.value)
+                    if (isNaN(value)) {
+                      clampField("depth", constraints.depth.min)
+                    } else {
+                      clampField("depth", value)
+                    }
+                  }}
+                  onClick={(e) => {
+                    const target = e.target as HTMLInputElement
+                    target.select()
+                  }}
                   className="w-20"
                   min={constraints.depth.min}
                   max={constraints.depth.max}
@@ -886,6 +1016,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                     type="number"
                     value={config.leftSideHeight || 0}
                     onChange={(e) => updateField("leftSideHeight", Number(e.target.value) || 0)}
+                    onFocus={(e) => e.target.select()}
                     min="0"
                   />
                 </div>
@@ -895,6 +1026,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                     type="number"
                     value={config.topHeight || 0}
                     onChange={(e) => updateField("topHeight", Number(e.target.value) || 0)}
+                    onFocus={(e) => e.target.select()}
                     min="0"
                   />
                 </div>
@@ -912,6 +1044,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                     type="number"
                     value={config.rightSideHeight || 0}
                     onChange={(e) => updateField("rightSideHeight", Number(e.target.value) || 0)}
+                    onFocus={(e) => e.target.select()}
                     min="0"
                   />
                 </div>
@@ -921,6 +1054,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                     type="number"
                     value={config.topHeight || 0}
                     onChange={(e) => updateField("topHeight", Number(e.target.value) || 0)}
+                    onFocus={(e) => e.target.select()}
                     min="0"
                   />
                 </div>
@@ -938,6 +1072,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                     type="number"
                     value={config.backDepthUpper || 0}
                     onChange={(e) => updateField("backDepthUpper", Number(e.target.value) || 0)}
+                    onFocus={(e) => e.target.select()}
                     min="0"
                   />
                 </div>
@@ -947,6 +1082,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                     type="number"
                     value={config.backHeight || 0}
                     onChange={(e) => updateField("backHeight", Number(e.target.value) || 0)}
+                    onFocus={(e) => e.target.select()}
                     min="0"
                   />
                 </div>
