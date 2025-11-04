@@ -2629,34 +2629,100 @@ export function FurnitureModel({
         </RoundedBox>
 
         {/* Left side panel notch fill */}
-        <RoundedBox
-          args={[backPanelSideExtension, height, depth - backPanelInset]}
-          radius={edgeRadius}
-          position={[-width / 2 + sideThickness - backPanelSideExtension / 2, height / 2, backPanelInset / 2]}
-          smoothness={4}
-        >
-          <meshStandardMaterial {...materialProps} />
-        </RoundedBox>
+        {!(bevelConfig?.bevel === "left") && (
+          <RoundedBox
+            args={[backPanelSideExtension, height, depth - backPanelInset]}
+            radius={edgeRadius}
+            position={[-width / 2 + sideThickness - backPanelSideExtension / 2, height / 2, backPanelInset / 2]}
+            smoothness={4}
+          >
+            <meshStandardMaterial {...materialProps} />
+          </RoundedBox>
+        )}
 
         {/* Right side panel notch fill */}
-        <RoundedBox
-          args={[backPanelSideExtension, height, depth - backPanelInset]}
-          radius={edgeRadius}
-          position={[width / 2 - sideThickness + backPanelSideExtension / 2, height / 2, backPanelInset / 2]}
-          smoothness={4}
-        >
-          <meshStandardMaterial {...materialProps} />
-        </RoundedBox>
+        {!(bevelConfig?.bevel === "right") && (
+          <RoundedBox
+            args={[backPanelSideExtension, height, depth - backPanelInset]}
+            radius={edgeRadius}
+            position={[width / 2 - sideThickness + backPanelSideExtension / 2, height / 2, backPanelInset / 2]}
+            smoothness={4}
+          >
+            <meshStandardMaterial {...materialProps} />
+          </RoundedBox>
+        )}
 
         {/* Top panel - inset between side panels with dynamic depth, aligned to front */}
-        <RoundedBox
-          args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
-          radius={edgeRadius}
-          position={[0, height - sideThickness / 2, panelZPosition]}
-          smoothness={4}
-        >
-          <primitive object={furnitureMaterial} attach="material" />
-        </RoundedBox>
+        {bevelConfig?.bevel === "without" || !bevelConfig?.bevel ? (
+          <RoundedBox
+            args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
+            radius={edgeRadius}
+            position={[0, height - sideThickness / 2, panelZPosition]}
+            smoothness={4}
+          >
+            <primitive object={furnitureMaterial} attach="material" />
+          </RoundedBox>
+        ) : bevelConfig.bevel === "left" && bevelConfig.leftSideHeight ? (
+          // Slanted top for left bevel
+          <mesh
+            position={[
+              0,
+              (height + bevelConfig.leftSideHeight / 100) / 2,
+              panelZPosition
+            ]}
+            rotation={[0, 0, -Math.atan((height - bevelConfig.leftSideHeight / 100) / topBottomPanelWidth)]}
+          >
+            <boxGeometry args={[
+              Math.sqrt(Math.pow(topBottomPanelWidth, 2) + Math.pow(height - bevelConfig.leftSideHeight / 100, 2)),
+              sideThickness,
+              topBottomPanelDepth
+            ]} />
+            <primitive object={furnitureMaterial} attach="material" />
+          </mesh>
+        ) : bevelConfig.bevel === "right" && bevelConfig.rightSideHeight ? (
+          // Slanted top for right bevel
+          <mesh
+            position={[
+              0,
+              (height + bevelConfig.rightSideHeight / 100) / 2,
+              panelZPosition
+            ]}
+            rotation={[0, 0, Math.atan((height - bevelConfig.rightSideHeight / 100) / topBottomPanelWidth)]}
+          >
+            <boxGeometry args={[
+              Math.sqrt(Math.pow(topBottomPanelWidth, 2) + Math.pow(height - bevelConfig.rightSideHeight / 100, 2)),
+              sideThickness,
+              topBottomPanelDepth
+            ]} />
+            <primitive object={furnitureMaterial} attach="material" />
+          </mesh>
+        ) : bevelConfig.bevel === "back" && bevelConfig.backHeight && bevelConfig.backDepthUpper ? (
+          // Slanted top for back bevel
+          <mesh
+            position={[
+              0,
+              (height + bevelConfig.backHeight / 100) / 2,
+              panelZPosition - (depth - bevelConfig.backDepthUpper / 100 - backPanelInset) / 2
+            ]}
+            rotation={[-Math.atan((height - bevelConfig.backHeight / 100) / (depth - bevelConfig.backDepthUpper / 100 - backPanelInset)), 0, 0]}
+          >
+            <boxGeometry args={[
+              topBottomPanelWidth,
+              sideThickness,
+              Math.sqrt(Math.pow(depth - bevelConfig.backDepthUpper / 100 - backPanelInset, 2) + Math.pow(height - bevelConfig.backHeight / 100, 2))
+            ]} />
+            <primitive object={furnitureMaterial} attach="material" />
+          </mesh>
+        ) : (
+          <RoundedBox
+            args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
+            radius={edgeRadius}
+            position={[0, height - sideThickness / 2, panelZPosition]}
+            smoothness={4}
+          >
+            <primitive object={furnitureMaterial} attach="material" />
+          </RoundedBox>
+        )}
 
         {/* Bottom panel - inset between side panels with dynamic depth, aligned to front */}
         <RoundedBox
@@ -2682,7 +2748,9 @@ export function FurnitureModel({
             bevelConfig?.bevel === "back" && bevelConfig.backHeight
               ? (bevelConfig.backHeight / 100) / 2
               : height / 2,
-            -depth / 2 + backPanelThickness / 2 + backPanelInset
+            bevelConfig?.bevel === "back" && bevelConfig.backDepthUpper
+              ? -depth / 2 + backPanelThickness / 2 + backPanelInset + (bevelConfig.backDepthUpper / 100) / 2
+              : -depth / 2 + backPanelThickness / 2 + backPanelInset
           ]}
         >
           <meshStandardMaterial {...materialProps} color={backPanelColor} />

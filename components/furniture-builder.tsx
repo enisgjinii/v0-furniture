@@ -28,7 +28,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { FurnitureModel } from "@/components/furniture-model"
+import { FurnitureBuilderCanvas } from "@/components/furniture-builder-canvas"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { SaveConfigurationModal } from "@/components/save-configuration-modal"
 import { SavedConfigurations } from "@/components/saved-configurations"
@@ -625,7 +625,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
           mountingStripCost +
           columnDividersCost +
           edgeBandingCost) *
-          100,
+        100,
       ) / 100
     )
   }
@@ -940,31 +940,23 @@ export function FurnitureBuilder({ initialConfigId = null }) {
           <ambientLight intensity={0.5} />
           <directionalLight position={[5, 5, 5]} intensity={1} castShadow />
 
-          {/* Update the FurnitureModel component props to use thumbnailUrl instead of patternTexture */}
-          <FurnitureModel
-            type={furnitureType}
-            dimensions={dimensions}
-            material={materialCategory + "-" + materialOption}
-            finish={finish}
-            hasDrawers={false}
-            hasDoors={hasDoors}
-            shelfCount={shelfCount}
-            materialColor={selectedMaterialColor}
-            colorConfig={{
-              bodyColor: selectedMaterialColor,
-              frontColor: selectedMaterialColor,
-              backColor: backPanelConfig.color || selectedMaterialColor,
+          <FurnitureBuilderCanvas
+            materialProps={{
+              material: materialCategory + "-" + materialOption,
+              materialColor: selectedMaterialColor,
+              finish: finish,
             }}
+            dimensions={dimensions}
+            furnitureType={furnitureType}
             doorsOpen={doorsOpen}
-            segments={getSegments()}
-            segmentConfig={segmentConfig.slice(0, getSegments())}
-            hasMountingStrip={hasMountingStrip}
-            columnCount={columnCount}
-            compartmentDoors={compartmentDoors}
-            backPanelConfig={backPanelConfig}
-            thumbnailUrl={currentThumbnailUrl}
-            patternDimensions={patternDimensions}
-            patternFinishType={currentPattern?.finishType || "solid"}
+            doorConfig={{
+              hasDoors: hasDoors,
+              type: doorConfig === "one" ? "single" : "double",
+              color: selectedMaterialColor,
+            }}
+            showFasteners={false}
+            showWalls={false}
+            showDoors={hasDoors}
             bevelConfig={bevelConfig}
           />
 

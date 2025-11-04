@@ -145,6 +145,7 @@ interface FurnitureBuilderCanvasProps {
   }
   furnitureType?: string
   baseConfig?: BaseConfig
+  bevelConfig?: BevelConfig
   doorsOpen?: boolean
   doorConfig?: {
     hasDoors: boolean
@@ -390,7 +391,7 @@ function FloorPlane({ textureUrl }: { textureUrl?: string }) {
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         const anisotropyTarget = Math.max(1, Math.min(maxSupportedAnisotropy ?? 16, 16))
@@ -526,7 +527,7 @@ function RoomWalls({
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         loadedTexture.anisotropy = 16
@@ -586,7 +587,7 @@ function RoomWalls({
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         loadedTexture.anisotropy = 16
@@ -1000,7 +1001,7 @@ const MaterialTexture = React.memo(
             loadedTexture.repeat.set(repeatX, repeatY)
 
             if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-              ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+              ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
             }
 
             loadedTexture.flipY = false
@@ -2655,10 +2656,10 @@ function DetailedFurnitureModel({
   const doorHandleColor = doorConfig?.handleColor || "#C0C0C0"
   const handleMaterialOverride = doorHandleModelUrl
     ? {
-        color: doorHandleColor,
-        metalness: 0.7,
-        roughness: 0.3,
-      }
+      color: doorHandleColor,
+      metalness: 0.7,
+      roughness: 0.3,
+    }
     : undefined
 
   // Get handle size from config (default to medium if not specified)
@@ -2792,10 +2793,10 @@ function DetailedFurnitureModel({
   const drawerHandleColor = drawerConfig?.handleColor || "#C0C0C0"
   const drawerHandleMaterialOverride = drawerHandleModelUrl
     ? {
-        color: drawerHandleColor,
-        metalness: 0.7,
-        roughness: 0.3,
-      }
+      color: drawerHandleColor,
+      metalness: 0.7,
+      roughness: 0.3,
+    }
     : undefined
 
   // Same override hook for drawer handles
@@ -3312,6 +3313,7 @@ export function FurnitureBuilderCanvas({
   dimensions,
   furnitureType,
   baseConfig,
+  bevelConfig,
   doorsOpen = false,
   doorConfig,
   drawerConfig,
