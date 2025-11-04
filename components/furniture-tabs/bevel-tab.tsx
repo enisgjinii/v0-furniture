@@ -13,6 +13,7 @@ import { Ruler } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { BEVEL_TYPES, FURNITURE_TYPES } from "@/constants/furniture-constants"
 import type { BevelConfig } from "@/types/furniture-types"
+import { Canvas, Circle, Line, Polygon, Text } from "fabric"
 
 interface BevelTabProps {
   bevelConfig: BevelConfig
@@ -45,7 +46,6 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
     const newConfig: BevelConfig = {
       ...config,
       bevel,
-      // Clear conditional fields when changing bevel type
       leftSideHeight: undefined,
       rightSideHeight: undefined,
       topHeight: undefined,
@@ -53,7 +53,6 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       backHeight: undefined,
     }
 
-    // Set default values for conditional fields based on bevel type
     if (bevel === "left") {
       newConfig.leftSideHeight = 120
       newConfig.topHeight = 200
@@ -89,620 +88,387 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
   }
 
   const IsometricVisualization = () => {
-    const svgRef = useRef<SVGSVGElement>(null)
-    const [dragging, setDragging] = useState<'height' | 'width' | 'depth' | null>(null)
-    const [dragStart, setDragStart] = useState({ x: 0, y: 0, value: 0 })
-    const dragRef = useRef<{ dimension: string | null; startX: number; startY: number; startValue: number }>({
-      dimension: null,
-      startX: 0,
-      startY: 0,
-      startValue: 0
-    })
-
-    // Scale factors for larger, more prominent visualization - increased significantly
-    const scale = 3.5 // Reduced to make it more compact
-    const baseX = 450
-    const baseY = 550 // Centered for compact view
-
-    // Calculate isometric coordinates with proper proportions
-    const w = scale * (config.depth / 200) * 100 // Front face (left-to-right) uses depth
-    const h = scale * (config.height / 200) * 100 // Height
-    const d = scale * (config.width / 200) * 100 // Side (back-to-front) uses width
-
-    // Isometric projection angles (30 degrees)
-    const isoX = (x: number, y: number) => baseX + x * 0.866 - y * 0.866
-    const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
-
-    const corners = {
-      frontBottomLeft: { x: isoX(0, 0), y: isoY(0, 0, 0) },
-      frontBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
-      frontTopLeft: { x: isoX(0, 0), y: isoY(0, 0, h) },
-      frontTopRight: { x: isoX(w, 0), y: isoY(w, 0, h) },
-      backBottomLeft: { x: isoX(0, d), y: isoY(0, d, 0) },
-      backBottomRight: { x: isoX(w, d), y: isoY(w, d, 0) },
-      backTopLeft: { x: isoX(0, d), y: isoY(0, d, h) },
-      backTopRight: { x: isoX(w, d), y: isoY(w, d, h) },
-    }
-
-    const heightArrowOffset = d * 0.866 // Position on the left-most visible edge
-    const heightArrow = {
-      x1: corners.backBottomLeft.x,
-      y1: corners.backBottomLeft.y,
-      x2: corners.backTopLeft.x,
-      y2: corners.backTopLeft.y,
-      knobX: corners.backTopLeft.x,
-      knobY: corners.backTopLeft.y,
-    }
-
-    const widthArrowOffset = 0 // Align with the front bottom edge
-    const widthArrow = {
-      x1: corners.frontBottomLeft.x,
-      y1: corners.frontBottomLeft.y + widthArrowOffset,
-      x2: corners.frontBottomRight.x,
-      y2: corners.frontBottomRight.y + widthArrowOffset,
-      knobX: corners.frontBottomRight.x,
-      knobY: corners.frontBottomRight.y + widthArrowOffset,
-    }
-
-    const depthArrowOffset = 0 // Align with the right edge
-    const depthArrow = {
-      x1: corners.backBottomLeft.x,
-      y1: corners.backBottomLeft.y + depthArrowOffset,
-      x2: corners.frontBottomLeft.x,
-      y2: corners.frontBottomLeft.y + depthArrowOffset,
-      knobX: corners.frontBottomLeft.x,
-      knobY: corners.frontBottomLeft.y + depthArrowOffset,
-    }
-
-    const handleMouseDown = (dimension: 'height' | 'width' | 'depth', e: React.MouseEvent<SVGCircleElement>) => {
-      e.preventDefault()
-      e.stopPropagation()
-
-      const currentValue = config[dimension]
-      dragRef.current = {
-        dimension,
-        startX: e.clientX,
-        startY: e.clientY,
-        startValue: currentValue
-      }
-      setDragging(dimension)
-      setDragStart({
-        x: e.clientX,
-        y: e.clientY,
-        value: currentValue
-      })
-
-      // Prevent text selection
-      document.body.style.userSelect = 'none'
-      document.body.style.cursor = 'grabbing'
-    }
-
-    const handleMouseMove = useRef((e: MouseEvent) => {
-      if (!dragRef.current.dimension || !svgRef.current) return
-
-      e.preventDefault()
-
-      const dimension = dragRef.current.dimension as 'height' | 'width' | 'depth'
-      const deltaX = e.clientX - dragRef.current.startX
-      const deltaY = e.clientY - dragRef.current.startY
-
-      let delta = 0
-      const sensitivity = 0.5
-
-      if (dimension === 'height') {
-        // Vertical drag - negative because SVG Y increases downward
-        delta = -deltaY * sensitivity
-      } else if (dimension === 'width') {
-        // Diagonal drag for width
-        delta = deltaX * sensitivity
-      } else if (dimension === 'depth') {
-        // Horizontal drag for depth
-        delta = deltaX * sensitivity
-      }
-
-      const newValue = Math.round(dragRef.current.startValue + delta)
-      const constraint = constraints[dimension]
-      const clampedValue = Math.max(constraint.min, Math.min(constraint.max, newValue))
-
-      if (clampedValue !== config[dimension]) {
-        updateField(dimension, clampedValue)
-      }
-    }).current
-
-    const handleMouseUp = useRef(() => {
-      dragRef.current = {
-        dimension: null,
-        startX: 0,
-        startY: 0,
-        startValue: 0
-      }
-      setDragging(null)
-
-      // Restore cursor and text selection
-      document.body.style.userSelect = ''
-      document.body.style.cursor = ''
-    }).current
+    const canvasRef = useRef<HTMLCanvasElement>(null)
+    const containerRef = useRef<HTMLDivElement>(null)
+    const fabricCanvasRef = useRef<Canvas | null>(null)
+    const isDraggingRef = useRef(false)
+    const labelsRef = useRef<Text[]>([])
 
     useEffect(() => {
-      if (dragging) {
-        window.addEventListener('mousemove', handleMouseMove, { passive: false })
-        window.addEventListener('mouseup', handleMouseUp)
-        return () => {
-          window.removeEventListener('mousemove', handleMouseMove)
-          window.removeEventListener('mouseup', handleMouseUp)
+      if (!canvasRef.current || !containerRef.current) return
+
+      // Get container width and calculate responsive dimensions
+      const containerWidth = containerRef.current.offsetWidth
+      const canvasWidth = Math.min(containerWidth - 64, 900) // 64px for padding
+      const canvasHeight = Math.min(canvasWidth * 0.75, 600) // Maintain aspect ratio
+
+      const canvas = new Canvas(canvasRef.current, {
+        width: canvasWidth,
+        height: canvasHeight,
+        backgroundColor: '#f9fafb',
+        selection: false
+      })
+      fabricCanvasRef.current = canvas
+
+      const renderVisualization = () => {
+        canvas.clear()
+        canvas.backgroundColor = '#f9fafb'
+
+        const canvasWidth = canvas.width || 900
+        const canvasHeight = canvas.height || 600
+
+        // Scale based on canvas size
+        const scale = (canvasWidth / 900) * 3.5
+        const baseX = canvasWidth / 2
+        const baseY = canvasHeight * 0.65
+
+        const w = scale * (config.depth / 200) * 100
+        const h = scale * (config.height / 200) * 100
+        const d = scale * (config.width / 200) * 100
+
+        const isoX = (x: number, y: number) => baseX + x * 0.866 - y * 0.866
+        const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
+
+        const corners = {
+          frontBottomLeft: { x: isoX(0, 0), y: isoY(0, 0, 0) },
+          frontBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
+          frontTopLeft: { x: isoX(0, 0), y: isoY(0, 0, h) },
+          frontTopRight: { x: isoX(w, 0), y: isoY(w, 0, h) },
+          backBottomLeft: { x: isoX(0, d), y: isoY(0, d, 0) },
+          backBottomRight: { x: isoX(w, d), y: isoY(w, d, 0) },
+          backTopLeft: { x: isoX(0, d), y: isoY(0, d, h) },
+          backTopRight: { x: isoX(w, d), y: isoY(w, d, h) },
         }
+
+        // Draw back edges (dashed)
+        const lineWidth = Math.max(1.5, Math.min(3, canvasWidth / 300))
+        const backEdges = [
+          [corners.backBottomLeft, corners.backTopLeft],
+          [corners.backBottomLeft, corners.backBottomRight],
+          [corners.backTopLeft, corners.backTopRight]
+        ]
+        backEdges.forEach(([p1, p2]) => {
+          const line = new Line([p1.x, p1.y, p2.x, p2.y], {
+            stroke: '#9ca3af',
+            strokeWidth: lineWidth * 0.7,
+            strokeDashArray: [6, 4],
+            opacity: 0.6,
+            selectable: false
+          })
+          canvas.add(line)
+        })
+
+        // Draw faces
+        const topFace = new Polygon([
+          corners.frontTopLeft,
+          corners.frontTopRight,
+          corners.backTopRight,
+          corners.backTopLeft
+        ], {
+          fill: '#f3f4f6',
+          stroke: '#4b5563',
+          strokeWidth: lineWidth,
+          selectable: false
+        })
+        canvas.add(topFace)
+
+        const rightFace = new Polygon([
+          corners.frontBottomRight,
+          corners.backBottomRight,
+          corners.backTopRight,
+          corners.frontTopRight
+        ], {
+          fill: '#d1d5db',
+          stroke: '#4b5563',
+          strokeWidth: lineWidth,
+          selectable: false
+        })
+        canvas.add(rightFace)
+
+        const frontFace = new Polygon([
+          corners.frontBottomLeft,
+          corners.frontBottomRight,
+          corners.frontTopRight,
+          corners.frontTopLeft
+        ], {
+          fill: '#ffffff',
+          stroke: '#4b5563',
+          strokeWidth: lineWidth,
+          selectable: false
+        })
+        canvas.add(frontFace)
+
+        // Create draggable control
+        const circleRadius = Math.max(8, Math.min(12, canvasWidth / 75))
+        const strokeWidth = Math.max(2, Math.min(3, canvasWidth / 300))
+
+        const createDraggableControl = (x: number, y: number, dimension: 'height' | 'width' | 'depth', direction: 'vertical' | 'horizontal' | 'diagonal') => {
+          const circle = new Circle({
+            left: x - circleRadius,
+            top: y - circleRadius,
+            radius: circleRadius,
+            fill: '#ff8c00',
+            stroke: '#fff',
+            strokeWidth: strokeWidth,
+            selectable: true,
+            hasControls: false,
+            hasBorders: false,
+            lockRotation: true,
+            lockScalingX: direction === 'vertical',
+            lockScalingY: direction === 'horizontal',
+            lockMovementX: direction === 'vertical',
+            lockMovementY: direction === 'horizontal',
+            hoverCursor: 'grab',
+            moveCursor: 'grabbing'
+          })
+
+          let startValue = config[dimension]
+          let startX = x
+          let startY = y
+          let currentValue = startValue
+
+          circle.on('mousedown', () => {
+            isDraggingRef.current = true
+            startValue = config[dimension]
+            currentValue = startValue
+            startX = x
+            startY = y
+          })
+
+          circle.on('moving', () => {
+            const obj = circle
+            if (!obj) return
+
+            // Constrain movement to the line
+            if (direction === 'vertical') {
+              // Lock X position for vertical movement
+              obj.set({ left: startX - circleRadius })
+            } else if (direction === 'horizontal') {
+              // Lock Y position for horizontal movement
+              obj.set({ top: startY - circleRadius })
+            } else if (direction === 'diagonal') {
+              // For diagonal, maintain the isometric angle (30 degrees)
+              const deltaX = obj.left! - (startX - circleRadius)
+              const expectedDeltaY = deltaX * 0.5 // 30 degree isometric angle
+              obj.set({ top: (startY - circleRadius) + expectedDeltaY })
+            }
+
+            const deltaX = obj.left! - (startX - circleRadius)
+            const deltaY = obj.top! - (startY - circleRadius)
+
+            let delta = 0
+            const sensitivity = 0.5
+
+            if (direction === 'vertical') {
+              delta = -deltaY * sensitivity
+            } else {
+              delta = deltaX * sensitivity
+            }
+
+            const newValue = Math.round(startValue + delta)
+            const constraint = constraints[dimension]
+            const clampedValue = Math.max(constraint.min, Math.min(constraint.max, newValue))
+
+            if (clampedValue !== currentValue) {
+              currentValue = clampedValue
+
+              // Update only the label text without triggering re-render
+              const labelIndex = dimension === 'height' ? 0 : dimension === 'depth' ? 1 : 2
+              if (labelsRef.current[labelIndex]) {
+                labelsRef.current[labelIndex].set('text', `${clampedValue} cm`)
+                canvas.renderAll()
+              }
+            }
+          })
+
+          circle.on('mouseup', () => {
+            isDraggingRef.current = false
+            // Only update config after drag is complete
+            if (currentValue !== config[dimension]) {
+              updateField(dimension, currentValue)
+            }
+          })
+
+          return circle
+        }
+
+        // Height dimension
+        const heightLine = new Line([
+          corners.backBottomLeft.x,
+          corners.backBottomLeft.y,
+          corners.backTopLeft.x,
+          corners.backTopLeft.y
+        ], {
+          stroke: '#3b82f6',
+          strokeWidth: lineWidth,
+          selectable: false
+        })
+        canvas.add(heightLine)
+
+        const heightControl1 = createDraggableControl(corners.backTopLeft.x, corners.backTopLeft.y, 'height', 'vertical')
+        const heightControl2 = createDraggableControl(corners.backBottomLeft.x, corners.backBottomLeft.y, 'height', 'vertical')
+        canvas.add(heightControl1, heightControl2)
+
+        const fontSize = Math.max(16, Math.min(28, canvasWidth / 32))
+        const heightText = new Text(`${config.height} cm`, {
+          left: corners.backBottomLeft.x - (fontSize * 2.8),
+          top: (corners.backBottomLeft.y + corners.backTopLeft.y) / 2 - fontSize / 2,
+          fontSize: fontSize,
+          fontWeight: 'bold',
+          fill: '#3b82f6',
+          selectable: false
+        })
+        canvas.add(heightText)
+        labelsRef.current[0] = heightText
+
+        // Depth dimension
+        const depthLine = new Line([
+          corners.frontBottomLeft.x,
+          corners.frontBottomLeft.y,
+          corners.frontBottomRight.x,
+          corners.frontBottomRight.y
+        ], {
+          stroke: '#3b82f6',
+          strokeWidth: lineWidth,
+          selectable: false
+        })
+        canvas.add(depthLine)
+
+        const depthControl1 = createDraggableControl(corners.frontBottomLeft.x, corners.frontBottomLeft.y, 'depth', 'horizontal')
+        const depthControl2 = createDraggableControl(corners.frontBottomRight.x, corners.frontBottomRight.y, 'depth', 'horizontal')
+        canvas.add(depthControl1, depthControl2)
+
+        const depthText = new Text(`${config.depth} cm`, {
+          left: (corners.frontBottomLeft.x + corners.frontBottomRight.x) / 2 - (fontSize * 1.4),
+          top: corners.frontBottomRight.y + fontSize,
+          fontSize: fontSize,
+          fontWeight: 'bold',
+          fill: '#3b82f6',
+          selectable: false
+        })
+        canvas.add(depthText)
+        labelsRef.current[1] = depthText
+
+        // Width dimension
+        const widthLine = new Line([
+          corners.backBottomLeft.x,
+          corners.backBottomLeft.y,
+          corners.frontBottomLeft.x,
+          corners.frontBottomLeft.y
+        ], {
+          stroke: '#3b82f6',
+          strokeWidth: lineWidth,
+          selectable: false
+        })
+        canvas.add(widthLine)
+
+        const widthControl1 = createDraggableControl(corners.backBottomLeft.x, corners.backBottomLeft.y, 'width', 'diagonal')
+        const widthControl2 = createDraggableControl(corners.frontBottomLeft.x, corners.frontBottomLeft.y, 'width', 'diagonal')
+        canvas.add(widthControl1, widthControl2)
+
+        const widthText = new Text(`${config.width} cm`, {
+          left: (corners.backBottomLeft.x + corners.frontBottomLeft.x) / 2 - (fontSize * 0.7),
+          top: (corners.backBottomLeft.y + corners.frontBottomLeft.y) / 2 - (fontSize * 1.4),
+          fontSize: fontSize,
+          fontWeight: 'bold',
+          fill: '#3b82f6',
+          selectable: false
+        })
+        canvas.add(widthText)
+        labelsRef.current[2] = widthText
+
+        canvas.renderAll()
       }
-    }, [dragging])
 
+      renderVisualization()
 
+      // Handle window resize
+      const handleResize = () => {
+        if (!containerRef.current || !canvas) return
+
+        const containerWidth = containerRef.current.offsetWidth
+        const newCanvasWidth = Math.min(containerWidth - 64, 900)
+        const newCanvasHeight = Math.min(newCanvasWidth * 0.75, 600)
+
+        canvas.setDimensions({
+          width: newCanvasWidth,
+          height: newCanvasHeight
+        })
+
+        renderVisualization()
+      }
+
+      window.addEventListener('resize', handleResize)
+
+      return () => {
+        window.removeEventListener('resize', handleResize)
+        canvas.dispose()
+      }
+    }, [])
+
+    // Update visualization when config changes (but not during drag)
+    useEffect(() => {
+      if (!fabricCanvasRef.current || isDraggingRef.current) return
+
+      const canvas = fabricCanvasRef.current
+      const canvasWidth = canvas.width || 900
+      const canvasHeight = canvas.height || 600
+
+      // Scale based on canvas size
+      const scale = (canvasWidth / 900) * 3.5
+      const baseX = canvasWidth / 2
+      const baseY = canvasHeight * 0.65
+
+      const w = scale * (config.depth / 200) * 100
+      const h = scale * (config.height / 200) * 100
+      const d = scale * (config.width / 200) * 100
+
+      const isoX = (x: number, y: number) => baseX + x * 0.866 - y * 0.866
+      const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
+
+      const corners = {
+        frontBottomLeft: { x: isoX(0, 0), y: isoY(0, 0, 0) },
+        frontBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
+        frontTopLeft: { x: isoX(0, 0), y: isoY(0, 0, h) },
+        frontTopRight: { x: isoX(w, 0), y: isoY(w, 0, h) },
+        backBottomLeft: { x: isoX(0, d), y: isoY(0, d, 0) },
+        backBottomRight: { x: isoX(w, d), y: isoY(w, d, 0) },
+        backTopLeft: { x: isoX(0, d), y: isoY(0, d, h) },
+        backTopRight: { x: isoX(w, d), y: isoY(w, d, h) },
+      }
+
+      // Update labels only
+      if (labelsRef.current[0]) {
+        labelsRef.current[0].set({
+          text: `${config.height} cm`,
+          left: corners.backBottomLeft.x - (labelsRef.current[0].fontSize! * 2.8),
+          top: (corners.backBottomLeft.y + corners.backTopLeft.y) / 2 - labelsRef.current[0].fontSize! / 2
+        })
+      }
+      if (labelsRef.current[1]) {
+        labelsRef.current[1].set({
+          text: `${config.depth} cm`,
+          left: (corners.frontBottomLeft.x + corners.frontBottomRight.x) / 2 - (labelsRef.current[1].fontSize! * 1.4),
+          top: corners.frontBottomRight.y + labelsRef.current[1].fontSize!
+        })
+      }
+      if (labelsRef.current[2]) {
+        labelsRef.current[2].set({
+          text: `${config.width} cm`,
+          left: (corners.backBottomLeft.x + corners.frontBottomLeft.x) / 2 - (labelsRef.current[2].fontSize! * 0.7),
+          top: (corners.backBottomLeft.y + corners.frontBottomLeft.y) / 2 - (labelsRef.current[2].fontSize! * 1.4)
+        })
+      }
+
+      canvas.renderAll()
+    }, [config.width, config.height, config.depth])
 
     return (
-      <div
-        className="relative bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-8 border"
-        style={{
-          cursor: dragging ? 'grabbing' : 'default',
-          userSelect: dragging ? 'none' : 'auto'
-        }}
-      >
-        <svg
-          ref={svgRef}
-          viewBox="0 0 900 900"
-          className="w-full h-auto"
-          style={{
-            maxHeight: "600px",
-            cursor: dragging ? 'grabbing' : 'default',
-            userSelect: 'none'
-          }}
-        >
-          <defs>
-            {/* Enhanced gradients for better 3D effect */}
-            <linearGradient id="frontGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#ffffff" />
-              <stop offset="100%" stopColor="#f9fafb" />
-            </linearGradient>
-            <linearGradient id="rightGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#d1d5db" />
-              <stop offset="100%" stopColor="#9ca3af" />
-            </linearGradient>
-            <linearGradient id="topGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#f3f4f6" />
-              <stop offset="100%" stopColor="#e5e7eb" />
-            </linearGradient>
-            {/* Add shadow filter */}
-            <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur in="SourceAlpha" stdDeviation="3" />
-              <feOffset dx="4" dy="4" result="offsetblur" />
-              <feComponentTransfer>
-                <feFuncA type="linear" slope="0.3" />
-              </feComponentTransfer>
-              <feMerge>
-                <feMergeNode />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-
-          {/* Back edges (dashed) - more visible */}
-          <line
-            x1={corners.backBottomLeft.x}
-            y1={corners.backBottomLeft.y}
-            x2={corners.backTopLeft.x}
-            y2={corners.backTopLeft.y}
-            stroke="#9ca3af"
-            strokeWidth="2"
-            strokeDasharray="6 4"
-            opacity="0.6"
-          />
-          <line
-            x1={corners.backBottomLeft.x}
-            y1={corners.backBottomLeft.y}
-            x2={corners.backBottomRight.x}
-            y2={corners.backBottomRight.y}
-            stroke="#9ca3af"
-            strokeWidth="2"
-            strokeDasharray="6 4"
-            opacity="0.6"
-          />
-          <line
-            x1={corners.backTopLeft.x}
-            y1={corners.backTopLeft.y}
-            x2={corners.backTopRight.x}
-            y2={corners.backTopRight.y}
-            stroke="#9ca3af"
-            strokeWidth="2"
-            strokeDasharray="6 4"
-            opacity="0.6"
-          />
-
-          {/* Top face - enhanced with shadow */}
-          <path
-            d={`M ${corners.frontTopLeft.x} ${corners.frontTopLeft.y}
-                L ${corners.frontTopRight.x} ${corners.frontTopRight.y}
-                L ${corners.backTopRight.x} ${corners.backTopRight.y}
-                L ${corners.backTopLeft.x} ${corners.backTopLeft.y} Z`}
-            fill="url(#topGradient)"
-            stroke="#4b5563"
-            strokeWidth="3"
-            filter="url(#shadow)"
-          />
-
-          {/* Right face - enhanced with shadow */}
-          <path
-            d={`M ${corners.frontBottomRight.x} ${corners.frontBottomRight.y}
-                L ${corners.backBottomRight.x} ${corners.backBottomRight.y}
-                L ${corners.backTopRight.x} ${corners.backTopRight.y}
-                L ${corners.frontTopRight.x} ${corners.frontTopRight.y} Z`}
-            fill="url(#rightGradient)"
-            stroke="#4b5563"
-            strokeWidth="3"
-            filter="url(#shadow)"
-          />
-
-          {/* Front face - brightest with shadow */}
-          <path
-            d={`M ${corners.frontBottomLeft.x} ${corners.frontBottomLeft.y}
-                L ${corners.frontBottomRight.x} ${corners.frontBottomRight.y}
-                L ${corners.frontTopRight.x} ${corners.frontTopRight.y}
-                L ${corners.frontTopLeft.x} ${corners.frontTopLeft.y} Z`}
-            fill="url(#frontGradient)"
-            stroke="#4b5563"
-            strokeWidth="3"
-            filter="url(#shadow)"
-          />
-
-          {/* Add internal lines for more 3D detail */}
-          <line
-            x1={corners.frontTopLeft.x}
-            y1={corners.frontTopLeft.y + h * 0.25}
-            x2={corners.frontTopRight.x}
-            y2={corners.frontTopRight.y + h * 0.25}
-            stroke="#d1d5db"
-            strokeWidth="1.5"
-            strokeDasharray="4,4"
-            opacity="0.5"
-          />
-          <line
-            x1={corners.frontTopLeft.x}
-            y1={corners.frontTopLeft.y + h * 0.5}
-            x2={corners.frontTopRight.x}
-            y2={corners.frontTopRight.y + h * 0.5}
-            stroke="#d1d5db"
-            strokeWidth="1.5"
-            strokeDasharray="4,4"
-            opacity="0.5"
-          />
-          <line
-            x1={corners.frontTopLeft.x}
-            y1={corners.frontTopLeft.y + h * 0.75}
-            x2={corners.frontTopRight.x}
-            y2={corners.frontTopRight.y + h * 0.75}
-            stroke="#d1d5db"
-            strokeWidth="1.5"
-            strokeDasharray="4,4"
-            opacity="0.5"
-          />
-
-          {/* Height dimension - simplified with arrows */}
-          <g>
-            <defs>
-              <marker
-                id="arrowhead-height"
-                markerWidth="10"
-                markerHeight="10"
-                refX="5"
-                refY="5"
-                orient="auto"
-              >
-                <polygon points="0 0, 10 5, 0 10" fill="#3b82f6" />
-              </marker>
-            </defs>
-            <line
-              x1={heightArrow.x1}
-              y1={heightArrow.y1}
-              x2={heightArrow.x2}
-              y2={heightArrow.y2}
-              stroke="#3b82f6"
-              strokeWidth="3"
-              markerEnd="url(#arrowhead-height)"
-              markerStart="url(#arrowhead-height)"
-            />
-            {/* Draggable orange dot for height */}
-            <circle
-              cx={heightArrow.x2}
-              cy={heightArrow.y2}
-              r="12"
-              fill="#ff8c00"
-              stroke="#fff"
-              strokeWidth="3"
-              style={{ cursor: 'grab', pointerEvents: 'all' }}
-              onMouseDown={(e) => handleMouseDown('height', e)}
-            />
-            <circle
-              cx={heightArrow.x1}
-              cy={heightArrow.y1}
-              r="12"
-              fill="#ff8c00"
-              stroke="#fff"
-              strokeWidth="3"
-              style={{ cursor: 'grab', pointerEvents: 'all' }}
-              onMouseDown={(e) => handleMouseDown('height', e)}
-            />
-            {/* Height label */}
-            <text
-              x={heightArrow.x1 - 25}
-              y={(heightArrow.y1 + heightArrow.y2) / 2}
-              fill="#3b82f6"
-              fontSize="28"
-              fontWeight="bold"
-              textAnchor="end"
-              style={{ pointerEvents: "none", userSelect: "none" }}
-            >
-              {config.height}
-            </text>
-            <text
-              x={heightArrow.x1 - 25}
-              y={(heightArrow.y1 + heightArrow.y2) / 2 + 26}
-              fill="#6b7280"
-              fontSize="18"
-              textAnchor="end"
-              style={{ pointerEvents: "none", userSelect: "none" }}
-            >
-              cm
-            </text>
-          </g>
-
-          {/* Depth dimension - simplified with arrows */}
-          <g>
-            <line
-              x1={widthArrow.x1}
-              y1={widthArrow.y1}
-              x2={widthArrow.x2}
-              y2={widthArrow.y2}
-              stroke="#3b82f6"
-              strokeWidth="3"
-              markerEnd="url(#arrowhead-height)"
-              markerStart="url(#arrowhead-height)"
-            />
-            {/* Draggable orange dots for depth */}
-            <circle
-              cx={widthArrow.x1}
-              cy={widthArrow.y1}
-              r="12"
-              fill="#ff8c00"
-              stroke="#fff"
-              strokeWidth="3"
-              style={{ cursor: 'grab', pointerEvents: 'all' }}
-              onMouseDown={(e) => handleMouseDown('depth', e)}
-            />
-            <circle
-              cx={widthArrow.x2}
-              cy={widthArrow.y2}
-              r="12"
-              fill="#ff8c00"
-              stroke="#fff"
-              strokeWidth="3"
-              style={{ cursor: 'grab', pointerEvents: 'all' }}
-              onMouseDown={(e) => handleMouseDown('depth', e)}
-            />
-            {/* Depth label */}
-            <text
-              x={(widthArrow.x1 + widthArrow.x2) / 2}
-              y={widthArrow.y1 + 50}
-              fill="#3b82f6"
-              fontSize="28"
-              fontWeight="bold"
-              textAnchor="middle"
-              style={{ pointerEvents: "none", userSelect: "none" }}
-            >
-              {config.depth}
-            </text>
-            <text
-              x={(widthArrow.x1 + widthArrow.x2) / 2}
-              y={widthArrow.y1 + 76}
-              fill="#6b7280"
-              fontSize="18"
-              textAnchor="middle"
-              style={{ pointerEvents: "none", userSelect: "none" }}
-            >
-              cm
-            </text>
-          </g>
-
-          {/* Width dimension - simplified with arrows */}
-          <g>
-            <line
-              x1={depthArrow.x1}
-              y1={depthArrow.y1}
-              x2={depthArrow.x2}
-              y2={depthArrow.y2}
-              stroke="#3b82f6"
-              strokeWidth="3"
-              markerEnd="url(#arrowhead-height)"
-              markerStart="url(#arrowhead-height)"
-            />
-            {/* Draggable orange dots for width */}
-            <circle
-              cx={depthArrow.x1}
-              cy={depthArrow.y1}
-              r="12"
-              fill="#ff8c00"
-              stroke="#fff"
-              strokeWidth="3"
-              style={{ cursor: 'grab', pointerEvents: 'all' }}
-              onMouseDown={(e) => handleMouseDown('width', e)}
-            />
-            <circle
-              cx={depthArrow.x2}
-              cy={depthArrow.y2}
-              r="12"
-              fill="#ff8c00"
-              stroke="#fff"
-              strokeWidth="3"
-              style={{ cursor: 'grab', pointerEvents: 'all' }}
-              onMouseDown={(e) => handleMouseDown('width', e)}
-            />
-            {/* Width label */}
-            <text
-              x={(depthArrow.x1 + depthArrow.x2) / 2 + 15}
-              y={(depthArrow.y1 + depthArrow.y2) / 2 - 15}
-              fill="#3b82f6"
-              fontSize="28"
-              fontWeight="bold"
-              textAnchor="middle"
-              style={{ pointerEvents: "none", userSelect: "none" }}
-            >
-              {config.width}
-            </text>
-            <text
-              x={(depthArrow.x1 + depthArrow.x2) / 2 + 15}
-              y={(depthArrow.y1 + depthArrow.y2) / 2 + 11}
-              fill="#6b7280"
-              fontSize="18"
-              textAnchor="middle"
-              style={{ pointerEvents: "none", userSelect: "none" }}
-            >
-              cm
-            </text>
-          </g>
-
-          {/* Height input - positioned on the left */}
-          <foreignObject
-            x={50}
-            y={(corners.backBottomLeft.y + corners.backTopLeft.y) / 2 - 65}
-            width="260"
-            height="130"
-          >
-            <div
-              className="flex items-center gap-4 bg-white rounded-2xl border-4 border-blue-500 px-8 py-6 shadow-2xl ring-4 ring-blue-200"
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <input
-                type="number"
-                value={config.height}
-                onChange={(e) => {
-                  const numValue = Number(e.target.value)
-                  if (!isNaN(numValue) && numValue >= constraints.height.min && numValue <= constraints.height.max) {
-                    updateField("height", numValue)
-                  }
-                }}
-                onBlur={(e) => {
-                  const value = Number(e.target.value)
-                  if (isNaN(value) || value < constraints.height.min) {
-                    clampField("height", constraints.height.min)
-                  } else if (value > constraints.height.max) {
-                    clampField("height", constraints.height.max)
-                  } else {
-                    clampField("height", value)
-                  }
-                }}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  const target = e.target as HTMLInputElement
-                  target.select()
-                }}
-                onMouseDown={(e) => e.stopPropagation()}
-                onKeyDown={(e) => e.stopPropagation()}
-                className="w-40 text-4xl font-bold text-center border-none outline-none text-gray-900 bg-transparent"
-                min={constraints.height.min}
-                max={constraints.height.max}
-              />
-              <span className="text-2xl font-bold text-gray-700">cm</span>
-            </div>
-          </foreignObject>
-
-          {/* Depth input - positioned at the bottom center */}
-          <foreignObject
-            x={(corners.frontBottomLeft.x + corners.frontBottomRight.x) / 2 - 130}
-            y={corners.frontBottomRight.y + 100}
-            width="260"
-            height="130"
-          >
-            <div
-              className="flex items-center gap-4 bg-white rounded-2xl border-4 border-blue-500 px-8 py-6 shadow-2xl ring-4 ring-blue-200"
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <input
-                type="number"
-                value={config.depth}
-                onChange={(e) => {
-                  const numValue = Number(e.target.value)
-                  if (!isNaN(numValue) && numValue >= constraints.depth.min && numValue <= constraints.depth.max) {
-                    updateField("depth", numValue)
-                  }
-                }}
-                onBlur={(e) => {
-                  const value = Number(e.target.value)
-                  if (isNaN(value) || value < constraints.depth.min) {
-                    clampField("depth", constraints.depth.min)
-                  } else if (value > constraints.depth.max) {
-                    clampField("depth", constraints.depth.max)
-                  } else {
-                    clampField("depth", value)
-                  }
-                }}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  const target = e.target as HTMLInputElement
-                  target.select()
-                }}
-                onMouseDown={(e) => e.stopPropagation()}
-                onKeyDown={(e) => e.stopPropagation()}
-                className="w-40 text-4xl font-bold text-center border-none outline-none text-gray-900 bg-transparent"
-                min={constraints.depth.min}
-                max={constraints.depth.max}
-              />
-              <span className="text-2xl font-bold text-gray-700">cm</span>
-            </div>
-          </foreignObject>
-
-          {/* Width input - enhanced and bigger with better visibility, moved right and down */}
-          <foreignObject
-            x={(corners.backBottomLeft.x + corners.frontBottomLeft.x) / 2 - 130}
-            y={corners.frontBottomLeft.y + depthArrowOffset + 80}
-            width="260"
-            height="130"
-          >
-            <div
-              className="flex items-center gap-4 bg-white rounded-2xl border-4 border-blue-500 px-8 py-6 shadow-2xl ring-4 ring-blue-200"
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <input
-                type="number"
-                value={config.width}
-                onChange={(e) => {
-                  const numValue = Number(e.target.value)
-                  if (!isNaN(numValue) && numValue >= constraints.width.min && numValue <= constraints.width.max) {
-                    updateField("width", numValue)
-                  }
-                }}
-                onBlur={(e) => {
-                  const value = Number(e.target.value)
-                  if (isNaN(value) || value < constraints.width.min) {
-                    clampField("width", constraints.width.min)
-                  } else if (value > constraints.width.max) {
-                    clampField("width", constraints.width.max)
-                  } else {
-                    clampField("width", value)
-                  }
-                }}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  const target = e.target as HTMLInputElement
-                  target.select()
-                }}
-                onMouseDown={(e) => e.stopPropagation()}
-                onKeyDown={(e) => e.stopPropagation()}
-                className="w-40 text-4xl font-bold text-center border-none outline-none text-gray-900 bg-transparent"
-                min={constraints.width.min}
-                max={constraints.width.max}
-              />
-              <span className="text-2xl font-bold text-gray-700">cm</span>
-            </div>
-          </foreignObject>
-        </svg>
+      <div ref={containerRef} className="relative bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-8 border">
+        <canvas
+          ref={canvasRef}
+          className="w-full"
+        />
       </div>
     )
   }
@@ -851,13 +617,10 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
 
           <Separator />
 
-          {/* Bevel Type Selection */}
           <div className="space-y-3">
             <Label className="text-sm font-medium">Bevel</Label>
             <BevelTypeSelector />
           </div>
-
-          {/* Visual Representation */}
 
           <Separator />
 
@@ -867,7 +630,6 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               <h4 className="text-lg font-medium">Furniture Dimensions</h4>
             </div>
 
-            {/* Width with slider */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <Label className="text-sm font-medium">Width</Label>
@@ -918,7 +680,6 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
 
             <Separator />
 
-            {/* Height with slider */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <Label className="text-sm font-medium">Height</Label>
@@ -969,7 +730,6 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
 
             <Separator />
 
-            {/* Depth with slider */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <Label className="text-sm font-medium">Depth</Label>
@@ -1019,7 +779,6 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
             </div>
           </div>
 
-          {/* Conditional Fields Based on Bevel Type */}
           {config.bevel === "left" && (
             <>
               <Separator />
