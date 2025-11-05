@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
@@ -11,7 +11,7 @@ import { Ruler } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { BEVEL_TYPES, FURNITURE_TYPES } from "@/constants/furniture-constants"
 import type { BevelConfig } from "@/types/furniture-types"
-import { Canvas, Circle, Line, Polygon } from "fabric"
+import { Canvas, Circle, Line, Polygon, type Object as FabricObject } from "fabric"
 
 interface BevelTabProps {
   bevelConfig: BevelConfig
@@ -90,14 +90,549 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
     const containerRef = useRef<HTMLDivElement>(null)
     const fabricCanvasRef = useRef<Canvas | null>(null)
     const isDraggingRef = useRef(false)
+    const controlObjectsRef = useRef<FabricObject[]>([])
+    const tempConfigRef = useRef<{ height?: number; width?: number; depth?: number }>({})
+
+    const [inputValues, setInputValues] = useState({
+      height: config.height,
+      width: config.width,
+      depth: config.depth,
+    })
+
+    useEffect(() => {
+      setInputValues({
+        height: config.height,
+        width: config.width,
+        depth: config.depth,
+      })
+    }, [config.height, config.width, config.depth])
+
+    const renderWardrobe = useCallback(() => {
+      const canvas = fabricCanvasRef.current
+      if (!canvas) return
+
+      const currentConfig = isDraggingRef.current ? { ...config, ...tempConfigRef.current } : config
+
+      const objects = canvas.getObjects()
+      objects.forEach((obj) => {
+        if (!(obj instanceof Circle) && !(obj instanceof Line)) {
+          canvas.remove(obj)
+        }
+      })
+
+      const canvasWidth = canvas.width || 900
+      const canvasHeight = canvas.height || 600
+
+      const scale = (canvasWidth / 900) * 3.2
+      const baseX = canvasWidth / 2
+      const baseY = canvasHeight * 0.73
+
+      const w = scale * (currentConfig.depth / 200) * 100
+      const h = scale * (currentConfig.height / 200) * 100
+      const d = scale * (currentConfig.width / 200) * 100
+
+      const isoX = (x: number, y: number) => baseX + x * 0.866 - y * 0.866
+      const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
+
+      const corners = {
+        frontBottomLeft: { x: isoX(0, 0), y: isoY(0, 0, 0) },
+        frontBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
+        frontTopLeft: { x: isoX(0, 0), y: isoY(0, 0, h) },
+        frontTopRight: { x: isoX(w, 0), y: isoY(w, 0, h) },
+        backBottomLeft: { x: isoX(0, d), y: isoY(0, d, 0) },
+        backBottomRight: { x: isoX(w, d), y: isoY(w, d, 0) },
+        backTopLeft: { x: isoX(0, d), y: isoY(0, d, h) },
+        backTopRight: { x: isoX(w, d), y: isoY(w, d, h) },
+      }
+
+      const lineWidth = Math.max(1.5, Math.min(3, canvasWidth / 300))
+
+      if (currentConfig.bevel === "without") {
+        const rightFace = new Polygon(
+          [corners.frontBottomRight, corners.backBottomRight, corners.backTopRight, corners.frontTopRight],
+          {
+            fill: "#d1d5db",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(rightFace)
+
+        const topFace = new Polygon(
+          [corners.frontTopLeft, corners.frontTopRight, corners.backTopRight, corners.backTopLeft],
+          {
+            fill: "#f3f4f6",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(topFace)
+
+        const frontFace = new Polygon(
+          [corners.frontBottomLeft, corners.frontBottomRight, corners.frontTopRight, corners.frontTopLeft],
+          {
+            fill: "#ffffff",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(frontFace)
+
+        const heightEdgeLine = new Line(
+          [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.backTopLeft.x, corners.backTopLeft.y],
+          {
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            strokeLineCap: "round",
+            strokeLineJoin: "round",
+            selectable: false,
+          },
+        )
+        canvas.add(heightEdgeLine)
+
+        const widthEdgeLine = new Line(
+          [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.frontBottomLeft.x, corners.frontBottomLeft.y],
+          {
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            strokeLineCap: "round",
+            strokeLineJoin: "round",
+            selectable: false,
+          },
+        )
+        canvas.add(widthEdgeLine)
+
+        const backBottomEdgeLine = new Line(
+          [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.backBottomRight.x, corners.backBottomRight.y],
+          {
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            strokeLineCap: "round",
+            strokeLineJoin: "round",
+            selectable: false,
+          },
+        )
+        canvas.add(backBottomEdgeLine)
+      } else if (currentConfig.bevel === "left") {
+        const bevelHeight = scale * ((currentConfig.leftSideHeight || 120) / 200) * 100
+        const leftBevelFrontPoint = { x: isoX(0, 0), y: isoY(0, 0, bevelHeight) }
+        const leftBevelBackPoint = { x: isoX(0, d), y: isoY(0, d, bevelHeight) }
+
+        const topFace = new Polygon(
+          [leftBevelFrontPoint, corners.frontTopRight, corners.backTopRight, leftBevelBackPoint],
+          {
+            fill: "#f3f4f6",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(topFace)
+
+        const rightFace = new Polygon(
+          [corners.frontBottomRight, corners.backBottomRight, corners.backTopRight, corners.frontTopRight],
+          {
+            fill: "#d1d5db",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(rightFace)
+
+        const frontFace = new Polygon(
+          [corners.frontBottomLeft, corners.frontBottomRight, corners.frontTopRight, leftBevelFrontPoint],
+          {
+            fill: "#ffffff",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(frontFace)
+
+        const leftBevelFace = new Polygon(
+          [corners.frontBottomLeft, leftBevelFrontPoint, leftBevelBackPoint, corners.backBottomLeft],
+          {
+            fill: "#e5e7eb",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(leftBevelFace)
+
+        const backFace = new Polygon(
+          [corners.backBottomLeft, leftBevelBackPoint, corners.backTopRight, corners.backBottomRight],
+          {
+            fill: "#d1d5db",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+            opacity: 0.7,
+          },
+        )
+        canvas.add(backFace)
+      } else if (currentConfig.bevel === "right") {
+        const bevelHeight = scale * ((currentConfig.rightSideHeight || 120) / 200) * 100
+        const rightBevelFrontPoint = { x: isoX(w, 0), y: isoY(w, 0, bevelHeight) }
+        const rightBevelBackPoint = { x: isoX(w, d), y: isoY(w, d, bevelHeight) }
+
+        const topFace = new Polygon(
+          [corners.frontTopLeft, rightBevelFrontPoint, rightBevelBackPoint, corners.backTopLeft],
+          {
+            fill: "#f3f4f6",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(topFace)
+
+        const leftFace = new Polygon(
+          [corners.frontBottomLeft, corners.backBottomLeft, corners.backTopLeft, corners.frontTopLeft],
+          {
+            fill: "#e5e7eb",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(leftFace)
+
+        const frontFace = new Polygon(
+          [corners.frontBottomLeft, corners.frontBottomRight, rightBevelFrontPoint, corners.frontTopLeft],
+          {
+            fill: "#ffffff",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(frontFace)
+
+        const rightBevelFace = new Polygon(
+          [corners.frontBottomRight, corners.backBottomRight, rightBevelBackPoint, rightBevelFrontPoint],
+          {
+            fill: "#d1d5db",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(rightBevelFace)
+
+        const backFace = new Polygon(
+          [corners.backBottomLeft, corners.backBottomRight, rightBevelBackPoint, corners.backTopLeft],
+          {
+            fill: "#d1d5db",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+            opacity: 0.7,
+          },
+        )
+        canvas.add(backFace)
+      } else if (currentConfig.bevel === "back") {
+        const bevelHeight = scale * ((currentConfig.backHeight || 120) / 200) * 100
+        const bevelDepth = scale * ((currentConfig.backDepthUpper || 34) / 200) * 100
+        const backBevelLeftPoint = { x: isoX(0, bevelDepth), y: isoY(0, bevelDepth, bevelHeight) }
+        const backBevelRightPoint = { x: isoX(w, bevelDepth), y: isoY(w, bevelDepth, bevelHeight) }
+
+        const topFace = new Polygon(
+          [corners.frontTopLeft, corners.frontTopRight, backBevelRightPoint, backBevelLeftPoint],
+          {
+            fill: "#f3f4f6",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(topFace)
+
+        const rightFace = new Polygon(
+          [corners.frontBottomRight, corners.backBottomRight, backBevelRightPoint, corners.frontTopRight],
+          {
+            fill: "#d1d5db",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(rightFace)
+
+        const leftFace = new Polygon(
+          [corners.frontBottomLeft, corners.backBottomLeft, backBevelLeftPoint, corners.frontTopLeft],
+          {
+            fill: "#e5e7eb",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(leftFace)
+
+        const frontFace = new Polygon(
+          [corners.frontBottomLeft, corners.frontBottomRight, corners.frontTopRight, corners.frontTopLeft],
+          {
+            fill: "#ffffff",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(frontFace)
+
+        const backBevelFace = new Polygon(
+          [corners.backBottomLeft, corners.backBottomRight, backBevelRightPoint, backBevelLeftPoint],
+          {
+            fill: "#d1d5db",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+            opacity: 0.7,
+          },
+        )
+        canvas.add(backBevelFace)
+      }
+
+      controlObjectsRef.current.forEach((obj) => {
+        canvas.bringObjectToFront(obj)
+      })
+
+      canvas.renderAll()
+    }, [config, isDraggingRef])
+
+    const renderControls = useCallback(() => {
+      const canvas = fabricCanvasRef.current
+      if (!canvas) return
+
+      controlObjectsRef.current.forEach((obj) => canvas.remove(obj))
+      controlObjectsRef.current = []
+
+      const canvasWidth = canvas.width || 900
+      const canvasHeight = canvas.height || 600
+
+      const scale = (canvasWidth / 900) * 3.2
+      const baseX = canvasWidth / 2
+      const baseY = canvasHeight * 0.73
+
+      const w = scale * (config.depth / 200) * 100
+      const h = scale * (config.height / 200) * 100
+      const d = scale * (config.width / 200) * 100
+
+      const isoX = (x: number, y: number) => baseX + x * 0.866 - y * 0.866
+      const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
+
+      const corners = {
+        frontBottomLeft: { x: isoX(0, 0), y: isoY(0, 0, 0) },
+        frontBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
+        backBottomLeft: { x: isoX(0, d), y: isoY(0, d, 0) },
+        backTopLeft: { x: isoX(0, d), y: isoY(0, d, h) },
+      }
+
+      const lineWidth = Math.max(1.5, Math.min(3, canvasWidth / 300))
+      const circleRadius = Math.max(8, Math.min(12, canvasWidth / 75))
+      const strokeWidth = Math.max(2, Math.min(3, canvasWidth / 300))
+
+      const createDraggableControl = (
+        x: number,
+        y: number,
+        dimension: "height" | "width" | "depth",
+        direction: "vertical" | "horizontal" | "diagonal" | "diagonal-depth",
+      ) => {
+        const circle = new Circle({
+          left: x - circleRadius,
+          top: y - circleRadius,
+          radius: circleRadius,
+          fill: "#3b82f6",
+          stroke: "#fff",
+          strokeWidth: strokeWidth,
+          selectable: true,
+          hasControls: false,
+          hasBorders: false,
+          lockRotation: true,
+          lockScalingX: direction === "vertical",
+          lockScalingY: direction === "horizontal",
+          lockMovementX: direction === "vertical",
+          lockMovementY: direction === "horizontal",
+          hoverCursor: "grab",
+          moveCursor: "grabbing",
+        })
+
+        let startValue = config[dimension]
+        let startX = x
+        let startY = y
+        let currentValue = startValue
+
+        circle.on("mousedown", () => {
+          isDraggingRef.current = true
+          startValue = config[dimension]
+          currentValue = startValue
+          startX = x
+          startY = y
+          tempConfigRef.current = {}
+        })
+
+        circle.on("moving", () => {
+          const obj = circle
+          if (!obj) return
+
+          const constraint = constraints[dimension]
+          const maxIncrease = constraint.max - startValue
+          const maxDecrease = startValue - constraint.min
+
+          const sensitivity = direction === "vertical" ? 2 / scale : 2 / (scale * 0.866)
+
+          let maxPixelsPositive = 0
+          let maxPixelsNegative = 0
+
+          if (direction === "vertical") {
+            maxPixelsNegative = -(maxIncrease / sensitivity) // Can move up
+            maxPixelsPositive = maxDecrease / sensitivity // Can move down
+          } else if (direction === "diagonal") {
+            maxPixelsNegative = -(maxIncrease / sensitivity) // Can move left
+            maxPixelsPositive = maxDecrease / sensitivity // Can move right
+          } else if (direction === "diagonal-depth") {
+            maxPixelsPositive = maxIncrease / sensitivity // Can move right
+            maxPixelsNegative = -(maxDecrease / sensitivity) // Can move left
+          } else {
+            maxPixelsPositive = maxIncrease / sensitivity // Can move right
+            maxPixelsNegative = -(maxDecrease / sensitivity) // Can move left
+          }
+
+          if (direction === "vertical") {
+            obj.set({ left: startX - circleRadius })
+            const deltaY = obj.top! - (startY - circleRadius)
+            const clampedDeltaY = Math.max(maxPixelsNegative, Math.min(maxPixelsPositive, deltaY))
+            obj.set({ top: startY - circleRadius + clampedDeltaY })
+          } else if (direction === "horizontal") {
+            obj.set({ top: startY - circleRadius })
+            const deltaX = obj.left! - (startX - circleRadius)
+            const clampedDeltaX = Math.max(maxPixelsNegative, Math.min(maxPixelsPositive, deltaX))
+            obj.set({ left: startX - circleRadius + clampedDeltaX })
+          } else if (direction === "diagonal") {
+            const deltaX = obj.left! - (startX - circleRadius)
+            const clampedDeltaX = Math.max(maxPixelsNegative, Math.min(maxPixelsPositive, deltaX))
+            const expectedDeltaY = clampedDeltaX * 0.5
+            obj.set({
+              left: startX - circleRadius + clampedDeltaX,
+              top: startY - circleRadius + expectedDeltaY,
+            })
+          } else if (direction === "diagonal-depth") {
+            const deltaX = obj.left! - (startX - circleRadius)
+            const clampedDeltaX = Math.max(maxPixelsNegative, Math.min(maxPixelsPositive, deltaX))
+            const expectedDeltaY = clampedDeltaX * -0.577
+            obj.set({
+              left: startX - circleRadius + clampedDeltaX,
+              top: startY - circleRadius + expectedDeltaY,
+            })
+          }
+
+          const deltaX = obj.left! - (startX - circleRadius)
+          const deltaY = obj.top! - (startY - circleRadius)
+
+          let delta = 0
+
+          if (direction === "vertical") {
+            delta = -deltaY * sensitivity
+          } else if (direction === "diagonal") {
+            delta = -deltaX * sensitivity
+          } else if (direction === "diagonal-depth") {
+            delta = deltaX * sensitivity
+          } else {
+            delta = deltaX * sensitivity
+          }
+
+          const newValue = Math.round(startValue + delta)
+          const clampedValue = Math.max(constraint.min, Math.min(constraint.max, newValue))
+
+          if (clampedValue !== currentValue) {
+            currentValue = clampedValue
+            tempConfigRef.current[dimension] = currentValue
+            setInputValues((prev) => ({ ...prev, [dimension]: currentValue }))
+            renderWardrobe()
+          }
+        })
+
+        circle.on("mouseup", () => {
+          isDraggingRef.current = false
+          if (currentValue !== config[dimension]) {
+            updateField(dimension, currentValue)
+          }
+          tempConfigRef.current = {}
+        })
+
+        return circle
+      }
+
+      const heightLine = new Line(
+        [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.backTopLeft.x, corners.backTopLeft.y],
+        {
+          stroke: "#3b82f6",
+          strokeWidth: lineWidth,
+          selectable: false,
+        },
+      )
+      canvas.add(heightLine)
+      controlObjectsRef.current.push(heightLine)
+
+      const heightControl1 = createDraggableControl(corners.backTopLeft.x, corners.backTopLeft.y, "height", "vertical")
+      canvas.add(heightControl1)
+      controlObjectsRef.current.push(heightControl1)
+
+      const depthLine = new Line(
+        [corners.frontBottomLeft.x, corners.frontBottomLeft.y, corners.frontBottomRight.x, corners.frontBottomRight.y],
+        {
+          stroke: "#3b82f6",
+          strokeWidth: lineWidth,
+          selectable: false,
+        },
+      )
+      canvas.add(depthLine)
+      controlObjectsRef.current.push(depthLine)
+
+      const depthControl2 = createDraggableControl(
+        corners.frontBottomRight.x,
+        corners.frontBottomRight.y,
+        "depth",
+        "diagonal-depth",
+      )
+      canvas.add(depthControl2)
+      controlObjectsRef.current.push(depthControl2)
+
+      const widthLine = new Line(
+        [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.frontBottomLeft.x, corners.frontBottomLeft.y],
+        {
+          stroke: "#3b82f6",
+          strokeWidth: lineWidth,
+          selectable: false,
+        },
+      )
+      canvas.add(widthLine)
+      controlObjectsRef.current.push(widthLine)
+
+      const widthControl2 = createDraggableControl(
+        corners.backBottomLeft.x,
+        corners.backBottomLeft.y,
+        "width",
+        "diagonal",
+      )
+      canvas.add(widthControl2)
+      controlObjectsRef.current.push(widthControl2)
+
+      canvas.renderAll()
+    }, [config, renderWardrobe])
 
     useEffect(() => {
       if (!canvasRef.current || !containerRef.current) return
 
-      // Get container width and calculate responsive dimensions
       const containerWidth = containerRef.current.offsetWidth
-      const canvasWidth = Math.min(containerWidth - 64, 900) // 64px for padding
-      const canvasHeight = Math.min(canvasWidth * 0.75, 600) // Maintain aspect ratio
+      const canvasWidth = Math.min(containerWidth - 64, 900)
+      const canvasHeight = Math.min(canvasWidth * 0.75, 600)
 
       const canvas = new Canvas(canvasRef.current, {
         width: canvasWidth,
@@ -107,436 +642,9 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       })
       fabricCanvasRef.current = canvas
 
-      const renderVisualization = () => {
-        canvas.clear()
-        canvas.backgroundColor = "#f9fafb"
+      renderWardrobe()
+      renderControls()
 
-        const canvasWidth = canvas.width || 900
-        const canvasHeight = canvas.height || 600
-
-        // Scale based on canvas size
-        const scale = (canvasWidth / 900) * 3.2
-        const baseX = canvasWidth / 2
-        const baseY = canvasHeight * 0.73
-
-        const w = scale * (config.depth / 200) * 100
-        const h = scale * (config.height / 200) * 100
-        const d = scale * (config.width / 200) * 100
-
-        const isoX = (x: number, y: number) => baseX + x * 0.866 - y * 0.866
-        const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
-
-        const corners = {
-          frontBottomLeft: { x: isoX(0, 0), y: isoY(0, 0, 0) },
-          frontBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
-          frontTopLeft: { x: isoX(0, 0), y: isoY(0, 0, h) },
-          frontTopRight: { x: isoX(w, 0), y: isoY(w, 0, h) },
-          backBottomLeft: { x: isoX(0, d), y: isoY(0, d, 0) },
-          backBottomRight: { x: isoX(w, d), y: isoY(w, d, 0) },
-          backTopLeft: { x: isoX(0, d), y: isoY(0, d, h) },
-          backTopRight: { x: isoX(w, d), y: isoY(w, d, h) },
-        }
-
-        // Draw back edges (dashed)
-        const lineWidth = Math.max(1.5, Math.min(3, canvasWidth / 300))
-        const backEdges = [
-          [corners.backBottomLeft, corners.backTopLeft],
-          [corners.backBottomLeft, corners.backBottomRight],
-          [corners.backTopLeft, corners.backTopRight],
-        ]
-        backEdges.forEach(([p1, p2]) => {
-          const line = new Line([p1.x, p1.y, p2.x, p2.y], {
-            stroke: "#9ca3af",
-            strokeWidth: lineWidth * 0.7,
-            strokeDashArray: [6, 4],
-            opacity: 0.6,
-            selectable: false,
-          })
-          canvas.add(line)
-        })
-
-        // Draw faces based on bevel type
-        if (config.bevel === "without") {
-          // Standard rectangular box
-          const topFace = new Polygon(
-            [corners.frontTopLeft, corners.frontTopRight, corners.backTopRight, corners.backTopLeft],
-            {
-              fill: "#f3f4f6",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-            },
-          )
-          canvas.add(topFace)
-
-          const rightFace = new Polygon(
-            [corners.frontBottomRight, corners.backBottomRight, corners.backTopRight, corners.frontTopRight],
-            {
-              fill: "#d1d5db",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-            },
-          )
-          canvas.add(rightFace)
-
-          const frontFace = new Polygon(
-            [corners.frontBottomLeft, corners.frontBottomRight, corners.frontTopRight, corners.frontTopLeft],
-            {
-              fill: "#ffffff",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-            },
-          )
-          canvas.add(frontFace)
-        } else if (config.bevel === "left") {
-          const bevelHeight = scale * ((config.leftSideHeight || 120) / 200) * 100
-          const leftBevelFrontPoint = { x: isoX(0, 0), y: isoY(0, 0, bevelHeight) }
-          const leftBevelBackPoint = { x: isoX(0, d), y: isoY(0, d, bevelHeight) }
-
-          const topFace = new Polygon(
-            [leftBevelFrontPoint, corners.frontTopRight, corners.backTopRight, leftBevelBackPoint],
-            {
-              fill: "#f3f4f6",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-            },
-          )
-          canvas.add(topFace)
-
-          const rightFace = new Polygon(
-            [corners.frontBottomRight, corners.backBottomRight, corners.backTopRight, corners.frontTopRight],
-            {
-              fill: "#d1d5db",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-            },
-          )
-          canvas.add(rightFace)
-
-          const frontFace = new Polygon(
-            [corners.frontBottomLeft, corners.frontBottomRight, corners.frontTopRight, leftBevelFrontPoint],
-            {
-              fill: "#ffffff",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-            },
-          )
-          canvas.add(frontFace)
-
-          const leftBevelFace = new Polygon(
-            [corners.frontBottomLeft, leftBevelFrontPoint, leftBevelBackPoint, corners.backBottomLeft],
-            {
-              fill: "#e5e7eb",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-            },
-          )
-          canvas.add(leftBevelFace)
-
-          const backFace = new Polygon(
-            [corners.backBottomLeft, leftBevelBackPoint, corners.backTopRight, corners.backBottomRight],
-            {
-              fill: "#d1d5db",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-              opacity: 0.7,
-            },
-          )
-          canvas.add(backFace)
-        } else if (config.bevel === "right") {
-          const bevelHeight = scale * ((config.rightSideHeight || 120) / 200) * 100
-          const rightBevelFrontPoint = { x: isoX(w, 0), y: isoY(w, 0, bevelHeight) }
-          const rightBevelBackPoint = { x: isoX(w, d), y: isoY(w, d, bevelHeight) }
-
-          const topFace = new Polygon(
-            [corners.frontTopLeft, rightBevelFrontPoint, rightBevelBackPoint, corners.backTopLeft],
-            {
-              fill: "#f3f4f6",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-            },
-          )
-          canvas.add(topFace)
-
-          const leftFace = new Polygon(
-            [corners.frontBottomLeft, corners.backBottomLeft, corners.backTopLeft, corners.frontTopLeft],
-            {
-              fill: "#e5e7eb",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-            },
-          )
-          canvas.add(leftFace)
-
-          const frontFace = new Polygon(
-            [corners.frontBottomLeft, corners.frontBottomRight, rightBevelFrontPoint, corners.frontTopLeft],
-            {
-              fill: "#ffffff",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-            },
-          )
-          canvas.add(frontFace)
-
-          const rightBevelFace = new Polygon(
-            [corners.frontBottomRight, corners.backBottomRight, rightBevelBackPoint, rightBevelFrontPoint],
-            {
-              fill: "#d1d5db",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-            },
-          )
-          canvas.add(rightBevelFace)
-
-          const backFace = new Polygon(
-            [corners.backBottomLeft, corners.backBottomRight, rightBevelBackPoint, corners.backTopLeft],
-            {
-              fill: "#d1d5db",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-              opacity: 0.7,
-            },
-          )
-          canvas.add(backFace)
-        } else if (config.bevel === "back") {
-          // Bevel on back
-          const bevelHeight = scale * ((config.backHeight || 120) / 200) * 100
-          const bevelDepth = scale * ((config.backDepthUpper || 34) / 200) * 100
-          const backBevelLeftPoint = { x: isoX(0, bevelDepth), y: isoY(0, bevelDepth, bevelHeight) }
-          const backBevelRightPoint = { x: isoX(w, bevelDepth), y: isoY(w, bevelDepth, bevelHeight) }
-
-          const topFace = new Polygon(
-            [corners.frontTopLeft, corners.frontTopRight, backBevelRightPoint, backBevelLeftPoint],
-            {
-              fill: "#f3f4f6",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-            },
-          )
-          canvas.add(topFace)
-
-          const rightFace = new Polygon(
-            [corners.frontBottomRight, corners.backBottomRight, backBevelRightPoint, corners.frontTopRight],
-            {
-              fill: "#d1d5db",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-            },
-          )
-          canvas.add(rightFace)
-
-          const leftFace = new Polygon(
-            [corners.frontBottomLeft, corners.backBottomLeft, backBevelLeftPoint, corners.frontTopLeft],
-            {
-              fill: "#e5e7eb",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-            },
-          )
-          canvas.add(leftFace)
-
-          const frontFace = new Polygon(
-            [corners.frontBottomLeft, corners.frontBottomRight, corners.frontTopRight, corners.frontTopLeft],
-            {
-              fill: "#ffffff",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-            },
-          )
-          canvas.add(frontFace)
-
-          const backBevelFace = new Polygon(
-            [corners.backBottomLeft, corners.backBottomRight, backBevelRightPoint, backBevelLeftPoint],
-            {
-              fill: "#d1d5db",
-              stroke: "#4b5563",
-              strokeWidth: lineWidth,
-              selectable: false,
-              opacity: 0.7,
-            },
-          )
-          canvas.add(backBevelFace)
-        }
-
-        // Create draggable control
-        const circleRadius = Math.max(8, Math.min(12, canvasWidth / 75))
-        const strokeWidth = Math.max(2, Math.min(3, canvasWidth / 300))
-
-        const createDraggableControl = (
-          x: number,
-          y: number,
-          dimension: "height" | "width" | "depth",
-          direction: "vertical" | "horizontal" | "diagonal",
-        ) => {
-          const circle = new Circle({
-            left: x - circleRadius,
-            top: y - circleRadius,
-            radius: circleRadius,
-            fill: "#3b82f6",
-            stroke: "#fff",
-            strokeWidth: strokeWidth,
-            selectable: true,
-            hasControls: false,
-            hasBorders: false,
-            lockRotation: true,
-            lockScalingX: direction === "vertical",
-            lockScalingY: direction === "horizontal",
-            lockMovementX: direction === "vertical",
-            lockMovementY: direction === "horizontal",
-            hoverCursor: "grab",
-            moveCursor: "grabbing",
-          })
-
-          let startValue = config[dimension]
-          let startX = x
-          let startY = y
-          let currentValue = startValue
-
-          circle.on("mousedown", () => {
-            isDraggingRef.current = true
-            startValue = config[dimension]
-            currentValue = startValue
-            startX = x
-            startY = y
-          })
-
-          circle.on("moving", () => {
-            const obj = circle
-            if (!obj) return
-
-            // Constrain movement to the line
-            if (direction === "vertical") {
-              // Lock X position for vertical movement
-              obj.set({ left: startX - circleRadius })
-            } else if (direction === "horizontal") {
-              // Lock Y position for horizontal movement
-              obj.set({ top: startY - circleRadius })
-            } else if (direction === "diagonal") {
-              // For diagonal, maintain the isometric angle (30 degrees)
-              const deltaX = obj.left! - (startX - circleRadius)
-              const expectedDeltaY = deltaX * 0.5 // 30 degree isometric angle
-              obj.set({ top: startY - circleRadius + expectedDeltaY })
-            }
-
-            const deltaX = obj.left! - (startX - circleRadius)
-            const deltaY = obj.top! - (startY - circleRadius)
-
-            let delta = 0
-            const sensitivity = 0.5
-
-            if (direction === "vertical") {
-              delta = -deltaY * sensitivity
-            } else {
-              delta = deltaX * sensitivity
-            }
-
-            const newValue = Math.round(startValue + delta)
-            const constraint = constraints[dimension]
-            const clampedValue = Math.max(constraint.min, Math.min(constraint.max, newValue))
-
-            if (clampedValue !== currentValue) {
-              currentValue = clampedValue
-              updateField(dimension, currentValue)
-            }
-          })
-
-          circle.on("mouseup", () => {
-            isDraggingRef.current = false
-          })
-
-          return circle
-        }
-
-        // Height dimension
-        const heightLine = new Line(
-          [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.backTopLeft.x, corners.backTopLeft.y],
-          {
-            stroke: "#3b82f6",
-            strokeWidth: lineWidth,
-            selectable: false,
-          },
-        )
-        canvas.add(heightLine)
-
-        const heightControl1 = createDraggableControl(
-          corners.backTopLeft.x,
-          corners.backTopLeft.y,
-          "height",
-          "vertical",
-        )
-        canvas.add(heightControl1)
-
-        // Depth dimension
-        const depthLine = new Line(
-          [
-            corners.frontBottomLeft.x,
-            corners.frontBottomLeft.y,
-            corners.frontBottomRight.x,
-            corners.frontBottomRight.y,
-          ],
-          {
-            stroke: "#3b82f6",
-            strokeWidth: lineWidth,
-            selectable: false,
-          },
-        )
-        canvas.add(depthLine)
-
-        const depthControl1 = createDraggableControl(
-          corners.frontBottomLeft.x,
-          corners.frontBottomLeft.y,
-          "depth",
-          "horizontal",
-        )
-        const depthControl2 = createDraggableControl(
-          corners.frontBottomRight.x,
-          corners.frontBottomRight.y,
-          "depth",
-          "horizontal",
-        )
-        canvas.add(depthControl1, depthControl2)
-
-        // Width dimension
-        const widthLine = new Line(
-          [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.frontBottomLeft.x, corners.frontBottomLeft.y],
-          {
-            stroke: "#3b82f6",
-            strokeWidth: lineWidth,
-            selectable: false,
-          },
-        )
-        canvas.add(widthLine)
-
-        const widthControl2 = createDraggableControl(
-          corners.frontBottomLeft.x,
-          corners.frontBottomLeft.y,
-          "width",
-          "diagonal",
-        )
-        canvas.add(widthControl2)
-
-        canvas.renderAll()
-      }
-
-      renderVisualization()
-
-      // Handle window resize
       const handleResize = () => {
         if (!containerRef.current || !canvas) return
 
@@ -549,7 +657,8 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
           height: newCanvasHeight,
         })
 
-        renderVisualization()
+        renderWardrobe()
+        renderControls()
       }
 
       window.addEventListener("resize", handleResize)
@@ -560,14 +669,19 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       }
     }, [])
 
-    // Update visualization when config changes (but not during drag)
-    // No longer needed since we removed the labels
+    useEffect(() => {
+      if (fabricCanvasRef.current) {
+        renderWardrobe()
+        if (!isDraggingRef.current) {
+          renderControls()
+        }
+      }
+    }, [config, renderWardrobe, renderControls])
 
     return (
       <div ref={containerRef} className="relative bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-8 border">
         <canvas ref={canvasRef} className="w-full" />
 
-        {/* Height Input */}
         <div
           className="absolute flex items-center gap-1 bg-white rounded-lg border border-gray-300 px-2 py-1 shadow-md"
           style={{
@@ -578,11 +692,11 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         >
           <input
             type="number"
-            value={config.height}
+            value={inputValues.height}
             onChange={(e) => {
               const numValue = Number(e.target.value)
               if (!isNaN(numValue) || e.target.value === "") {
-                updateField("height", numValue || 0)
+                setInputValues((prev) => ({ ...prev, height: numValue || 0 }))
               }
             }}
             onBlur={(e) => {
@@ -592,7 +706,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               } else if (value > constraints.height.max) {
                 clampField("height", constraints.height.max)
               } else {
-                clampField("height", value)
+                updateField("height", value)
               }
             }}
             onClick={(e) => {
@@ -606,7 +720,6 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
           <span className="text-sm font-medium text-gray-500">cm</span>
         </div>
 
-        {/* Width Input */}
         <div
           className="absolute flex items-center gap-1 bg-white rounded-lg border border-gray-300 px-2 py-1 shadow-md"
           style={{
@@ -617,11 +730,11 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         >
           <input
             type="number"
-            value={config.width}
+            value={inputValues.width}
             onChange={(e) => {
               const numValue = Number(e.target.value)
               if (!isNaN(numValue) || e.target.value === "") {
-                updateField("width", numValue || 0)
+                setInputValues((prev) => ({ ...prev, width: numValue || 0 }))
               }
             }}
             onBlur={(e) => {
@@ -631,7 +744,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               } else if (value > constraints.width.max) {
                 clampField("width", constraints.width.max)
               } else {
-                clampField("width", value)
+                updateField("width", value)
               }
             }}
             onClick={(e) => {
@@ -645,7 +758,6 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
           <span className="text-sm font-medium text-gray-500">cm</span>
         </div>
 
-        {/* Depth Input */}
         <div
           className="absolute flex items-center gap-1 bg-white rounded-lg border border-gray-300 px-2 py-1 shadow-md"
           style={{
@@ -655,11 +767,11 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         >
           <input
             type="number"
-            value={config.depth}
+            value={inputValues.depth}
             onChange={(e) => {
               const numValue = Number(e.target.value)
               if (!isNaN(numValue) || e.target.value === "") {
-                updateField("depth", numValue || 0)
+                setInputValues((prev) => ({ ...prev, depth: numValue || 0 }))
               }
             }}
             onBlur={(e) => {
@@ -669,7 +781,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               } else if (value > constraints.depth.max) {
                 clampField("depth", constraints.depth.max)
               } else {
-                clampField("depth", value)
+                updateField("depth", value)
               }
             }}
             onClick={(e) => {
@@ -750,7 +862,6 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       case "left":
         return (
           <svg {...baseProps}>
-            {/* This SVG was for the 'right' bevel type in the original code, now it's used for 'left' */}
             <path d="M 100 75 L 300 75 L 260 115 L 260 185 L 300 225 L 100 225 Z" fill="#f3f4f6" stroke="#374151" />
             <text x="200" y="60" textAnchor="middle" fontSize="12" fill="#6b7280">
               {config.width} cm
@@ -770,7 +881,6 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       case "right":
         return (
           <svg {...baseProps}>
-            {/* This SVG was for the 'left' bevel type in the original code, now it's used for 'right' */}
             <path d="M 100 75 L 300 75 L 300 225 L 100 225 L 140 185 L 140 115 Z" fill="#f3f4f6" stroke="#374151" />
             <text x="200" y="60" textAnchor="middle" fontSize="12" fill="#6b7280">
               {config.width} cm
