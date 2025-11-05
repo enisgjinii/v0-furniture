@@ -114,8 +114,9 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       const currentConfig = isDraggingRef.current ? { ...config, ...tempConfigRef.current } : config
 
       const objects = canvas.getObjects()
+      const controlObjects = controlObjectsRef.current
       objects.forEach((obj) => {
-        if (!(obj instanceof Circle) && !(obj instanceof Line)) {
+        if (!controlObjects.includes(obj)) {
           canvas.remove(obj)
         }
       })
@@ -173,7 +174,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         const frontFace = new Polygon(
           [corners.frontBottomLeft, corners.frontBottomRight, corners.frontTopRight, corners.frontTopLeft],
           {
-            fill: "#ffffff",
+            fill: "#f3f4f6",
             stroke: "#4b5563",
             strokeWidth: lineWidth,
             selectable: false,
@@ -246,7 +247,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         const frontFace = new Polygon(
           [corners.frontBottomLeft, corners.frontBottomRight, corners.frontTopRight, leftBevelFrontPoint],
           {
-            fill: "#ffffff",
+            fill: "#f3f4f6",
             stroke: "#4b5563",
             strokeWidth: lineWidth,
             selectable: false,
@@ -306,7 +307,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         const frontFace = new Polygon(
           [corners.frontBottomLeft, corners.frontBottomRight, rightBevelFrontPoint, corners.frontTopLeft],
           {
-            fill: "#ffffff",
+            fill: "#f3f4f6",
             stroke: "#4b5563",
             strokeWidth: lineWidth,
             selectable: false,
@@ -378,7 +379,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         const frontFace = new Polygon(
           [corners.frontBottomLeft, corners.frontBottomRight, corners.frontTopRight, corners.frontTopLeft],
           {
-            fill: "#ffffff",
+            fill: "#f3f4f6",
             stroke: "#4b5563",
             strokeWidth: lineWidth,
             selectable: false,
@@ -438,11 +439,45 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       const circleRadius = Math.max(8, Math.min(12, canvasWidth / 75))
       const strokeWidth = Math.max(2, Math.min(3, canvasWidth / 300))
 
+      const heightLine = new Line(
+        [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.backTopLeft.x, corners.backTopLeft.y],
+        {
+          stroke: "#3b82f6",
+          strokeWidth: lineWidth,
+          selectable: false,
+        },
+      )
+      canvas.add(heightLine)
+      controlObjectsRef.current.push(heightLine)
+
+      const depthLine = new Line(
+        [corners.frontBottomLeft.x, corners.frontBottomLeft.y, corners.frontBottomRight.x, corners.frontBottomRight.y],
+        {
+          stroke: "#3b82f6",
+          strokeWidth: lineWidth,
+          selectable: false,
+        },
+      )
+      canvas.add(depthLine)
+      controlObjectsRef.current.push(depthLine)
+
+      const widthLine = new Line(
+        [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.frontBottomLeft.x, corners.frontBottomLeft.y],
+        {
+          stroke: "#3b82f6",
+          strokeWidth: lineWidth,
+          selectable: false,
+        },
+      )
+      canvas.add(widthLine)
+      controlObjectsRef.current.push(widthLine)
+
       const createDraggableControl = (
         x: number,
         y: number,
         dimension: "height" | "width" | "depth",
         direction: "vertical" | "horizontal" | "diagonal" | "diagonal-depth",
+        associatedLine: Line,
       ) => {
         const circle = new Circle({
           left: x - circleRadius,
@@ -462,6 +497,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
           hoverCursor: "grab",
           moveCursor: "grabbing",
         })
+        ;(circle as any).dimensionType = dimension
 
         let startValue = config[dimension]
         let startX = x
@@ -491,17 +527,17 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
           let maxPixelsNegative = 0
 
           if (direction === "vertical") {
-            maxPixelsNegative = -(maxIncrease / sensitivity) // Can move up
-            maxPixelsPositive = maxDecrease / sensitivity // Can move down
+            maxPixelsNegative = -(maxIncrease / sensitivity)
+            maxPixelsPositive = maxDecrease / sensitivity
           } else if (direction === "diagonal") {
-            maxPixelsNegative = -(maxIncrease / sensitivity) // Can move left
-            maxPixelsPositive = maxDecrease / sensitivity // Can move right
+            maxPixelsNegative = -(maxIncrease / sensitivity)
+            maxPixelsPositive = maxDecrease / sensitivity
           } else if (direction === "diagonal-depth") {
-            maxPixelsPositive = maxIncrease / sensitivity // Can move right
-            maxPixelsNegative = -(maxDecrease / sensitivity) // Can move left
+            maxPixelsPositive = maxIncrease / sensitivity
+            maxPixelsNegative = -(maxDecrease / sensitivity)
           } else {
-            maxPixelsPositive = maxIncrease / sensitivity // Can move right
-            maxPixelsNegative = -(maxDecrease / sensitivity) // Can move left
+            maxPixelsPositive = maxIncrease / sensitivity
+            maxPixelsNegative = -(maxDecrease / sensitivity)
           }
 
           if (direction === "vertical") {
@@ -532,6 +568,26 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
             })
           }
 
+          const circleCenterX = obj.left! + circleRadius
+          const circleCenterY = obj.top! + circleRadius
+
+          if (dimension === "height") {
+            associatedLine.set({
+              x2: circleCenterX,
+              y2: circleCenterY,
+            })
+          } else if (dimension === "width") {
+            associatedLine.set({
+              x2: circleCenterX,
+              y2: circleCenterY,
+            })
+          } else if (dimension === "depth") {
+            associatedLine.set({
+              x2: circleCenterX,
+              y2: circleCenterY,
+            })
+          }
+
           const deltaX = obj.left! - (startX - circleRadius)
           const deltaY = obj.top! - (startY - circleRadius)
 
@@ -556,6 +612,78 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
             setInputValues((prev) => ({ ...prev, [dimension]: currentValue }))
             renderWardrobe()
           }
+
+          const currentConfig = { ...config, ...tempConfigRef.current }
+          const w = scale * (currentConfig.depth / 200) * 100
+          const h = scale * (currentConfig.height / 200) * 100
+          const d = scale * (currentConfig.width / 200) * 100
+
+          const isoX = (x: number, y: number) => baseX + x * 0.866 - y * 0.866
+          const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
+
+          const updatedCorners = {
+            frontBottomLeft: { x: isoX(0, 0), y: isoY(0, 0, 0) },
+            frontBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
+            backBottomLeft: { x: isoX(0, d), y: isoY(0, d, 0) },
+            backTopLeft: { x: isoX(0, d), y: isoY(0, d, h) },
+          }
+
+          const heightLineObj = controlObjectsRef.current.find(
+            (obj) => obj instanceof Line && obj !== depthLine && obj !== widthLine,
+          ) as Line | undefined
+          const depthLineObj = depthLine
+          const widthLineObj = widthLine
+
+          if (heightLineObj) {
+            heightLineObj.set({
+              x1: updatedCorners.backBottomLeft.x,
+              y1: updatedCorners.backBottomLeft.y,
+              x2: updatedCorners.backTopLeft.x,
+              y2: updatedCorners.backTopLeft.y,
+            })
+          }
+
+          if (widthLineObj) {
+            widthLineObj.set({
+              x1: updatedCorners.backBottomLeft.x,
+              y1: updatedCorners.backBottomLeft.y,
+              x2: updatedCorners.frontBottomLeft.x,
+              y2: updatedCorners.frontBottomLeft.y,
+            })
+          }
+
+          if (depthLineObj) {
+            depthLineObj.set({
+              x1: updatedCorners.frontBottomLeft.x,
+              y1: updatedCorners.frontBottomLeft.y,
+              x2: updatedCorners.frontBottomRight.x,
+              y2: updatedCorners.frontBottomRight.y,
+            })
+          }
+
+          controlObjectsRef.current.forEach((controlObj) => {
+            if (controlObj instanceof Circle && controlObj !== circle) {
+              const dimType = (controlObj as any).dimensionType
+              if (dimType === "height") {
+                controlObj.set({
+                  left: updatedCorners.backTopLeft.x - circleRadius,
+                  top: updatedCorners.backTopLeft.y - circleRadius,
+                })
+              } else if (dimType === "width") {
+                controlObj.set({
+                  left: updatedCorners.backBottomLeft.x - circleRadius,
+                  top: updatedCorners.backBottomLeft.y - circleRadius,
+                })
+              } else if (dimType === "depth") {
+                controlObj.set({
+                  left: updatedCorners.frontBottomRight.x - circleRadius,
+                  top: updatedCorners.frontBottomRight.y - circleRadius,
+                })
+              }
+            }
+          })
+
+          canvas.renderAll()
         })
 
         circle.on("mouseup", () => {
@@ -569,57 +697,32 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         return circle
       }
 
-      const heightLine = new Line(
-        [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.backTopLeft.x, corners.backTopLeft.y],
-        {
-          stroke: "#3b82f6",
-          strokeWidth: lineWidth,
-          selectable: false,
-        },
+      const heightControl1 = createDraggableControl(
+        corners.backTopLeft.x,
+        corners.backTopLeft.y,
+        "height",
+        "vertical",
+        heightLine,
       )
-      canvas.add(heightLine)
-      controlObjectsRef.current.push(heightLine)
-
-      const heightControl1 = createDraggableControl(corners.backTopLeft.x, corners.backTopLeft.y, "height", "vertical")
       canvas.add(heightControl1)
       controlObjectsRef.current.push(heightControl1)
-
-      const depthLine = new Line(
-        [corners.frontBottomLeft.x, corners.frontBottomLeft.y, corners.frontBottomRight.x, corners.frontBottomRight.y],
-        {
-          stroke: "#3b82f6",
-          strokeWidth: lineWidth,
-          selectable: false,
-        },
-      )
-      canvas.add(depthLine)
-      controlObjectsRef.current.push(depthLine)
 
       const depthControl2 = createDraggableControl(
         corners.frontBottomRight.x,
         corners.frontBottomRight.y,
         "depth",
         "diagonal-depth",
+        depthLine,
       )
       canvas.add(depthControl2)
       controlObjectsRef.current.push(depthControl2)
-
-      const widthLine = new Line(
-        [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.frontBottomLeft.x, corners.frontBottomLeft.y],
-        {
-          stroke: "#3b82f6",
-          strokeWidth: lineWidth,
-          selectable: false,
-        },
-      )
-      canvas.add(widthLine)
-      controlObjectsRef.current.push(widthLine)
 
       const widthControl2 = createDraggableControl(
         corners.backBottomLeft.x,
         corners.backBottomLeft.y,
         "width",
         "diagonal",
+        widthLine,
       )
       canvas.add(widthControl2)
       controlObjectsRef.current.push(widthControl2)
