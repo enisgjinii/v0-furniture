@@ -53,7 +53,7 @@
     "expo-asset": "latest",
     "expo-file-system": "latest",
     "expo-gl": "latest",
-    "fabric": "^6.7.1",
+    "fabric": "latest",
     "fs": "latest",
     "html2canvas": "latest",
     "immer": "^10.0.3",
