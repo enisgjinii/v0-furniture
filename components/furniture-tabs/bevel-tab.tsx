@@ -442,7 +442,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       const heightLine = new Line(
         [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.backTopLeft.x, corners.backTopLeft.y],
         {
-          stroke: "#3b82f6",
+          stroke: "#22c55e",
           strokeWidth: lineWidth,
           selectable: false,
         },
@@ -464,7 +464,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       const widthLine = new Line(
         [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.frontBottomLeft.x, corners.frontBottomLeft.y],
         {
-          stroke: "#3b82f6",
+          stroke: "#ef4444",
           strokeWidth: lineWidth,
           selectable: false,
         },
@@ -479,11 +479,18 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         direction: "vertical" | "horizontal" | "diagonal" | "diagonal-depth",
         associatedLine: Line,
       ) => {
+        let buttonColor = "#3b82f6" // default blue for depth
+        if (dimension === "height") {
+          buttonColor = "#22c55e" // green for height
+        } else if (dimension === "width") {
+          buttonColor = "#ef4444" // red for width
+        }
+
         const circle = new Circle({
           left: x - circleRadius,
           top: y - circleRadius,
           radius: circleRadius,
-          fill: "#3b82f6",
+          fill: buttonColor,
           stroke: "#fff",
           strokeWidth: strokeWidth,
           selectable: true,
@@ -812,11 +819,16 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                 updateField("height", value)
               }
             }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.currentTarget.blur()
+              }
+            }}
             onClick={(e) => {
               const target = e.target as HTMLInputElement
               target.select()
             }}
-            className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900"
+            className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             min={constraints.height.min}
             max={constraints.height.max}
           />
@@ -850,11 +862,16 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                 updateField("width", value)
               }
             }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.currentTarget.blur()
+              }
+            }}
             onClick={(e) => {
               const target = e.target as HTMLInputElement
               target.select()
             }}
-            className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900"
+            className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             min={constraints.width.min}
             max={constraints.width.max}
           />
@@ -887,11 +904,16 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                 updateField("depth", value)
               }
             }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.currentTarget.blur()
+              }
+            }}
             onClick={(e) => {
               const target = e.target as HTMLInputElement
               target.select()
             }}
-            className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900"
+            className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             min={constraints.depth.min}
             max={constraints.depth.max}
           />
@@ -1091,11 +1113,16 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                       clampField("width", value)
                     }
                   }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.currentTarget.blur()
+                    }
+                  }}
                   onClick={(e) => {
                     const target = e.target as HTMLInputElement
                     target.select()
                   }}
-                  className="w-36 h-16 text-2xl font-semibold px-5 py-4"
+                  className="w-36 h-16 text-2xl font-semibold px-5 py-4 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   min={constraints.width.min}
                   max={constraints.width.max}
                 />
@@ -1141,11 +1168,16 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                       clampField("height", value)
                     }
                   }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.currentTarget.blur()
+                    }
+                  }}
                   onClick={(e) => {
                     const target = e.target as HTMLInputElement
                     target.select()
                   }}
-                  className="w-36 h-16 text-2xl font-semibold px-5 py-4"
+                  className="w-36 h-16 text-2xl font-semibold px-5 py-4 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   min={constraints.height.min}
                   max={constraints.height.max}
                 />
@@ -1191,11 +1223,16 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
                       clampField("depth", value)
                     }
                   }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.currentTarget.blur()
+                    }
+                  }}
                   onClick={(e) => {
                     const target = e.target as HTMLInputElement
                     target.select()
                   }}
-                  className="w-36 h-16 text-2xl font-semibold px-5 py-4"
+                  className="w-36 h-16 text-2xl font-semibold px-5 py-4 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   min={constraints.depth.min}
                   max={constraints.depth.max}
                 />
