@@ -1,5 +1,7 @@
 "use client"
 
+import type React from "react"
+
 import { useState, useEffect, useRef } from "react"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
@@ -173,9 +175,9 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
   }
 
   const IsometricDimensionView = () => {
-    const [dragging, setDragging] = useState<'height' | 'width' | 'depth' | null>(null)
+    const [dragging, setDragging] = useState<"height" | "width" | "depth" | null>(null)
     const svgRef = useRef<SVGSVGElement>(null)
-    
+
     // Calculate scale for larger, more prominent view - increased significantly
     const maxDimension = Math.max(bevelConfig.width, bevelConfig.height, bevelConfig.depth)
     const scale = 600 / maxDimension // Increased from 400 to 600 for 50% larger visualization
@@ -193,20 +195,20 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
     const startX = 350
     const startY = 650
 
-    // Front face corners
-    const frontBottomLeft = { x: startX, y: startY }
-    const frontBottomRight = { x: startX + isoWidth, y: startY }
-    const frontTopLeft = { x: startX, y: startY - isoHeight }
-    const frontTopRight = { x: startX + isoWidth, y: startY - isoHeight }
+    // Back face corners (left side of screen - this is the FRONT)
+    const frontBottomLeft = { x: startX + depthOffsetX, y: startY - depthOffsetY }
+    const frontBottomRight = { x: startX + isoWidth + depthOffsetX, y: startY - depthOffsetY }
+    const frontTopLeft = { x: startX + depthOffsetX, y: startY - isoHeight - depthOffsetY }
+    const frontTopRight = { x: startX + isoWidth + depthOffsetX, y: startY - isoHeight - depthOffsetY }
 
-    // Back face corners (offset by depth)
-    const backBottomLeft = { x: startX + depthOffsetX, y: startY - depthOffsetY }
-    const backBottomRight = { x: startX + isoWidth + depthOffsetX, y: startY - depthOffsetY }
-    const backTopLeft = { x: startX + depthOffsetX, y: startY - isoHeight - depthOffsetY }
-    const backTopRight = { x: startX + isoWidth + depthOffsetX, y: startY - isoHeight - depthOffsetY }
+    // Front face corners (right side of screen - this is the BACK)
+    const backBottomLeft = { x: startX, y: startY }
+    const backBottomRight = { x: startX + isoWidth, y: startY }
+    const backTopLeft = { x: startX, y: startY - isoHeight }
+    const backTopRight = { x: startX + isoWidth, y: startY - isoHeight }
 
     // Handle mouse/touch drag events
-    const handleDragStart = (dimension: 'height' | 'width' | 'depth') => {
+    const handleDragStart = (dimension: "height" | "width" | "depth") => {
       setDragging(dimension)
     }
 
@@ -220,32 +222,26 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
       point.y = e.clientY
       const svgPoint = point.matrixTransform(svg.getScreenCTM()?.inverse())
 
-      if (dragging === 'height') {
+      if (dragging === "height") {
         // Calculate new height based on vertical position
         const newHeight = Math.max(
           constraints.height.min,
-          Math.min(constraints.height.max, (startY - svgPoint.y) / scale)
+          Math.min(constraints.height.max, (startY - svgPoint.y) / scale),
         )
-        updateField('height', Math.round(newHeight))
-      } else if (dragging === 'width') {
+        updateField("height", Math.round(newHeight))
+      } else if (dragging === "width") {
         // Calculate new width based on horizontal position
-        const newWidth = Math.max(
-          constraints.width.min,
-          Math.min(constraints.width.max, (svgPoint.x - startX) / scale)
-        )
-        updateField('width', Math.round(newWidth))
-      } else if (dragging === 'depth') {
+        const newWidth = Math.max(constraints.width.min, Math.min(constraints.width.max, (svgPoint.x - startX) / scale))
+        updateField("width", Math.round(newWidth))
+      } else if (dragging === "depth") {
         // Calculate new depth based on diagonal distance
         const dx = svgPoint.x - frontBottomRight.x
         const dy = frontBottomRight.y - svgPoint.y
         const newDepth = Math.max(
           constraints.depth.min,
-          Math.min(
-            constraints.depth.max,
-            Math.sqrt(dx * dx + dy * dy) / scale / Math.cos(Math.PI / 6)
-          )
+          Math.min(constraints.depth.max, Math.sqrt(dx * dx + dy * dy) / scale / Math.cos(Math.PI / 6)),
         )
-        updateField('depth', Math.round(newDepth))
+        updateField("depth", Math.round(newDepth))
       }
     }
 
@@ -260,16 +256,16 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
         </CardHeader>
         <CardContent>
           <div className="relative w-full bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-4">
-            <svg 
+            <svg
               ref={svgRef}
-              width="100%" 
-              height="100%" 
-              viewBox="0 0 900 850" 
+              width="100%"
+              height="100%"
+              viewBox="0 0 900 850"
               className="overflow-visible"
-              style={{ 
-                minHeight: "600px", 
+              style={{
+                minHeight: "600px",
                 maxHeight: "850px",
-                cursor: dragging ? 'grabbing' : 'default' 
+                cursor: dragging ? "grabbing" : "default",
               }}
               onMouseMove={handleDragMove}
               onMouseUp={handleDragEnd}
@@ -278,37 +274,37 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               {/* Add subtle shadow for depth */}
               <defs>
                 <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
-                  <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
-                  <feOffset dx="4" dy="4" result="offsetblur"/>
+                  <feGaussianBlur in="SourceAlpha" stdDeviation="3" />
+                  <feOffset dx="4" dy="4" result="offsetblur" />
                   <feComponentTransfer>
-                    <feFuncA type="linear" slope="0.3"/>
+                    <feFuncA type="linear" slope="0.3" />
                   </feComponentTransfer>
                   <feMerge>
-                    <feMergeNode/>
-                    <feMergeNode in="SourceGraphic"/>
+                    <feMergeNode />
+                    <feMergeNode in="SourceGraphic" />
                   </feMerge>
                 </filter>
                 <linearGradient id="leftFaceGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" style={{ stopColor: '#9ca3af', stopOpacity: 1 }} />
-                  <stop offset="100%" style={{ stopColor: '#d1d5db', stopOpacity: 1 }} />
+                  <stop offset="0%" style={{ stopColor: "#9ca3af", stopOpacity: 1 }} />
+                  <stop offset="100%" style={{ stopColor: "#d1d5db", stopOpacity: 1 }} />
                 </linearGradient>
                 <linearGradient id="topFaceGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" style={{ stopColor: '#f3f4f6', stopOpacity: 1 }} />
-                  <stop offset="100%" style={{ stopColor: '#e5e7eb', stopOpacity: 1 }} />
+                  <stop offset="0%" style={{ stopColor: "#f3f4f6", stopOpacity: 1 }} />
+                  <stop offset="100%" style={{ stopColor: "#e5e7eb", stopOpacity: 1 }} />
                 </linearGradient>
                 <linearGradient id="frontFaceGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" style={{ stopColor: '#ffffff', stopOpacity: 1 }} />
-                  <stop offset="100%" style={{ stopColor: '#f9fafb', stopOpacity: 1 }} />
+                  <stop offset="0%" style={{ stopColor: "#ffffff", stopOpacity: 1 }} />
+                  <stop offset="100%" style={{ stopColor: "#f9fafb", stopOpacity: 1 }} />
                 </linearGradient>
               </defs>
 
               {/* Wardrobe isometric box with improved 3D appearance */}
               {/* Left face (darker with gradient) */}
               <path
-                d={`M ${frontBottomLeft.x} ${frontBottomLeft.y} 
-                    L ${backBottomLeft.x} ${backBottomLeft.y} 
-                    L ${backTopLeft.x} ${backTopLeft.y} 
-                    L ${frontTopLeft.x} ${frontTopLeft.y} Z`}
+                d={`M ${backBottomLeft.x} ${backBottomLeft.y} 
+                    L ${frontBottomLeft.x} ${frontBottomLeft.y} 
+                    L ${frontTopLeft.x} ${frontTopLeft.y} 
+                    L ${backTopLeft.x} ${backTopLeft.y} Z`}
                 fill="url(#leftFaceGradient)"
                 stroke="#4b5563"
                 strokeWidth="3"
@@ -317,10 +313,10 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
 
               {/* Top face (lightest with gradient) */}
               <path
-                d={`M ${frontTopLeft.x} ${frontTopLeft.y} 
-                    L ${backTopLeft.x} ${backTopLeft.y} 
-                    L ${backTopRight.x} ${backTopRight.y} 
-                    L ${frontTopRight.x} ${frontTopRight.y} Z`}
+                d={`M ${backTopLeft.x} ${backTopLeft.y} 
+                    L ${frontTopLeft.x} ${frontTopLeft.y} 
+                    L ${frontTopRight.x} ${frontTopRight.y} 
+                    L ${backTopRight.x} ${backTopRight.y} Z`}
                 fill="url(#topFaceGradient)"
                 stroke="#4b5563"
                 strokeWidth="3"
@@ -329,10 +325,10 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
 
               {/* Front face (brightest with gradient) */}
               <path
-                d={`M ${frontBottomLeft.x} ${frontBottomLeft.y} 
-                    L ${frontBottomRight.x} ${frontBottomRight.y} 
-                    L ${frontTopRight.x} ${frontTopRight.y} 
-                    L ${frontTopLeft.x} ${frontTopLeft.y} Z`}
+                d={`M ${backBottomLeft.x} ${backBottomLeft.y} 
+                    L ${backBottomRight.x} ${backBottomRight.y} 
+                    L ${backTopRight.x} ${backTopRight.y} 
+                    L ${backTopLeft.x} ${backTopLeft.y} Z`}
                 fill="url(#frontFaceGradient)"
                 stroke="#4b5563"
                 strokeWidth="3"
@@ -341,30 +337,30 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
 
               {/* Add internal lines for more 3D detail */}
               <line
-                x1={frontTopLeft.x}
-                y1={frontTopLeft.y + isoHeight * 0.2}
-                x2={frontTopRight.x}
-                y2={frontTopRight.y + isoHeight * 0.2}
+                x1={backTopLeft.x}
+                y1={backTopLeft.y + isoHeight * 0.2}
+                x2={backTopRight.x}
+                y2={backTopRight.y + isoHeight * 0.2}
                 stroke="#d1d5db"
                 strokeWidth="1.5"
                 strokeDasharray="4,4"
                 opacity="0.5"
               />
               <line
-                x1={frontTopLeft.x}
-                y1={frontTopLeft.y + isoHeight * 0.5}
-                x2={frontTopRight.x}
-                y2={frontTopRight.y + isoHeight * 0.5}
+                x1={backTopLeft.x}
+                y1={backTopLeft.y + isoHeight * 0.5}
+                x2={backTopRight.x}
+                y2={backTopRight.y + isoHeight * 0.5}
                 stroke="#d1d5db"
                 strokeWidth="1.5"
                 strokeDasharray="4,4"
                 opacity="0.5"
               />
               <line
-                x1={frontTopLeft.x}
-                y1={frontTopLeft.y + isoHeight * 0.8}
-                x2={frontTopRight.x}
-                y2={frontTopRight.y + isoHeight * 0.8}
+                x1={backTopLeft.x}
+                y1={backTopLeft.y + isoHeight * 0.8}
+                x2={backTopRight.x}
+                y2={backTopRight.y + isoHeight * 0.8}
                 stroke="#d1d5db"
                 strokeWidth="1.5"
                 strokeDasharray="4,4"
@@ -387,30 +383,30 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 stroke="#f97316"
                 strokeWidth="4"
                 strokeDasharray="10,10"
-                style={{ pointerEvents: 'none' }}
+                style={{ pointerEvents: "none" }}
               />
-              
+
               {/* Height dots at endpoints - larger and more interactive - ORANGE */}
-              <circle 
-                cx={startX - 70} 
-                cy={startY} 
-                r="14" 
-                fill="#f97316" 
-                stroke="#fff"
-                strokeWidth="3"
-                onMouseDown={() => handleDragStart('height')}
-                style={{ cursor: dragging === 'height' ? 'grabbing' : 'grab' }}
-                className="transition-all hover:scale-125"
-              />
-              <circle 
-                cx={startX - 70} 
-                cy={startY - isoHeight} 
-                r="14" 
+              <circle
+                cx={startX - 70}
+                cy={startY}
+                r="14"
                 fill="#f97316"
                 stroke="#fff"
                 strokeWidth="3"
-                onMouseDown={() => handleDragStart('height')}
-                style={{ cursor: dragging === 'height' ? 'grabbing' : 'grab' }}
+                onMouseDown={() => handleDragStart("height")}
+                style={{ cursor: dragging === "height" ? "grabbing" : "grab" }}
+                className="transition-all hover:scale-125"
+              />
+              <circle
+                cx={startX - 70}
+                cy={startY - isoHeight}
+                r="14"
+                fill="#f97316"
+                stroke="#fff"
+                strokeWidth="3"
+                onMouseDown={() => handleDragStart("height")}
+                style={{ cursor: dragging === "height" ? "grabbing" : "grab" }}
                 className="transition-all hover:scale-125"
               />
               {/* Invisible larger hit area for easier interaction */}
@@ -419,8 +415,8 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 cy={startY - isoHeight}
                 r="24"
                 fill="transparent"
-                onMouseDown={() => handleDragStart('height')}
-                style={{ cursor: dragging === 'height' ? 'grabbing' : 'grab' }}
+                onMouseDown={() => handleDragStart("height")}
+                style={{ cursor: dragging === "height" ? "grabbing" : "grab" }}
               />
 
               {/* Height label with better styling */}
@@ -431,7 +427,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 fontSize="24"
                 fontWeight="bold"
                 textAnchor="end"
-                style={{ pointerEvents: 'none', userSelect: 'none' }}
+                style={{ pointerEvents: "none", userSelect: "none" }}
               >
                 {bevelConfig.height}
               </text>
@@ -441,7 +437,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 fill="#6b7280"
                 fontSize="16"
                 textAnchor="end"
-                style={{ pointerEvents: 'none', userSelect: 'none' }}
+                style={{ pointerEvents: "none", userSelect: "none" }}
               >
                 cm
               </text>
@@ -470,30 +466,30 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 stroke="#1e40af"
                 strokeWidth="3"
                 strokeDasharray="8,8"
-                style={{ pointerEvents: 'none' }}
+                style={{ pointerEvents: "none" }}
               />
-              
+
               {/* Width dots at endpoints - larger and more interactive */}
-              <circle 
-                cx={startX} 
-                cy={startY + 70} 
-                r="12" 
+              <circle
+                cx={startX}
+                cy={startY + 70}
+                r="12"
                 fill="#1e40af"
                 stroke="#fff"
                 strokeWidth="3"
-                onMouseDown={() => handleDragStart('width')}
-                style={{ cursor: dragging === 'width' ? 'grabbing' : 'grab' }}
+                onMouseDown={() => handleDragStart("width")}
+                style={{ cursor: dragging === "width" ? "grabbing" : "grab" }}
                 className="transition-all hover:scale-125"
               />
-              <circle 
-                cx={startX + isoWidth} 
-                cy={startY + 70} 
-                r="12" 
+              <circle
+                cx={startX + isoWidth}
+                cy={startY + 70}
+                r="12"
                 fill="#1e40af"
                 stroke="#fff"
                 strokeWidth="3"
-                onMouseDown={() => handleDragStart('width')}
-                style={{ cursor: dragging === 'width' ? 'grabbing' : 'grab' }}
+                onMouseDown={() => handleDragStart("width")}
+                style={{ cursor: dragging === "width" ? "grabbing" : "grab" }}
                 className="transition-all hover:scale-125"
               />
               {/* Invisible larger hit area for easier interaction */}
@@ -502,8 +498,8 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 cy={startY + 70}
                 r="20"
                 fill="transparent"
-                onMouseDown={() => handleDragStart('width')}
-                style={{ cursor: dragging === 'width' ? 'grabbing' : 'grab' }}
+                onMouseDown={() => handleDragStart("width")}
+                style={{ cursor: dragging === "width" ? "grabbing" : "grab" }}
               />
 
               {/* Width label with better styling */}
@@ -514,17 +510,11 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 fontSize="20"
                 fontWeight="bold"
                 textAnchor="middle"
-                style={{ pointerEvents: 'none', userSelect: 'none' }}
+                style={{ pointerEvents: "none", userSelect: "none" }}
               >
                 {bevelConfig.width}
               </text>
-              <text
-                x={startX + isoWidth / 2}
-                y={startY + 130}
-                fill="#6b7280"
-                fontSize="14"
-                textAnchor="middle"
-              >
+              <text x={startX + isoWidth / 2} y={startY + 130} fill="#6b7280" fontSize="14" textAnchor="middle">
                 cm
               </text>
 
@@ -545,76 +535,76 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
 
               {/* Depth dimension line (bottom right diagonal) */}
               <line
-                x1={frontBottomRight.x}
-                y1={frontBottomRight.y}
-                x2={backBottomRight.x}
-                y2={backBottomRight.y}
+                x1={backBottomRight.x}
+                y1={backBottomRight.y}
+                x2={frontBottomRight.x}
+                y2={frontBottomRight.y}
                 stroke="#f97316"
                 strokeWidth="4"
                 strokeDasharray="10,10"
-                style={{ pointerEvents: 'none' }}
+                style={{ pointerEvents: "none" }}
               />
-              
+
               {/* Depth dots at endpoints - larger and more interactive - ORANGE */}
-              <circle 
-                cx={frontBottomRight.x} 
-                cy={frontBottomRight.y} 
-                r="14" 
+              <circle
+                cx={backBottomRight.x}
+                cy={backBottomRight.y}
+                r="14"
                 fill="#f97316"
                 stroke="#fff"
                 strokeWidth="3"
-                onMouseDown={() => handleDragStart('depth')}
-                style={{ cursor: dragging === 'depth' ? 'grabbing' : 'grab' }}
+                onMouseDown={() => handleDragStart("depth")}
+                style={{ cursor: dragging === "depth" ? "grabbing" : "grab" }}
                 className="transition-all hover:scale-125"
               />
-              <circle 
-                cx={backBottomRight.x} 
-                cy={backBottomRight.y} 
-                r="14" 
+              <circle
+                cx={frontBottomRight.x}
+                cy={frontBottomRight.y}
+                r="14"
                 fill="#f97316"
                 stroke="#fff"
                 strokeWidth="3"
-                onMouseDown={() => handleDragStart('depth')}
-                style={{ cursor: dragging === 'depth' ? 'grabbing' : 'grab' }}
+                onMouseDown={() => handleDragStart("depth")}
+                style={{ cursor: dragging === "depth" ? "grabbing" : "grab" }}
                 className="transition-all hover:scale-125"
               />
               {/* Invisible larger hit area for easier interaction */}
               <circle
-                cx={backBottomRight.x}
-                cy={backBottomRight.y}
+                cx={frontBottomRight.x}
+                cy={frontBottomRight.y}
                 r="24"
                 fill="transparent"
-                onMouseDown={() => handleDragStart('depth')}
-                style={{ cursor: dragging === 'depth' ? 'grabbing' : 'grab' }}
+                onMouseDown={() => handleDragStart("depth")}
+                style={{ cursor: dragging === "depth" ? "grabbing" : "grab" }}
               />
 
               {/* Depth label with better styling */}
               <text
-                x={frontBottomRight.x + depthOffsetX / 2}
-                y={frontBottomRight.y - depthOffsetY / 2 - 15}
+                x={backBottomRight.x + depthOffsetX / 2}
+                y={backBottomRight.y - depthOffsetY / 2 - 15}
                 fill="#f97316"
                 fontSize="24"
                 fontWeight="bold"
                 textAnchor="middle"
-                style={{ pointerEvents: 'none', userSelect: 'none' }}
+                style={{ pointerEvents: "none", userSelect: "none" }}
               >
                 {bevelConfig.depth}
               </text>
               <text
-                x={frontBottomRight.x + depthOffsetX / 2}
-                y={frontBottomRight.y - depthOffsetY / 2 + 9}
+                x={backBottomRight.x + depthOffsetX / 2}
+                y={backBottomRight.y - depthOffsetY / 2 + 9}
                 fill="#6b7280"
                 fontSize="16"
                 textAnchor="middle"
-                style={{ pointerEvents: 'none', userSelect: 'none' }}
+                style={{ pointerEvents: "none", userSelect: "none" }}
               >
                 cm
               </text>
 
               {/* Depth input */}
               <foreignObject
-                x={frontBottomRight.x + depthOffsetX / 2 - 70}
-                y={frontBottomRight.y - depthOffsetY / 2 + 15}
+                x={backBottomRight.x + depthOffsetX / 2 - 70}
+                y={backBottomRight.y - depthOffsetY / 2 + 15}
                 width="180"
                 height="60"
               >

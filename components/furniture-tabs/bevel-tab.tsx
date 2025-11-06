@@ -136,21 +136,21 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
 
       const corners = {
-        frontBottomLeft: { x: isoX(0, 0), y: isoY(0, 0, 0) },
-        frontBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
-        frontTopLeft: { x: isoX(0, 0), y: isoY(0, 0, h) },
-        frontTopRight: { x: isoX(w, 0), y: isoY(w, 0, h) },
-        backBottomLeft: { x: isoX(0, d), y: isoY(0, d, 0) },
-        backBottomRight: { x: isoX(w, d), y: isoY(w, d, 0) },
-        backTopLeft: { x: isoX(0, d), y: isoY(0, d, h) },
-        backTopRight: { x: isoX(w, d), y: isoY(w, d, h) },
+        frontBottomLeft: { x: isoX(0, d), y: isoY(0, d, 0) },
+        frontBottomRight: { x: isoX(w, d), y: isoY(w, d, 0) },
+        frontTopLeft: { x: isoX(0, d), y: isoY(0, d, h) },
+        frontTopRight: { x: isoX(w, d), y: isoY(w, d, h) },
+        backBottomLeft: { x: isoX(0, 0), y: isoY(0, 0, 0) },
+        backBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
+        backTopLeft: { x: isoX(0, 0), y: isoY(0, 0, h) },
+        backTopRight: { x: isoX(w, 0), y: isoY(w, 0, h) },
       }
 
       const lineWidth = Math.max(1.5, Math.min(3, canvasWidth / 300))
 
       if (currentConfig.bevel === "without") {
         const rightFace = new Polygon(
-          [corners.frontBottomRight, corners.backBottomRight, corners.backTopRight, corners.frontTopRight],
+          [corners.backBottomRight, corners.frontBottomRight, corners.frontTopRight, corners.backTopRight],
           {
             fill: "#d1d5db",
             stroke: "#4b5563",
@@ -161,7 +161,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(rightFace)
 
         const topFace = new Polygon(
-          [corners.frontTopLeft, corners.frontTopRight, corners.backTopRight, corners.backTopLeft],
+          [corners.backTopLeft, corners.backTopRight, corners.frontTopRight, corners.frontTopLeft],
           {
             fill: "#f3f4f6",
             stroke: "#4b5563",
@@ -172,7 +172,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(topFace)
 
         const frontFace = new Polygon(
-          [corners.frontBottomLeft, corners.frontBottomRight, corners.frontTopRight, corners.frontTopLeft],
+          [corners.backBottomLeft, corners.backBottomRight, corners.backTopRight, corners.backTopLeft],
           {
             fill: "#f3f4f6",
             stroke: "#4b5563",
@@ -183,7 +183,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(frontFace)
 
         const heightEdgeLine = new Line(
-          [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.backTopLeft.x, corners.backTopLeft.y],
+          [corners.frontBottomLeft.x, corners.frontBottomLeft.y, corners.frontTopLeft.x, corners.frontTopLeft.y],
           {
             stroke: "#4b5563",
             strokeWidth: lineWidth,
@@ -195,7 +195,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(heightEdgeLine)
 
         const widthEdgeLine = new Line(
-          [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.frontBottomLeft.x, corners.frontBottomLeft.y],
+          [corners.frontBottomLeft.x, corners.frontBottomLeft.y, corners.backBottomLeft.x, corners.backBottomLeft.y],
           {
             stroke: "#4b5563",
             strokeWidth: lineWidth,
@@ -207,7 +207,12 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(widthEdgeLine)
 
         const backBottomEdgeLine = new Line(
-          [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.backBottomRight.x, corners.backBottomRight.y],
+          [
+            corners.frontBottomLeft.x,
+            corners.frontBottomLeft.y,
+            corners.frontBottomRight.x,
+            corners.frontBottomRight.y,
+          ],
           {
             stroke: "#4b5563",
             strokeWidth: lineWidth,
@@ -219,11 +224,11 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(backBottomEdgeLine)
       } else if (currentConfig.bevel === "left") {
         const bevelHeight = scale * ((currentConfig.leftSideHeight || 120) / 200) * 100
-        const leftBevelFrontPoint = { x: isoX(0, 0), y: isoY(0, 0, bevelHeight) }
-        const leftBevelBackPoint = { x: isoX(0, d), y: isoY(0, d, bevelHeight) }
+        const leftBevelFrontPoint = { x: isoX(0, d), y: isoY(0, d, bevelHeight) }
+        const leftBevelBackPoint = { x: isoX(0, 0), y: isoY(0, 0, bevelHeight) }
 
         const topFace = new Polygon(
-          [leftBevelFrontPoint, corners.frontTopRight, corners.backTopRight, leftBevelBackPoint],
+          [leftBevelFrontPoint, corners.backTopRight, corners.frontTopRight, leftBevelBackPoint],
           {
             fill: "#f3f4f6",
             stroke: "#4b5563",
@@ -234,7 +239,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(topFace)
 
         const rightFace = new Polygon(
-          [corners.frontBottomRight, corners.backBottomRight, corners.backTopRight, corners.frontTopRight],
+          [corners.backBottomRight, corners.frontBottomRight, corners.frontTopRight, corners.backTopRight],
           {
             fill: "#d1d5db",
             stroke: "#4b5563",
@@ -245,7 +250,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(rightFace)
 
         const frontFace = new Polygon(
-          [corners.frontBottomLeft, corners.frontBottomRight, corners.frontTopRight, leftBevelFrontPoint],
+          [corners.backBottomLeft, corners.backBottomRight, corners.backTopRight, leftBevelBackPoint],
           {
             fill: "#f3f4f6",
             stroke: "#4b5563",
@@ -256,7 +261,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(frontFace)
 
         const leftBevelFace = new Polygon(
-          [corners.frontBottomLeft, leftBevelFrontPoint, leftBevelBackPoint, corners.backBottomLeft],
+          [corners.backBottomLeft, leftBevelBackPoint, leftBevelFrontPoint, corners.frontBottomLeft],
           {
             fill: "#e5e7eb",
             stroke: "#4b5563",
@@ -267,7 +272,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(leftBevelFace)
 
         const backFace = new Polygon(
-          [corners.backBottomLeft, leftBevelBackPoint, corners.backTopRight, corners.backBottomRight],
+          [corners.frontBottomLeft, leftBevelFrontPoint, corners.frontTopRight, corners.frontBottomRight],
           {
             fill: "#d1d5db",
             stroke: "#4b5563",
@@ -279,11 +284,11 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(backFace)
       } else if (currentConfig.bevel === "right") {
         const bevelHeight = scale * ((currentConfig.rightSideHeight || 120) / 200) * 100
-        const rightBevelFrontPoint = { x: isoX(w, 0), y: isoY(w, 0, bevelHeight) }
-        const rightBevelBackPoint = { x: isoX(w, d), y: isoY(w, d, bevelHeight) }
+        const rightBevelFrontPoint = { x: isoX(w, d), y: isoY(w, d, bevelHeight) }
+        const rightBevelBackPoint = { x: isoX(w, 0), y: isoY(w, 0, bevelHeight) }
 
         const topFace = new Polygon(
-          [corners.frontTopLeft, rightBevelFrontPoint, rightBevelBackPoint, corners.backTopLeft],
+          [corners.backTopLeft, rightBevelBackPoint, rightBevelFrontPoint, corners.frontTopLeft],
           {
             fill: "#f3f4f6",
             stroke: "#4b5563",
@@ -294,7 +299,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(topFace)
 
         const leftFace = new Polygon(
-          [corners.frontBottomLeft, corners.backBottomLeft, corners.backTopLeft, corners.frontTopLeft],
+          [corners.backBottomLeft, corners.frontBottomLeft, corners.frontTopLeft, corners.backTopLeft],
           {
             fill: "#e5e7eb",
             stroke: "#4b5563",
@@ -305,7 +310,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(leftFace)
 
         const frontFace = new Polygon(
-          [corners.frontBottomLeft, corners.frontBottomRight, rightBevelFrontPoint, corners.frontTopLeft],
+          [corners.backBottomLeft, corners.backBottomRight, rightBevelBackPoint, corners.backTopLeft],
           {
             fill: "#f3f4f6",
             stroke: "#4b5563",
@@ -316,7 +321,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(frontFace)
 
         const rightBevelFace = new Polygon(
-          [corners.frontBottomRight, corners.backBottomRight, rightBevelBackPoint, rightBevelFrontPoint],
+          [corners.backBottomRight, corners.frontBottomRight, rightBevelFrontPoint, rightBevelBackPoint],
           {
             fill: "#d1d5db",
             stroke: "#4b5563",
@@ -327,7 +332,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(rightBevelFace)
 
         const backFace = new Polygon(
-          [corners.backBottomLeft, corners.backBottomRight, rightBevelBackPoint, corners.backTopLeft],
+          [corners.frontBottomLeft, corners.frontBottomRight, rightBevelFrontPoint, corners.frontTopLeft],
           {
             fill: "#d1d5db",
             stroke: "#4b5563",
@@ -344,7 +349,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         const backBevelRightPoint = { x: isoX(w, bevelDepth), y: isoY(w, bevelDepth, bevelHeight) }
 
         const topFace = new Polygon(
-          [corners.frontTopLeft, corners.frontTopRight, backBevelRightPoint, backBevelLeftPoint],
+          [corners.backTopLeft, corners.backTopRight, backBevelRightPoint, backBevelLeftPoint],
           {
             fill: "#f3f4f6",
             stroke: "#4b5563",
@@ -355,7 +360,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(topFace)
 
         const rightFace = new Polygon(
-          [corners.frontBottomRight, corners.backBottomRight, backBevelRightPoint, corners.frontTopRight],
+          [corners.backBottomRight, corners.frontBottomRight, backBevelRightPoint, corners.backTopRight],
           {
             fill: "#d1d5db",
             stroke: "#4b5563",
@@ -366,7 +371,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(rightFace)
 
         const leftFace = new Polygon(
-          [corners.frontBottomLeft, corners.backBottomLeft, backBevelLeftPoint, corners.frontTopLeft],
+          [corners.backBottomLeft, corners.frontBottomLeft, backBevelLeftPoint, corners.backTopLeft],
           {
             fill: "#e5e7eb",
             stroke: "#4b5563",
@@ -377,7 +382,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(leftFace)
 
         const frontFace = new Polygon(
-          [corners.frontBottomLeft, corners.frontBottomRight, corners.frontTopRight, corners.frontTopLeft],
+          [corners.backBottomLeft, corners.backBottomRight, corners.backTopRight, corners.backTopLeft],
           {
             fill: "#f3f4f6",
             stroke: "#4b5563",
@@ -388,7 +393,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
         canvas.add(frontFace)
 
         const backBevelFace = new Polygon(
-          [corners.backBottomLeft, corners.backBottomRight, backBevelRightPoint, backBevelLeftPoint],
+          [corners.frontBottomLeft, corners.frontBottomRight, backBevelRightPoint, backBevelLeftPoint],
           {
             fill: "#d1d5db",
             stroke: "#4b5563",
@@ -429,10 +434,10 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
 
       const corners = {
-        frontBottomLeft: { x: isoX(0, 0), y: isoY(0, 0, 0) },
-        frontBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
-        backBottomLeft: { x: isoX(0, d), y: isoY(0, d, 0) },
-        backTopLeft: { x: isoX(0, d), y: isoY(0, d, h) },
+        backBottomLeft: { x: isoX(0, 0), y: isoY(0, 0, 0) },
+        backBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
+        frontBottomLeft: { x: isoX(0, d), y: isoY(0, d, 0) },
+        frontTopLeft: { x: isoX(0, d), y: isoY(0, d, h) },
       }
 
       const lineWidth = Math.max(1.5, Math.min(3, canvasWidth / 300))
@@ -440,7 +445,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       const strokeWidth = Math.max(2, Math.min(3, canvasWidth / 300))
 
       const heightLine = new Line(
-        [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.backTopLeft.x, corners.backTopLeft.y],
+        [corners.frontBottomLeft.x, corners.frontBottomLeft.y, corners.frontTopLeft.x, corners.frontTopLeft.y],
         {
           stroke: "#22c55e",
           strokeWidth: lineWidth,
@@ -451,7 +456,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       controlObjectsRef.current.push(heightLine)
 
       const depthLine = new Line(
-        [corners.frontBottomLeft.x, corners.frontBottomLeft.y, corners.frontBottomRight.x, corners.frontBottomRight.y],
+        [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.backBottomRight.x, corners.backBottomRight.y],
         {
           stroke: "#3b82f6",
           strokeWidth: lineWidth,
@@ -462,7 +467,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       controlObjectsRef.current.push(depthLine)
 
       const widthLine = new Line(
-        [corners.backBottomLeft.x, corners.backBottomLeft.y, corners.frontBottomLeft.x, corners.frontBottomLeft.y],
+        [corners.frontBottomLeft.x, corners.frontBottomLeft.y, corners.backBottomLeft.x, corners.backBottomLeft.y],
         {
           stroke: "#ef4444",
           strokeWidth: lineWidth,
@@ -629,10 +634,10 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
           const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
 
           const updatedCorners = {
-            frontBottomLeft: { x: isoX(0, 0), y: isoY(0, 0, 0) },
-            frontBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
-            backBottomLeft: { x: isoX(0, d), y: isoY(0, d, 0) },
-            backTopLeft: { x: isoX(0, d), y: isoY(0, d, h) },
+            backBottomLeft: { x: isoX(0, 0), y: isoY(0, 0, 0) },
+            backBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
+            frontBottomLeft: { x: isoX(0, d), y: isoY(0, d, 0) },
+            frontTopLeft: { x: isoX(0, d), y: isoY(0, d, h) },
           }
 
           const heightLineObj = controlObjectsRef.current.find(
@@ -643,28 +648,28 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
 
           if (heightLineObj) {
             heightLineObj.set({
-              x1: updatedCorners.backBottomLeft.x,
-              y1: updatedCorners.backBottomLeft.y,
-              x2: updatedCorners.backTopLeft.x,
-              y2: updatedCorners.backTopLeft.y,
+              x1: updatedCorners.frontBottomLeft.x,
+              y1: updatedCorners.frontBottomLeft.y,
+              x2: updatedCorners.frontTopLeft.x,
+              y2: updatedCorners.frontTopLeft.y,
             })
           }
 
           if (widthLineObj) {
             widthLineObj.set({
-              x1: updatedCorners.backBottomLeft.x,
-              y1: updatedCorners.backBottomLeft.y,
-              x2: updatedCorners.frontBottomLeft.x,
-              y2: updatedCorners.frontBottomLeft.y,
+              x1: updatedCorners.frontBottomLeft.x,
+              y1: updatedCorners.frontBottomLeft.y,
+              x2: updatedCorners.backBottomLeft.x,
+              y2: updatedCorners.backBottomLeft.y,
             })
           }
 
           if (depthLineObj) {
             depthLineObj.set({
-              x1: updatedCorners.frontBottomLeft.x,
-              y1: updatedCorners.frontBottomLeft.y,
-              x2: updatedCorners.frontBottomRight.x,
-              y2: updatedCorners.frontBottomRight.y,
+              x1: updatedCorners.backBottomLeft.x,
+              y1: updatedCorners.backBottomLeft.y,
+              x2: updatedCorners.backBottomRight.x,
+              y2: updatedCorners.backBottomRight.y,
             })
           }
 
@@ -673,18 +678,18 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
               const dimType = (controlObj as any).dimensionType
               if (dimType === "height") {
                 controlObj.set({
-                  left: updatedCorners.backTopLeft.x - circleRadius,
-                  top: updatedCorners.backTopLeft.y - circleRadius,
+                  left: updatedCorners.frontTopLeft.x - circleRadius,
+                  top: updatedCorners.frontTopLeft.y - circleRadius,
                 })
               } else if (dimType === "width") {
                 controlObj.set({
-                  left: updatedCorners.backBottomLeft.x - circleRadius,
-                  top: updatedCorners.backBottomLeft.y - circleRadius,
+                  left: updatedCorners.frontBottomLeft.x - circleRadius,
+                  top: updatedCorners.frontBottomLeft.y - circleRadius,
                 })
               } else if (dimType === "depth") {
                 controlObj.set({
-                  left: updatedCorners.frontBottomRight.x - circleRadius,
-                  top: updatedCorners.frontBottomRight.y - circleRadius,
+                  left: updatedCorners.backBottomRight.x - circleRadius,
+                  top: updatedCorners.backBottomRight.y - circleRadius,
                 })
               }
             }
@@ -705,8 +710,8 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       }
 
       const heightControl1 = createDraggableControl(
-        corners.backTopLeft.x,
-        corners.backTopLeft.y,
+        corners.frontTopLeft.x,
+        corners.frontTopLeft.y,
         "height",
         "vertical",
         heightLine,
@@ -715,8 +720,8 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       controlObjectsRef.current.push(heightControl1)
 
       const depthControl2 = createDraggableControl(
-        corners.frontBottomRight.x,
-        corners.frontBottomRight.y,
+        corners.backBottomRight.x,
+        corners.backBottomRight.y,
         "depth",
         "diagonal-depth",
         depthLine,
@@ -725,8 +730,8 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
       controlObjectsRef.current.push(depthControl2)
 
       const widthControl2 = createDraggableControl(
-        corners.backBottomLeft.x,
-        corners.backBottomLeft.y,
+        corners.frontBottomLeft.x,
+        corners.frontBottomLeft.y,
         "width",
         "diagonal",
         widthLine,
