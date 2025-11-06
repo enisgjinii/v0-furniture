@@ -99,14 +99,14 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
     }
 
     if (bevel === "left") {
-      newConfig.leftSideHeight = 120
-      newConfig.topHeight = 200
+      newConfig.leftSideHeight = Math.floor(bevelConfig.height * 0.6) // 60% of height
+      newConfig.topHeight = Math.floor(bevelConfig.height * 0.8) // 80% of height
     } else if (bevel === "right") {
-      newConfig.rightSideHeight = 120
-      newConfig.topHeight = 200
+      newConfig.rightSideHeight = Math.floor(bevelConfig.height * 0.6)
+      newConfig.topHeight = Math.floor(bevelConfig.height * 0.8)
     } else if (bevel === "back") {
-      newConfig.backDepthUpper = 34
-      newConfig.backHeight = 120
+      newConfig.backDepthUpper = Math.floor(bevelConfig.depth * 0.5)
+      newConfig.backHeight = Math.floor(bevelConfig.height * 0.6)
     }
 
     setBevelConfig(newConfig)
@@ -175,8 +175,15 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
   }
 
   const IsometricDimensionView = () => {
-    const [dragging, setDragging] = useState<"height" | "width" | "depth" | null>(null)
+    const [dragging, setDragging] = useState<
+      "height" | "width" | "depth" | "leftBevelHeight" | "leftBevelDepth" | null
+    >(null)
     const svgRef = useRef<SVGSVGElement>(null)
+
+    console.log("[v0] IsometricDimensionView rendering with bevelConfig:", bevelConfig)
+    console.log("[v0] bevelConfig.bevel value:", bevelConfig.bevel)
+    console.log("[v0] bevelConfig.bevel === 'left':", bevelConfig.bevel === "left")
+    console.log("[v0] bevelConfig.bevel === 'without':", bevelConfig.bevel === "without")
 
     // Calculate scale for larger, more prominent view - increased significantly
     const maxDimension = Math.max(bevelConfig.width, bevelConfig.height, bevelConfig.depth)
@@ -195,6 +202,9 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
     const startX = 350
     const startY = 650
 
+    const leftBevelHeight = bevelConfig.leftSideHeight ? bevelConfig.leftSideHeight * scale : 0
+    const leftBevelDepth = bevelConfig.topHeight ? (bevelConfig.height - bevelConfig.topHeight) * scale : 0
+
     // Back face corners (left side of screen - this is the FRONT)
     const frontBottomLeft = { x: startX + depthOffsetX, y: startY - depthOffsetY }
     const frontBottomRight = { x: startX + isoWidth + depthOffsetX, y: startY - depthOffsetY }
@@ -207,8 +217,11 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
     const backTopLeft = { x: startX, y: startY - isoHeight }
     const backTopRight = { x: startX + isoWidth, y: startY - isoHeight }
 
+    const leftBevelFrontPoint = { x: startX + depthOffsetX, y: startY - leftBevelHeight - depthOffsetY }
+    const leftBevelBackPoint = { x: startX, y: startY - leftBevelHeight }
+
     // Handle mouse/touch drag events
-    const handleDragStart = (dimension: "height" | "width" | "depth") => {
+    const handleDragStart = (dimension: "height" | "width" | "depth" | "leftBevelHeight" | "leftBevelDepth") => {
       setDragging(dimension)
     }
 
@@ -242,6 +255,12 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
           Math.min(constraints.depth.max, Math.sqrt(dx * dx + dy * dy) / scale / Math.cos(Math.PI / 6)),
         )
         updateField("depth", Math.round(newDepth))
+      } else if (dragging === "leftBevelHeight") {
+        const newBevelHeight = Math.max(0, Math.min(bevelConfig.height, (startY - svgPoint.y) / scale))
+        updateField("leftSideHeight", Math.round(newBevelHeight))
+      } else if (dragging === "leftBevelDepth") {
+        const newTopHeight = Math.max(0, Math.min(bevelConfig.height, (startY - svgPoint.y) / scale))
+        updateField("topHeight", Math.round(newTopHeight))
       }
     }
 
@@ -296,76 +315,160 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                   <stop offset="0%" style={{ stopColor: "#ffffff", stopOpacity: 1 }} />
                   <stop offset="100%" style={{ stopColor: "#f9fafb", stopOpacity: 1 }} />
                 </linearGradient>
+                <linearGradient id="bevelFaceGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" style={{ stopColor: "#e5e7eb", stopOpacity: 1 }} />
+                  <stop offset="100%" style={{ stopColor: "#d1d5db", stopOpacity: 1 }} />
+                </linearGradient>
               </defs>
 
-              {/* Wardrobe isometric box with improved 3D appearance */}
-              {/* Left face (darker with gradient) */}
-              <path
-                d={`M ${backBottomLeft.x} ${backBottomLeft.y} 
-                    L ${frontBottomLeft.x} ${frontBottomLeft.y} 
-                    L ${frontTopLeft.x} ${frontTopLeft.y} 
-                    L ${backTopLeft.x} ${backTopLeft.y} Z`}
-                fill="url(#leftFaceGradient)"
-                stroke="#4b5563"
-                strokeWidth="3"
-                filter="url(#shadow)"
-              />
+              {bevelConfig.bevel === "without" && (
+                <>
+                  {console.log("[v0] Rendering WITHOUT bevel geometry")}
+                  {/* Wardrobe isometric box with improved 3D appearance */}
+                  {/* Left face (darker with gradient) */}
+                  <path
+                    d={`M ${backBottomLeft.x} ${backBottomLeft.y} 
+                        L ${frontBottomLeft.x} ${frontBottomLeft.y} 
+                        L ${frontTopLeft.x} ${frontTopLeft.y} 
+                        L ${backTopLeft.x} ${backTopLeft.y} Z`}
+                    fill="url(#leftFaceGradient)"
+                    stroke="#4b5563"
+                    strokeWidth="3"
+                    filter="url(#shadow)"
+                  />
 
-              {/* Top face (lightest with gradient) */}
-              <path
-                d={`M ${backTopLeft.x} ${backTopLeft.y} 
-                    L ${frontTopLeft.x} ${frontTopLeft.y} 
-                    L ${frontTopRight.x} ${frontTopRight.y} 
-                    L ${backTopRight.x} ${backTopRight.y} Z`}
-                fill="url(#topFaceGradient)"
-                stroke="#4b5563"
-                strokeWidth="3"
-                filter="url(#shadow)"
-              />
+                  {/* Top face (lightest with gradient) */}
+                  <path
+                    d={`M ${backTopLeft.x} ${backTopLeft.y} 
+                        L ${frontTopLeft.x} ${frontTopLeft.y} 
+                        L ${frontTopRight.x} ${frontTopRight.y} 
+                        L ${backTopRight.x} ${backTopRight.y} Z`}
+                    fill="url(#topFaceGradient)"
+                    stroke="#4b5563"
+                    strokeWidth="3"
+                    filter="url(#shadow)"
+                  />
 
-              {/* Front face (brightest with gradient) */}
-              <path
-                d={`M ${backBottomLeft.x} ${backBottomLeft.y} 
-                    L ${backBottomRight.x} ${backBottomRight.y} 
-                    L ${backTopRight.x} ${backTopRight.y} 
-                    L ${backTopLeft.x} ${backTopLeft.y} Z`}
-                fill="url(#frontFaceGradient)"
-                stroke="#4b5563"
-                strokeWidth="3"
-                filter="url(#shadow)"
-              />
+                  {/* Front face (brightest with gradient) */}
+                  <path
+                    d={`M ${backBottomLeft.x} ${backBottomLeft.y} 
+                        L ${backBottomRight.x} ${backBottomRight.y} 
+                        L ${backTopRight.x} ${backTopRight.y} 
+                        L ${backTopLeft.x} ${backTopLeft.y} Z`}
+                    fill="url(#frontFaceGradient)"
+                    stroke="#4b5563"
+                    strokeWidth="3"
+                    filter="url(#shadow)"
+                  />
 
-              {/* Add internal lines for more 3D detail */}
-              <line
-                x1={backTopLeft.x}
-                y1={backTopLeft.y + isoHeight * 0.2}
-                x2={backTopRight.x}
-                y2={backTopRight.y + isoHeight * 0.2}
-                stroke="#d1d5db"
-                strokeWidth="1.5"
-                strokeDasharray="4,4"
-                opacity="0.5"
-              />
-              <line
-                x1={backTopLeft.x}
-                y1={backTopLeft.y + isoHeight * 0.5}
-                x2={backTopRight.x}
-                y2={backTopRight.y + isoHeight * 0.5}
-                stroke="#d1d5db"
-                strokeWidth="1.5"
-                strokeDasharray="4,4"
-                opacity="0.5"
-              />
-              <line
-                x1={backTopLeft.x}
-                y1={backTopLeft.y + isoHeight * 0.8}
-                x2={backTopRight.x}
-                y2={backTopRight.y + isoHeight * 0.8}
-                stroke="#d1d5db"
-                strokeWidth="1.5"
-                strokeDasharray="4,4"
-                opacity="0.5"
-              />
+                  {/* Add internal lines for more 3D detail */}
+                  <line
+                    x1={backTopLeft.x}
+                    y1={backTopLeft.y + isoHeight * 0.2}
+                    x2={backTopRight.x}
+                    y2={backTopRight.y + isoHeight * 0.2}
+                    stroke="#d1d5db"
+                    strokeWidth="1.5"
+                    strokeDasharray="4,4"
+                    opacity="0.5"
+                  />
+                  <line
+                    x1={backTopLeft.x}
+                    y1={backTopLeft.y + isoHeight * 0.5}
+                    x2={backTopRight.x}
+                    y2={backTopRight.y + isoHeight * 0.5}
+                    stroke="#d1d5db"
+                    strokeWidth="1.5"
+                    strokeDasharray="4,4"
+                    opacity="0.5"
+                  />
+                  <line
+                    x1={backTopLeft.x}
+                    y1={backTopLeft.y + isoHeight * 0.8}
+                    x2={backTopRight.x}
+                    y2={backTopRight.y + isoHeight * 0.8}
+                    stroke="#d1d5db"
+                    strokeWidth="1.5"
+                    strokeDasharray="4,4"
+                    opacity="0.5"
+                  />
+                </>
+              )}
+
+              {bevelConfig.bevel === "left" && (
+                <>
+                  {console.log("[v0] Rendering BEVEL LEFT geometry - RECTANGULAR BOX (same as without)")}
+                  {console.log("[v0] leftSideHeight:", bevelConfig.leftSideHeight)}
+                  {console.log("[v0] topHeight:", bevelConfig.topHeight)}
+                  {/* Left face (darker with gradient) */}
+                  <path
+                    d={`M ${backBottomLeft.x} ${backBottomLeft.y} 
+                        L ${frontBottomLeft.x} ${frontBottomLeft.y} 
+                        L ${frontTopLeft.x} ${frontTopLeft.y} 
+                        L ${backTopLeft.x} ${backTopLeft.y} Z`}
+                    fill="url(#leftFaceGradient)"
+                    stroke="#4b5563"
+                    strokeWidth="3"
+                    filter="url(#shadow)"
+                  />
+
+                  {/* Top face (lightest with gradient) */}
+                  <path
+                    d={`M ${backTopLeft.x} ${backTopLeft.y} 
+                        L ${frontTopLeft.x} ${frontTopLeft.y} 
+                        L ${frontTopRight.x} ${frontTopRight.y} 
+                        L ${backTopRight.x} ${backTopRight.y} Z`}
+                    fill="url(#topFaceGradient)"
+                    stroke="#4b5563"
+                    strokeWidth="3"
+                    filter="url(#shadow)"
+                  />
+
+                  {/* Front face (brightest with gradient) */}
+                  <path
+                    d={`M ${backBottomLeft.x} ${backBottomLeft.y} 
+                        L ${backBottomRight.x} ${backBottomRight.y} 
+                        L ${backTopRight.x} ${backTopRight.y} 
+                        L ${backTopLeft.x} ${backTopLeft.y} Z`}
+                    fill="url(#frontFaceGradient)"
+                    stroke="#4b5563"
+                    strokeWidth="3"
+                    filter="url(#shadow)"
+                  />
+
+                  {/* Add internal lines for more 3D detail */}
+                  <line
+                    x1={backTopLeft.x}
+                    y1={backTopLeft.y + isoHeight * 0.2}
+                    x2={backTopRight.x}
+                    y2={backTopRight.y + isoHeight * 0.2}
+                    stroke="#d1d5db"
+                    strokeWidth="1.5"
+                    strokeDasharray="4,4"
+                    opacity="0.5"
+                  />
+                  <line
+                    x1={backTopLeft.x}
+                    y1={backTopLeft.y + isoHeight * 0.5}
+                    x2={backTopRight.x}
+                    y2={backTopRight.y + isoHeight * 0.5}
+                    stroke="#d1d5db"
+                    strokeWidth="1.5"
+                    strokeDasharray="4,4"
+                    opacity="0.5"
+                  />
+                  <line
+                    x1={backTopLeft.x}
+                    y1={backTopLeft.y + isoHeight * 0.8}
+                    x2={backTopRight.x}
+                    y2={backTopRight.y + isoHeight * 0.8}
+                    stroke="#d1d5db"
+                    strokeWidth="1.5"
+                    strokeDasharray="4,4"
+                    opacity="0.5"
+                  />
+                </>
+              )}
 
               {/* Height arrow and input (left side) */}
               <defs>
@@ -380,18 +483,18 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 y1={startY}
                 x2={startX - 70}
                 y2={startY - isoHeight}
-                stroke="#f97316"
+                stroke="#22c55e"
                 strokeWidth="4"
                 strokeDasharray="10,10"
                 style={{ pointerEvents: "none" }}
               />
 
-              {/* Height dots at endpoints - larger and more interactive - ORANGE */}
+              {/* Height dots at endpoints - larger and more interactive - GREEN */}
               <circle
                 cx={startX - 70}
                 cy={startY}
                 r="14"
-                fill="#f97316"
+                fill="#22c55e"
                 stroke="#fff"
                 strokeWidth="3"
                 onMouseDown={() => handleDragStart("height")}
@@ -402,7 +505,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 cx={startX - 70}
                 cy={startY - isoHeight}
                 r="14"
-                fill="#f97316"
+                fill="#22c55e"
                 stroke="#fff"
                 strokeWidth="3"
                 onMouseDown={() => handleDragStart("height")}
@@ -423,7 +526,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               <text
                 x={startX - 95}
                 y={startY - isoHeight / 2}
-                fill="#f97316"
+                fill="#22c55e"
                 fontSize="24"
                 fontWeight="bold"
                 textAnchor="end"
@@ -463,18 +566,18 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 y1={startY + 70}
                 x2={startX + isoWidth}
                 y2={startY + 70}
-                stroke="#1e40af"
+                stroke="#ef4444"
                 strokeWidth="3"
                 strokeDasharray="8,8"
                 style={{ pointerEvents: "none" }}
               />
 
-              {/* Width dots at endpoints - larger and more interactive */}
+              {/* Width dots at endpoints - larger and more interactive - RED */}
               <circle
                 cx={startX}
                 cy={startY + 70}
                 r="12"
-                fill="#1e40af"
+                fill="#ef4444"
                 stroke="#fff"
                 strokeWidth="3"
                 onMouseDown={() => handleDragStart("width")}
@@ -485,7 +588,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 cx={startX + isoWidth}
                 cy={startY + 70}
                 r="12"
-                fill="#1e40af"
+                fill="#ef4444"
                 stroke="#fff"
                 strokeWidth="3"
                 onMouseDown={() => handleDragStart("width")}
@@ -506,7 +609,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               <text
                 x={startX + isoWidth / 2}
                 y={startY + 110}
-                fill="#1e40af"
+                fill="#ef4444"
                 fontSize="20"
                 fontWeight="bold"
                 textAnchor="middle"
@@ -539,18 +642,18 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 y1={backBottomRight.y}
                 x2={frontBottomRight.x}
                 y2={frontBottomRight.y}
-                stroke="#f97316"
+                stroke="#3b82f6"
                 strokeWidth="4"
                 strokeDasharray="10,10"
                 style={{ pointerEvents: "none" }}
               />
 
-              {/* Depth dots at endpoints - larger and more interactive - ORANGE */}
+              {/* Depth dots at endpoints - larger and more interactive - BLUE */}
               <circle
                 cx={backBottomRight.x}
                 cy={backBottomRight.y}
                 r="14"
-                fill="#f97316"
+                fill="#3b82f6"
                 stroke="#fff"
                 strokeWidth="3"
                 onMouseDown={() => handleDragStart("depth")}
@@ -561,7 +664,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                 cx={frontBottomRight.x}
                 cy={frontBottomRight.y}
                 r="14"
-                fill="#f97316"
+                fill="#3b82f6"
                 stroke="#fff"
                 strokeWidth="3"
                 onMouseDown={() => handleDragStart("depth")}
@@ -582,7 +685,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               <text
                 x={backBottomRight.x + depthOffsetX / 2}
                 y={backBottomRight.y - depthOffsetY / 2 - 15}
-                fill="#f97316"
+                fill="#3b82f6"
                 fontSize="24"
                 fontWeight="bold"
                 textAnchor="middle"
@@ -620,6 +723,182 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
                   <span className="text-sm text-gray-600">cm</span>
                 </div>
               </foreignObject>
+
+              {bevelConfig.bevel === "left" && (
+                <>
+                  <line
+                    x1={backBottomRight.x + 50}
+                    y1={backBottomRight.y}
+                    x2={backBottomRight.x + 50}
+                    y2={backBottomRight.y - leftBevelHeight}
+                    stroke="#a855f7"
+                    strokeWidth="4"
+                    strokeDasharray="10,10"
+                    style={{ pointerEvents: "none" }}
+                  />
+
+                  {/* Left bevel height control dots - PURPLE - on back-right vertical line */}
+                  <circle
+                    cx={backBottomRight.x + 50}
+                    cy={backBottomRight.y}
+                    r="14"
+                    fill="#a855f7"
+                    stroke="#fff"
+                    strokeWidth="3"
+                    style={{ cursor: "default" }}
+                    className="transition-all"
+                  />
+                  <circle
+                    cx={backBottomRight.x + 50}
+                    cy={backBottomRight.y - leftBevelHeight}
+                    r="14"
+                    fill="#a855f7"
+                    stroke="#fff"
+                    strokeWidth="3"
+                    onMouseDown={() => handleDragStart("leftBevelHeight")}
+                    style={{ cursor: dragging === "leftBevelHeight" ? "grabbing" : "grab" }}
+                    className="transition-all hover:scale-125"
+                  />
+                  {/* Invisible larger hit area for easier interaction */}
+                  <circle
+                    cx={backBottomRight.x + 50}
+                    cy={backBottomRight.y - leftBevelHeight}
+                    r="24"
+                    fill="transparent"
+                    onMouseDown={() => handleDragStart("leftBevelHeight")}
+                    style={{ cursor: dragging === "leftBevelHeight" ? "grabbing" : "grab" }}
+                  />
+
+                  {/* Left bevel height label */}
+                  <text
+                    x={backBottomRight.x + 75}
+                    y={backBottomRight.y - leftBevelHeight / 2}
+                    fill="#a855f7"
+                    fontSize="20"
+                    fontWeight="bold"
+                    textAnchor="start"
+                    style={{ pointerEvents: "none", userSelect: "none" }}
+                  >
+                    {bevelConfig.leftSideHeight || 0}
+                  </text>
+                  <text
+                    x={backBottomRight.x + 75}
+                    y={backBottomRight.y - leftBevelHeight / 2 + 20}
+                    fill="#6b7280"
+                    fontSize="14"
+                    textAnchor="start"
+                    style={{ pointerEvents: "none", userSelect: "none" }}
+                  >
+                    cm
+                  </text>
+
+                  {/* Left bevel height input */}
+                  <foreignObject
+                    x={backBottomRight.x + 75}
+                    y={backBottomRight.y - leftBevelHeight / 2 + 25}
+                    width="180"
+                    height="60"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        value={bevelConfig.leftSideHeight || 0}
+                        onChange={(e) => updateField("leftSideHeight", Number(e.target.value) || 0)}
+                        className="w-20 h-10 text-base font-semibold"
+                        min={0}
+                        max={bevelConfig.height}
+                      />
+                      <span className="text-base font-medium text-gray-600">cm</span>
+                    </div>
+                  </foreignObject>
+
+                  <line
+                    x1={backTopLeft.x}
+                    y1={backTopLeft.y - 50}
+                    x2={backTopRight.x}
+                    y2={backTopRight.y - 50}
+                    stroke="#f59e0b"
+                    strokeWidth="4"
+                    strokeDasharray="10,10"
+                    style={{ pointerEvents: "none" }}
+                  />
+
+                  {/* Top height control dots - AMBER - on back-top horizontal line */}
+                  <circle
+                    cx={backTopLeft.x}
+                    cy={backTopLeft.y - 50}
+                    r="14"
+                    fill="#f59e0b"
+                    stroke="#fff"
+                    strokeWidth="3"
+                    style={{ cursor: "default" }}
+                    className="transition-all"
+                  />
+                  <circle
+                    cx={backTopRight.x}
+                    cy={backTopRight.y - 50}
+                    r="14"
+                    fill="#f59e0b"
+                    stroke="#fff"
+                    strokeWidth="3"
+                    onMouseDown={() => handleDragStart("leftBevelDepth")}
+                    style={{ cursor: dragging === "leftBevelDepth" ? "grabbing" : "grab" }}
+                    className="transition-all hover:scale-125"
+                  />
+                  {/* Invisible larger hit area for easier interaction */}
+                  <circle
+                    cx={backTopRight.x}
+                    cy={backTopRight.y - 50}
+                    r="24"
+                    fill="transparent"
+                    onMouseDown={() => handleDragStart("leftBevelDepth")}
+                    style={{ cursor: dragging === "leftBevelDepth" ? "grabbing" : "grab" }}
+                  />
+
+                  {/* Top height label */}
+                  <text
+                    x={(backTopLeft.x + backTopRight.x) / 2}
+                    y={backTopLeft.y - 60}
+                    fill="#f59e0b"
+                    fontSize="20"
+                    fontWeight="bold"
+                    textAnchor="middle"
+                    style={{ pointerEvents: "none", userSelect: "none" }}
+                  >
+                    {bevelConfig.topHeight || 0}
+                  </text>
+                  <text
+                    x={(backTopLeft.x + backTopRight.x) / 2}
+                    y={backTopLeft.y - 40}
+                    fill="#6b7280"
+                    fontSize="14"
+                    textAnchor="middle"
+                    style={{ pointerEvents: "none", userSelect: "none" }}
+                  >
+                    cm
+                  </text>
+
+                  {/* Top height input */}
+                  <foreignObject
+                    x={(backTopLeft.x + backTopRight.x) / 2 - 70}
+                    y={backTopLeft.y - 110}
+                    width="180"
+                    height="60"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        value={bevelConfig.topHeight || 0}
+                        onChange={(e) => updateField("topHeight", Number(e.target.value) || 0)}
+                        className="w-20 h-10 text-base font-semibold"
+                        min={0}
+                        max={bevelConfig.height}
+                      />
+                      <span className="text-base font-medium text-gray-600">cm</span>
+                    </div>
+                  </foreignObject>
+                </>
+              )}
             </svg>
           </div>
         </CardContent>
@@ -691,7 +970,9 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
       case "left":
         return (
           <svg {...baseProps}>
-            <path d="M 100 75 L 300 75 L 300 225 L 100 225 L 140 185 L 140 115 Z" fill="#f3f4f6" stroke="#374151" />
+            <rect x="100" y="75" width="200" height="150" fill="#f3f4f6" stroke="#374151" />
+            <line x1="300" y1="75" x2="300" y2="225" stroke="#a855f7" strokeWidth="3" strokeDasharray="5,5" />
+            <line x1="100" y1="75" x2="300" y2="75" stroke="#f59e0b" strokeWidth="3" strokeDasharray="5,5" />
             <text x="200" y="60" textAnchor="middle" fontSize="12" fill="#6b7280">
               {bevelConfig.width} cm
             </text>
@@ -710,7 +991,9 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
       case "right":
         return (
           <svg {...baseProps}>
-            <path d="M 100 75 L 300 75 L 260 115 L 260 185 L 300 225 L 100 225 Z" fill="#f3f4f6" stroke="#374151" />
+            <rect x="100" y="75" width="200" height="150" fill="#f3f4f6" stroke="#374151" />
+            <line x1="100" y1="75" x2="100" y2="225" stroke="#a855f7" strokeWidth="3" strokeDasharray="5,5" />
+            <line x1="100" y1="75" x2="300" y2="75" stroke="#f59e0b" strokeWidth="3" strokeDasharray="5,5" />
             <text x="200" y="60" textAnchor="middle" fontSize="12" fill="#6b7280">
               {bevelConfig.width} cm
             </text>
@@ -729,11 +1012,9 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
       case "back":
         return (
           <svg {...baseProps}>
-            <path
-              d="M 100 75 L 300 75 L 300 225 L 100 225 L 100 195 L 120 175 L 120 95 L 100 75"
-              fill="#f3f4f6"
-              stroke="#374151"
-            />
+            <rect x="100" y="75" width="200" height="150" fill="#f3f4f6" stroke="#374151" />
+            <line x1="100" y1="75" x2="100" y2="225" stroke="#a855f7" strokeWidth="3" strokeDasharray="5,5" />
+            <line x1="100" y1="75" x2="300" y2="75" stroke="#f59e0b" strokeWidth="3" strokeDasharray="5,5" />
             <text x="200" y="60" textAnchor="middle" fontSize="12" fill="#6b7280">
               {bevelConfig.width} cm
             </text>
