@@ -52,6 +52,7 @@ import { ColorsTab } from "@/components/furniture-tabs/colors-tab"
 import { BackTab } from "@/components/furniture-tabs/back-tab"
 import { BevelTab } from "@/components/furniture-tabs/bevel-tab"
 import { HandlesTab } from "@/components/furniture-tabs/handles-tab"
+import { BaseTab } from "@/components/furniture-tabs/base-tab"
 
 const FRONT_GROUPING_TOLERANCE = 0.1
 
@@ -1924,6 +1925,22 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               <div className="h-px bg-gray-200/70" />
               <button
                 onClick={() => {
+                  setActiveTab("base")
+                  setIsMobileBottomPanelOpen(true)
+                }}
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "base" && isMobileBottomPanelOpen
+                    ? "bg-blue-500 text-white"
+                    : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
+                }`}
+                title="Base"
+              >
+                <Box className="w-4 h-4" />
+                <span className="text-[8px] mt-0.5 font-semibold leading-tight">Base</span>
+              </button>
+              <div className="h-px bg-gray-200/70" />
+              <button
+                onClick={() => {
                   setActiveTab("interior")
                   setIsMobileBottomPanelOpen(true)
                 }}
@@ -2126,6 +2143,13 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     onCustomDividersChange={handleCustomDividersChange}
                   />
                 )}
+                {activeTab === "base" && (
+                  <BaseTab
+                    furnitureType={selectedFurniture.type}
+                    baseConfig={baseConfig}
+                    setBaseConfig={handleBaseConfigChange}
+                  />
+                )}
                 {activeTab === "interior" && (
                   <InteriorTab
                     shelfCount={shelfCount}
@@ -2198,12 +2222,15 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         {selectedFurniture ? (
           <div className="flex-1 overflow-y-auto">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full flex flex-col">
-              <TabsList className="grid w-full grid-cols-3 mx-4 mt-4">
+              <TabsList className="grid w-full grid-cols-4 mx-4 mt-4">
                 <TabsTrigger value="bevel" className="text-xs">
                   Bevel
                 </TabsTrigger>
                 <TabsTrigger value="corpus" className="text-xs">
                   Corpus
+                </TabsTrigger>
+                <TabsTrigger value="base" className="text-xs">
+                  Base
                 </TabsTrigger>
                 <TabsTrigger value="interior" className="text-xs">
                   Interior
@@ -2254,6 +2281,14 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     dimensions={selectedFurniture.dimensions}
                     bevelConfig={selectedFurniture.bevelConfig}
                     onCustomDividersChange={handleCustomDividersChange}
+                  />
+                </TabsContent>
+
+                <TabsContent value="base" className="mt-0">
+                  <BaseTab
+                    furnitureType={selectedFurniture.type}
+                    baseConfig={baseConfig}
+                    setBaseConfig={handleBaseConfigChange}
                   />
                 </TabsContent>
 

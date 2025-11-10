@@ -2,10 +2,10 @@
 
 import { useState, Component, type ReactNode } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { Furniture2DStructureVisualizer } from "@/components/furniture-2d-structure-visualizer"
-import { Package, Grid3X3 } from "lucide-react"
+import { Grid3X3, RotateCcw } from "lucide-react"
 import { useFurnitureStore } from "@/store/furniture-store"
-import { BaseTab, type BaseConfig } from "@/components/furniture-tabs/base-tab"
 import type { BevelConfig } from "@/types/furniture-types"
 
 class CorpusTabErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: Error | null }> {
@@ -54,8 +54,6 @@ type DividerConfig = {
 
 interface CorpusTabProps {
   furnitureType: string
-  baseConfig: BaseConfig
-  onBaseConfigChange: (config: BaseConfig) => void
   shelfCount: number
   onShelfCountChange: (count: number) => void
   columnCount: number
@@ -80,8 +78,6 @@ interface CorpusTabProps {
 
 export function CorpusTab({
   furnitureType,
-  baseConfig,
-  onBaseConfigChange,
   shelfCount,
   onShelfCountChange,
   columnCount,
@@ -92,14 +88,14 @@ export function CorpusTab({
   bevelConfig,
   onCustomDividersChange,
 }: CorpusTabProps) {
-  // Get existing custom dividers from the furniture store
   const selectedFurnitureId = useFurnitureStore((state) => state.selectedFurnitureId)
   const roomFurniture = useFurnitureStore((state) => state.roomFurniture || [])
   const selectedFurniture = selectedFurnitureId ? roomFurniture.find((item) => item.id === selectedFurnitureId) : null
   const existingDividers = selectedFurniture?.configuration?.customDividers || []
 
-  // Initialize divisions from existing custom dividers if available
   const [divisions, setDivisions] = useState<DividerConfig[]>([])
+
+  const [resetTrigger, setResetTrigger] = useState(0)
 
   const handleDivisionAdd = (_type: "horizontal" | "vertical") => {
     // Visualizer manages divider creation internally and will emit updated
@@ -119,16 +115,31 @@ export function CorpusTab({
     onCustomDividersChange?.(dividers)
   }
 
+  const handleReset = () => {
+    setResetTrigger((prev) => prev + 1)
+  }
+
   return (
     <CorpusTabErrorBoundary>
       <div className="space-y-6">
         {/* 2D Structure Visualizer */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Grid3X3 className="w-5 h-5" />
-              Structure Layout
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Grid3X3 className="w-5 h-5" />
+                Structure Layout
+              </CardTitle>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleReset}
+                className="flex items-center gap-1 bg-transparent"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             <Furniture2DStructureVisualizer
@@ -140,23 +151,13 @@ export function CorpusTab({
               onDivisionMove={handleDivisionMove}
               onDivisionRemove={handleDivisionRemove}
               onDividersChange={handleCustomDividersChange}
-              baseConfig={baseConfig}
+              baseConfig={undefined}
               existingDividers={existingDividers}
               bevelConfig={bevelConfig}
+              resetTrigger={resetTrigger}
+              showStats={false}
+              showInstructions={false}
             />
-          </CardContent>
-        </Card>
-
-        {/* Base Configuration */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Package className="w-5 h-5" />
-              Base Configuration
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <BaseTab furnitureType={furnitureType} baseConfig={baseConfig} setBaseConfig={onBaseConfigChange} />
           </CardContent>
         </Card>
       </div>

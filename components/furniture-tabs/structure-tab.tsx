@@ -376,9 +376,10 @@ export function StructureTab({
 
                 if (hasBevel && (bevelConfig.bevel === "left" || bevelConfig.bevel === "right")) {
                   // Draw beveled outline
-                  const points = bevelConfig.bevel === "left"
-                    ? `0,${100 - leftHeightPercent} 0,100 100,100 100,0 0,0` // Left bevel
-                    : `0,0 0,100 100,100 100,${100 - rightHeightPercent} 100,0` // Right bevel
+                  const points =
+                    bevelConfig.bevel === "left"
+                      ? `0,${100 - leftHeightPercent} 0,100 100,100 100,0 0,0` // Left bevel
+                      : `0,0 0,100 100,100 100,${100 - rightHeightPercent} 100,0` // Right bevel
 
                   return (
                     <>

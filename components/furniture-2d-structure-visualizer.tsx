@@ -3,9 +3,7 @@
 import type React from "react"
 import { useState, useRef, useCallback, useEffect, useMemo } from "react"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { RotateCcw } from "lucide-react"
 import type { BaseConfig } from "@/components/furniture-tabs/base-tab"
 
@@ -63,6 +61,9 @@ interface Furniture2DStructureVisualizerProps {
     backDepthUpper?: number
     backHeight?: number
   }
+  resetTrigger?: number
+  showStats?: boolean
+  showInstructions?: boolean
 }
 
 export function Furniture2DStructureVisualizer({
@@ -77,6 +78,9 @@ export function Furniture2DStructureVisualizer({
   baseConfig,
   existingDividers = [],
   bevelConfig,
+  resetTrigger = 0,
+  showStats = true,
+  showInstructions = true,
 }: Furniture2DStructureVisualizerProps) {
   // Initialize compartments with proper structure
   const [compartments, setCompartments] = useState<Record<string, Compartment>>(() => {
@@ -139,23 +143,28 @@ export function Furniture2DStructureVisualizer({
   }, [compartments])
 
   const clampHeightToFurniture = useCallback(
-    (value: number | undefined) => Math.max(0, Math.min(dimensions.height, typeof value === "number" ? value : dimensions.height)),
+    (value: number | undefined) =>
+      Math.max(0, Math.min(dimensions.height, typeof value === "number" ? value : dimensions.height)),
     [dimensions.height],
   )
 
   const clampDepthToFurniture = useCallback(
-    (value: number | undefined) => Math.max(0, Math.min(dimensions.depth, typeof value === "number" ? value : dimensions.depth)),
+    (value: number | undefined) =>
+      Math.max(0, Math.min(dimensions.depth, typeof value === "number" ? value : dimensions.depth)),
     [dimensions.depth],
   )
 
-  const computeLineYAtX = useCallback((line: { start: { x: number; y: number }; end: { x: number; y: number } }, x: number) => {
-    const dx = line.end.x - line.start.x
-    if (Math.abs(dx) < 1e-6) {
-      return Math.min(line.start.y, line.end.y)
-    }
-    const t = (x - line.start.x) / dx
-    return line.start.y + (line.end.y - line.start.y) * t
-  }, [])
+  const computeLineYAtX = useCallback(
+    (line: { start: { x: number; y: number }; end: { x: number; y: number } }, x: number) => {
+      const dx = line.end.x - line.start.x
+      if (Math.abs(dx) < 1e-6) {
+        return Math.min(line.start.y, line.end.y)
+      }
+      const t = (x - line.start.x) / dx
+      return line.start.y + (line.end.y - line.start.y) * t
+    },
+    [],
+  )
 
   const bevelParams = useMemo(() => {
     if (!bevelConfig || bevelConfig.bevel === "without") {
@@ -711,6 +720,12 @@ export function Furniture2DStructureVisualizer({
       console.log("🔄 Reset to default compartments (no existing dividers)")
     }
   }, [existingDividers, dimensions.width, dimensions.height])
+
+  useEffect(() => {
+    if (resetTrigger > 0) {
+      resetAllDividers()
+    }
+  }, [resetTrigger])
 
   const handleCanvasClick = useCallback(
     (event: React.MouseEvent) => {
@@ -1361,21 +1376,23 @@ export function Furniture2DStructureVisualizer({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-sm font-medium">Structure Layout</h3>
-          <p className="text-xs text-gray-500">Click compartments to divide • Drag dividers to adjust</p>
+      {showInstructions && (
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-medium">Structure Layout</h3>
+            <p className="text-xs text-gray-500">Click compartments to divide • Drag dividers to adjust</p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={resetAllDividers}
+            className="flex items-center gap-1 bg-transparent"
+          >
+            <RotateCcw className="w-3 h-3" />
+            Reset
+          </Button>
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={resetAllDividers}
-          className="flex items-center gap-1 bg-transparent"
-        >
-          <RotateCcw className="w-3 h-3" />
-          Reset
-        </Button>
-      </div>
+      )}
 
       {/* 2D Structure View */}
       <div className="p-2 sm:p-4 bg-white border rounded-lg">
@@ -1518,8 +1535,9 @@ export function Furniture2DStructureVisualizer({
                     {/* Compartment background - only for leaf compartments */}
                     {isLeaf && (
                       <div
-                        className={`absolute transition-all cursor-pointer ${isSelected ? "bg-blue-50" : isHovered ? "bg-gray-50" : "bg-white"
-                          }`}
+                        className={`absolute transition-all cursor-pointer ${
+                          isSelected ? "bg-blue-50" : isHovered ? "bg-gray-50" : "bg-white"
+                        }`}
                         style={{
                           left: effectiveBounds.x * scale,
                           top: effectiveBounds.y * scale,
@@ -1770,69 +1788,47 @@ export function Furniture2DStructureVisualizer({
         </div>
       </div>
 
-      {/* Statistics */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 text-sm bg-gray-50 p-2 sm:p-3 rounded-lg">
-        <div className="text-center">
-          <div className="font-medium text-gray-900">{stats.horizontal}</div>
-          <div className="text-xs text-gray-500">Horizontal</div>
+      {showStats && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 text-sm bg-gray-50 p-2 sm:p-3 rounded-lg">
+          <div className="text-center">
+            <div className="font-medium text-gray-900">{stats.horizontal}</div>
+            <div className="text-xs text-gray-500">Horizontal</div>
+          </div>
+          <div className="text-center">
+            <div className="font-medium text-gray-900">{stats.vertical}</div>
+            <div className="text-xs text-gray-500">Vertical</div>
+          </div>
+          <div className="text-center">
+            <div className="font-medium text-gray-900">{stats.compartments}</div>
+            <div className="text-xs text-gray-500">Compartments</div>
+          </div>
+          <div className="text-center">
+            <div className="font-medium text-gray-900">{stats.baseType}</div>
+            <div className="text-xs text-gray-500">Base Type</div>
+          </div>
         </div>
-        <div className="text-center">
-          <div className="font-medium text-gray-900">{stats.vertical}</div>
-          <div className="text-xs text-gray-500">Vertical</div>
-        </div>
-        <div className="text-center">
-          <div className="font-medium text-gray-900">{stats.compartments}</div>
-          <div className="text-xs text-gray-500">Compartments</div>
-        </div>
-        <div className="text-center">
-          <div className="font-medium text-gray-900">{stats.baseType}</div>
-          <div className="text-xs text-gray-500">Base Type</div>
-        </div>
-      </div>
+      )}
 
       {/* Add Divider Dialog */}
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-        <DialogContent className="w-[90vw] max-w-md">
-          <DialogHeader>
-            <DialogTitle>Divide Compartment</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <p className="text-sm text-gray-600">
-              Divide compartment {selectedCompartment} at position:{" "}
-              {clickPosition ? `${Math.round(clickPosition.x)}cm, ${Math.round(clickPosition.y)}cm` : ""}
-            </p>
-
-            <div className="space-y-2">
-              <Label htmlFor="position">Exact Position (cm)</Label>
-              <Input
-                id="position"
-                type="number"
-                placeholder="Enter position in cm"
-                value={inputPosition}
-                onChange={(e) => setInputPosition(e.target.value)}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Button
-                variant="outline"
-                className="h-20 flex flex-col items-center justify-center bg-transparent"
-                onClick={() => addDivider("horizontal")}
-              >
-                <div className="w-8 h-1 bg-current mb-2"></div>
-                <span className="text-xs">Horizontal</span>
-                <span className="text-xs text-gray-500">Split Top/Bottom</span>
-              </Button>
-              <Button
-                variant="outline"
-                className="h-20 flex flex-col items-center justify-center bg-transparent"
-                onClick={() => addDivider("vertical")}
-              >
-                <div className="w-1 h-8 bg-current mb-2"></div>
-                <span className="text-xs">Vertical</span>
-                <span className="text-xs text-gray-500">Split Left/Right</span>
-              </Button>
-            </div>
+        <DialogContent className="w-auto max-w-xs p-4">
+          <div className="space-y-3">
+            <Button
+              variant="outline"
+              className="w-full h-12 flex items-center justify-center gap-2 bg-white hover:bg-gray-50"
+              onClick={() => addDivider("horizontal")}
+            >
+              <div className="w-8 h-1 bg-current"></div>
+              <span className="text-sm font-medium">Divide Horizontally</span>
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full h-12 flex items-center justify-center gap-2 bg-white hover:bg-gray-50"
+              onClick={() => addDivider("vertical")}
+            >
+              <div className="w-1 h-8 bg-current"></div>
+              <span className="text-sm font-medium">Divide Vertically</span>
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
