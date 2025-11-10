@@ -41,6 +41,7 @@ import SignInDialog from "@/components/sign-in-dialog"
 import { getSupabaseClient } from "@/utils/supabase-client"
 import { CutListModal } from "@/components/cut-list-modal"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { cn } from "@/lib/utils"
 
 // Import all the necessary tab components
 import { DimensionsTab } from "@/components/furniture-tabs/dimensions-tab"
@@ -53,6 +54,14 @@ import { BevelTab } from "@/components/furniture-tabs/bevel-tab"
 import { HandlesTab } from "@/components/furniture-tabs/handles-tab"
 
 const FRONT_GROUPING_TOLERANCE = 0.1
+
+// Define Bevel Types for UI selection
+const BEVEL_TYPES = [
+  { id: "without", name: "Without Bevel" },
+  { id: "left", name: "Left Bevel" },
+  { id: "right", name: "Right Bevel" },
+  { id: "back", name: "Back Bevel" },
+]
 
 interface CompartmentDoorEntry {
   type: string
@@ -303,7 +312,7 @@ function FurnitureLibrary({ className }: { className?: string }) {
       height: model.height,
       depth: model.depth,
     }
-    e.dataTransfer.setData("application/json", JSON.stringify(dragData))
+    e.dataTransfer.setData("application/json", JSON.JSON.stringify(dragData))
   }
 
   const handleAddFurniture = (model: any) => {
@@ -2003,38 +2012,89 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             className={`fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-2xl transition-transform duration-300 ease-in-out ${
               isMobileBottomPanelOpen ? "translate-y-0" : "translate-y-full"
             }`}
-            style={{ height: "40vh", maxHeight: "350px" }}
+            style={{
+              height: activeTab === "bevel" ? "50vh" : "40vh",
+              maxHeight: activeTab === "bevel" ? "500px" : "350px",
+            }}
           >
             {/* Drag Handle & Close Button */}
             <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200 bg-gray-50/80">
-              <div className="flex-1 flex justify-center">
-                <div className="w-12 h-1 bg-gray-300 rounded-full" />
-              </div>
-              <button
-                onClick={() => setIsMobileBottomPanelOpen(false)}
-                className="p-1.5 rounded-full hover:bg-gray-200 transition-colors"
-                aria-label="Close panel"
-              >
-                <ChevronDown className="w-4 h-4 text-gray-600" />
-              </button>
-            </div>
-
-            {/* Panel Header */}
-            <div className="px-4 py-2 border-b border-gray-200 bg-gray-50/50">
-              <h3 className="text-sm font-semibold text-gray-900">
-                {selectedFurniture ? `${selectedFurniture.type}` : "Configuration"}
-              </h3>
-              {selectedFurniture && (
-                <p className="text-[10px] text-gray-500 mt-0.5">
-                  {selectedFurniture.dimensions.width}×{selectedFurniture.dimensions.height}×
-                  {selectedFurniture.dimensions.depth} cm
-                </p>
+              {activeTab === "bevel" && selectedFurniture ? (
+                <div className="flex-1 flex items-center gap-2">
+                  <div className="grid grid-cols-4 gap-1.5 flex-1">
+                    {BEVEL_TYPES.map((bevel) => (
+                      <button
+                        key={bevel.id}
+                        type="button"
+                        className={cn(
+                          "px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
+                          selectedFurniture.bevelConfig?.bevel === bevel.id
+                            ? "bg-blue-500 text-white shadow-sm"
+                            : "bg-white text-gray-600 hover:text-gray-900 border border-gray-200",
+                        )}
+                        onClick={() => {
+                          const newBevelConfig: BevelConfig = {
+                            ...selectedFurniture.bevelConfig,
+                            bevel: bevel.id as "without" | "left" | "right" | "back",
+                            width: selectedFurniture.dimensions.width,
+                            height: selectedFurniture.dimensions.height,
+                            depth: selectedFurniture.dimensions.depth,
+                          }
+                          handleBevelChange(newBevelConfig)
+                        }}
+                      >
+                        {bevel.name.split(" ")[0]}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    onClick={() => setIsMobileBottomPanelOpen(false)}
+                    className="p-1.5 rounded-full hover:bg-gray-200 transition-colors"
+                    aria-label="Close panel"
+                  >
+                    <ChevronDown className="w-4 h-4 text-gray-600" />
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex-1 flex justify-center">
+                    <div className="w-12 h-1 bg-gray-300 rounded-full" />
+                  </div>
+                  <button
+                    onClick={() => setIsMobileBottomPanelOpen(false)}
+                    className="p-1.5 rounded-full hover:bg-gray-200 transition-colors"
+                    aria-label="Close panel"
+                  >
+                    <ChevronDown className="w-4 h-4 text-gray-600" />
+                  </button>
+                </>
               )}
             </div>
 
+            {/* Panel Header */}
+            {activeTab !== "bevel" && (
+              <div className="px-4 py-2 border-b border-gray-200 bg-gray-50/50">
+                <h3 className="text-sm font-semibold text-gray-900">
+                  {selectedFurniture ? `${selectedFurniture.type}` : "Configuration"}
+                </h3>
+                {selectedFurniture && (
+                  <p className="text-[10px] text-gray-500 mt-0.5">
+                    {selectedFurniture.dimensions.width}×{selectedFurniture.dimensions.height}×
+                    {selectedFurniture.dimensions.depth} cm
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Content Area */}
             {selectedFurniture ? (
-              <div className="h-[calc(100%-110px)] overflow-y-auto p-3">
+              <div
+                className={
+                  activeTab === "bevel"
+                    ? "h-[calc(100%-60px)] overflow-y-auto p-3"
+                    : "h-[calc(100%-110px)] overflow-y-auto p-3"
+                }
+              >
                 {activeTab === "bevel" && (
                   <BevelTab
                     bevelConfig={
@@ -2047,6 +2107,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     }
                     onBevelChange={handleBevelChange}
                     furnitureType={selectedFurniture.type}
+                    mobileCompact={true}
                   />
                 )}
                 {activeTab === "corpus" && (
@@ -2139,7 +2200,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full flex flex-col">
               <TabsList className="grid w-full grid-cols-3 mx-4 mt-4">
                 <TabsTrigger value="bevel" className="text-xs">
-                  Size
+                  Bevel
                 </TabsTrigger>
                 <TabsTrigger value="corpus" className="text-xs">
                   Corpus
@@ -2164,10 +2225,17 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               </TabsList>
 
               <div className="flex-1 overflow-y-auto p-4">
-                <TabsContent value="size" className="mt-0">
-                  <DimensionsTab
-                    dimensions={selectedFurniture.dimensions}
-                    onDimensionsChange={handleDimensionsChange}
+                <TabsContent value="bevel" className="mt-0">
+                  <BevelTab
+                    bevelConfig={
+                      selectedFurniture.bevelConfig || {
+                        bevel: "without",
+                        width: selectedFurniture.dimensions.width,
+                        height: selectedFurniture.dimensions.height,
+                        depth: selectedFurniture.dimensions.depth,
+                      }
+                    }
+                    onBevelChange={handleBevelChange}
                     furnitureType={selectedFurniture.type}
                   />
                 </TabsContent>
@@ -2234,17 +2302,10 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   />
                 </TabsContent>
 
-                <TabsContent value="bevel" className="mt-0">
-                  <BevelTab
-                    bevelConfig={
-                      selectedFurniture.bevelConfig || {
-                        bevel: "without",
-                        width: selectedFurniture.dimensions.width,
-                        height: selectedFurniture.dimensions.height,
-                        depth: selectedFurniture.dimensions.depth,
-                      }
-                    }
-                    onBevelChange={handleBevelChange}
+                <TabsContent value="size" className="mt-0">
+                  <DimensionsTab
+                    dimensions={selectedFurniture.dimensions}
+                    onDimensionsChange={handleDimensionsChange}
                     furnitureType={selectedFurniture.type}
                   />
                 </TabsContent>

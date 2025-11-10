@@ -1,13 +1,10 @@
 "use client"
 
 import { useState, useEffect, useRef, useCallback } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Input } from "@/components/ui/input"
-import { Slider } from "@/components/ui/slider"
-import { Badge } from "@/components/ui/badge"
-import { Ruler } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { BEVEL_TYPES, FURNITURE_TYPES } from "@/constants/furniture-constants"
 import type { BevelConfig } from "@/types/furniture-types"
@@ -17,9 +14,15 @@ interface BevelTabProps {
   bevelConfig: BevelConfig
   onBevelChange: (config: BevelConfig) => void
   furnitureType?: string
+  mobileCompact?: boolean
 }
 
-export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" }: BevelTabProps) {
+export function BevelTab({
+  bevelConfig,
+  onBevelChange,
+  furnitureType = "closet",
+  mobileCompact = false,
+}: BevelTabProps) {
   const [config, setConfig] = useState<BevelConfig>({
     bevel: "without",
     width: 300,
@@ -929,7 +932,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
   }
 
   const BevelTypeSelector = () => (
-    <div className="grid grid-cols-4 gap-2 p-1 bg-gray-100 rounded-lg">
+    <div className={cn("grid gap-2 p-1 bg-gray-100 rounded-lg", mobileCompact ? "grid-cols-4" : "grid-cols-4")}>
       {BEVEL_TYPES.map((bevel) => (
         <button
           key={bevel.id}
@@ -940,7 +943,7 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
           )}
           onClick={() => handleBevelTypeChange(bevel.id as "without" | "left" | "right" | "back")}
         >
-          {bevel.name}
+          {mobileCompact ? bevel.name.split(" ")[0] : bevel.name}
         </button>
       ))}
     </div>
@@ -1061,192 +1064,20 @@ export function BevelTab({ bevelConfig, onBevelChange, furnitureType = "closet" 
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Size</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className={cn("space-y-6", mobileCompact && "p-0")}>
+          {!mobileCompact && (
+            <>
+              <div className="space-y-3">
+                <Label className="text-sm font-medium">Bevel Type</Label>
+                <BevelTypeSelector />
+              </div>
+              <Separator />
+            </>
+          )}
+
           <div className="space-y-3">
             <Label className="text-sm font-medium">Enter the dimensions</Label>
             <IsometricVisualization />
-          </div>
-
-          <Separator />
-
-          <div className="space-y-3">
-            <Label className="text-sm font-medium">Bevel</Label>
-            <BevelTypeSelector />
-          </div>
-
-          <Separator />
-
-          <div className="space-y-6">
-            <div className="flex items-center gap-2 mb-4">
-              <Ruler className="w-5 h-5" />
-              <h4 className="text-lg font-medium">Furniture Dimensions</h4>
-            </div>
-
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Label className="text-sm font-medium">Width</Label>
-                <Badge variant="secondary">{config.width} cm</Badge>
-              </div>
-              <div className="flex items-center gap-4">
-                <div className="flex-1">
-                  <Slider
-                    value={[config.width]}
-                    onValueChange={(values) => handleSliderChange("width", values)}
-                    min={constraints.width.min}
-                    max={constraints.width.max}
-                    step={1}
-                    className="w-full"
-                  />
-                </div>
-                <Input
-                  type="number"
-                  value={config.width}
-                  onChange={(e) => {
-                    const numValue = Number(e.target.value)
-                    if (!isNaN(numValue)) {
-                      updateField("width", numValue)
-                    }
-                  }}
-                  onBlur={(e) => {
-                    const value = Number(e.target.value)
-                    if (isNaN(value)) {
-                      clampField("width", constraints.width.min)
-                    } else {
-                      clampField("width", value)
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.currentTarget.blur()
-                    }
-                  }}
-                  onClick={(e) => {
-                    const target = e.target as HTMLInputElement
-                    target.select()
-                  }}
-                  className="w-36 h-16 text-2xl font-semibold px-5 py-4 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  min={constraints.width.min}
-                  max={constraints.width.max}
-                />
-              </div>
-              <div className="flex justify-between text-xs text-gray-500">
-                <span>{constraints.width.min} cm</span>
-                <span>{constraints.width.max} cm</span>
-              </div>
-            </div>
-
-            <Separator />
-
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Label className="text-sm font-medium">Height</Label>
-                <Badge variant="secondary">{config.height} cm</Badge>
-              </div>
-              <div className="flex items-center gap-4">
-                <div className="flex-1">
-                  <Slider
-                    value={[config.height]}
-                    onValueChange={(values) => handleSliderChange("height", values)}
-                    min={constraints.height.min}
-                    max={constraints.height.max}
-                    step={1}
-                    className="w-full"
-                  />
-                </div>
-                <Input
-                  type="number"
-                  value={config.height}
-                  onChange={(e) => {
-                    const numValue = Number(e.target.value)
-                    if (!isNaN(numValue)) {
-                      updateField("height", numValue)
-                    }
-                  }}
-                  onBlur={(e) => {
-                    const value = Number(e.target.value)
-                    if (isNaN(value)) {
-                      clampField("height", constraints.height.min)
-                    } else {
-                      clampField("height", value)
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.currentTarget.blur()
-                    }
-                  }}
-                  onClick={(e) => {
-                    const target = e.target as HTMLInputElement
-                    target.select()
-                  }}
-                  className="w-36 h-16 text-2xl font-semibold px-5 py-4 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  min={constraints.height.min}
-                  max={constraints.height.max}
-                />
-              </div>
-              <div className="flex justify-between text-xs text-gray-500">
-                <span>{constraints.height.min} cm</span>
-                <span>{constraints.height.max} cm</span>
-              </div>
-            </div>
-
-            <Separator />
-
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Label className="text-sm font-medium">Depth</Label>
-                <Badge variant="secondary">{config.depth} cm</Badge>
-              </div>
-              <div className="flex items-center gap-4">
-                <div className="flex-1">
-                  <Slider
-                    value={[config.depth]}
-                    onValueChange={(values) => handleSliderChange("depth", values)}
-                    min={constraints.depth.min}
-                    max={constraints.depth.max}
-                    step={1}
-                    className="w-full"
-                  />
-                </div>
-                <Input
-                  type="number"
-                  value={config.depth}
-                  onChange={(e) => {
-                    const numValue = Number(e.target.value)
-                    if (!isNaN(numValue)) {
-                      updateField("depth", numValue)
-                    }
-                  }}
-                  onBlur={(e) => {
-                    const value = Number(e.target.value)
-                    if (isNaN(value)) {
-                      clampField("depth", constraints.depth.min)
-                    } else {
-                      clampField("depth", value)
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.currentTarget.blur()
-                    }
-                  }}
-                  onClick={(e) => {
-                    const target = e.target as HTMLInputElement
-                    target.select()
-                  }}
-                  className="w-36 h-16 text-2xl font-semibold px-5 py-4 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  min={constraints.depth.min}
-                  max={constraints.depth.max}
-                />
-              </div>
-              <div className="flex justify-between text-xs text-gray-500">
-                <span>{constraints.depth.min} cm</span>
-                <span>{constraints.depth.max} cm</span>
-              </div>
-            </div>
           </div>
 
           {config.bevel === "left" && (
