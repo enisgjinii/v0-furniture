@@ -64,6 +64,138 @@ interface Furniture2DStructureVisualizerProps {
   resetTrigger?: number
   showStats?: boolean
   showInstructions?: boolean
+  containerSize?: { width: number; height: number }
+}
+
+// Helper function to clip a rectangle with a line
+function clipRectangleWithLine(
+  rect: { x: number; y: number; width: number; height: number },
+  line: { start: { x: number; y: number }; end: { x: number; y: number } },
+): { x: number; y: number }[] {
+  const points: { x: number; y: number }[] = [
+    { x: rect.x, y: rect.y },
+    { x: rect.x + rect.width, y: rect.y },
+    { x: rect.x + rect.width, y: rect.y + rect.height },
+    { x: rect.x, y: rect.y + rect.height },
+  ]
+
+  const clippedPoints: { x: number; y: number }[] = []
+
+  for (let i = 0; i < points.length; i++) {
+    const p1 = points[i]
+    const p2 = points[(i + 1) % points.length]
+
+    const line1 = { start: p1, end: p2 }
+    const intersection = getLineIntersection(line, line1)
+
+    if (intersection) {
+      clippedPoints.push(intersection)
+    }
+
+    // Check if the segment crosses the line and add the second point if it does
+    const isP1Above = isPointAboveLine(p1, line)
+    const isP2Above = isPointAboveLine(p2, line)
+
+    if (isP1Above !== isP2Above) {
+      if (isP1Above) {
+        clippedPoints.push(p2)
+      } else {
+        clippedPoints.push(p1)
+      }
+    } else if (isP1Above) {
+      clippedPoints.push(p1)
+    }
+  }
+
+  // Remove duplicates
+  const uniqueClippedPoints = Array.from(new Set(clippedPoints.map((p) => `${p.x},${p.y}`))).map((str) => {
+    const [x, y] = str.split(",").map(Number)
+    return { x, y }
+  })
+
+  return uniqueClippedPoints
+}
+
+// Helper function to get the intersection of two line segments
+function getLineIntersection(
+  line1: { start: { x: number; y: number }; end: { x: number; y: number } },
+  line2: { start: { x: number; y: number }; end: { x: number; y: number } },
+): { x: number; y: number } | null {
+  const dx1 = line1.end.x - line1.start.x
+  const dy1 = line1.end.y - line1.start.y
+  const dx2 = line2.end.x - line2.start.x
+  const dy2 = line2.end.y - line2.start.y
+
+  const determinant = dx1 * dy2 - dx2 * dy1
+
+  if (Math.abs(determinant) < 1e-6) {
+    // Lines are parallel
+    return null
+  }
+
+  const t = ((line2.start.x - line1.start.x) * dy2 - (line2.start.y - line1.start.y) * dx2) / determinant
+  const u = -((line1.start.x - line2.start.x) * dy1 - (line1.start.y - line2.start.y) * dx1) / determinant
+
+  if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+    return {
+      x: line1.start.x + t * dx1,
+      y: line1.start.y + t * dy1,
+    }
+  }
+
+  return null
+}
+
+// Helper function to determine if a point is above a line
+function isPointAboveLine(
+  point: { x: number; y: number },
+  line: { start: { x: number; y: number }; end: { x: number; y: number } },
+): boolean {
+  return (
+    (line.end.x - line.start.x) * (point.y - line.start.y) - (line.end.y - line.start.y) * (point.x - line.start.x) > 0
+  )
+}
+
+// Helper function to generate clip-path for a compartment based on bevel
+function getCompartmentClipPath(compartment: Compartment, bevelParams: any, scale: number): string | undefined {
+  if (!bevelParams || bevelParams.type === "back") {
+    return undefined
+  }
+
+  const compartmentRect = { x: compartment.x, y: compartment.y, width: compartment.width, height: compartment.height }
+  const clipped = clipRectangleWithLine(compartmentRect, bevelParams.line)
+
+  if (clipped.length < 3) {
+    return "polygon(0% 0%, 0% 0%, 0% 0%)" // Effectively empty polygon
+  }
+
+  const xs = clipped.map((p) => p.x)
+  const ys = clipped.map((p) => p.y)
+
+  const minX = Math.min(...xs)
+  const maxX = Math.max(...xs)
+  const minY = Math.min(...ys)
+  const maxY = Math.max(...ys)
+
+  // Calculate scaled coordinates relative to compartment's top-left
+  const relativePoints = clipped.map((p) => ({
+    x: ((p.x - compartment.x) / compartment.width) * 100,
+    y: ((p.y - compartment.y) / compartment.height) * 100,
+  }))
+
+  // Ensure points are in a consistent order (e.g., clockwise or counter-clockwise)
+  // A simple approach is to sort by angle around the centroid, but for simple shapes,
+  // sorting by y then x often works. For more complex shapes, a convex hull algorithm might be needed.
+  const centroidX = relativePoints.reduce((sum, p) => sum + p.x, 0) / relativePoints.length
+  const centroidY = relativePoints.reduce((sum, p) => sum + p.y, 0) / relativePoints.length
+
+  relativePoints.sort((a, b) => {
+    const angleA = Math.atan2(a.y - centroidY, a.x - centroidX)
+    const angleB = Math.atan2(b.y - centroidY, b.x - centroidX)
+    return angleA - angleB
+  })
+
+  return `polygon(${relativePoints.map((p) => `${p.x}% ${p.y}%`).join(", ")})`
 }
 
 export function Furniture2DStructureVisualizer({
@@ -81,6 +213,7 @@ export function Furniture2DStructureVisualizer({
   resetTrigger = 0,
   showStats = true,
   showInstructions = true,
+  containerSize,
 }: Furniture2DStructureVisualizerProps) {
   // Initialize compartments with proper structure
   const [compartments, setCompartments] = useState<Record<string, Compartment>>(() => {
@@ -131,10 +264,27 @@ export function Furniture2DStructureVisualizer({
   // Scale for display (fit in responsive width, accounting for base height)
   const baseHeight = baseConfig && baseConfig.type !== "standard" ? baseConfig.height : 0
   const totalHeight = dimensions.height + baseHeight
-  const maxWidth = 400 // Base width for desktop
-  const scale = maxWidth / Math.max(dimensions.width, totalHeight)
-  const displayWidth = dimensions.width * scale
-  const displayHeight = dimensions.height * scale
+  const maxWidth = containerSize ? containerSize.width : 280
+  const maxHeight = containerSize ? containerSize.height : undefined
+
+  let scale: number
+  let displayWidth: number
+  let displayHeight: number
+
+  if (containerSize) {
+    // When containerSize is provided, fit within the fixed container
+    const scaleByWidth = containerSize.width / dimensions.width
+    const scaleByHeight = containerSize.height / totalHeight
+    scale = Math.min(scaleByWidth, scaleByHeight)
+    displayWidth = dimensions.width * scale
+    displayHeight = dimensions.height * scale
+  } else {
+    // Default behavior - scale to maxWidth
+    scale = maxWidth / Math.max(dimensions.width, totalHeight)
+    displayWidth = dimensions.width * scale
+    displayHeight = dimensions.height * scale
+  }
+
   const displayBaseHeight = baseHeight * scale
 
   // Get all leaf compartments (compartments without children)
@@ -255,178 +405,6 @@ export function Furniture2DStructureVisualizer({
     return undefined
   }, [bevelParams, displayHeight, displayWidth, dimensions.width, scale])
 
-  // Calculate if a point is within the beveled area
-  const isPointInBeveledArea = useCallback(
-    (x: number, y: number) => {
-      if (!bevelParams) return false
-
-      if (bevelParams.type === "left" || bevelParams.type === "right") {
-        if (x < 0 || x > dimensions.width) return false
-        const lineY = computeLineYAtX(bevelParams.line, x)
-        return y < lineY
-      }
-
-      if (bevelParams.type === "back") {
-        const bevelStartY = bevelParams?.bevelStartY ?? 0
-        const bevelDepth = bevelParams?.bevelDepth ?? 0
-        return x > dimensions.width - bevelDepth && y < bevelStartY
-      }
-
-      return false
-    },
-    [bevelParams, computeLineYAtX, dimensions.width],
-  )
-
-  // Check if a compartment intersects with bevel area
-  const compartmentIntersectsBevel = useCallback(
-    (compartment: Compartment) => {
-      if (!bevelParams) return false
-
-      if (bevelParams.type === "left" || bevelParams.type === "right") {
-        const line = bevelParams.line
-        const rectLeft = compartment.x
-        const rectRight = compartment.x + compartment.width
-        const rectTop = compartment.y
-
-        const lineAtLeft = computeLineYAtX(line, rectLeft)
-        const lineAtRight = computeLineYAtX(line, rectRight)
-        const highestLineY = Math.max(lineAtLeft, lineAtRight)
-
-        return rectTop < highestLineY - 1e-6
-      }
-
-      if (bevelParams.type === "back") {
-        const bevelStartY = bevelParams.bevelStartY
-        const bevelDepth = bevelParams.bevelDepth
-        const bevelStartX = dimensions.width - bevelDepth
-        return compartment.x + compartment.width > bevelStartX && compartment.y < bevelStartY
-      }
-
-      return false
-    },
-    [bevelParams, computeLineYAtX, dimensions.width],
-  )
-
-  // Get clip path for a compartment considering bevel
-  const clipRectangleWithLine = useCallback(
-    (compartment: Compartment, line: { start: { x: number; y: number }; end: { x: number; y: number } }) => {
-      const rectangle = [
-        { x: compartment.x, y: compartment.y },
-        { x: compartment.x + compartment.width, y: compartment.y },
-        { x: compartment.x + compartment.width, y: compartment.y + compartment.height },
-        { x: compartment.x, y: compartment.y + compartment.height },
-      ]
-
-      const dxLine = line.end.x - line.start.x
-      if (Math.abs(dxLine) < 1e-6) {
-        return rectangle
-      }
-
-      const slope = (line.end.y - line.start.y) / dxLine
-      const x0 = line.start.x
-      const y0 = line.start.y
-
-      const inside = (point: { x: number; y: number }) => point.y >= y0 + slope * (point.x - x0) - 1e-6
-
-      const intersect = (p1: { x: number; y: number }, p2: { x: number; y: number }) => {
-        const dx = p2.x - p1.x
-        const dy = p2.y - p1.y
-        const denominator = dy - slope * dx
-
-        if (Math.abs(denominator) < 1e-6) {
-          return null
-        }
-
-        const numerator = y0 + slope * (p1.x - x0) - p1.y
-        const t = numerator / denominator
-
-        if (t < 0 || t > 1) {
-          return null
-        }
-
-        return {
-          x: p1.x + t * dx,
-          y: p1.y + t * dy,
-        }
-      }
-
-      const output: Array<{ x: number; y: number }> = []
-      for (let i = 0; i < rectangle.length; i++) {
-        const current = rectangle[i]
-        const next = rectangle[(i + 1) % rectangle.length]
-        const currentInside = inside(current)
-        const nextInside = inside(next)
-
-        if (currentInside && nextInside) {
-          output.push(next)
-        } else if (currentInside && !nextInside) {
-          const intersection = intersect(current, next)
-          if (intersection) {
-            output.push(intersection)
-          }
-        } else if (!currentInside && nextInside) {
-          const intersection = intersect(current, next)
-          if (intersection) {
-            output.push(intersection)
-          }
-          output.push(next)
-        }
-      }
-
-      return output
-    },
-    [],
-  )
-
-  const getCompartmentClipPath = useCallback(
-    (compartment: Compartment) => {
-      if (!bevelParams || !compartmentIntersectsBevel(compartment)) {
-        return undefined
-      }
-
-      if (bevelParams.type === "left" || bevelParams.type === "right") {
-        const clipped = clipRectangleWithLine(compartment, bevelParams.line)
-        if (clipped.length < 3) {
-          return "polygon(0px 0px, 0px 0px, 0px 0px)"
-        }
-
-        const localPoints = clipped.map((point) => ({
-          x: (point.x - compartment.x) * scale,
-          y: (point.y - compartment.y) * scale,
-        }))
-
-        return `polygon(${localPoints.map((p) => `${p.x}px ${p.y}px`).join(", ")})`
-      }
-
-      if (bevelParams.type === "back") {
-        const bevelStartYDisplay = bevelParams.bevelStartY * scale
-        const bevelStartXDisplay = (dimensions.width - bevelParams.bevelDepth) * scale
-
-        const compX = compartment.x * scale
-        const compY = compartment.y * scale
-        const compW = compartment.width * scale
-        const compH = compartment.height * scale
-
-        const relBevelX = bevelStartXDisplay - compX
-        const relBevelY = bevelStartYDisplay - compY
-
-        if (relBevelX < compW && relBevelY > 0) {
-          const points = [
-            [0, 0],
-            [0, compH],
-            [compW, compH],
-            [compW, Math.max(0, relBevelY)],
-            [Math.min(compW, relBevelX), 0],
-          ]
-          return `polygon(${points.map((p) => `${p[0]}px ${p[1]}px`).join(", ")})`
-        }
-      }
-
-      return undefined
-    },
-    [bevelParams, clipRectangleWithLine, compartmentIntersectsBevel, dimensions.width, scale],
-  )
-
   // Get effective compartment bounds considering bevel
   const getEffectiveCompartmentBounds = useCallback(
     (compartment: Compartment) => {
@@ -464,7 +442,7 @@ export function Furniture2DStructureVisualizer({
         height: maxY - minY,
       }
     },
-    [bevelParams, clipRectangleWithLine],
+    [bevelParams],
   )
 
   // Find which compartment contains a point
@@ -736,14 +714,31 @@ export function Furniture2DStructureVisualizer({
       }
 
       const rect = containerRef.current.getBoundingClientRect()
-      const x = (event.clientX - rect.left) / scale
-      const y = (event.clientY - rect.top) / scale
+      // Convert from display space to furniture space
+      const displayX = event.clientX - rect.left
+      const displayY = event.clientY - rect.top
+
+      // Transform from display coordinates to furniture coordinates
+      const x = displayX / scale
+      const y = displayY / scale
+
+      console.log("[v0] Click at display:", { displayX, displayY }, "furniture:", { x, y }, "scale:", scale)
 
       const compartment = findCompartmentAtPoint(x, y)
+
+      console.log(
+        "[v0] Found compartment:",
+        compartment?.id,
+        compartment
+          ? { bounds: { x: compartment.x, y: compartment.y, width: compartment.width, height: compartment.height } }
+          : null,
+      )
 
       if (compartment && compartment.children.length === 0) {
         const relativeX = x - compartment.x
         const relativeY = y - compartment.y
+
+        console.log("[v0] Relative position in compartment:", { relativeX, relativeY })
 
         setSelectedCompartment(compartment.id)
         setClickPosition({
@@ -1395,34 +1390,43 @@ export function Furniture2DStructureVisualizer({
       )}
 
       {/* 2D Structure View */}
-      <div className="p-2 sm:p-4 bg-white border rounded-lg">
-        <div className="relative" style={{ paddingTop: "20px", paddingLeft: "40px" }}>
-          {/* Top dimension label */}
-          <div
-            className="absolute text-xs text-blue-600 font-medium"
-            style={{
-              left: "40px",
-              top: "5px",
-              width: displayWidth,
-              textAlign: "center",
-            }}
-          >
-            {dimensions.width} cm
-          </div>
+      <div className={containerSize ? "" : "p-2 sm:p-4 bg-white border rounded-lg max-w-full mx-auto"}>
+        <div
+          className={containerSize ? "relative" : "relative max-w-full"}
+          style={
+            containerSize ? {} : { paddingTop: "20px", paddingLeft: "40px", maxWidth: "fit-content", margin: "0 auto" }
+          }
+        >
+          {!containerSize && (
+            <>
+              {/* Top dimension label */}
+              <div
+                className="absolute text-xs text-blue-600 font-medium"
+                style={{
+                  left: "40px",
+                  top: "5px",
+                  width: displayWidth,
+                  textAlign: "center",
+                }}
+              >
+                {dimensions.width} cm
+              </div>
 
-          {/* Left dimension label */}
-          <div
-            className="absolute text-xs text-blue-600 font-medium"
-            style={{
-              left: "5px",
-              top: "20px",
-              height: displayHeight,
-              display: "flex",
-              alignItems: "center",
-            }}
-          >
-            <div className="transform -rotate-90 whitespace-nowrap">{dimensions.height} cm</div>
-          </div>
+              {/* Left dimension label */}
+              <div
+                className="absolute text-xs text-blue-600 font-medium"
+                style={{
+                  left: "5px",
+                  top: "20px",
+                  height: displayHeight,
+                  display: "flex",
+                  alignItems: "center",
+                }}
+              >
+                <div className="transform -rotate-90 whitespace-nowrap">{dimensions.height} cm</div>
+              </div>
+            </>
+          )}
 
           <div
             ref={containerRef}
@@ -1434,357 +1438,344 @@ export function Furniture2DStructureVisualizer({
             }}
             onClick={handleCanvasClick}
           >
-            {/* Main furniture container */}
-            <div
-              className="absolute bg-white"
+            {/* Furniture outline with bevel support */}
+            <svg
+              className="absolute pointer-events-none"
               style={{
                 left: 0,
                 top: 0,
                 width: displayWidth,
                 height: displayHeight,
-                clipPath: containerClipPath,
-                WebkitClipPath: containerClipPath,
+                zIndex: 1,
               }}
             >
-              {/* Furniture outline with bevel support */}
-              <svg
-                className="absolute pointer-events-none"
-                style={{
-                  left: 0,
-                  top: 0,
-                  width: displayWidth,
-                  height: displayHeight,
-                  zIndex: 1,
-                }}
-              >
-                {(() => {
-                  if (bevelParams?.type === "left" || bevelParams?.type === "right") {
-                    const startYDisplay = bevelParams.line.start.y * scale
-                    const endYDisplay = bevelParams.line.end.y * scale
-
-                    return (
-                      <>
-                        <path
-                          d={`M 0,0 L ${displayWidth},0 L ${displayWidth},${endYDisplay} L 0,${startYDisplay} Z`}
-                          fill="#f3f4f6"
-                          fillOpacity="0.7"
-                          stroke="none"
-                        />
-                        <path
-                          d={`M 0,${startYDisplay} L 0,${displayHeight} L ${displayWidth},${displayHeight} L ${displayWidth},${endYDisplay} L 0,${startYDisplay} Z`}
-                          fill="none"
-                          stroke="#000000"
-                          strokeWidth="2"
-                        />
-                      </>
-                    )
-                  }
-
-                  if (bevelParams?.type === "back") {
-                    const bevelDepthDisplay = (bevelParams.bevelDepth / dimensions.width) * displayWidth
-                    const bevelStartYDisplay = bevelParams.bevelStartY * scale
-
-                    return (
-                      <>
-                        <path
-                          d={`M ${displayWidth - bevelDepthDisplay},0 L ${displayWidth},0 L ${displayWidth - bevelDepthDisplay},${bevelStartYDisplay} Z`}
-                          fill="#f3f4f6"
-                          fillOpacity="0.7"
-                          stroke="none"
-                        />
-                        <path
-                          d={`M 0,0 L 0,${displayHeight} L ${displayWidth},${displayHeight} L ${displayWidth},0 L ${displayWidth - bevelDepthDisplay},0 L ${displayWidth - bevelDepthDisplay},${bevelStartYDisplay} L 0,${bevelStartYDisplay} Z`}
-                          fill="none"
-                          stroke="#000000"
-                          strokeWidth="2"
-                        />
-                      </>
-                    )
-                  }
+              {(() => {
+                if (bevelParams?.type === "left" || bevelParams?.type === "right") {
+                  const startYDisplay = bevelParams.line.start.y * scale
+                  const endYDisplay = bevelParams.line.end.y * scale
 
                   return (
-                    <rect
-                      x="0"
-                      y="0"
-                      width={displayWidth}
-                      height={displayHeight}
-                      fill="none"
-                      stroke="#000000"
-                      strokeWidth="2"
-                    />
+                    <>
+                      <path
+                        d={`M 0,0 L ${displayWidth},0 L ${displayWidth},${endYDisplay} L 0,${startYDisplay} Z`}
+                        fill="#f3f4f6"
+                        fillOpacity="0.7"
+                        stroke="none"
+                      />
+                      <path
+                        d={`M 0,${startYDisplay} L 0,${displayHeight} L ${displayWidth},${displayHeight} L ${displayWidth},${endYDisplay} L 0,${startYDisplay} Z`}
+                        fill="none"
+                        stroke="#000000"
+                        strokeWidth="2"
+                      />
+                    </>
                   )
-                })()}
-              </svg>
-              {/* Render compartments */}
-              {Object.values(compartments).map((compartment) => {
-                const isSelected = selectedCompartment === compartment.id
-                const isHovered = hoveredElement === compartment.id
-                const isLeaf = compartment.children.length === 0
+                }
 
-                // Get effective bounds considering bevel
-                const effectiveBounds = getEffectiveCompartmentBounds(compartment)
-                const clipPath = getCompartmentClipPath(compartment)
+                if (bevelParams?.type === "back") {
+                  const bevelDepthDisplay = (bevelParams.bevelDepth / dimensions.width) * displayWidth
+                  const bevelStartYDisplay = bevelParams.bevelStartY * scale
 
-                // Skip rendering if compartment is completely in bevel area
-                if (effectiveBounds.width <= 0 || effectiveBounds.height <= 0) {
-                  return null
+                  return (
+                    <>
+                      <path
+                        d={`M ${displayWidth - bevelDepthDisplay},0 L ${displayWidth},0 L ${displayWidth - bevelDepthDisplay},${bevelStartYDisplay} Z`}
+                        fill="#f3f4f6"
+                        fillOpacity="0.7"
+                        stroke="none"
+                      />
+                      <path
+                        d={`M 0,0 L 0,${displayHeight} L ${displayWidth},${displayHeight} L ${displayWidth},0 L ${displayWidth - bevelDepthDisplay},0 L ${displayWidth - bevelDepthDisplay},${bevelStartYDisplay} L 0,${bevelStartYDisplay} Z`}
+                        fill="none"
+                        stroke="#000000"
+                        strokeWidth="2"
+                      />
+                    </>
+                  )
                 }
 
                 return (
-                  <div key={compartment.id}>
-                    {/* Compartment background - only for leaf compartments */}
-                    {isLeaf && (
-                      <div
-                        className={`absolute transition-all cursor-pointer ${
-                          isSelected ? "bg-blue-50" : isHovered ? "bg-gray-50" : "bg-white"
-                        }`}
-                        style={{
-                          left: effectiveBounds.x * scale,
-                          top: effectiveBounds.y * scale,
-                          width: effectiveBounds.width * scale,
-                          height: effectiveBounds.height * scale,
-                          clipPath: clipPath,
-                        }}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setSelectedCompartment(compartment.id)
+                  <rect
+                    x="0"
+                    y="0"
+                    width={displayWidth}
+                    height={displayHeight}
+                    fill="none"
+                    stroke="#000000"
+                    strokeWidth="2"
+                  />
+                )
+              })()}
+            </svg>
+            {/* Render compartments */}
+            {Object.values(compartments).map((compartment) => {
+              const isSelected = selectedCompartment === compartment.id
+              const isHovered = hoveredElement === compartment.id
+              const isLeaf = compartment.children.length === 0
 
-                          const rect = containerRef.current?.getBoundingClientRect()
-                          if (rect) {
-                            const x = (e.clientX - rect.left) / scale - effectiveBounds.x
-                            const y = (e.clientY - rect.top) / scale - effectiveBounds.y
-                            setClickPosition({ x, y })
-                            setShowAddDialog(true)
-                          }
-                        }}
-                        onMouseEnter={() => setHoveredElement(compartment.id)}
-                        onMouseLeave={() => setHoveredElement(null)}
-                      >
-                        {/* Compartment label */}
-                        <div className="absolute inset-0 flex items-center justify-center text-xs text-gray-400 pointer-events-none">
-                          <div className="text-center">
-                            <div className="text-gray-400 text-lg">+</div>
-                          </div>
+              // Get effective bounds considering bevel
+              const effectiveBounds = getEffectiveCompartmentBounds(compartment)
+              const clipPath = getCompartmentClipPath(compartment, bevelParams, scale)
+
+              // Skip rendering if compartment is completely in bevel area
+              if (effectiveBounds.width <= 0 || effectiveBounds.height <= 0) {
+                return null
+              }
+
+              return (
+                <div key={compartment.id}>
+                  {/* Compartment background - only for leaf compartments */}
+                  {isLeaf && (
+                    <div
+                      className={`absolute transition-all cursor-pointer ${
+                        isSelected ? "bg-blue-50" : isHovered ? "bg-gray-50" : "bg-white"
+                      }`}
+                      style={{
+                        left: effectiveBounds.x * scale,
+                        top: effectiveBounds.y * scale,
+                        width: effectiveBounds.width * scale,
+                        height: effectiveBounds.height * scale,
+                        clipPath: clipPath,
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setSelectedCompartment(compartment.id)
+
+                        const rect = containerRef.current?.getBoundingClientRect()
+                        if (rect) {
+                          const x = (e.clientX - rect.left) / scale - effectiveBounds.x
+                          const y = (e.clientY - rect.top) / scale - effectiveBounds.y
+                          setClickPosition({ x, y })
+                          setShowAddDialog(true)
+                        }
+                      }}
+                      onMouseEnter={() => setHoveredElement(compartment.id)}
+                      onMouseLeave={() => setHoveredElement(null)}
+                    >
+                      {/* Compartment label */}
+                      <div className="absolute inset-0 flex items-center justify-center text-xs text-gray-400 pointer-events-none">
+                        <div className="text-center">
+                          <div className="text-gray-400 text-lg">+</div>
                         </div>
                       </div>
-                    )}
+                    </div>
+                  )}
 
-                    {/* Compartment borders for subdivided compartments */}
-                    {compartment.level > 0 && (
+                  {/* Compartment borders for subdivided compartments */}
+                  {compartment.level > 0 && (
+                    <div
+                      className="absolute pointer-events-none"
+                      style={{
+                        left: compartment.x * scale,
+                        top: compartment.y * scale,
+                        width: compartment.width * scale,
+                        height: compartment.height * scale,
+                        clipPath: clipPath,
+                      }}
+                    >
+                      <div
+                        className="absolute bg-black"
+                        style={{
+                          left: 0,
+                          top: 0,
+                          width: "100%",
+                          height: 1,
+                        }}
+                      />
+                      <div
+                        className="absolute bg-black"
+                        style={{
+                          right: 0,
+                          top: 0,
+                          width: 1,
+                          height: "100%",
+                        }}
+                      />
+                      <div
+                        className="absolute bg-black"
+                        style={{
+                          left: 0,
+                          bottom: 0,
+                          width: "100%",
+                          height: 1,
+                        }}
+                      />
+                      <div
+                        className="absolute bg-black"
+                        style={{
+                          left: 0,
+                          top: 0,
+                          width: 1,
+                          height: "100%",
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+
+            {/* Render dividers */}
+            {Object.values(compartments).map((compartment) =>
+              compartment.dividers.map((divider) => {
+                const isHovered = hoveredElement === divider.id
+                const isDragged = draggedDivider === divider.id
+                const isSelected = selectedDivider === divider.id
+
+                if (divider.type === "horizontal") {
+                  const y = (compartment.y + compartment.height * divider.position) * scale
+                  return (
+                    <div key={divider.id}>
+                      {/* Main divider line */}
                       <div
                         className="absolute pointer-events-none"
                         style={{
                           left: compartment.x * scale,
-                          top: compartment.y * scale,
+                          top: y - 1,
                           width: compartment.width * scale,
-                          height: compartment.height * scale,
-                          clipPath: clipPath,
+                          height: 3,
+                          backgroundColor: isDragged ? "#ef4444" : isSelected ? "#3b82f6" : "#000000",
+                          zIndex: 5,
                         }}
-                      >
+                      />
+
+                      {/* Draggable area - larger for better interaction */}
+                      <div
+                        className="absolute cursor-ns-resize hover:bg-blue-200 hover:bg-opacity-30"
+                        style={{
+                          left: compartment.x * scale,
+                          top: y - 8,
+                          width: compartment.width * scale,
+                          height: 16,
+                          zIndex: 6,
+                        }}
+                        onClick={(e) => handleDividerClick(divider.id, e)}
+                        onMouseDown={(e) => handleDividerMouseDown(divider.id, e)}
+                        onMouseEnter={() => setHoveredElement(divider.id)}
+                        onMouseLeave={() => setHoveredElement(null)}
+                      />
+
+                      {/* Remove button when selected */}
+                      {isSelected && (
                         <div
-                          className="absolute bg-black"
+                          className="absolute w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs cursor-pointer border-2 border-white shadow-md hover:bg-red-600"
                           style={{
-                            left: 0,
-                            top: 0,
-                            width: "100%",
-                            height: 1,
+                            left: (compartment.x + compartment.width) * scale - 25,
+                            top: y - 10,
+                            zIndex: 7,
                           }}
-                        />
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            e.preventDefault()
+                            removeDivider(divider.id)
+                          }}
+                        >
+                          ×
+                        </div>
+                      )}
+                    </div>
+                  )
+                } else {
+                  const x = (compartment.x + compartment.width * divider.position) * scale
+                  return (
+                    <div key={divider.id}>
+                      {/* Main divider line */}
+                      <div
+                        className="absolute pointer-events-none"
+                        style={{
+                          left: x - 1,
+                          top: compartment.y * scale,
+                          width: 3,
+                          height: compartment.height * scale,
+                          backgroundColor: isDragged ? "#ef4444" : isSelected ? "#3b82f6" : "#000000",
+                          zIndex: 5,
+                        }}
+                      />
+
+                      {/* Draggable area - larger for better interaction */}
+                      <div
+                        className="absolute cursor-ew-resize hover:bg-blue-200 hover:bg-opacity-30"
+                        style={{
+                          left: x - 8,
+                          top: compartment.y * scale,
+                          width: 16,
+                          height: compartment.height * scale,
+                          zIndex: 6,
+                        }}
+                        onClick={(e) => handleDividerClick(divider.id, e)}
+                        onMouseDown={(e) => handleDividerMouseDown(divider.id, e)}
+                        onMouseEnter={() => setHoveredElement(divider.id)}
+                        onMouseLeave={() => setHoveredElement(null)}
+                      />
+
+                      {/* Remove button when selected */}
+                      {isSelected && (
                         <div
-                          className="absolute bg-black"
+                          className="absolute w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs cursor-pointer border-2 border-white shadow-md hover:bg-red-600"
                           style={{
-                            right: 0,
-                            top: 0,
-                            width: 1,
-                            height: "100%",
+                            left: x - 10,
+                            top: (compartment.y + 20) * scale,
+                            zIndex: 7,
                           }}
-                        />
-                        <div
-                          className="absolute bg-black"
-                          style={{
-                            left: 0,
-                            bottom: 0,
-                            width: "100%",
-                            height: 1,
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            e.preventDefault()
+                            removeDivider(divider.id)
                           }}
-                        />
-                        <div
-                          className="absolute bg-black"
-                          style={{
-                            left: 0,
-                            top: 0,
-                            width: 1,
-                            height: "100%",
-                          }}
-                        />
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
+                        >
+                          ×
+                        </div>
+                      )}
+                    </div>
+                  )
+                }
+              }),
+            )}
 
-              {/* Render dividers */}
-              {Object.values(compartments).map((compartment) =>
-                compartment.dividers.map((divider) => {
-                  const isHovered = hoveredElement === divider.id
-                  const isDragged = draggedDivider === divider.id
-                  const isSelected = selectedDivider === divider.id
-
-                  if (divider.type === "horizontal") {
-                    const y = (compartment.y + compartment.height * divider.position) * scale
-                    return (
-                      <div key={divider.id}>
-                        {/* Main divider line */}
-                        <div
-                          className="absolute pointer-events-none"
-                          style={{
-                            left: compartment.x * scale,
-                            top: y - 1,
-                            width: compartment.width * scale,
-                            height: 3,
-                            backgroundColor: isDragged ? "#ef4444" : isSelected ? "#3b82f6" : "#000000",
-                            zIndex: 5,
-                          }}
-                        />
-
-                        {/* Draggable area - larger for better interaction */}
-                        <div
-                          className="absolute cursor-ns-resize hover:bg-blue-200 hover:bg-opacity-30"
-                          style={{
-                            left: compartment.x * scale,
-                            top: y - 8,
-                            width: compartment.width * scale,
-                            height: 16,
-                            zIndex: 6,
-                          }}
-                          onClick={(e) => handleDividerClick(divider.id, e)}
-                          onMouseDown={(e) => handleDividerMouseDown(divider.id, e)}
-                          onMouseEnter={() => setHoveredElement(divider.id)}
-                          onMouseLeave={() => setHoveredElement(null)}
-                        />
-
-                        {/* Remove button when selected */}
-                        {isSelected && (
-                          <div
-                            className="absolute w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs cursor-pointer border-2 border-white shadow-md hover:bg-red-600"
-                            style={{
-                              left: (compartment.x + compartment.width) * scale - 25,
-                              top: y - 10,
-                              zIndex: 7,
-                            }}
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              e.preventDefault()
-                              removeDivider(divider.id)
-                            }}
-                          >
-                            ×
-                          </div>
-                        )}
-                      </div>
-                    )
-                  } else {
-                    const x = (compartment.x + compartment.width * divider.position) * scale
-                    return (
-                      <div key={divider.id}>
-                        {/* Main divider line */}
-                        <div
-                          className="absolute pointer-events-none"
-                          style={{
-                            left: x - 1,
-                            top: compartment.y * scale,
-                            width: 3,
-                            height: compartment.height * scale,
-                            backgroundColor: isDragged ? "#ef4444" : isSelected ? "#3b82f6" : "#000000",
-                            zIndex: 5,
-                          }}
-                        />
-
-                        {/* Draggable area - larger for better interaction */}
-                        <div
-                          className="absolute cursor-ew-resize hover:bg-blue-200 hover:bg-opacity-30"
-                          style={{
-                            left: x - 8,
-                            top: compartment.y * scale,
-                            width: 16,
-                            height: compartment.height * scale,
-                            zIndex: 6,
-                          }}
-                          onClick={(e) => handleDividerClick(divider.id, e)}
-                          onMouseDown={(e) => handleDividerMouseDown(divider.id, e)}
-                          onMouseEnter={() => setHoveredElement(divider.id)}
-                          onMouseLeave={() => setHoveredElement(null)}
-                        />
-
-                        {/* Remove button when selected */}
-                        {isSelected && (
-                          <div
-                            className="absolute w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs cursor-pointer border-2 border-white shadow-md hover:bg-red-600"
-                            style={{
-                              left: x - 10,
-                              top: (compartment.y + 20) * scale,
-                              zIndex: 7,
-                            }}
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              e.preventDefault()
-                              removeDivider(divider.id)
-                            }}
-                          >
-                            ×
-                          </div>
-                        )}
-                      </div>
-                    )
-                  }
-                }),
-              )}
-
-              {/* Drag measurement displays */}
-              {dragMeasurements && (
-                <>
-                  <div
-                    className="absolute bg-blue-600 text-white px-2 py-1 rounded text-xs font-medium pointer-events-none shadow-md"
-                    style={{
-                      left: dragMeasurements.side1.x - 20,
-                      top: dragMeasurements.side1.y - 12,
-                      zIndex: 20,
-                      transform: "translateX(-50%)",
-                    }}
-                  >
-                    {dragMeasurements.side1.value} cm
-                  </div>
-
-                  <div
-                    className="absolute bg-blue-600 text-white px-2 py-1 rounded text-xs font-medium pointer-events-none shadow-md"
-                    style={{
-                      left: dragMeasurements.side2.x - 20,
-                      top: dragMeasurements.side2.y - 12,
-                      zIndex: 20,
-                      transform: "translateX(-50%)",
-                    }}
-                  >
-                    {dragMeasurements.side2.value} cm
-                  </div>
-                </>
-              )}
-
-              {/* Click position indicator */}
-              {clickPosition && selectedCompartment && showAddDialog && (
+            {/* Drag measurement displays */}
+            {dragMeasurements && (
+              <>
                 <div
-                  className="absolute w-2 h-2 bg-blue-500 rounded-full animate-pulse pointer-events-none"
+                  className="absolute bg-blue-600 text-white px-2 py-1 rounded text-xs font-medium pointer-events-none shadow-md"
                   style={{
-                    left: (compartments[selectedCompartment].x + clickPosition.x) * scale - 1,
-                    top: (compartments[selectedCompartment].y + clickPosition.y) * scale - 1,
-                    zIndex: 15,
+                    left: dragMeasurements.side1.x - 20,
+                    top: dragMeasurements.side1.y - 12,
+                    zIndex: 20,
+                    transform: "translateX(-50%)",
                   }}
-                />
-              )}
-            </div>
+                >
+                  {dragMeasurements.side1.value} cm
+                </div>
 
-            {/* Render base */}
-            {renderBase()}
+                <div
+                  className="absolute bg-blue-600 text-white px-2 py-1 rounded text-xs font-medium pointer-events-none shadow-md"
+                  style={{
+                    left: dragMeasurements.side2.x - 20,
+                    top: dragMeasurements.side2.y - 12,
+                    zIndex: 20,
+                    transform: "translateX(-50%)",
+                  }}
+                >
+                  {dragMeasurements.side2.value} cm
+                </div>
+              </>
+            )}
+
+            {/* Click position indicator */}
+            {clickPosition && selectedCompartment && showAddDialog && (
+              <div
+                className="absolute w-2 h-2 bg-blue-500 rounded-full animate-pulse pointer-events-none"
+                style={{
+                  left: (compartments[selectedCompartment].x + clickPosition.x) * scale - 1,
+                  top: (compartments[selectedCompartment].y + clickPosition.y) * scale - 1,
+                  zIndex: 15,
+                }}
+              />
+            )}
           </div>
+
+          {/* Render base */}
+          {renderBase()}
         </div>
       </div>
 

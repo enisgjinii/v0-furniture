@@ -4,15 +4,13 @@ import { useCallback, useMemo, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { ShoppingBasket, Grid3X3, Plus } from "lucide-react"
+import { ShoppingBasket, Grid3X3, Plus, RotateCcw } from "lucide-react"
 import { useFurnitureStore } from "@/store/furniture-store"
-import { Furniture2DStandardLayout } from "@/components/furniture-2d-base"
 import { calculateCompartmentsFromDividers } from "@/utils/compartment-helpers"
 
 interface CompartmentConfig {
@@ -152,6 +150,12 @@ export function InteriorTab({
   const handleCompartmentClick = (compartmentId: string) => {
     setSelectedCompartmentForConfig(compartmentId)
     setIsConfigDialogOpen(true)
+  }
+
+  const handleReset = () => {
+    compartments.forEach((comp) => {
+      onCompartmentConfigChange(comp.id, sanitizeConfig(createBaseConfig(comp.id, "empty")))
+    })
   }
 
   const handleCompartmentTypeChange = useCallback(
@@ -351,31 +355,44 @@ export function InteriorTab({
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Grid3X3 className="w-5 h-5" />
-            Compartment Configuration
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Grid3X3 className="w-5 h-5" />
+              Compartment Configuration
+            </CardTitle>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleReset}
+              className="flex items-center gap-1 bg-transparent"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Reset
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-medium">Interior Layout</h3>
-                <p className="text-sm text-gray-600">Click on compartments to customize their interior</p>
-              </div>
-              <Badge variant="secondary">{totalCompartments} compartments</Badge>
+          <div className="relative mx-auto max-w-full" style={{ width: "fit-content" }}>
+            {/* Width label */}
+            <div className="text-center mb-2">
+              <span className="text-sm font-medium text-blue-600">{dimensions.width} cm</span>
             </div>
 
-            <Furniture2DStandardLayout
-              title=""
-              instructions=""
-              dimensions={dimensions}
-              stats={stats}
-              showStats={false}
-              className="relative bg-gray-50 rounded-lg p-4 pt-0"
-            >
-              {renderCompartmentsWithDividers()}
-            </Furniture2DStandardLayout>
+            {/* Main container with height label */}
+            <div className="flex items-center gap-2">
+              {/* Height label */}
+              <div className="flex items-center" style={{ writingMode: "vertical-lr", transform: "rotate(180deg)" }}>
+                <span className="text-sm font-medium text-blue-600">{dimensions.height} cm</span>
+              </div>
+
+              {/* 2D Model with border - reduced size to 260px × 520px */}
+              <div
+                className="relative bg-white rounded border-2 border-gray-300"
+                style={{ width: "260px", height: "520px" }}
+              >
+                {renderCompartmentsWithDividers()}
+              </div>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -389,7 +406,8 @@ export function InteriorTab({
             <div className="space-y-4">
               {(() => {
                 const activeCompartment = compartments.find((comp) => comp.id === selectedCompartmentForConfig)
-                const config = activeCompartment?.config ?? sanitizeConfig(createBaseConfig(selectedCompartmentForConfig, "empty"))
+                const config =
+                  activeCompartment?.config ?? sanitizeConfig(createBaseConfig(selectedCompartmentForConfig, "empty"))
 
                 const updateConfig = (updates: Partial<CompartmentConfig>) => {
                   const nextConfig = sanitizeConfig({ ...config, ...updates, id: config.id })
@@ -478,13 +496,6 @@ export function InteriorTab({
                         <Label className="text-sm font-medium">LED Lighting</Label>
                         <p className="text-xs text-gray-500">Add interior lighting to this compartment</p>
                       </div>
-                      <Switch
-                        checked={config.hasLighting || false}
-                        onCheckedChange={(checked) => updateConfig({ hasLighting: checked })}
-                      />
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-4">
                       <Button variant="outline" onClick={() => setIsConfigDialogOpen(false)}>
                         Close
                       </Button>
@@ -496,44 +507,6 @@ export function InteriorTab({
           )}
         </DialogContent>
       </Dialog>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Interior Summary</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 gap-4 text-sm">
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Empty:</span>
-                <Badge variant="outline">{compartments.filter((c) => c.config.type === "empty").length}</Badge>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Shelves:</span>
-                <Badge variant="outline">{compartments.filter((c) => c.config.type === "shelves").length}</Badge>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Drawers:</span>
-                <Badge variant="outline">{compartments.filter((c) => c.config.type === "drawers").length}</Badge>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Hanging:</span>
-                <Badge variant="outline">{compartments.filter((c) => c.config.type === "hanging-rod").length}</Badge>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Shoe Racks:</span>
-                <Badge variant="outline">{compartments.filter((c) => c.config.type === "shoe-rack").length}</Badge>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">With Lighting:</span>
-                <Badge variant="outline">{compartments.filter((c) => c.config.hasLighting).length}</Badge>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   )
 }

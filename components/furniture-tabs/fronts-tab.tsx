@@ -8,10 +8,9 @@ import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
-import { DoorOpenIcon as Door } from "lucide-react"
+import { Book as Door, RotateCcw } from "lucide-react"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Furniture2DStandardLayout } from "@/components/furniture-2d-base"
 import { calculateCompartmentsFromDividers } from "@/utils/compartment-helpers"
 import type { DividerConfig } from "@/utils/compartment-helpers"
 import type { FrontConfig } from "@/types/front-config"
@@ -136,19 +135,16 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
 
   const renderCompartments = () => {
     return (
-      <svg className="absolute inset-0 w-full h-full" viewBox="0 0 160 400" preserveAspectRatio="none">
+      <svg className="absolute inset-0 w-full h-full" viewBox="0 0 300 600" preserveAspectRatio="none">
         {existingDividers.map((divider) => {
-          // Calculate the actual compartment bounds that this divider applies to
           const findCompartmentBounds = (compartmentId: string) => {
             if (compartmentId === "root") {
               return { x: 0, y: 0, width: dimensions.width, height: dimensions.height }
             }
 
-            // Parse the compartment ID to understand the hierarchy
             const parts = compartmentId.split("-")
             const currentBounds = { x: 0, y: 0, width: dimensions.width, height: dimensions.height }
 
-            // Traverse the hierarchy to find the correct bounds
             for (let i = 1; i < parts.length; i++) {
               const currentPath = parts.slice(0, i + 1).join("-")
               const relevantDivider = existingDividers.find((d) => d.compartmentId === parts.slice(0, i).join("-"))
@@ -156,21 +152,16 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
               if (relevantDivider) {
                 if (relevantDivider.type === "vertical") {
                   if (parts[i] === "1") {
-                    // Left side
                     currentBounds.width = currentBounds.width * relevantDivider.position
                   } else {
-                    // Right side
                     const leftWidth = currentBounds.width * relevantDivider.position
                     currentBounds.x += leftWidth
                     currentBounds.width = currentBounds.width - leftWidth
                   }
                 } else {
-                  // Horizontal divider
                   if (parts[i] === "1") {
-                    // Top side
                     currentBounds.height = currentBounds.height * relevantDivider.position
                   } else {
-                    // Bottom side
                     const topHeight = currentBounds.height * relevantDivider.position
                     currentBounds.y += topHeight
                     currentBounds.height = currentBounds.height - topHeight
@@ -184,11 +175,10 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
 
           const compartmentBounds = findCompartmentBounds(divider.compartmentId)
 
-          // Scale to SVG coordinates
-          const scaledX = (compartmentBounds.x / dimensions.width) * 160
-          const scaledY = (compartmentBounds.y / dimensions.height) * 400
-          const scaledWidth = (compartmentBounds.width / dimensions.width) * 160
-          const scaledHeight = (compartmentBounds.height / dimensions.height) * 400
+          const scaledX = (compartmentBounds.x / dimensions.width) * 300
+          const scaledY = (compartmentBounds.y / dimensions.height) * 600
+          const scaledWidth = (compartmentBounds.width / dimensions.width) * 300
+          const scaledHeight = (compartmentBounds.height / dimensions.height) * 600
 
           if (divider.type === "vertical") {
             const lineX = scaledX + scaledWidth * divider.position
@@ -222,12 +212,10 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
         {compartments.map((compartment) => {
           const { config } = compartment
 
-          const scaledX = (compartment.x / dimensions.width) * 160
-          const scaledY = (compartment.y / dimensions.height) * 400
-          const scaledWidth = (compartment.width / dimensions.width) * 160
-          const scaledHeight = (compartment.height / dimensions.height) * 400
-
-          console.log("[v0] Compartment click handler attached for:", compartment.id)
+          const scaledX = (compartment.x / dimensions.width) * 300
+          const scaledY = (compartment.y / dimensions.height) * 600
+          const scaledWidth = (compartment.width / dimensions.width) * 300
+          const scaledHeight = (compartment.height / dimensions.height) * 600
 
           if (config.type === "none") {
             return (
@@ -243,11 +231,9 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                   className="cursor-pointer hover:fill-blue-100 hover:stroke-blue-300"
                   onClick={(e) => {
                     e.stopPropagation()
-                    console.log("[v0] Compartment clicked:", compartment.id)
                     handleCompartmentSelect(compartment.id)
                   }}
                 />
-                {/* Empty compartment indicator */}
                 <circle
                   cx={scaledX + scaledWidth / 2}
                   cy={scaledY + scaledHeight / 2}
@@ -273,10 +259,8 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
             )
           }
 
-          // Render doors with handles
           return (
             <g key={compartment.id}>
-              {/* Clickable area */}
               <rect
                 x={scaledX}
                 y={scaledY}
@@ -288,14 +272,12 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                 className="cursor-pointer hover:fill-blue-100 hover:stroke-blue-300"
                 onClick={(e) => {
                   e.stopPropagation()
-                  console.log("[v0] Compartment clicked:", compartment.id)
                   handleCompartmentSelect(compartment.id)
                 }}
               />
 
               {config.type === "single-door" && (
                 <>
-                  {/* Single door panel */}
                   <rect
                     x={scaledX + 2}
                     y={scaledY + 2}
@@ -306,7 +288,6 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                     strokeWidth="1"
                     className="pointer-events-none"
                   />
-                  {/* Door handle - positioned on the right side */}
                   <rect
                     x={scaledX + scaledWidth - 12}
                     y={scaledY + scaledHeight / 2 - 15}
@@ -320,7 +301,6 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
 
               {config.type === "double-door" && (
                 <>
-                  {/* Left door panel */}
                   <rect
                     x={scaledX + 2}
                     y={scaledY + 2}
@@ -331,7 +311,6 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                     strokeWidth="1"
                     className="pointer-events-none"
                   />
-                  {/* Right door panel */}
                   <rect
                     x={scaledX + scaledWidth / 2 + 1}
                     y={scaledY + 2}
@@ -342,7 +321,6 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                     strokeWidth="1"
                     className="pointer-events-none"
                   />
-                  {/* Left door handle */}
                   <rect
                     x={scaledX + scaledWidth / 2 - 8}
                     y={scaledY + scaledHeight / 2 - 15}
@@ -351,7 +329,6 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                     fill="#666"
                     className="pointer-events-none"
                   />
-                  {/* Right door handle */}
                   <rect
                     x={scaledX + scaledWidth / 2 + 5}
                     y={scaledY + scaledHeight / 2 - 15}
@@ -365,7 +342,6 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
 
               {config.type === "sliding-door" && (
                 <>
-                  {/* Sliding door panel */}
                   <rect
                     x={scaledX + 2}
                     y={scaledY + 2}
@@ -376,7 +352,6 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                     strokeWidth="1"
                     className="pointer-events-none"
                   />
-                  {/* Sliding door track indicator */}
                   <line
                     x1={scaledX + 2}
                     y1={scaledY + 2}
@@ -386,7 +361,6 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                     strokeWidth="2"
                     className="pointer-events-none"
                   />
-                  {/* Sliding door handle - on the right edge */}
                   <rect
                     x={scaledX + scaledWidth - 8}
                     y={scaledY + scaledHeight / 2 - 15}
@@ -404,35 +378,58 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
     )
   }
 
+  const handleReset = () => {
+    compartments.forEach((comp) => {
+      onFrontConfigChange(comp.id, defaultFrontConfig(comp.id))
+    })
+  }
+
   return (
     <div className="space-y-6">
-      {/* Front Configuration */}
-      <Furniture2DStandardLayout
-        title="Front Configuration"
-        instructions="Click compartments to configure door types • Structure is defined in the Corpus section"
-        dimensions={dimensions}
-        stats={{
-          horizontal: existingDividers.filter((d) => d.type === "horizontal").length,
-          vertical: existingDividers.filter((d) => d.type === "vertical").length,
-          compartments: totalCompartments,
-          baseType: selectedFurniture?.configuration?.baseType || "standard",
-        }}
-        onReset={() => {
-          // Reset all fronts to none
-          compartments.forEach((comp) => {
-            onFrontConfigChange(comp.id, {
-              id: comp.id,
-              type: "none",
-              hingeType: "standard",
-              hingePosition: "left",
-              openingAngle: 110,
-            })
-          })
-        }}
-        customContent={renderCompartments()}
-      />
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Door className="w-5 h-5" />
+              Front Configuration
+            </CardTitle>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleReset}
+              className="flex items-center gap-1 bg-transparent"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Reset
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="relative mx-auto max-w-full" style={{ width: "fit-content" }}>
+            {/* Width label */}
+            <div className="text-center mb-2">
+              <span className="text-sm font-medium text-blue-600">{dimensions.width} cm</span>
+            </div>
 
-      {/* Selected Compartment Configuration Dialog */}
+            {/* Main container with height label */}
+            <div className="flex items-center gap-2">
+              {/* Height label */}
+              <div className="flex items-center" style={{ writingMode: "vertical-lr", transform: "rotate(180deg)" }}>
+                <span className="text-sm font-medium text-blue-600">{dimensions.height} cm</span>
+              </div>
+
+              {/* 2D Model with border - reduced size to 260px × 520px */}
+              <div
+                className="relative bg-white rounded border-2 border-gray-300"
+                style={{ width: "260px", height: "520px" }}
+              >
+                {renderCompartments()}
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       <Dialog open={showConfigDialog} onOpenChange={setShowConfigDialog}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
@@ -670,49 +667,6 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
           )}
         </DialogContent>
       </Dialog>
-
-      {/* Front Summary */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Front Summary</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 gap-4 text-sm">
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-gray-600">No Front:</span>
-                <Badge variant="outline">{compartments.filter((c) => c.config.type === "none").length}</Badge>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Single Door:</span>
-                <Badge variant="outline">{compartments.filter((c) => c.config.type === "single-door").length}</Badge>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Double Door:</span>
-                <Badge variant="outline">{compartments.filter((c) => c.config.type === "double-door").length}</Badge>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Sliding:</span>
-                <Badge variant="outline">{compartments.filter((c) => c.config.type === "sliding-door").length}</Badge>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Soft Close:</span>
-                <Badge variant="outline">
-                  {compartments.filter((c) => c.config.hingeType === "soft-close").length}
-                </Badge>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Push-to-Open:</span>
-                <Badge variant="outline">
-                  {compartments.filter((c) => c.config.hingeType === "push-to-open").length}
-                </Badge>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   )
 }

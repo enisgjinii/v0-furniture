@@ -119,6 +119,12 @@ export function CorpusTab({
     setResetTrigger((prev) => prev + 1)
   }
 
+  const stats = {
+    horizontal: existingDividers.filter((d) => d.type === "horizontal").length,
+    vertical: existingDividers.filter((d) => d.type === "vertical").length,
+    compartments: existingDividers.length + 1,
+  }
+
   return (
     <CorpusTabErrorBoundary>
       <div className="space-y-6">
@@ -142,22 +148,44 @@ export function CorpusTab({
             </div>
           </CardHeader>
           <CardContent>
-            <Furniture2DStructureVisualizer
-              dimensions={dimensions}
-              shelfCount={shelfCount}
-              columnCount={columnCount}
-              divisions={divisions}
-              onDivisionAdd={handleDivisionAdd}
-              onDivisionMove={handleDivisionMove}
-              onDivisionRemove={handleDivisionRemove}
-              onDividersChange={handleCustomDividersChange}
-              baseConfig={undefined}
-              existingDividers={existingDividers}
-              bevelConfig={bevelConfig}
-              resetTrigger={resetTrigger}
-              showStats={false}
-              showInstructions={false}
-            />
+            <div className="relative mx-auto max-w-full" style={{ width: "fit-content" }}>
+              {/* Width label */}
+              <div className="text-center mb-2">
+                <span className="text-sm font-medium text-blue-600">{dimensions.width} cm</span>
+              </div>
+
+              {/* Main container with height label */}
+              <div className="flex items-center gap-2">
+                {/* Height label */}
+                <div className="flex items-center" style={{ writingMode: "vertical-lr", transform: "rotate(180deg)" }}>
+                  <span className="text-sm font-medium text-blue-600">{dimensions.height} cm</span>
+                </div>
+
+                {/* 2D Model with border - reduced size to 260px × 520px */}
+                <div
+                  className="relative bg-white rounded border-2 border-gray-300"
+                  style={{ width: "260px", height: "520px" }}
+                >
+                  <Furniture2DStructureVisualizer
+                    dimensions={dimensions}
+                    shelfCount={shelfCount}
+                    columnCount={columnCount}
+                    divisions={divisions}
+                    onDivisionAdd={handleDivisionAdd}
+                    onDivisionMove={handleDivisionMove}
+                    onDivisionRemove={handleDivisionRemove}
+                    onDividersChange={handleCustomDividersChange}
+                    baseConfig={undefined}
+                    existingDividers={existingDividers}
+                    bevelConfig={bevelConfig}
+                    resetTrigger={resetTrigger}
+                    showStats={false}
+                    showInstructions={false}
+                    containerSize={{ width: 260, height: 520 }}
+                  />
+                </div>
+              </div>
+            </div>
           </CardContent>
         </Card>
       </div>
