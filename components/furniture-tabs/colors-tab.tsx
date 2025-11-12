@@ -1,13 +1,11 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Palette, Paintbrush, AlertTriangle } from "lucide-react"
+import { AlertTriangle, ChevronDown, ChevronUp } from "lucide-react"
 import { getAllWoodMaterials, type WoodMaterial } from "@/utils/wood-materials-service"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 interface ColorConfig {
   bodyMaterial: string
@@ -36,6 +34,9 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
   const [materials, setMaterials] = useState<WoodMaterial[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [bodyOpen, setBodyOpen] = useState(true)
+  const [frontsOpen, setFrontsOpen] = useState(false)
+  const [backPanelOpen, setBackPanelOpen] = useState(false)
 
   const safeColorConfig = colorConfig || DEFAULT_COLOR_CONFIG
 
@@ -69,7 +70,11 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
     )
   }
 
-  const handleMaterialChange = (part: keyof ColorConfig, materialId: string) => {
+  const handleMaterialChange = (
+    part: keyof ColorConfig,
+    materialId: string,
+    componentType: "body" | "front" | "back",
+  ) => {
     const material = materials.find((m) => m.id === materialId)
     const defaultColor = material?.texture_url ? "#D2B48C" : "#FFFFFF"
 
@@ -78,6 +83,11 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
       [part]: materialId,
       [`${part.replace("Material", "Color")}`]: defaultColor,
     })
+
+    // Close the section after selection
+    if (componentType === "body") setBodyOpen(false)
+    else if (componentType === "front") setFrontsOpen(false)
+    else if (componentType === "back") setBackPanelOpen(false)
   }
 
   const handleColorChange = (part: keyof ColorConfig, color: string) => {
@@ -91,119 +101,103 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
     return materials.find((m) => m.id === materialId)
   }
 
-  const renderColorPicker = (
+  const renderMaterialCard = (material: WoodMaterial, isSelected: boolean, onClick: () => void) => {
+    return (
+      <div
+        key={material.id}
+        onClick={onClick}
+        className={`cursor-pointer rounded-lg border-2 p-3 transition-all hover:shadow-md ${
+          isSelected ? "border-blue-500 bg-blue-50" : "border-gray-200 hover:border-gray-300"
+        }`}
+      >
+        {/* Material Image */}
+        <div className="w-full h-20 bg-gray-100 rounded overflow-hidden mb-2">
+          {material.texture_url ? (
+            <img
+              src={material.texture_url || "/placeholder.svg"}
+              alt={material.name}
+              className="w-full h-full object-cover"
+              onError={(e) => {
+                const target = e.target as HTMLImageElement
+                target.style.display = "none"
+              }}
+            />
+          ) : (
+            <div className="w-full h-full bg-gray-300 flex items-center justify-center text-gray-500 text-xs">
+              No Image
+            </div>
+          )}
+        </div>
+        {/* Material Name */}
+        <div className="text-sm font-medium text-center truncate">{material.name}</div>
+        <div className="text-xs text-gray-500 text-center mt-1">€{material.price_per_sqm.toFixed(2)}/m²</div>
+      </div>
+    )
+  }
+
+  const renderMaterialSection = (
     label: string,
     materialKey: keyof ColorConfig,
-    colorKey: keyof ColorConfig,
     componentType: "body" | "front" | "back",
+    isOpen: boolean,
+    setOpen: (open: boolean) => void,
   ) => {
     const materialId = safeColorConfig[materialKey] as string
-    const currentColor = safeColorConfig[colorKey] as string
-    const filteredMaterials = getFilteredMaterials(componentType)
     const selectedMaterial = getMaterialById(materialId)
+    const filteredMaterials = getFilteredMaterials(componentType)
     const requiredThickness = componentType === "back" ? 8 : 18
 
     return (
-      <div className="space-y-3">
-        <Label className="text-sm font-medium">{label}</Label>
-        <div className="text-xs text-gray-500 mb-2">Required thickness: {requiredThickness}mm</div>
-
-        {/* Material Selection */}
-        <div>
-          <Label className="text-xs text-gray-600 mb-1 block">Material Type</Label>
-          {loading ? (
-            <Skeleton className="h-10 w-full" />
-          ) : (
-            <Select value={materialId} onValueChange={(value) => handleMaterialChange(materialKey, value)}>
-              <SelectTrigger>
-                <SelectValue placeholder={`Select ${requiredThickness}mm material`} />
-              </SelectTrigger>
-              <SelectContent>
-                {filteredMaterials.length === 0 ? (
-                  <div className="p-2 text-sm text-gray-500">No {requiredThickness}mm materials available</div>
-                ) : (
-                  filteredMaterials.map((material) => (
-                    <SelectItem key={material.id} value={material.id}>
-                      <div className="flex items-center gap-2">
-                        <span>{material.name}</span>
-                        <Badge variant="outline" className="text-xs">
-                          {material.material_type}
-                        </Badge>
-                      </div>
-                    </SelectItem>
-                  ))
+      <Collapsible open={isOpen} onOpenChange={setOpen} className="w-full">
+        <CollapsibleTrigger asChild>
+          <button className="w-full px-4 py-3 bg-white border rounded-lg hover:bg-gray-50 transition-colors flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              {selectedMaterial?.texture_url ? (
+                <div className="w-8 h-8 rounded border border-gray-300 overflow-hidden flex-shrink-0">
+                  <img
+                    src={selectedMaterial.texture_url || "/placeholder.svg"}
+                    alt={selectedMaterial.name}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      const target = e.target as HTMLImageElement
+                      target.style.display = "none"
+                    }}
+                  />
+                </div>
+              ) : (
+                <div className="w-8 h-8 rounded border border-gray-300 bg-gray-100 flex-shrink-0" />
+              )}
+              <span className="font-medium">{label}</span>
+              <Badge variant="outline" className="text-xs">
+                {requiredThickness}mm
+              </Badge>
+            </div>
+            {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="mt-3 p-4 bg-gray-50 rounded-lg">
+            {loading ? (
+              <div className="grid grid-cols-2 gap-3">
+                <Skeleton className="h-32" />
+                <Skeleton className="h-32" />
+                <Skeleton className="h-32" />
+                <Skeleton className="h-32" />
+              </div>
+            ) : filteredMaterials.length === 0 ? (
+              <div className="text-sm text-gray-500 text-center py-4">No {requiredThickness}mm materials available</div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                {filteredMaterials.map((material) =>
+                  renderMaterialCard(material, material.id === materialId, () =>
+                    handleMaterialChange(materialKey, material.id, componentType),
+                  ),
                 )}
-              </SelectContent>
-            </Select>
-          )}
-        </div>
-
-        {/* Material Preview */}
-        {selectedMaterial && (
-          <div className="space-y-2">
-            <Label className="text-xs text-gray-600 mb-2 block">Material Preview</Label>
-
-            {/* Texture Preview */}
-            <div className="w-full h-24 bg-gray-100 rounded-md overflow-hidden border">
-              {selectedMaterial.texture_url ? (
-                <img
-                  src={selectedMaterial.texture_url || "/placeholder.svg"}
-                  alt={selectedMaterial.name}
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    const target = e.target as HTMLImageElement
-                    target.style.display = "none"
-                    target.nextElementSibling?.classList.remove("hidden")
-                  }}
-                />
-              ) : null}
-              <div
-                className={`${selectedMaterial.texture_url ? "hidden" : ""} w-full h-full flex items-center justify-center text-gray-400`}
-              >
-                <div className="w-full h-full" style={{ backgroundColor: currentColor }} />
-              </div>
-            </div>
-
-            {/* Material Info */}
-            <div className="p-2 bg-gray-50 rounded text-xs space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-gray-600">Material:</span>
-                <span className="font-medium">{selectedMaterial.name}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-600">Type:</span>
-                <span className="font-medium capitalize">{selectedMaterial.material_type.replace("_", " ")}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-600">Available thickness:</span>
-                <span className="font-medium">
-                  {selectedMaterial.available_dimensions
-                    .filter((dim) => (componentType === "back" ? dim.thickness === 8 : dim.thickness === 18))
-                    .map((dim) => `${dim.thickness}mm`)
-                    .join(", ")}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-600">Price per m²:</span>
-                <span className="font-medium">€{selectedMaterial.price_per_sqm.toFixed(2)}</span>
-              </div>
-            </div>
-
-            {/* Color Adjustment */}
-            {componentType !== "body" && (
-              <div>
-                <Label className="text-xs text-gray-600 mb-2 block">Color Adjustment</Label>
-                <input
-                  type="color"
-                  value={currentColor}
-                  onChange={(e) => handleColorChange(colorKey, e.target.value)}
-                  className="w-full h-8 rounded border cursor-pointer"
-                />
               </div>
             )}
           </div>
-        )}
-      </div>
+        </CollapsibleContent>
+      </Collapsible>
     )
   }
 
@@ -222,81 +216,12 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
   }
 
   return (
-    <div className="space-y-6">
-      {/* Body Colors - 18mm materials */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Palette className="w-5 h-5" />
-            Body & Structure (18mm)
-          </CardTitle>
-        </CardHeader>
-        <CardContent>{renderColorPicker("Body Material & Color", "bodyMaterial", "bodyColor", "body")}</CardContent>
-      </Card>
-
-      {/* Front Colors - 18mm materials */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Paintbrush className="w-5 h-5" />
-            Fronts & Doors (18mm)
-          </CardTitle>
-        </CardHeader>
-        <CardContent>{renderColorPicker("Front Material & Color", "frontMaterial", "frontColor", "front")}</CardContent>
-      </Card>
-
-      {/* Back Panel Colors - 8mm materials */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Back Panel (8mm)</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {renderColorPicker("Back Panel Material & Color", "backMaterial", "backColor", "back")}
-        </CardContent>
-      </Card>
-
-      {/* Material Summary */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Material Summary</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-6 h-6 rounded border border-gray-300"
-                  style={{ backgroundColor: safeColorConfig.bodyColor }}
-                />
-                <span className="text-sm font-medium">Body (18mm)</span>
-              </div>
-              <Badge variant="outline">{getMaterialById(safeColorConfig.bodyMaterial)?.name || "Not selected"}</Badge>
-            </div>
-
-            <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-6 h-6 rounded border border-gray-300"
-                  style={{ backgroundColor: safeColorConfig.frontColor }}
-                />
-                <span className="text-sm font-medium">Fronts (18mm)</span>
-              </div>
-              <Badge variant="outline">{getMaterialById(safeColorConfig.frontMaterial)?.name || "Not selected"}</Badge>
-            </div>
-
-            <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-6 h-6 rounded border border-gray-300"
-                  style={{ backgroundColor: safeColorConfig.backColor }}
-                />
-                <span className="text-sm font-medium">Back Panel (8mm)</span>
-              </div>
-              <Badge variant="outline">{getMaterialById(safeColorConfig.backMaterial)?.name || "Not selected"}</Badge>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3">
+        {renderMaterialSection("Body & Structure", "bodyMaterial", "body", bodyOpen, setBodyOpen)}
+        {renderMaterialSection("Fronts & Doors", "frontMaterial", "front", frontsOpen, setFrontsOpen)}
+        {renderMaterialSection("Back Panel", "backMaterial", "back", backPanelOpen, setBackPanelOpen)}
+      </div>
     </div>
   )
 }

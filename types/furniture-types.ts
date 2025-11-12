@@ -69,9 +69,8 @@ export interface BevelConfig {
 }
 
 export interface BackPanelConfig {
-  inset: boolean
+  mountingType: "whole-back-covered" | "inset-in-cutout" | "inset-from-back"
   thickness: number
-  noOffset?: boolean
   material?: string
   color?: string
 }
@@ -94,4 +93,5 @@ export interface FurnitureModelProps {
   hasWhiteEdges?: boolean
   hasDrawers?: boolean
   bevelConfig?: BevelConfig
+  backPanelConfig?: BackPanelConfig
 }
