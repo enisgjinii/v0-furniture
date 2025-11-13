@@ -2057,6 +2057,7 @@ function DetailedFurnitureModel({
   const innerWidth = Math.max(width - 2 * panelThickness, 0.01)
   const effectiveBackInset = backPanelConfig?.inset && !backPanelConfig?.noOffset ? backPanelThickness * 2 : 0
   const innerDepth = Math.max(depth - backPanelThickness - effectiveBackInset, 0.05)
+  const innerHeight = Math.max(height - 2 * panelThickness, 0.01)
   const halfInnerWidth = innerWidth / 2
   const frontZ = depth / 2
   const backZ =
@@ -2191,11 +2192,8 @@ function DetailedFurnitureModel({
 
   const beveledTopGeometry = useMemo(() => {
     if (bevelType === "without" || !bevelType) {
-      // console.log("[v0] beveledTopGeometry: null (no bevel)") // Removed console log
       return null
     }
-
-    // console.log("[v0] Creating beveledTopGeometry for bevelType:", bevelType) // Removed console log
 
     const topThickness = panelThickness
     const frontApexY = cornerHeights.frontLeft - height / 2
@@ -2241,11 +2239,8 @@ function DetailedFurnitureModel({
 
   const leftPanelGeometry = useMemo(() => {
     if (bevelType !== "left" && bevelType !== "back") {
-      // console.log("[v0] leftPanelGeometry: null (bevelType:", bevelType, ")") // Removed console log
       return null
     }
-
-    // console.log("[v0] Creating leftPanelGeometry for bevelType:", bevelType) // Removed console log
 
     const halfThickness = panelThickness / 2
     const frontLocalTopY = cornerHeights.frontLeft - height / 2
@@ -2361,11 +2356,8 @@ function DetailedFurnitureModel({
 
   const rightPanelGeometry = useMemo(() => {
     if (bevelType !== "right" && bevelType !== "back") {
-      // console.log("[v0] rightPanelGeometry: null (bevelType:", bevelType, ")") // Removed console log
       return null
     }
-
-    // console.log("[v0] Creating rightPanelGeometry for bevelType:", bevelType) // Removed console log
 
     const halfThickness = panelThickness / 2
     const frontLocalTopY = cornerHeights.frontRight - height / 2
@@ -2996,7 +2988,6 @@ function DetailedFurnitureModel({
       </mesh>
 
       {/* Left Side Panel */}
-      {console.log("[v0] Left panel - geometry exists:", !!leftPanelGeometry, "bevelType:", bevelType, "bodyMaterialId:", bodyMaterialId)}
       {leftPanelGeometry ? (
         <mesh position={[-width / 2 + panelThickness / 2, 0, 0]} geometry={leftPanelGeometry} castShadow receiveShadow>
           <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
@@ -3009,7 +3000,6 @@ function DetailedFurnitureModel({
       )}
 
       {/* Right Side Panel */}
-      {console.log("[v0] Right panel - geometry exists:", !!rightPanelGeometry, "bevelType:", bevelType)}
       {rightPanelGeometry ? (
         <mesh position={[width / 2 - panelThickness / 2, 0, 0]} geometry={rightPanelGeometry} castShadow receiveShadow>
           <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
@@ -3022,9 +3012,8 @@ function DetailedFurnitureModel({
       )}
 
       {/* Top Panel */}
-      {console.log("[v0] Top panel - geometry exists:", !!beveledTopGeometry, "bevelType:", bevelType)}
       {beveledTopGeometry ? (
-        <mesh position={[0, height / 2, 0]} geometry={beveledTopGeometry} castShadow receiveShadow>
+        <mesh position={[0, height / 2 - panelThickness / 2, 0]} geometry={beveledTopGeometry} castShadow receiveShadow>
           <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
       ) : (
@@ -3042,32 +3031,54 @@ function DetailedFurnitureModel({
       )}
 
       {/* Custom dividers */}
-      {filteredDividers.map((divider) => (
-        <mesh
-          key={divider.id}
-          position={
-            divider.type === "horizontal"
-              ? [0, -height / 2 + innerHeight * divider.position, 0]
-              : [
-                  -width / 2 + panelThickness + innerWidth * divider.position,
-                  0,
-                  -depth / 2 + panelThickness + innerDepth / 2,
-                ]
-          }
-          castShadow
-          receiveShadow
-          onClick={onDividerClick}
-        >
-          <boxGeometry
-            args={
-              divider.type === "horizontal"
-                ? [innerWidth, panelThickness, innerDepth]
-                : [panelThickness, height - panelThickness * 2, innerDepth]
-            }
-          />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-        </mesh>
-      ))}
+      {filteredDividers.map((divider) => {
+        const compartmentBounds = calculateCompartmentBounds(
+          divider.compartmentId,
+          filteredDividers,
+          dimensions.width,
+          dimensions.height,
+          dimensions.depth,
+          panelThickness,
+          bevelConfig,
+        )
+
+        // Calculate Z position to span from front edge (no panel) to just before back panel
+        const dividerZ = -depth / 2 + innerDepth / 2
+        // Calculate actual depth span - from front opening to back panel interior
+        const dividerDepth = innerDepth - panelThickness
+
+        const dividerPosition: [number, number, number] =
+          divider.type === "horizontal"
+            ? [
+                compartmentBounds.centerX,
+                // FIX: Corrected Y position for horizontal dividers to match 2D view (inverted Y axis)
+                compartmentBounds.y + compartmentBounds.height * (1 - divider.position),
+                dividerZ,
+              ]
+            : [
+                compartmentBounds.x + compartmentBounds.width * divider.position,
+                compartmentBounds.centerY,
+                dividerZ,
+              ]
+
+        const dividerDimensions: [number, number, number] =
+          divider.type === "horizontal"
+            ? [compartmentBounds.width, panelThickness, dividerDepth]
+            : [panelThickness, compartmentBounds.height, dividerDepth]
+
+        return (
+          <mesh
+            key={divider.id}
+            position={dividerPosition}
+            castShadow
+            receiveShadow
+            onClick={onDividerClick}
+          >
+            <boxGeometry args={dividerDimensions} />
+            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+          </mesh>
+        )
+      })}
 
       {/* Compartment interior elements */}
       {compartmentInteriorElements}
