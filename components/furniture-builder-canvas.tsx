@@ -2983,7 +2983,7 @@ function DetailedFurnitureModel({
 
       {/* Bottom Panel */}
       <mesh position={[0, -height / 2 + panelThickness / 2, 0]} castShadow receiveShadow onClick={onPanelClick}>
-        <boxGeometry args={[width, panelThickness, depth]} />
+        <boxGeometry args={[innerWidth, panelThickness, depth]} />
         <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
       </mesh>
 
@@ -3018,7 +3018,7 @@ function DetailedFurnitureModel({
         </mesh>
       ) : (
         <mesh position={[0, height / 2 - panelThickness / 2, 0]} castShadow receiveShadow onClick={onPanelClick}>
-          <boxGeometry args={[width, panelThickness, depth]} />
+          <boxGeometry args={[innerWidth, panelThickness, depth]} />
           <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
       )}
