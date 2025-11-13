@@ -63,10 +63,10 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
   }, [])
 
   const getFilteredMaterials = (componentType: "body" | "front" | "back") => {
-    const requiredThickness = componentType === "back" ? 8 : 18 // Back: 8mm, Body/Front: 18mm
+    const requiredThicknesses = componentType === "back" ? [3, 8] : [18] // Back: 3mm or 8mm, Body/Front: 18mm
 
     return materials.filter((material) =>
-      material.available_dimensions.some((dim) => dim.thickness === requiredThickness),
+      material.available_dimensions.some((dim) => requiredThicknesses.includes(dim.thickness)),
     )
   }
 
@@ -145,7 +145,7 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
     const materialId = safeColorConfig[materialKey] as string
     const selectedMaterial = getMaterialById(materialId)
     const filteredMaterials = getFilteredMaterials(componentType)
-    const requiredThickness = componentType === "back" ? 8 : 18
+    const requiredThickness = componentType === "back" ? "3mm / 8mm" : "18mm"
 
     return (
       <Collapsible open={isOpen} onOpenChange={setOpen} className="w-full">
@@ -169,7 +169,7 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
               )}
               <span className="font-medium">{label}</span>
               <Badge variant="outline" className="text-xs">
-                {requiredThickness}mm
+                {requiredThickness}
               </Badge>
             </div>
             {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -185,7 +185,9 @@ export function ColorsTab({ colorConfig, onColorConfigChange }: ColorsTabProps) 
                 <Skeleton className="h-32" />
               </div>
             ) : filteredMaterials.length === 0 ? (
-              <div className="text-sm text-gray-500 text-center py-4">No {requiredThickness}mm materials available</div>
+              <div className="text-sm text-gray-500 text-center py-4">
+                No {componentType === "back" ? "3mm / 8mm" : "18mm"} materials available
+              </div>
             ) : (
               <div className="grid grid-cols-2 gap-3">
                 {filteredMaterials.map((material) =>

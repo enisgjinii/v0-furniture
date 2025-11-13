@@ -16,25 +16,11 @@ import type { HandleConfig } from "@/types/handle-config"
 import { calculateCompartmentsFromDividers } from "@/utils/compartment-helpers"
 import type { DividerConfig } from "@/utils/compartment-helpers"
 import { toast } from "@/components/ui/use-toast"
-import { useRouter } from "next/navigation"
+import { useRouter } from 'next/navigation'
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import {
-  Home,
-  Grid3X3,
-  Save,
-  ShoppingCart,
-  Package,
-  Ruler,
-  Box,
-  DoorOpen,
-  Palette,
-  PanelTop,
-  Hand,
-  ChevronDown,
-  Menu,
-} from "lucide-react"
+import { Home, Grid3X3, Save, ShoppingCart, Package, Ruler, Box, DoorOpen, Palette, PanelTop, Hand, ChevronDown, Menu } from 'lucide-react'
 import { FurnitureBuilderCanvas } from "@/components/furniture-builder-canvas"
 import SaveDesignDialog, { type SaveDesignDialogValues } from "@/components/save-design-dialog"
 import SignInDialog from "@/components/sign-in-dialog"
@@ -457,6 +443,19 @@ function FurnitureLibrary({ className }: { className?: string }) {
         shelfCount: model.type === "bookshelf" ? 4 : 0,
         columnCount: 0,
         customDividers: [],
+        // Initialize bevel config for new furniture
+        bevelConfig: {
+          bevel: "without",
+          width: model.width,
+          height: model.height,
+          depth: model.depth,
+          frontLeftTopY: model.height,
+          frontRightTopY: model.height,
+          backLeftTopY: model.height,
+          backRightTopY: model.height,
+          leftSideHeight: model.height,
+          rightSideHeight: model.height,
+        },
       },
     }
 
@@ -979,7 +978,48 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const handleBevelChange = useCallback(
     (bevelConfig: BevelConfig) => {
       if (selectedFurnitureId) {
-        updateFurnitureBevel(selectedFurnitureId, bevelConfig)
+        const furnitureHeight = dimensions.height
+        let updatedBevelConfig = { ...bevelConfig }
+
+        if (bevelConfig.bevel === "without") {
+          // All corners at full height
+          updatedBevelConfig = {
+            ...bevelConfig,
+            frontLeftTopY: furnitureHeight,
+            frontRightTopY: furnitureHeight,
+            backLeftTopY: furnitureHeight,
+            backRightTopY: furnitureHeight,
+            leftSideHeight: furnitureHeight,
+            rightSideHeight: furnitureHeight,
+          }
+        } else if (bevelConfig.bevel === "left") {
+          // Left side at 100cm (or half height), right side at full height
+          const leftHeight = furnitureHeight / 2
+          updatedBevelConfig = {
+            ...bevelConfig,
+            frontLeftTopY: leftHeight,
+            frontRightTopY: furnitureHeight,
+            backLeftTopY: leftHeight,
+            backRightTopY: furnitureHeight,
+            leftSideHeight: leftHeight,
+            rightSideHeight: furnitureHeight,
+          }
+        } else if (bevelConfig.bevel === "right") {
+          // Right side at 100cm (or half height), left side at full height
+          const rightHeight = furnitureHeight / 2
+          updatedBevelConfig = {
+            ...bevelConfig,
+            frontLeftTopY: furnitureHeight,
+            frontRightTopY: rightHeight,
+            backLeftTopY: furnitureHeight,
+            backRightTopY: rightHeight,
+            leftSideHeight: furnitureHeight,
+            rightSideHeight: rightHeight,
+          }
+        }
+        // </CHANGE>
+
+        updateFurnitureBevel(selectedFurnitureId, updatedBevelConfig)
         // Also update dimensions if they changed in the bevel config
         if (bevelConfig.width !== undefined && bevelConfig.height !== undefined && bevelConfig.depth !== undefined) {
           const newDimensions = {
@@ -992,7 +1032,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         }
       }
     },
-    [selectedFurnitureId, updateFurnitureBevel, updateFurnitureDimensions],
+    [selectedFurnitureId, updateFurnitureBevel, updateFurnitureDimensions, dimensions.height],
   )
 
   const handleBackPanelConfigChange = useCallback(
@@ -1424,6 +1464,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   useEffect(() => {
     if (!initialTemplate) return
 
+    // Only load furniture if the initialTemplate has existing roomFurniture (saved configuration)
     if (initialTemplate.configuration?.roomFurniture?.length > 0) {
       const existingFurniture = useFurnitureStore.getState().roomFurniture
       existingFurniture.forEach((item) => {
@@ -1438,36 +1479,8 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         useFurnitureStore.getState().selectFurniture(initialTemplate.configuration.selectedFurnitureId)
         prevSelectedFurnitureIdRef.current = initialTemplate.configuration.selectedFurnitureId
       }
-    } else {
-      const newFurniture = {
-        id: `furniture-${Date.now()}`,
-        type: initialTemplate.type || "closet",
-        position: [0, 0, 0] as [number, number, number],
-        rotation: [0, 0, 0] as [number, number, number],
-        dimensions: initialTemplate.dimensions || {
-          width: FURNITURE_TYPES.closet.width,
-          height: FURNITURE_TYPES.closet.height,
-          depth: FURNITURE_TYPES.closet.depth,
-        },
-        configuration: {
-          material: initialTemplate.material || "premium-decor",
-          materialColor: "#FFFFFF",
-          finish: "natural",
-          backPanelConfig: initialTemplate.configuration?.backPanelConfig,
-          baseConfig: initialTemplate.configuration?.baseConfig,
-          doorConfig: initialTemplate.configuration?.doorConfig,
-          doorsOpen: initialTemplate.configuration?.doorsOpen || false,
-          hasMountingStrip: initialTemplate.configuration?.hasMountingStrip || false,
-          shelfCount: initialTemplate.configuration?.shelfCount || 0,
-          columnCount: 0,
-          customDividers: [],
-        },
-      }
-
-      addFurniture(newFurniture)
-      selectFurniture(newFurniture.id)
-      prevSelectedFurnitureIdRef.current = newFurniture.id
     }
+    // Removed the else block that auto-created furniture - canvas starts empty now
   }, [initialTemplate, addFurniture, selectFurniture])
 
   // Load configuration from selected furniture when selection changes
@@ -1840,10 +1853,29 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         {/* 3D Canvas */}
         <div className="flex-1 relative min-h-0 h-full" ref={canvasRef}>
           <FurnitureBuilderCanvas
+            dimensions={dimensions}
+            materialProps={{
+              materialColor: colorConfig.bodyColor || materialColor,
+            }}
+            furnitureType={furnitureType}
+            baseConfig={baseConfig}
+            colorConfig={colorConfig}
+            backPanelConfig={backPanelConfig}
+            bevelConfig={
+              selectedFurniture?.configuration?.bevelConfig || {
+                bevel: (selectedFurniture?.bevelConfig?.bevel as any) || "without", // Add selectedFurniture.bevelConfig.bevel here
+                width: dimensions.width,
+                height: dimensions.height,
+                depth: dimensions.depth,
+              }
+            }
+            doorConfig={doorConfig}
+            drawerConfig={drawerConfig}
             showWalls={showWalls}
             showFasteners={showFasteners}
             customDividers={customDividers}
             doorsOpen={doorsOpen}
+            showDoors={doorConfig.hasDoors}
             floorTexture={floorTexture}
             wallColor={wallColor}
             wallTexture={wallTexture}
