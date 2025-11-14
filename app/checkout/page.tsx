@@ -3,7 +3,7 @@
 import type React from "react"
 
 import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from 'next/navigation'
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -12,22 +12,13 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CreditCard,
-  User,
-  Truck,
-  Package,
-  Plus,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, CreditCard, User, Truck, Package, Plus, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCart } from "@/contexts/cart-context"
 import { toast } from "@/hooks/use-toast"
 import Link from "next/link"
 import { getSupabaseClient } from "@/utils/supabase-client"
+import { createCheckoutSession } from '@/app/actions/stripe'
+import { StripeCheckout } from '@/components/stripe-checkout'
 
 interface CheckoutForm {
   // Client Type
@@ -65,7 +56,7 @@ interface CheckoutForm {
   deliveryInstructions: string
 
   // Payment
-  paymentMethod: "payconiq" | "bank_transfer" | "bancontact" | "creditcard" | "paypal" | "business_invoice"
+  paymentMethod: "payconiq" | "bank_transfer" | "bancontact" | "creditcard" | "paypal" | "business_invoice" | "partial_payment"
 
   // Additional
   newsletter: boolean
@@ -335,6 +326,8 @@ export default function CheckoutPage() {
   const [currentStep, setCurrentStep] = useState<CheckoutStep>("contact")
   const [isProcessing, setIsProcessing] = useState(false)
   const [showDeliveryInstructions, setShowDeliveryInstructions] = useState(false)
+  const [stripeClientSecret, setStripeClientSecret] = useState<string | null>(null)
+  const [createdOrderId, setCreatedOrderId] = useState<string | null>(null)
 
   const mapGrainDirection = (direction: string): number => {
     // Map grain direction strings to integers for database storage
@@ -455,7 +448,6 @@ export default function CheckoutPage() {
 
   const handleSubmit = async () => {
     console.log("[v0] Starting order submission process")
-    setCurrentStep("processing")
     setIsProcessing(true)
 
     try {
@@ -470,24 +462,19 @@ export default function CheckoutPage() {
       let userEmail = form.email
 
       if (session) {
-        // Authenticated user
         userId = session.user.id
         userEmail = session.user.email || form.email
         console.log("[v0] Processing as authenticated user:", userId)
       } else {
-        // Guest checkout
         console.log("[v0] Processing as guest checkout with email:", userEmail)
       }
 
-      // Simulate payment processing
-      await new Promise((resolve) => setTimeout(resolve, 3000))
-
-      // Calculate totals with bank transfer discount
+      // Calculate totals
       const subtotal = state.totalPrice
       const bankTransferDiscount = form.paymentMethod === "bank_transfer" ? subtotal * 0.025 : 0
       const discountedSubtotal = subtotal - bankTransferDiscount
       const shippingCost = form.deliveryMethod === "pickup" ? 0 : 49.95
-      const tax = discountedSubtotal * 0.22 // 22% VAT for Slovenia
+      const tax = discountedSubtotal * 0.22
       const total = discountedSubtotal + tax + shippingCost
 
       console.log("[v0] Order totals calculated:", { subtotal, discountedSubtotal, tax, shippingCost, total })
@@ -500,35 +487,21 @@ export default function CheckoutPage() {
       const cuttingListData = {
         line_items: state.items.flatMap((item) => {
           console.log("[v0] Processing cart item:", item)
-          console.log("[v0] Item type:", item.type)
-          console.log("[v0] Item plates:", item.plates)
 
           if (item.type === "plate-order" && item.plates) {
             return item.plates.map((plate, plateIndex) => {
-              console.log("[v0] Processing plate:", plate)
-              console.log("[v0] Plate keys:", Object.keys(plate))
-
               const length = typeof plate.length === "number" ? plate.length : 0
               const width = typeof plate.width === "number" ? plate.width : 0
 
-              console.log("[v0] Extracted dimensions:", {
-                length,
-                width,
-                lengthType: typeof length,
-                widthType: typeof width,
-              })
-
-              const grainDirectionString = "length" // Default grain direction
+              const grainDirectionString = "length"
               const grainDirectionInt = mapGrainDirection(grainDirectionString)
 
-              // lengthEdges: bit 1 = front/top edge, bit 2 = back/bottom edge
-              // widthEdges: bit 1 = left edge, bit 2 = right edge
               const frontEdgeSelected = !!(plate.lengthEdges & 1)
               const backEdgeSelected = !!(plate.lengthEdges & 2)
               const leftEdgeSelected = !!(plate.widthEdges & 1)
               const rightEdgeSelected = !!(plate.widthEdges & 2)
 
-              const processedItem = {
+              return {
                 material_name: item.material?.name || "Unknown Material",
                 plate_number: plateIndex + 1,
                 plate_notes: plate.notes || null,
@@ -545,21 +518,6 @@ export default function CheckoutPage() {
                 right_edge_selected: rightEdgeSelected,
                 right_edge_name: rightEdgeSelected ? item.edgeOption?.name || null : null,
               }
-
-              console.log("[v0] Processed cutting list item:", processedItem)
-              console.log(
-                "[v0] Edge selections - front:",
-                frontEdgeSelected,
-                "back:",
-                backEdgeSelected,
-                "left:",
-                leftEdgeSelected,
-                "right:",
-                rightEdgeSelected,
-              )
-              console.log("[v0] Final length_mm:", processedItem.length_mm, "type:", typeof processedItem.length_mm)
-
-              return processedItem
             })
           }
           return []
@@ -572,13 +530,9 @@ export default function CheckoutPage() {
         customer_email: userEmail,
         customer_name: `${form.firstName} ${form.lastName}`,
         customer_phone: form.phone,
-
-        // Client information
         client_type: form.clientType,
         company_name: form.clientType === "business" ? form.companyName : null,
         vat_number: form.clientType === "business" ? form.vatNumber : null,
-
-        // Shipping address
         shipping_address: {
           fullName: fullName,
           address: form.address,
@@ -586,8 +540,6 @@ export default function CheckoutPage() {
           postalCode: form.postalCode,
           country: form.country,
         },
-
-        // Billing address
         billing_address: form.billingAddressSame
           ? {
               fullName: fullName,
@@ -603,30 +555,20 @@ export default function CheckoutPage() {
               postalCode: form.billingPostalCode,
               country: form.billingCountry,
             },
-
-        // Order details
         delivery_method: form.deliveryMethod,
         delivery_date: form.deliveryMethod === "delivery" ? form.deliveryDate : null,
         pickup_date: form.deliveryMethod === "pickup" ? form.pickupDate : null,
         delivery_instructions: form.deliveryInstructions,
         payment_method: form.paymentMethod,
-
-        // Pricing
         subtotal: subtotal,
         discount_amount: bankTransferDiscount,
         tax_amount: tax,
         shipping_cost: shippingCost,
         total: total,
-
-        // Additional info
         notes: form.notes,
         po_reference: form.poReference,
         newsletter_signup: form.newsletter,
-
-        // Cutting list data
         cutting_list_data: cuttingListData,
-
-        // Status
         status: "pending",
         payment_status: "pending",
       }
@@ -649,15 +591,33 @@ export default function CheckoutPage() {
 
       const { order } = await response.json()
       console.log("[v0] Order created successfully:", order.id)
-
-      // Clear cart
-      clearCart()
-
-      // Redirect to success page
-      router.push(`/checkout/success?orderId=${order.id}`)
+      
+      if (form.paymentMethod === "creditcard") {
+        console.log("[v0] Initializing Stripe checkout for order:", order.id)
+        
+        // Create Stripe checkout session
+        const { clientSecret, sessionId } = await createCheckoutSession(
+          order.id,
+          total,
+          userEmail
+        )
+        
+        console.log("[v0] Stripe session created:", sessionId)
+        
+        // Store order ID and show Stripe checkout
+        setCreatedOrderId(order.id)
+        setStripeClientSecret(clientSecret)
+        setCurrentStep("payment")
+        setIsProcessing(false)
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 2000))
+        
+        clearCart()
+        router.push(`/checkout/success?orderId=${order.id}`)
+      }
     } catch (error: any) {
       console.error("[v0] Payment error:", error.message)
-      setCurrentStep("payment")
+      setCurrentStep("overview")
       setIsProcessing(false)
       toast({
         title: "Order failed",
@@ -1260,16 +1220,27 @@ export default function CheckoutPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <CreditCard className="w-5 h-5" />
-                  Payment - {form.paymentMethod}
+                  Payment
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="text-center py-8">
-                  <div className="text-lg mb-4">You will be redirected to complete your payment</div>
-                  <Button onClick={handleSubmit} size="lg" className="bg-green-600 hover:bg-green-700">
-                    Continue to Payment
-                  </Button>
-                </div>
+                {stripeClientSecret ? (
+                  <StripeCheckout
+                    clientSecret={stripeClientSecret}
+                    onComplete={() => {
+                      console.log('[v0] Payment completed, redirecting...')
+                      if (createdOrderId) {
+                        clearCart()
+                        router.push(`/checkout/success?orderId=${createdOrderId}`)
+                      }
+                    }}
+                  />
+                ) : (
+                  <div className="text-center py-8">
+                    <div className="animate-spin w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full mx-auto mb-4"></div>
+                    <div className="text-lg">Preparing payment...</div>
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}

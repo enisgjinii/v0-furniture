@@ -2,6 +2,11 @@ import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { generateCuttingListExcel } from "@/lib/excel-handler"
 import type { CuttingListInput } from "@/lib/excel-handler"
+import Stripe from "stripe"
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+  apiVersion: '2024-11-20.acacia',
+})
 
 /**
  * Build a Supabase admin client (service role) for secure DB writes.
@@ -21,27 +26,43 @@ export async function POST(req: Request) {
     const body = await req.text()
     const signature = req.headers.get("stripe-signature")
 
-    // In a real implementation, you would verify the webhook signature here
-    // const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY)
-    // const event = stripe.webhooks.constructEvent(body, signature, process.env.STRIPE_WEBHOOK_SECRET)
+    if (!signature) {
+      console.error("[v0] No stripe-signature header found")
+      return NextResponse.json({ error: "No signature provided" }, { status: 400 })
+    }
 
-    // For now, we'll parse the JSON directly (mock implementation)
-    const event = JSON.parse(body)
+    if (!process.env.STRIPE_WEBHOOK_SECRET) {
+      console.error("[v0] STRIPE_WEBHOOK_SECRET not configured")
+      return NextResponse.json({ error: "Webhook secret not configured" }, { status: 500 })
+    }
+
+    let event: Stripe.Event
+
+    try {
+      event = stripe.webhooks.constructEvent(
+        body,
+        signature,
+        process.env.STRIPE_WEBHOOK_SECRET
+      )
+    } catch (err: any) {
+      console.error("[v0] Webhook signature verification failed:", err.message)
+      return NextResponse.json({ error: `Webhook Error: ${err.message}` }, { status: 400 })
+    }
 
     console.log(`[v0] Received Stripe webhook: ${event.type}`)
 
     // Handle different event types
     switch (event.type) {
       case "checkout.session.completed":
-        await handleCheckoutSessionCompleted(event.data.object)
+        await handleCheckoutSessionCompleted(event.data.object as Stripe.Checkout.Session)
         break
 
       case "payment_intent.succeeded":
-        await handlePaymentIntentSucceeded(event.data.object)
+        await handlePaymentIntentSucceeded(event.data.object as Stripe.PaymentIntent)
         break
 
       case "payment_intent.payment_failed":
-        await handlePaymentIntentFailed(event.data.object)
+        await handlePaymentIntentFailed(event.data.object as Stripe.PaymentIntent)
         break
 
       default:
@@ -58,7 +79,7 @@ export async function POST(req: Request) {
 /**
  * Handle successful checkout session completion
  */
-async function handleCheckoutSessionCompleted(session: any) {
+async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) {
   try {
     console.log(`[v0] Processing checkout session: ${session.id}`)
 
@@ -66,18 +87,17 @@ async function handleCheckoutSessionCompleted(session: any) {
 
     // Extract order information from session metadata
     const orderId = session.metadata?.order_id
-    const orderNumber = session.metadata?.order_number
 
     if (!orderId) {
       console.error("[v0] No order_id in session metadata")
       return
     }
 
-    // Update order status to paid
     const { error: updateError } = await supabase
       .from("orders")
       .update({
-        status: "paid",
+        payment_status: "paid",
+        status: "processing",
         updated_at: new Date().toISOString(),
       })
       .eq("id", orderId)
@@ -97,18 +117,7 @@ async function handleCheckoutSessionCompleted(session: any) {
       },
     ])
 
-    // Check if we have cutting list data in session metadata
-    const cuttingListData = session.metadata?.cutting_list_data
-    if (cuttingListData) {
-      try {
-        const parsedCuttingList: CuttingListInput = JSON.parse(cuttingListData)
-        await generateAndStoreCuttingList(orderId, parsedCuttingList)
-      } catch (parseError) {
-        console.error("[v0] Error parsing cutting list data:", parseError)
-      }
-    }
-
-    console.log(`[v0] Successfully processed checkout session for order ${orderNumber}`)
+    console.log(`[v0] Successfully processed checkout session for order ${orderId}`)
   } catch (error) {
     console.error("[v0] Error handling checkout session:", error)
   }
@@ -117,7 +126,7 @@ async function handleCheckoutSessionCompleted(session: any) {
 /**
  * Handle successful payment intent
  */
-async function handlePaymentIntentSucceeded(paymentIntent: any) {
+async function handlePaymentIntentSucceeded(paymentIntent: Stripe.PaymentIntent) {
   try {
     console.log(`[v0] Processing payment intent: ${paymentIntent.id}`)
 
@@ -173,7 +182,7 @@ async function handlePaymentIntentSucceeded(paymentIntent: any) {
 /**
  * Handle failed payment intent
  */
-async function handlePaymentIntentFailed(paymentIntent: any) {
+async function handlePaymentIntentFailed(paymentIntent: Stripe.PaymentIntent) {
   try {
     console.log(`[v0] Processing failed payment intent: ${paymentIntent.id}`)
 
