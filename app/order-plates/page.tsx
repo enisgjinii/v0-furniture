@@ -4,19 +4,19 @@ import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Trash2, Plus } from "lucide-react"
+import { Trash2, Plus } from 'lucide-react'
 
 import { Input } from "@/components/ui/input"
 import { CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { ChevronDown, ChevronRight, Check } from "lucide-react"
+import { ChevronDown, ChevronRight, Check } from 'lucide-react'
 import { toast } from "@/hooks/use-toast"
 import type { WoodMaterial } from "@/utils/wood-materials-service"
 import { getAllEdgeOptions, type EdgeOption } from "@/utils/edge-options-service"
 import { getAllWoodMaterials } from "@/utils/wood-materials-service"
 import { useCart } from "@/contexts/cart-context"
-import { useRouter } from "next/navigation"
-import { useSearchParams } from "next/navigation"
+import { useRouter } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { createClient } from "@/utils/supabase-client" // Import createClient
 import { getCategories, type Category } from "@/utils/categories-client-service" // Using getCategories instead of getActiveCategories
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -37,13 +37,13 @@ interface PlateOrder {
 }
 
 const EdgeIcon = ({
-  edges,
+  edges, // Made edges prop optional since it's not used
   isSelected,
   onClick,
   orientation,
   edgePosition,
 }: {
-  edges: number
+  edges?: number
   isSelected: boolean
   onClick: () => void
   orientation?: "horizontal" | "vertical"
@@ -699,11 +699,15 @@ export default function OrderPlatesPage() {
       quantity: 1,
       length: 600,
       width: 400,
-      lengthEdges: 0,
-      widthEdges: 0,
+      lengthEdges: 0, // 0 = no edges, 1 = one edge, 2 = two edges
+      widthEdges: 0, // 0 = no edges, 1 = one edge, 2 = two edges
+      // </CHANGE>
       notes: "",
     },
   ])
+
+  console.log("[v0] Plates state - lengthEdges:", plates[0]?.lengthEdges, "widthEdges:", plates[0]?.widthEdges)
+  // </CHANGE>
 
   const [selectedCategory, setSelectedCategory] = useState<string>("")
   const [selectedMaterial, setSelectedMaterial] = useState<string>("")
@@ -988,9 +992,9 @@ export default function OrderPlatesPage() {
             setSelectedMaterial(itemToEdit.material.id)
           }, 100)
         }
-        if (itemToEdit.thickness) {
-          console.log("[v0] Setting thickness:", itemToEdit.thickness)
-          setSelectedThickness(itemToEdit.thickness)
+        if (itemToItem.thickness) {
+          console.log("[v0] Setting thickness:", itemToItem.thickness)
+          setSelectedThickness(itemToItem.thickness)
         }
         if (itemToEdit.edgeOption) {
           console.log("[v0] Setting edge option:", itemToEdit.edgeOption.id)
@@ -1204,6 +1208,8 @@ export default function OrderPlatesPage() {
 
   return (
     <div className="container mx-auto p-6 space-y-6">
+      {console.log("[v0] Rendering page, plates:", plates.length)}
+      {/* </CHANGE> */}
       {/* Main Content - Two Column Layout with Equal Width */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left Column - Current Selection Display */}
@@ -1236,7 +1242,7 @@ export default function OrderPlatesPage() {
             </Card>
 
             {/* Desktop Order Summary - Inside left column, below Current Selection */}
-            {selectedMaterial && selectedThickness && plates.some((p) => p.length > 0 && p.width > 0) && (
+            {selectedMaterial && selectedThickness > 0 && plates.some((p) => p.length > 0 && p.width > 0) && (
               <Card className="border-green-200 bg-green-50 hidden lg:block">
                 <CardContent className="p-4">
                   <div className="space-y-3">
@@ -1771,7 +1777,6 @@ export default function OrderPlatesPage() {
                               <div className="col-span-2">
                                 <div className="flex gap-1 justify-center">
                                   <EdgeIcon
-                                    edges={0}
                                     isSelected={(plate.lengthEdges & 1) !== 0}
                                     onClick={() => {
                                       const newEdges = plate.lengthEdges ^ 1
@@ -1781,7 +1786,6 @@ export default function OrderPlatesPage() {
                                     edgePosition="first"
                                   />
                                   <EdgeIcon
-                                    edges={0}
                                     isSelected={(plate.lengthEdges & 2) !== 0}
                                     onClick={() => {
                                       const newEdges = plate.lengthEdges ^ 2
@@ -1797,7 +1801,6 @@ export default function OrderPlatesPage() {
                               <div className="col-span-2">
                                 <div className="flex gap-1 justify-center">
                                   <EdgeIcon
-                                    edges={0}
                                     isSelected={(plate.widthEdges & 1) !== 0}
                                     onClick={() => {
                                       const newEdges = plate.widthEdges ^ 1
@@ -1807,7 +1810,6 @@ export default function OrderPlatesPage() {
                                     edgePosition="first"
                                   />
                                   <EdgeIcon
-                                    edges={0}
                                     isSelected={(plate.widthEdges & 2) !== 0}
                                     onClick={() => {
                                       const newEdges = plate.widthEdges ^ 2
@@ -1978,7 +1980,6 @@ export default function OrderPlatesPage() {
                             <div className="col-span-2">
                               <div className="flex gap-1 justify-center">
                                 <EdgeIcon
-                                  edges={0}
                                   isSelected={(plate.lengthEdges & 1) !== 0}
                                   onClick={() => {
                                     const newEdges = plate.lengthEdges ^ 1
@@ -1988,7 +1989,6 @@ export default function OrderPlatesPage() {
                                   edgePosition="first"
                                 />
                                 <EdgeIcon
-                                  edges={0}
                                   isSelected={(plate.lengthEdges & 2) !== 0}
                                   onClick={() => {
                                     const newEdges = plate.lengthEdges ^ 2
@@ -2004,7 +2004,6 @@ export default function OrderPlatesPage() {
                             <div className="col-span-2">
                               <div className="flex gap-1 justify-center">
                                 <EdgeIcon
-                                  edges={0}
                                   isSelected={(plate.widthEdges & 1) !== 0}
                                   onClick={() => {
                                     const newEdges = plate.widthEdges ^ 1
@@ -2014,7 +2013,6 @@ export default function OrderPlatesPage() {
                                   edgePosition="first"
                                 />
                                 <EdgeIcon
-                                  edges={0}
                                   isSelected={(plate.widthEdges & 2) !== 0}
                                   onClick={() => {
                                     const newEdges = plate.widthEdges ^ 2
@@ -2047,7 +2045,7 @@ export default function OrderPlatesPage() {
           </Card>
         </div>
 
-        {selectedMaterial && selectedThickness && plates.some((p) => p.length > 0 && p.width > 0) && (
+        {selectedMaterial && selectedThickness > 0 && plates.some((p) => p.length > 0 && p.width > 0) && (
           <div className="col-span-1 order-3 lg:hidden">
             <Card className="border-green-200 bg-green-50">
               <CardContent className="p-4">
