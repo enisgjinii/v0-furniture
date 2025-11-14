@@ -4,14 +4,14 @@ import type React from "react"
 
 import { useState, useRef, useEffect } from "react"
 import { useGesture } from "@use-gesture/react"
-import { useThree } from "@react-three/fiber"
+import { useThree, useFrame } from "@react-three/fiber"
 import { Box, Line, Sphere, Html } from "@react-three/drei"
 import { useFurnitureStore, type RoomFurnitureItem } from "@/store/furniture-store"
 import { FurnitureModel } from "@/components/furniture-model"
 import * as THREE from "three"
 import { findBestConnectionMatch, calculateMagnetizedPosition, connectionPointsMap } from "@/utils/magnetization-utils"
 import { useToast } from "@/components/ui/use-toast"
-import { RotateCw } from "lucide-react"
+import { RotateCw } from 'lucide-react'
 
 interface MaterialProps {
   material: string
@@ -624,40 +624,218 @@ export default function DraggableFurniture({
     return [worldDx, worldDz]
   }
 
-  // Update the onDrag handler to check for Alt key
+  // Target position for smooth interpolation with exponential easing
+  const targetPositionRef = useRef<THREE.Vector3>(new THREE.Vector3(...item.position))
+  
+  // Current position tracks the interpolated position for smooth movement
+  const currentPositionRef = useRef<THREE.Vector3>(new THREE.Vector3(...item.position))
+  
+  // Velocity for natural inertia effect after release
+  const velocityRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0))
+  
+  // Track drag offset to prevent snapping when drag starts
+  const dragOffsetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0))
+  
+  // Room boundaries for clamping (10m x 10m room centered at origin)
+  const ROOM_BOUNDS = {
+    minX: -5,
+    maxX: 5,
+    minZ: -5,
+    maxZ: 5,
+  }
+  
+  // Smoothing factor for exponential easing (higher = faster response)
+  const SMOOTHING_FACTOR = 12 // Adjust between 8-15 for different feel
+  
+  // Friction coefficient for inertia decay after release
+  const FRICTION = 0.94 // 0.9-0.95 gives natural feel
+  
+  // Minimum velocity threshold to stop inertia
+  const MIN_VELOCITY = 0.001
+
+  // This produces smooth, frame-rate-independent movement
+  useFrame((state, delta) => {
+    if (!meshRef.current) return
+    
+    const target = targetPositionRef.current
+    const current = currentPositionRef.current
+    const velocity = velocityRef.current
+    
+    if (isDragging) {
+      // During drag: exponential ease towards target position
+      // Formula: 1 - e^(-smoothing * deltaTime) provides consistent easing regardless of framerate
+      const lerpFactor = Math.min(1, 1 - Math.exp(-SMOOTHING_FACTOR * delta))
+      current.lerp(target, lerpFactor)
+      
+      // Calculate velocity from movement for inertia
+      const velocityMagnitude = target.distanceTo(current) / Math.max(delta, 0.001)
+      velocity.copy(target).sub(current).normalize().multiplyScalar(velocityMagnitude * 0.1)
+      
+    } else if (velocity.length() > MIN_VELOCITY) {
+      // After release: apply inertia with friction
+      velocity.multiplyScalar(FRICTION)
+      current.add(velocity.clone().multiplyScalar(delta * 10))
+      
+      // Clamp position to room bounds during inertia
+      const halfWidth = item.dimensions.width / 200
+      const halfDepth = item.dimensions.depth / 200
+      current.x = THREE.MathUtils.clamp(current.x, ROOM_BOUNDS.minX + halfWidth, ROOM_BOUNDS.maxX - halfWidth)
+      current.z = THREE.MathUtils.clamp(current.z, ROOM_BOUNDS.minZ + halfDepth, ROOM_BOUNDS.maxZ - halfDepth)
+      
+      // Stop inertia if velocity is too small
+      if (velocity.length() < MIN_VELOCITY) {
+        velocity.set(0, 0, 0)
+        // Update store with final position
+        const finalPos: [number, number, number] = [current.x, current.y, current.z]
+        updateFurniturePosition(item.id, finalPos)
+      }
+    }
+    
+    // Update mesh position
+    meshRef.current.position.copy(current)
+  })
+  
+  // Sync current position when item position changes externally
+  useEffect(() => {
+    currentPositionRef.current.set(...item.position)
+    targetPositionRef.current.set(...item.position)
+    velocityRef.current.set(0, 0, 0)
+  }, [item.position])
+
+  // Ensures items cannot leave the 10m x 10m room area
+  const clampToRoomBounds = (position: [number, number, number]): [number, number, number] => {
+    const [x, y, z] = position
+    
+    // Calculate half-dimensions for proper boundary checking
+    const halfWidth = item.dimensions.width / 200 // Convert cm to meters
+    const halfDepth = item.dimensions.depth / 200
+    
+    // Clamp X position (left-right) accounting for furniture width
+    const clampedX = THREE.MathUtils.clamp(
+      x,
+      ROOM_BOUNDS.minX + halfWidth,
+      ROOM_BOUNDS.maxX - halfWidth
+    )
+    
+    // Clamp Z position (forward-backward) accounting for furniture depth
+    const clampedZ = THREE.MathUtils.clamp(
+      z,
+      ROOM_BOUNDS.minZ + halfDepth,
+      ROOM_BOUNDS.maxZ - halfDepth
+    )
+    
+    return [clampedX, y, clampedZ]
+  }
+
   const bind = useGesture(
     {
-      onDragStart: () => {
+      onDragStart: ({ event }) => {
         setIsDragging(true)
+        // Reset velocity when starting a new drag
+        velocityRef.current.set(0, 0, 0)
+        
+        if (meshRef.current) {
+          const raycaster = new THREE.Raycaster()
+          const mouse = new THREE.Vector2()
+          
+          // Get pointer position
+          const rect = (event as any).target?.getBoundingClientRect()
+          if (rect) {
+            const x = (event as any).clientX
+            const y = (event as any).clientY
+            mouse.x = ((x - rect.left) / rect.width) * 2 - 1
+            mouse.y = -((y - rect.top) / rect.height) * 2 + 1
+            
+            raycaster.setFromCamera(mouse, camera)
+            
+            // Create a plane at the object's Y position that's perpendicular to camera view
+            // This ensures consistent dragging for both X and Z axes
+            const objectY = currentPositionRef.current.y
+            const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -objectY)
+            
+            const intersectPoint = new THREE.Vector3()
+            if (raycaster.ray.intersectPlane(plane, intersectPoint)) {
+              // Store offset to prevent snapping
+              dragOffsetRef.current.set(
+                currentPositionRef.current.x - intersectPoint.x,
+                0,
+                currentPositionRef.current.z - intersectPoint.z
+              )
+            }
+          }
+        }
+        
         // Call the parent's onDragStart handler if provided
         onDragStart?.()
+        
+        // Change cursor to grabbing for visual feedback
+        document.body.style.cursor = "grabbing"
       },
-      onDrag: ({ delta, event }) => {
+      onDrag: ({ event, delta: [dx, dy] }) => {
         // If Alt key is pressed, skip furniture movement and let camera rotate
         if (isAltKeyPressed) return
 
         if (!meshRef.current) return
 
-        // Convert screen delta to world delta based on camera orientation
-        const [worldDx, worldDz] = convertScreenToWorldMovement(delta)
+        const raycaster = new THREE.Raycaster()
+        const mouse = new THREE.Vector2()
+        
+        // Convert pointer coordinates to normalized device coordinates (-1 to +1)
+        const rect = (event as any).target?.getBoundingClientRect()
+        if (!rect) return
+        
+        const x = (event as any).clientX
+        const y = (event as any).clientY
+        mouse.x = ((x - rect.left) / rect.width) * 2 - 1
+        mouse.y = -((y - rect.top) / rect.height) * 2 + 1
+        
+        // Set raycaster from camera through pointer position
+        raycaster.setFromCamera(mouse, camera)
+        
+        // Create a horizontal plane at the object's current Y position
+        // This plane moves with the object's height and is always perpendicular to the floor
+        const objectY = currentPositionRef.current.y
+        const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -objectY)
+        
+        const intersectPoint = new THREE.Vector3()
+        
+        // Calculate where the ray intersects the drag plane
+        if (raycaster.ray.intersectPlane(dragPlane, intersectPoint)) {
+          // Apply the stored XZ offset so object doesn't snap to pointer
+          // This ensures the object maintains its position relative to where you clicked
+          const targetX = intersectPoint.x + dragOffsetRef.current.x
+          const targetZ = intersectPoint.z + dragOffsetRef.current.z
+          
+          console.log("[v0] Drag intersection:", { 
+            intersectX: intersectPoint.x.toFixed(2), 
+            intersectZ: intersectPoint.z.toFixed(2),
+            targetX: targetX.toFixed(2), 
+            targetZ: targetZ.toFixed(2),
+            offsetX: dragOffsetRef.current.x.toFixed(2),
+            offsetZ: dragOffsetRef.current.z.toFixed(2)
+          })
+          
+          // Update target position (maintain current Y height)
+          let newPos: [number, number, number] = [
+            targetX,
+            currentPositionRef.current.y,
+            targetZ,
+          ]
+          
+          // Clamp to room bounds first
+          newPos = clampToRoomBounds(newPos)
 
-        // Apply delta to current position
-        const newPos: [number, number, number] = [
-          item.position[0] + worldDx,
-          item.position[1],
-          item.position[2] + worldDz,
-        ]
+          // Check for alignment with nearby furniture while dragging
+          const alignedPos = snapToNearbyFurniture(newPos, item.dimensions)
 
-        // Check for alignment while dragging
-        const alignedPos = snapToNearbyFurniture(newPos, item.dimensions)
+          // Check for collisions with other furniture
+          const collision = checkCollisions(alignedPos, item.dimensions)
+          setHasCollision(collision)
 
-        // Check for collisions
-        const collision = checkCollisions(alignedPos, item.dimensions)
-        setHasCollision(collision)
-
-        // Only update position if no collision
-        if (!collision) {
-          updateFurniturePosition(item.id, alignedPos)
+          // Only update target position if no collision
+          if (!collision) {
+            targetPositionRef.current.set(...alignedPos)
+          }
         }
       },
       onDragEnd: () => {
@@ -668,34 +846,42 @@ export default function DraggableFurniture({
         // Only finalize position if Alt key is not pressed
         if (!isAltKeyPressed) {
           // On drag end, snap to grid and nearby furniture
-          let snappedPos = snapPositionToGrid(item.position)
+          const currentPos: [number, number, number] = [
+            currentPositionRef.current.x,
+            currentPositionRef.current.y,
+            currentPositionRef.current.z,
+          ]
+          let snappedPos = snapPositionToGrid(currentPos)
           snappedPos = snapToNearbyFurniture(snappedPos, item.dimensions)
+          
+          // Clamp to room bounds
+          snappedPos = clampToRoomBounds(snappedPos)
 
           // Final collision check
           const collision = checkCollisions(snappedPos, item.dimensions)
           if (!collision) {
+            targetPositionRef.current.set(...snappedPos)
+            currentPositionRef.current.set(...snappedPos)
             updateFurniturePosition(item.id, snappedPos)
           }
         }
 
         // Call the parent's onDragEnd handler if provided
         onDragEnd?.()
+        
+        // Restore cursor based on hover state
+        document.body.style.cursor = hovered ? "grab" : "auto"
       },
     },
     {
       // Configure specifically for left mouse button (primary button)
       drag: {
         pointer: {
-          buttons: 1, // 1 = left button, 2 = right button, 4 = middle button
+          buttons: 1, // 1 = left button only
         },
-        // This makes the drag start immediately without delay
-        delay: 0,
-        // Use this to ensure furniture dragging takes priority over camera controls
-        filterTaps: true,
-        // Add this to ensure drag works even if camera controls are active
-        from: () => [item.position[0], item.position[2]],
-        // Threshold to start dragging (small value means responsive dragging)
-        threshold: 0.01,
+        delay: 0, // Start dragging immediately
+        filterTaps: true, // Distinguish between clicks and drags
+        threshold: 3, // Minimum pixel movement to start drag
       },
     },
   )
@@ -818,25 +1004,23 @@ export default function DraggableFurniture({
         }}
         onPointerOver={(e) => {
           setHovered(true)
-          // Change cursor to indicate the item is draggable
-          if (e.object) {
+          if (e.object && !isDragging) {
             document.body.style.cursor = "grab"
           }
         }}
         onPointerOut={(e) => {
           setHovered(false)
-          // Reset cursor
-          document.body.style.cursor = "auto"
+          if (!isDragging) {
+            document.body.style.cursor = "auto"
+          }
         }}
         onPointerDown={(e) => {
-          // Change cursor to indicate item is being dragged
           if (e.object) {
             document.body.style.cursor = "grabbing"
           }
         }}
         onPointerUp={(e) => {
-          // Change cursor back to grab when released but still hovering
-          if (e.object) {
+          if (e.object && !isDragging) {
             document.body.style.cursor = "grab"
           }
         }}
@@ -919,10 +1103,25 @@ export default function DraggableFurniture({
 
         {/* Show shadow projection when dragging */}
         {isDragging && (
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -item.dimensions.height / 200, 0]} receiveShadow>
-            <planeGeometry args={[item.dimensions.width / 100 + 0.1, item.dimensions.depth / 100 + 0.1]} />
-            <shadowMaterial transparent opacity={0.2} />
-          </mesh>
+          <>
+            {/* Soft shadow on floor */}
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -item.dimensions.height / 200 + 0.01, 0]} receiveShadow>
+              <planeGeometry args={[item.dimensions.width / 100 + 0.3, item.dimensions.depth / 100 + 0.3]} />
+              <shadowMaterial transparent opacity={0.5} color="#000000" />
+            </mesh>
+            
+            {/* Subtle blue glow around dragged item for visual feedback */}
+            <Box
+              args={[
+                item.dimensions.width / 100 + 0.08,
+                item.dimensions.height / 100 + 0.08,
+                item.dimensions.depth / 100 + 0.08,
+              ]}
+              position={[0, 0, 0]}
+            >
+              <meshBasicMaterial color="#4299e1" wireframe={false} transparent opacity={0.15} />
+            </Box>
+          </>
         )}
       </group>
 

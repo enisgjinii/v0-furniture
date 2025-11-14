@@ -5,7 +5,7 @@ import { useRef } from "react"
 import React from "react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Suspense } from "react"
-import { Canvas, useThree } from "@react-three/fiber"
+import { Canvas, useThree, useFrame } from "@react-three/fiber"
 import { OrbitControls, Html, useGLTF, Environment } from "@react-three/drei"
 import { X, Copy, RotateCcw, RotateCw } from 'lucide-react'
 import { Hardware3DComponent } from "@/components/furniture-parts/Hardware3DComponent"
@@ -409,7 +409,7 @@ function FloorPlane({ textureUrl }: { textureUrl?: string }) {
       const texture = new THREE.CanvasTexture(canvas)
       texture.wrapS = THREE.RepeatWrapping
       texture.wrapT = THREE.RepeatWrapping
-      texture.repeat.set(20, 20)
+      texture.repeat.set(10, 10)
       texture.needsUpdate = true
       return texture
     }
@@ -456,7 +456,7 @@ function FloorPlane({ textureUrl }: { textureUrl?: string }) {
 
         loadedTexture.wrapS = THREE.RepeatWrapping
         loadedTexture.wrapT = THREE.RepeatWrapping
-        loadedTexture.repeat.set(20, 20)
+        loadedTexture.repeat.set(10, 10)
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
@@ -490,7 +490,7 @@ function FloorPlane({ textureUrl }: { textureUrl?: string }) {
 
   return (
     <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-      <planeGeometry args={[20, 20]} />
+      <planeGeometry args={[10, 10]} />
       <meshStandardMaterial map={floorTexture} color="#ffffff" roughness={0.6} metalness={0.0} needsUpdate={true} />
     </mesh>
   )
@@ -552,7 +552,7 @@ function RoomWalls({
       const texture = new THREE.CanvasTexture(canvas)
       texture.wrapS = THREE.RepeatWrapping
       texture.wrapT = THREE.RepeatWrapping
-      texture.repeat.set(10, 10) // Adjusted for room size (10m x 10m room)
+      texture.repeat.set(6, 6) // Adjusted for room size (3m x 3m room)
       texture.needsUpdate = true
       return texture
     }
@@ -594,7 +594,7 @@ function RoomWalls({
 
         loadedTexture.wrapS = THREE.RepeatWrapping
         loadedTexture.wrapT = THREE.RepeatWrapping
-        loadedTexture.repeat.set(4, 2) // Adjusted for wall size
+        loadedTexture.repeat.set(6, 6) // Adjusted for wall size (3m x 3m wall)
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
@@ -656,7 +656,7 @@ function RoomWalls({
 
         loadedTexture.wrapS = THREE.RepeatWrapping
         loadedTexture.wrapT = THREE.RepeatWrapping
-        loadedTexture.repeat.set(10, 10) // Adjusted for room size (10m x 10m room)
+        loadedTexture.repeat.set(6, 6) // Adjusted for room size (3m x 3m room)
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
@@ -3221,14 +3221,41 @@ function DraggableFurniture({ furniture, children }: { furniture: any; children:
   const selectFurniture = useFurnitureStore((state) => state.selectFurniture)
   const updateFurniturePosition = useFurnitureStore((state) => state.updateFurniturePosition)
 
-  const { camera, gl, controls } = useThree()
+  const { camera, gl } = useThree()
   const [isDragging, setIsDragging] = useState(false)
-  const dragStartPos = useRef<THREE.Vector3 | null>(null)
-  const furnitureStartPos = useRef<[number, number, number] | null>(null)
-  const hasMoved = useRef(false)
-  const dragPlane = useRef(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0))
+  const dragOffset = useRef<THREE.Vector3>(new THREE.Vector3())
+  const targetPosition = useRef<THREE.Vector3>(new THREE.Vector3(...furniture.position))
+  const currentPosition = useRef<THREE.Vector3>(new THREE.Vector3(...furniture.position))
+  const raycaster = useRef(new THREE.Raycaster())
+  const floorPlane = useRef(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0))
+  const intersectionPoint = useRef(new THREE.Vector3())
+
+  const ROOM_BOUNDS = {
+    minX: -1.5,
+    maxX: 1.5,
+    minZ: -1.5,
+    maxZ: 1.5,
+  }
 
   const setIsInteractingWithFurniture = useFurnitureStore((state) => state.setIsInteractingWithFurniture)
+
+  useFrame((state, delta) => {
+    if (isDragging) {
+      // Smooth easing: lerp current position toward target position
+      currentPosition.current.lerp(targetPosition.current, 1 - Math.exp(-10 * delta))
+
+      // Update furniture position in store
+      updateFurniturePosition(furniture.id, [
+        currentPosition.current.x,
+        currentPosition.current.y,
+        currentPosition.current.z,
+      ])
+    } else {
+      // Sync with furniture position when not dragging
+      currentPosition.current.set(...furniture.position)
+      targetPosition.current.set(...furniture.position)
+    }
+  })
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
@@ -3237,58 +3264,65 @@ function DraggableFurniture({ furniture, children }: { furniture: any; children:
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
-
     setIsInteractingWithFurniture(true)
+    setIsDragging(true)
 
-    // Start potential drag
-    dragStartPos.current = e.point.clone()
-    furnitureStartPos.current = [...furniture.position]
-    hasMoved.current = false
+    raycaster.current.setFromCamera(
+      {
+        x: (e.clientX / gl.domElement.clientWidth) * 2 - 1,
+        y: -(e.clientY / gl.domElement.clientHeight) * 2 + 1,
+      },
+      camera
+    )
+
+    if (raycaster.current.ray.intersectPlane(floorPlane.current, intersectionPoint.current)) {
+      dragOffset.current.set(
+        furniture.position[0] - intersectionPoint.current.x,
+        0,
+        furniture.position[2] - intersectionPoint.current.z
+      )
+    }
 
     // @ts-ignore
     e.target.setPointerCapture(e.pointerId)
+
+    gl.domElement.style.cursor = 'grabbing'
   }
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
-    if (!dragStartPos.current || !furnitureStartPos.current) return
-
+    if (!isDragging) return
     e.stopPropagation()
 
-    // Calculate the offset from drag start
-    const offset = e.point.clone().sub(dragStartPos.current)
-    const distance = Math.sqrt(offset.x * offset.x + offset.z * offset.z)
+    raycaster.current.setFromCamera(
+      {
+        x: (e.clientX / gl.domElement.clientWidth) * 2 - 1,
+        y: -(e.clientY / gl.domElement.clientHeight) * 2 + 1,
+      },
+      camera
+    )
 
-    // If moved more than threshold, start dragging
-    if (distance > 0.05) {
-      if (!isDragging) {
-        setIsDragging(true)
-      }
-      hasMoved.current = true
+    if (raycaster.current.ray.intersectPlane(floorPlane.current, intersectionPoint.current)) {
+      let newX = intersectionPoint.current.x + dragOffset.current.x
+      let newZ = intersectionPoint.current.z + dragOffset.current.z
 
-      // Update furniture position
-      const newPosition: [number, number, number] = [
-        furnitureStartPos.current[0] + offset.x,
-        furnitureStartPos.current[1],
-        furnitureStartPos.current[2] + offset.z,
-      ]
+      // Clamp to room boundaries
+      newX = Math.max(ROOM_BOUNDS.minX, Math.min(ROOM_BOUNDS.maxX, newX))
+      newZ = Math.max(ROOM_BOUNDS.minZ, Math.min(ROOM_BOUNDS.maxZ, newZ))
 
-      updateFurniturePosition(furniture.id, newPosition)
+      // Update target position for smooth interpolation
+      targetPosition.current.set(newX, furniture.position[1], newZ)
     }
   }
 
   const handlePointerUp = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
-
     setIsInteractingWithFurniture(false)
-
-    // Reset drag state
-    dragStartPos.current = null
-    furnitureStartPos.current = null
     setIsDragging(false)
-    hasMoved.current = false
 
     // @ts-ignore
     e.target.releasePointerCapture(e.pointerId)
+
+    gl.domElement.style.cursor = 'default'
   }
 
   return (
@@ -3298,8 +3332,21 @@ function DraggableFurniture({ furniture, children }: { furniture: any; children:
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onPointerEnter={() => {
+        if (!isDragging) gl.domElement.style.cursor = 'grab'
+      }}
+      onPointerLeave={() => {
+        if (!isDragging) gl.domElement.style.cursor = 'default'
+      }}
     >
       {children}
+
+      {isDragging && (
+        <mesh position={[0, -furniture.dimensions.height / 200 + 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[Math.max(furniture.dimensions.width, furniture.dimensions.depth) / 150, 32]} />
+          <meshBasicMaterial color="#000000" transparent opacity={0.2} />
+        </mesh>
+      )}
     </group>
   )
 }

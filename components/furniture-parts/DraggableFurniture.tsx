@@ -8,7 +8,7 @@ import { useDrag } from "@use-gesture/react"
 import * as THREE from "three"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { Html } from "@react-three/drei"
-import { RotateCw } from "lucide-react"
+import { RotateCw } from 'lucide-react'
 
 interface DraggableFurnitureProps {
   id: string
@@ -38,20 +38,29 @@ export function DraggableFurniture({
   const meshRef = useRef<THREE.Group>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
+  
+  const targetPositionRef = useRef<THREE.Vector3>(new THREE.Vector3(...position))
+  const dragOffsetRef = useRef<THREE.Vector3>(new THREE.Vector3())
+  const isDraggingRef = useRef(false)
+  const raycasterRef = useRef(new THREE.Raycaster())
+  const pointerRef = useRef(new THREE.Vector2())
+  
   const { camera, gl } = useThree()
 
   const updateFurniturePosition = useFurnitureStore((state) => state.updateFurniturePosition)
   const updateFurnitureRotation = useFurnitureStore((state) => state.updateFurnitureRotation)
   const isMagnetizationEnabled = useFurnitureStore((state) => state.isMagnetizationEnabled)
+  const roomFurniture = useFurnitureStore((state) => state.roomFurniture)
 
-  // Room boundaries (5m x 5m room)
-  const ROOM_SIZE = 5
+  const ROOM_SIZE = 5 // This creates a 10m x 10m room when multiplied by 2
   const ROOM_BOUNDS = {
-    minX: -ROOM_SIZE / 2,
-    maxX: ROOM_SIZE / 2,
-    minZ: -ROOM_SIZE / 2,
-    maxZ: ROOM_SIZE / 2,
+    minX: -ROOM_SIZE,
+    maxX: ROOM_SIZE,
+    minZ: -ROOM_SIZE,
+    maxZ: ROOM_SIZE,
   }
+
+  const SNAP_THRESHOLD = 0.01 // 1cm in meters
 
   const magnetizePosition = (pos: [number, number, number]): [number, number, number] => {
     if (!isMagnetizationEnabled) return pos
@@ -75,6 +84,114 @@ export function DraggableFurniture({
     ]
   }
 
+  const getBackEdgeZ = (
+    pos: [number, number, number],
+    dims: { width: number; height: number; depth: number },
+    rot: [number, number, number]
+  ): number => {
+    const halfDepth = dims.depth / 100 / 2
+    const rotY = rot[1]
+    const backOffset = Math.cos(rotY) * halfDepth
+    return pos[2] + backOffset
+  }
+
+  const checkCollision = (
+    pos: [number, number, number],
+    dims: { width: number; height: number; depth: number },
+    rot: [number, number, number],
+    excludeId: string
+  ): boolean => {
+    const halfWidth = dims.width / 100 / 2
+    const halfDepth = dims.depth / 100 / 2
+
+    // Create a simple AABB bounding box for this furniture
+    // (Note: This is a simplified check - for rotated furniture, it uses the larger dimension)
+    const maxDimension = Math.max(halfWidth, halfDepth)
+    const minX = pos[0] - maxDimension
+    const maxX = pos[0] + maxDimension
+    const minZ = pos[2] - maxDimension
+    const maxZ = pos[2] + maxDimension
+
+    for (const other of roomFurniture) {
+      if (other.id === excludeId) continue
+
+      const otherHalfWidth = other.dimensions.width / 100 / 2
+      const otherHalfDepth = other.dimensions.depth / 100 / 2
+      const otherMaxDimension = Math.max(otherHalfWidth, otherHalfDepth)
+
+      const otherMinX = other.position[0] - otherMaxDimension
+      const otherMaxX = other.position[0] + otherMaxDimension
+      const otherMinZ = other.position[2] - otherMaxDimension
+      const otherMaxZ = other.position[2] + otherMaxDimension
+
+      // Check for overlap
+      const overlapsX = minX < otherMaxX && maxX > otherMinX
+      const overlapsZ = minZ < otherMaxZ && maxZ > otherMinZ
+
+      if (overlapsX && overlapsZ) {
+        return true // Collision detected
+      }
+    }
+
+    return false // No collision
+  }
+
+  const snapToNearbyFurniture = (pos: [number, number, number]): [number, number, number] => {
+    let snappedPos: [number, number, number] = [...pos]
+    let bestSnapDistance = SNAP_THRESHOLD
+    let foundSnap = false
+    
+    const currentHalfWidth = dimensions.width / 100 / 2
+    const currentHalfDepth = dimensions.depth / 100 / 2
+    
+    for (const other of roomFurniture) {
+      if (other.id === id) continue
+      
+      const otherHalfWidth = other.dimensions.width / 100 / 2
+      const otherHalfDepth = other.dimensions.depth / 100 / 2
+      
+      // Check for side-by-side snapping on X-axis (left-right)
+      const currentX = pos[0]
+      const otherX = other.position[0]
+      
+      // Try snapping to right side of other furniture
+      const snapToRightX = otherX + otherHalfWidth + currentHalfWidth
+      const distanceToRight = Math.abs(currentX - snapToRightX)
+      
+      if (distanceToRight < bestSnapDistance) {
+        const testPos: [number, number, number] = [snapToRightX, pos[1], pos[2]]
+        if (!checkCollision(testPos, dimensions, rotation, id)) {
+          snappedPos[0] = snapToRightX
+          foundSnap = true
+          bestSnapDistance = distanceToRight
+        }
+      }
+      
+      // Try snapping to left side of other furniture
+      const snapToLeftX = otherX - otherHalfWidth - currentHalfWidth
+      const distanceToLeft = Math.abs(currentX - snapToLeftX)
+      
+      if (distanceToLeft < bestSnapDistance) {
+        const testPos: [number, number, number] = [snapToLeftX, pos[1], pos[2]]
+        if (!checkCollision(testPos, dimensions, rotation, id)) {
+          snappedPos[0] = snapToLeftX
+          foundSnap = true
+          bestSnapDistance = distanceToLeft
+        }
+      }
+      
+      // If snapped on X-axis, also try to align Z-axis (depth)
+      if (foundSnap) {
+        const zDistance = Math.abs(pos[2] - other.position[2])
+        if (zDistance < SNAP_THRESHOLD) {
+          snappedPos[2] = other.position[2]
+        }
+      }
+    }
+    
+    return snappedPos
+  }
+
   const handleRotate45 = (e: React.MouseEvent) => {
     e.stopPropagation()
     const newRotation: [number, number, number] = [
@@ -86,27 +203,72 @@ export function DraggableFurniture({
   }
 
   const bind = useDrag(
-    ({ active, movement: [mx, my], timeStamp, event }) => {
+    ({ active, xy: [x, y], first, event }) => {
       if (event) {
         event.stopPropagation()
       }
 
       setIsDragging(active)
+      isDraggingRef.current = active
+
+      if (first && meshRef.current) {
+        const raycaster = raycasterRef.current
+        const pointer = pointerRef.current
+
+        const rect = gl.domElement.getBoundingClientRect()
+        pointer.x = ((x - rect.left) / rect.width) * 2 - 1
+        pointer.y = -((y - rect.top) / rect.height) * 2 + 1
+
+        raycaster.setFromCamera(pointer, camera)
+
+        const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -position[1])
+
+        const intersectionPoint = new THREE.Vector3()
+        raycaster.ray.intersectPlane(floorPlane, intersectionPoint)
+
+        if (intersectionPoint) {
+          dragOffsetRef.current.set(
+            position[0] - intersectionPoint.x,
+            0,
+            position[2] - intersectionPoint.z
+          )
+        }
+      }
 
       if (active && meshRef.current) {
-        // Convert mouse movement to world coordinates
-        const factor = 0.01
-        const newPosition: [number, number, number] = [
-          position[0] + mx * factor,
-          position[1],
-          position[2] + my * factor,
-        ]
+        const raycaster = raycasterRef.current
+        const pointer = pointerRef.current
 
-        // Apply constraints and magnetization
-        const constrainedPosition = constrainToRoom(newPosition)
-        const finalPosition = magnetizePosition(constrainedPosition)
+        const rect = gl.domElement.getBoundingClientRect()
+        pointer.x = ((x - rect.left) / rect.width) * 2 - 1
+        pointer.y = -((y - rect.top) / rect.height) * 2 + 1
 
-        updateFurniturePosition(id, finalPosition)
+        raycaster.setFromCamera(pointer, camera)
+
+        const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -position[1])
+        const intersectionPoint = new THREE.Vector3()
+        raycaster.ray.intersectPlane(floorPlane, intersectionPoint)
+
+        if (intersectionPoint) {
+          const newPosition: [number, number, number] = [
+            intersectionPoint.x + dragOffsetRef.current.x,
+            position[1],
+            intersectionPoint.z + dragOffsetRef.current.z,
+          ]
+
+          let constrainedPosition = constrainToRoom(newPosition)
+          
+          // Check for collision and adjust if needed
+          if (checkCollision(constrainedPosition, dimensions, rotation, id)) {
+            // If there's a collision, keep the current position (don't allow movement)
+            constrainedPosition = [meshRef.current.position.x, position[1], meshRef.current.position.z]
+          }
+          
+          const snappedPosition = snapToNearbyFurniture(constrainedPosition)
+          const finalPosition = magnetizePosition(snappedPosition)
+
+          targetPositionRef.current.set(finalPosition[0], finalPosition[1], finalPosition[2])
+        }
       }
     },
     {
@@ -114,7 +276,19 @@ export function DraggableFurniture({
     },
   )
 
-  // Handle keyboard rotation
+  useFrame((state, delta) => {
+    if (meshRef.current && isDraggingRef.current) {
+      const smoothingFactor = 15 // Higher = faster following (10-20 is good range)
+      const lerpAmount = 1 - Math.exp(-smoothingFactor * delta)
+
+      const currentPos = meshRef.current.position
+      currentPos.x += (targetPositionRef.current.x - currentPos.x) * lerpAmount
+      currentPos.z += (targetPositionRef.current.z - currentPos.z) * lerpAmount
+
+      updateFurniturePosition(id, [currentPos.x, currentPos.y, currentPos.z])
+    }
+  })
+
   useFrame(() => {
     if (isSelected && meshRef.current) {
       const handleKeyPress = (event: KeyboardEvent) => {
@@ -163,7 +337,6 @@ export function DraggableFurniture({
     >
       {children}
 
-      {/* Selection outline */}
       {isSelected && (
         <lineSegments>
           <edgesGeometry
@@ -173,7 +346,6 @@ export function DraggableFurniture({
         </lineSegments>
       )}
 
-      {/* Hover outline */}
       {isHovered && !isSelected && (
         <lineSegments>
           <edgesGeometry
@@ -183,12 +355,13 @@ export function DraggableFurniture({
         </lineSegments>
       )}
 
-      {/* Drag indicator */}
       {isDragging && (
-        <mesh position={[0, dimensions.height / 100 / 2 + 0.1, 0]}>
-          <cylinderGeometry args={[0.05, 0.05, 0.02, 8]} />
-          <meshBasicMaterial color="#ef4444" transparent opacity={0.7} />
-        </mesh>
+        <>
+          <mesh position={[0, -dimensions.height / 100 / 2 + 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[Math.max(dimensions.width, dimensions.depth) / 100 / 2 + 0.2, 32]} />
+            <meshBasicMaterial color="#000000" transparent opacity={0.3} />
+          </mesh>
+        </>
       )}
 
       {isSelected && !isDragging && (
