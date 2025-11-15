@@ -3218,30 +3218,20 @@ const FloatingControls = () => {
 
 // --- DRAGGABLE FURNITURE GROUP ---
 
-// Define RoomFurniture type if it's not globally available
-interface RoomFurniture {
-  id: string
-  type: string
-  dimensions: { width: number; height: number; depth: number }
-  position: [number, number, number]
-  rotation?: [number, number, number]
-  configuration?: any // Placeholder for configuration object
-  bevelConfig?: BevelConfig
-}
-
-function DraggableFurniture({ furniture, children }: { furniture: RoomFurniture; children: React.ReactNode }) {
+function DraggableFurniture({ furniture, children }: { furniture: any; children: React.ReactNode }) {
   const selectFurniture = useFurnitureStore((state) => state.selectFurniture)
   const updateFurniturePosition = useFurnitureStore((state) => state.updateFurniturePosition)
   const setIsDraggingFurniture = useFurnitureStore((state) => state.setIsDraggingFurniture)
 
   const { camera, gl } = useThree()
-  const groupRef = useRef<THREE.Group>(null)
   const [isDragging, setIsDragging] = useState(false)
-  const hasMoved = useRef(false)
   const dragOffset = useRef<THREE.Vector3>(new THREE.Vector3())
+  const targetPosition = useRef<THREE.Vector3>(new THREE.Vector3(...furniture.position))
+  const currentPosition = useRef<THREE.Vector3>(new THREE.Vector3(...furniture.position))
   const raycaster = useRef(new THREE.Raycaster())
   const floorPlane = useRef(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0))
   const intersectionPoint = useRef(new THREE.Vector3())
+  const lastUpdatedPosition = useRef<THREE.Vector3>(new THREE.Vector3(...furniture.position))
 
   const ROOM_BOUNDS = {
     minX: -5,
@@ -3252,11 +3242,30 @@ function DraggableFurniture({ furniture, children }: { furniture: RoomFurniture;
 
   const setIsInteractingWithFurniture = useFurnitureStore((state) => state.setIsInteractingWithFurniture)
 
-  const handleClick = (e: ThreeEvent<MouseEvent>) => {
-    if (!hasMoved.current) {
-      e.stopPropagation()
-      selectFurniture(furniture.id)
+  useFrame((state, delta) => {
+    if (isDragging) {
+      currentPosition.current.lerp(targetPosition.current, 1 - Math.exp(-10 * delta))
+
+      const distanceChanged = currentPosition.current.distanceTo(lastUpdatedPosition.current)
+      if (distanceChanged > 0.01) {
+        updateFurniturePosition(furniture.id, [
+          currentPosition.current.x,
+          currentPosition.current.y,
+          currentPosition.current.z,
+        ])
+        lastUpdatedPosition.current.copy(currentPosition.current)
+      }
+    } else {
+      // Sync with furniture position when not dragging
+      currentPosition.current.set(...furniture.position)
+      targetPosition.current.set(...furniture.position)
+      lastUpdatedPosition.current.set(...furniture.position)
     }
+  })
+
+  const handleClick = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation()
+    selectFurniture(furniture.id)
   }
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
@@ -3264,7 +3273,6 @@ function DraggableFurniture({ furniture, children }: { furniture: RoomFurniture;
     setIsInteractingWithFurniture(true)
     setIsDraggingFurniture(true)
     setIsDragging(true)
-    hasMoved.current = false
 
     raycaster.current.setFromCamera(
       {
@@ -3324,18 +3332,8 @@ function DraggableFurniture({ furniture, children }: { furniture: RoomFurniture;
       newX = Math.max(ROOM_BOUNDS.minX + extentX, Math.min(ROOM_BOUNDS.maxX - extentX, newX))
       newZ = Math.max(ROOM_BOUNDS.minZ + extentZ, Math.min(ROOM_BOUNDS.maxZ - extentZ, newZ))
 
-      if (groupRef.current) {
-        const oldX = groupRef.current.position.x
-        const oldZ = groupRef.current.position.z
-        if (Math.abs(oldX - newX) > 0.01 || Math.abs(oldZ - newZ) > 0.01) {
-          hasMoved.current = true
-        }
-      }
-
-      // Directly update the Three.js group position for smooth dragging
-      if (groupRef.current) {
-        groupRef.current.position.set(newX, furniture.position[1], newZ)
-      }
+      // Update target position for smooth interpolation
+      targetPosition.current.set(newX, furniture.position[1], newZ)
     }
   }
 
@@ -3345,15 +3343,6 @@ function DraggableFurniture({ furniture, children }: { furniture: RoomFurniture;
     setIsDraggingFurniture(false)
     setIsDragging(false)
 
-    // Only update the store once when dragging is complete
-    if (groupRef.current) {
-      updateFurniturePosition(furniture.id, [
-        groupRef.current.position.x,
-        groupRef.current.position.y,
-        groupRef.current.position.z,
-      ])
-    }
-
     // @ts-ignore
     e.target.releasePointerCapture(e.pointerId)
 
@@ -3362,9 +3351,6 @@ function DraggableFurniture({ furniture, children }: { furniture: RoomFurniture;
 
   return (
     <group
-      ref={groupRef}
-      position={furniture.position}
-      rotation={furniture.rotation}
       onClick={handleClick}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -3377,12 +3363,10 @@ function DraggableFurniture({ furniture, children }: { furniture: RoomFurniture;
         if (!isDragging) gl.domElement.style.cursor = 'default'
       }}
     >
-      <group position={[0, furniture.dimensions.height / 200, 0]}>
-        {children} {/* This will render DetailedFurnitureModel */}
-      </group>
+      {children}
 
       {isDragging && (
-        <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[0, -furniture.dimensions.height / 200 + 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <circleGeometry args={[Math.max(furniture.dimensions.width, furniture.dimensions.depth) / 150, 32]} />
           <meshBasicMaterial color="#000000" transparent opacity={0.2} />
         </mesh>
@@ -3390,6 +3374,7 @@ function DraggableFurniture({ furniture, children }: { furniture: RoomFurniture;
     </group>
   )
 }
+
 // --- CANVAS CLICK HANDLER ---
 
 function CanvasClickHandler() {
@@ -3490,25 +3475,28 @@ export function FurnitureBuilderCanvas({
 
         {roomFurniture.map((furniture) => (
           <DraggableFurniture key={furniture.id} furniture={furniture}>
-            <DetailedFurnitureModel
-              type={furniture.type}
-              dimensions={furniture.dimensions}
-              position={[0, 0, 0]} // Position handled by DraggableFurniture group
-              materialColor={furniture.configuration?.materialColor}
-              colorConfig={furniture.configuration?.colorConfig}
-              backPanelConfig={furniture.configuration?.backPanelConfig}
-              baseConfig={furniture.configuration?.baseConfig}
-              bevelConfig={furniture.bevelConfig}
-              isSelected={furniture.id === selectedFurnitureId}
-              customDividers={furniture.configuration?.customDividers || []}
-              compartmentConfigs={furniture.configuration?.compartmentConfigs}
-              doorConfig={furniture.configuration?.doorConfig}
-              drawerConfig={furniture.configuration?.drawerConfig}
-              doorsOpen={furniture.configuration?.doorsOpen}
-              showDoors={false} // Handled by DetailedFurnitureModel itself
-              selectedFurnitureId={null} // Handled by DraggableFurniture click
-              rotation={furniture.rotation}
-            />
+            <group position={furniture.position} rotation={furniture.rotation}>
+              <DetailedFurnitureModel
+                type={furniture.type}
+                dimensions={furniture.dimensions}
+                position={[0, furniture.dimensions.height / 200, 0]}
+                materialColor={furniture.configuration?.materialColor}
+                colorConfig={furniture.configuration?.colorConfig || colorConfig}
+                backPanelConfig={furniture.configuration?.backPanelConfig || backPanelConfig}
+                baseConfig={furniture.configuration?.baseConfig}
+                bevelConfig={furniture.bevelConfig}
+                isSelected={selectedFurnitureId === furniture.id}
+                customDividers={furniture.configuration?.customDividers || []}
+                compartmentConfigs={furniture.configuration?.compartmentConfigs || compartmentConfigs}
+                onPanelClick={() => selectFurniture(furniture.id)} // Use selectFurniture from store
+                doorConfig={furniture.configuration?.doorConfig}
+                drawerConfig={furniture.configuration?.drawerConfig}
+                doorsOpen={furniture.configuration?.doorsOpen}
+                showDoors={showDoors}
+                selectedFurnitureId={selectedFurnitureId}
+                rotation={furniture.rotation}
+              />
+            </group>
           </DraggableFurniture>
         ))}
 
