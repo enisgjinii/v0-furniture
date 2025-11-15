@@ -69,6 +69,7 @@ interface FurnitureState {
   selectedFurnitureId: string | null
 
   isInteractingWithFurniture: boolean
+  isDraggingFurniture: boolean
 
   // Actions - Shelves and columns
   updateShelfPosition: (index: number, position: number) => void
@@ -114,6 +115,7 @@ interface FurnitureState {
   setMagnetization: (enabled: boolean) => void
 
   setIsInteractingWithFurniture: (isInteracting: boolean) => void
+  setIsDraggingFurniture: (isDragging: boolean) => void
 }
 
 export const useFurnitureStore = create<FurnitureState>()(
@@ -132,6 +134,7 @@ export const useFurnitureStore = create<FurnitureState>()(
     isMagnetizationEnabled: true, // Magnetization is enabled by default
 
     isInteractingWithFurniture: false,
+    isDraggingFurniture: false,
 
     // Shelf and column actions
     updateShelfPosition: (index, position) =>
@@ -457,5 +460,6 @@ export const useFurnitureStore = create<FurnitureState>()(
     setMagnetization: (enabled) => set({ isMagnetizationEnabled: enabled }),
 
     setIsInteractingWithFurniture: (isInteracting: boolean) => set({ isInteractingWithFurniture: isInteracting }),
+    setIsDraggingFurniture: (isDragging: boolean) => set({ isDraggingFurniture: isDragging }),
   })),
 )

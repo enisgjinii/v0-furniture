@@ -1,6 +1,6 @@
 "use client"
 
-import { getWoodMaterialById, getWoodMaterialByMaterialId } from "./wood-materials-service"
+import { getWoodMaterialById } from "./wood-materials-service"
 import { useState, useEffect } from "react"
 
 export interface MaterialTexture {
@@ -62,22 +62,8 @@ export function useMaterialTexture(materialId: string | undefined) {
           } catch (error) {
             console.error(`[v0] Error fetching material by ID ${trimmedId}:`, error)
           }
-        }
-
-        if (!material) {
-          try {
-            material = await getWoodMaterialByMaterialId(trimmedId)
-          } catch (error) {
-            console.error(`[v0] Error fetching material by material_id ${trimmedId}:`, error)
-          }
-        }
-
-        if (!material && trimmedId.toLowerCase() !== trimmedId) {
-          try {
-            material = await getWoodMaterialByMaterialId(trimmedId.toLowerCase())
-          } catch (error) {
-            console.error(`[v0] Error fetching material by lowercase material_id ${trimmedId.toLowerCase()}:`, error)
-          }
+        } else {
+          console.log(`[v0] Material ID '${trimmedId}' is not a valid UUID, skipping database lookup`)
         }
 
         if (material) {
@@ -94,9 +80,6 @@ export function useMaterialTexture(materialId: string | undefined) {
           }
           materialCache.set(cacheKey, materialInfo)
           materialCache.set(material.id, materialInfo)
-          if ((material as any)?.material_id) {
-            materialCache.set((material as any).material_id, materialInfo)
-          }
         } else {
           console.log(`[v0] Material not found for key: ${trimmedId}`)
           materialCache.set(cacheKey, null)

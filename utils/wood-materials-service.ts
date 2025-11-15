@@ -436,13 +436,21 @@ export async function getWoodMaterialById(id: string): Promise<WoodMaterial | nu
 // Get material by material_id
 export async function getWoodMaterialByMaterialId(materialId: string): Promise<WoodMaterial | null> {
   try {
-    const supabase = getSupabase()
-    console.log(`🔍 Fetching material with material_id: ${materialId}`)
+    // Check if materialId is a valid UUID before querying
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    if (!uuidRegex.test(materialId)) {
+      console.log(`🔍 Material ID '${materialId}' is not a valid UUID, skipping database query`)
+      return null
+    }
 
-    const { data, error } = await supabase.from("materials").select("*").eq("material_id", materialId).single()
+    const supabase = getSupabase()
+    console.log(`🔍 Fetching material with id: ${materialId}`)
+
+    // Query by 'id' column
+    const { data, error } = await supabase.from("materials").select("*").eq("id", materialId).single()
 
     if (error) {
-      console.error("❌ Error fetching material by material_id:", error)
+      console.error("❌ Error fetching material by id:", error)
       if (error.code === "PGRST116") {
         return null // Not found
       }
