@@ -1123,7 +1123,7 @@ export function FurnitureModel({
 
     const scale = sizeToScale(opts?.size) * 0.8 // base tweak for typical cabinet scale
     const rotationY = opts?.rotateY ?? 0
-    // Lightly offset outwards to sit on the front surface
+    // Lightly offset outwards to sit on the front face
     const pos: [number, number, number] = [position[0], position[1], position[2]]
 
     return (
@@ -1483,7 +1483,7 @@ export function FurnitureModel({
           <RoundedBox
             args={[compWidth - 0.02, drawerHeight - 0.01, drawerThickness]}
             radius={0.001}
-            position={[0, 0, compDepth / 2 - drawerThickness / 2]}
+            position={[0, drawerY, compDepth / 2 - drawerThickness / 2]}
             smoothness={4}
           >
             <meshStandardMaterial {...drawerMaterialProps} />
@@ -1520,7 +1520,7 @@ export function FurnitureModel({
           </Box>
 
           {/* Drawer handle */}
-          {renderDrawerHandle([0, 0, compDepth / 2])}
+          {renderDrawerHandle([0, drawerY, compDepth / 2])}
         </group>
       )
     }
@@ -2103,6 +2103,7 @@ export function FurnitureModel({
             const drawerWidth = width - 2 * panelThickness - 0.01 // Slightly smaller than the space
             const drawerDepth = depth - panelThickness - 0.01
             const drawerThickness = 0.02
+            // </CHANGE>
 
             // Calculate the Y position for the drawer
             const drawerY = panelThickness + index * drawerHeight
@@ -2113,7 +2114,7 @@ export function FurnitureModel({
                 <RoundedBox
                   args={[drawerWidth, drawerHeight - 0.01, drawerThickness]}
                   radius={edgeRadius}
-                  position={[0, drawerY, depth / 2 - drawerThickness / 2]}
+                  position={[0, drawerY, depth / 2 + drawerThickness / 2]}
                   smoothness={4}
                 >
                   <meshStandardMaterial {...drawerMaterialProps} />
@@ -2127,7 +2128,7 @@ export function FurnitureModel({
 
         {/* Doors - only render if explicitly enabled */}
         {hasDoors && doorConfig?.hasDoors && (
-          <group position={[0, height / 2, depth / 2 - panelThickness / 2]}>
+          <group position={[0, height / 2, depth / 2 + panelThickness / 2]}>
             <group ref={(el) => (doorRefs.current[0] = el)} position={[-width / 2 + panelThickness, 0, 0]}>
               <RoundedBox
                 args={[
@@ -2136,7 +2137,7 @@ export function FurnitureModel({
                   panelThickness,
                 ]}
                 radius={edgeRadius}
-                position={[width / 2 - panelThickness, hasDrawers ? totalDrawerHeight / 2 : 0, 0]}
+                position={[0, hasDrawers ? totalDrawerHeight / 2 : 0, 0]}
                 smoothness={4}
               >
                 <meshStandardMaterial {...doorMaterialProps} />
@@ -2297,7 +2298,6 @@ export function FurnitureModel({
             const drawerWidth = width - 2 * panelThickness - 0.01 // Slightly smaller than the space
             const drawerDepth = depth - panelThickness - 0.01
             const drawerThickness = 0.02
-            const drawerHeight = totalDrawerHeight / drawerCount
 
             return (
               <group key={`drawer-${index}`}>
@@ -2994,9 +2994,7 @@ export function FurnitureModel({
         {/* Drawers */}
         {hasDrawers && (
           <>
-            {/* TODO: Implement drawer rendering */}
-            {/* This is a placeholder for drawer implementation */}
-            <group position={[0, totalDrawerHeight / 2, depth / 2 + 0.005]}>
+            <group position={[0, totalDrawerHeight / 2, depth / 2 + 0.01]}>
               {/* Drawer fronts */}
               {Array.from({ length: drawerCount }).map((_, i) => {
                 const drawerHeight = totalDrawerHeight / drawerCount

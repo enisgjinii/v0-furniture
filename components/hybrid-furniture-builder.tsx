@@ -132,13 +132,21 @@ function deriveDoorStateFromFrontsLocal(
     handleColor: "#C0C0C0",
   }
 
+  const firstFrontWithDoors = frontList.find((front) => front.type !== "none")
+  const mountingStyle = firstFrontWithDoors?.mountingStyle || "overlay"
+
+  console.log("[v0] deriveDoorStateFromFrontsLocal - mountingStyle from fronts:", mountingStyle)
+
   const doorConfig: DoorConfig = {
     ...baseDoorConfig,
     hasDoors,
     type: resolvedDoorType,
     handleType: baseDoorConfig.handleType || globalHandle.type,
     handleColor: baseDoorConfig.handleColor || globalHandle.color,
+    mountingType: mountingStyle,
   }
+
+  console.log("[v0] deriveDoorStateFromFrontsLocal - final doorConfig:", doorConfig)
 
   return { doorConfig, compartmentDoors }
 }
@@ -631,11 +639,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const [compartmentConfigs, setCompartmentConfigs] = useState<CompartmentConfig[]>([])
   const [frontConfigs, setFrontConfigs] = useState<FrontConfig[]>([])
   const [colorConfig, setColorConfig] = useState<ColorConfig>({
-    bodyMaterial: "premium-decor",
+    bodyMaterial: "8685",
     bodyColor: "#FFFFFF",
-    frontMaterial: "premium-decor",
+    frontMaterial: "8685",
     frontColor: "#FFFFFF",
-    backMaterial: "#FFFFFF",
+    backMaterial: "8685",
     backColor: "#FFFFFF",
   })
   const [globalHandleConfig, setGlobalHandleConfig] = useState<HandleConfig>({
@@ -645,7 +653,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     size: "small",
     position: "bottom",
   })
-  const [individualHandleConfigs, setIndividualHandleConfigs] = useState<Record<string, HandleConfig>>({})
+  const [individualHandleConfigs, setIndividualHandleConfigs] = useState<Record<string, HandleConfig>>({});
   const [useGlobalHandles, setUseGlobalHandles] = useState(true)
 
   // State for door open/close animation

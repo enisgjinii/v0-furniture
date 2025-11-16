@@ -122,6 +122,8 @@ type DetailedFurnitureModelProps = {
     softClose?: boolean
     handlePosition?: string // Added for door handle positioning
     handleSize?: string // Added for door handle sizing
+    handlePositionRatio?: number // Added for door handle positioning ratio
+    mountingType?: "inset" | "overlay" // ADDED FOR THE MERGE
   }
   drawerConfig?: {
     hasDrawers: boolean
@@ -158,6 +160,8 @@ type FurnitureBuilderCanvasProps = {
     softClose?: boolean
     handlePosition?: string // Added for door handle positioning
     handleSize?: string // Added for door handle sizing
+    handlePositionRatio?: number // Added for door handle positioning ratio
+    mountingType?: "inset" | "overlay" // ADDED FOR THE MERGE
   }
   drawerConfig?: {
     hasDrawers: boolean
@@ -1849,8 +1853,8 @@ function DetailedFurnitureModel({
   onDividerMouseDown,
   doorConfig,
   drawerConfig,
-  doorsOpen = false,
-  showDoors = false,
+  doorsOpen, // This prop is now expected and will be managed by parent
+  showDoors, // This prop is now expected and will be managed by parent
   selectedFurnitureId,
   rotation, // ADDED: rotation prop
 }: DetailedFurnitureModelProps) {
@@ -1924,8 +1928,12 @@ function DetailedFurnitureModel({
   const doorPanelThickness = 0.018
   const doorPanelGap = 0.004
   const hingeClearance = panelThickness
-  const availableDoorWidth = Math.max(width - panelThickness * 2, panelThickness * 2)
-  const doorBottomY = -height / 2 + panelThickness
+  const mountingType = doorConfig?.mountingType || "overlay"
+  console.log("[v0] Canvas - doorConfig.mountingType:", doorConfig?.mountingType, "resolved mountingType:", mountingType)
+  const availableDoorWidth = mountingType === "overlay"
+    ? Math.max(width - panelThickness * 2, panelThickness * 2) // Overlay: same as interior width
+    : Math.max(width - panelThickness * 4, panelThickness * 2) // Inset: reduced to fit inside frame
+  const handlePositionRatio = doorConfig?.handlePositionRatio ?? 0.65 // 65% from bottom by default
 
   const doorAssemblies = useMemo<DoorAssembly[]>(() => {
     if (!doorConfig?.hasDoors || !showDoors) {
@@ -1933,15 +1941,20 @@ function DetailedFurnitureModel({
     }
 
     const doorType = (doorConfig.type || "single").toLowerCase()
-    const frontSurfaceZ = depth / 2 - doorPanelThickness / 2 + 0.001
-    const openAngle = doorsOpen ? Math.PI / 2.2 : 0
-    const handleOffsetZ = doorPanelThickness / 2 + 0.002
-    const topClearance = 0.002
-    const minTopSeparation = 0.004
+    const bottomClearance = mountingType === "inset" ? 0.003 : 0.001
+    const topClearance = mountingType === "inset" ? 0.003 : 0.001
+    
+    // Overlay: doors sit in front of the frame, covering panel edges
+    // Inset: doors sit inside the frame opening, flush with front edge
+    const frontSurfaceZ = mountingType === "overlay"
+      ? depth / 2 + doorPanelThickness / 2 + 0.002 // Overlay: protrudes in front of frame
+      : depth / 2 - doorPanelThickness / 2 + 0.001 // Inset: recessed to sit inside frame opening
+    
+    console.log("[v0] Door positioning - mountingType:", mountingType, "frontSurfaceZ:", frontSurfaceZ, "depth:", depth, "availableWidth:", availableDoorWidth)
 
-    // Get handle position from config (default to center if not specified)
-    const handlePosition = (doorConfig as any).handlePosition || "center"
-    const handlePositionRatio = HANDLE_POSITION_RATIOS[handlePosition as keyof typeof HANDLE_POSITION_RATIOS] || 0.5
+    const handleOffsetZ = doorPanelThickness / 2 + 0.01
+
+    const openAngle = doorsOpen ? Math.PI / 2.2 : 0
 
     const assemblies: DoorAssembly[] = []
 
@@ -1961,13 +1974,27 @@ function DetailedFurnitureModel({
         return
       }
 
-      const leftTop = Math.max(getFrontTopYAtX(params.leftEdgeX) - topClearance, doorBottomY + minTopSeparation)
-      const rightTop = Math.max(getFrontTopYAtX(params.rightEdgeX) - topClearance, doorBottomY + minTopSeparation)
+      // Bottom of door
+      const doorBottom = mountingType === "inset"
+        ? -height / 2 + panelThickness + bottomClearance // Inset: starts above bottom panel
+        : -height / 2 + bottomClearance // Overlay: can cover bottom panel edge
+
+      // Top of door should be just below the top panel (or sloped top)
+      const topEdgeClearance = mountingType === "inset" 
+        ? panelThickness + topClearance // Inset: ends below top panel
+        : topClearance // Overlay: can extend to cover top panel edge
+      // </CHANGE>
+      const leftTopBound = Math.min(getFrontTopYAtX(params.leftEdgeX), height / 2) - topEdgeClearance
+      const rightTopBound = Math.min(getFrontTopYAtX(params.rightEdgeX), height / 2) - topEdgeClearance
+
+      // Ensure door has minimum height
+      const leftTop = Math.max(leftTopBound, doorBottom + 0.05)
+      const rightTop = Math.max(rightTopBound, doorBottom + 0.05)
 
       const { geometry, handleY, centerY } = createSlopedDoorGeometry(
         params.leafWidth,
         doorPanelThickness,
-        doorBottomY,
+        doorBottom,
         leftTop,
         rightTop,
         handlePositionRatio,
@@ -1982,7 +2009,7 @@ function DetailedFurnitureModel({
         key: params.key,
         hingePosition: [params.hingeX, 0, frontSurfaceZ],
         rotation: [0, params.rotationY, 0],
-        meshPosition: [params.meshX, centerY, 0],
+        meshPosition: [params.meshX, 0, 0],
         geometry,
         handleKey: params.handleKey,
         handlePosition: [handleX, centerY + handleY, handleOffsetZ],
@@ -1993,8 +2020,12 @@ function DetailedFurnitureModel({
 
     if (doorType === "double") {
       const leafWidth = Math.max(availableDoorWidth / 2 - doorPanelGap / 2, 0.05)
-      const hingeXLeft = -width / 2 + hingeClearance
-      const hingeXRight = width / 2 - hingeClearance
+      const hingeXLeft = mountingType === "inset"
+        ? -width / 2 + panelThickness + hingeClearance
+        : -width / 2 + hingeClearance
+      const hingeXRight = mountingType === "inset"
+        ? width / 2 - panelThickness - hingeClearance
+        : width / 2 - hingeClearance
 
       addDoor({
         key: "door-left",
@@ -2023,7 +2054,10 @@ function DetailedFurnitureModel({
       })
     } else {
       const leafWidth = Math.max(availableDoorWidth - doorPanelGap, 0.05)
-      const hingeX = width / 2 - hingeClearance
+      const isLeftHinge = doorType === "single-left"
+      const hingeX = isLeftHinge
+        ? (mountingType === "inset" ? -width / 2 + panelThickness + hingeClearance : -width / 2 + hingeClearance)
+        : (mountingType === "inset" ? width / 2 - panelThickness - hingeClearance : width / 2 - hingeClearance)
 
       addDoor({
         key: "door-single",
@@ -2044,14 +2078,17 @@ function DetailedFurnitureModel({
     doorConfig,
     showDoors,
     depth,
+    height,
+    panelThickness,
     doorPanelThickness,
-    doorsOpen,
-    doorBottomY,
     doorPanelGap,
     availableDoorWidth,
     hingeClearance,
     width,
     getFrontTopYAtX,
+    handlePositionRatio,
+    mountingType,
+    doorsOpen,
   ])
 
   const innerWidth = Math.max(width - 2 * panelThickness, 0.01)
@@ -3085,14 +3122,18 @@ function DetailedFurnitureModel({
 
       {/* Door assemblies */}
       {doorAssemblies.map((assembly) => (
-        <group key={assembly.key} position={assembly.meshPosition} rotation={assembly.rotation}>
-          <mesh geometry={assembly.geometry} castShadow receiveShadow>
-            <MaterialTexture
-              materialId={doorConfig?.material || frontMaterialId}
-              fallbackColor={doorConfig?.color || frontColor}
-            />
-          </mesh>
-          {renderDoorHandle(assembly.handleKey, assembly.handlePosition, assembly.handleRotationOffsetY)}
+        <group key={`${assembly.key}-hinge`} position={assembly.hingePosition}>
+          <group rotation={assembly.rotation}>
+            <group position={assembly.meshPosition}>
+              <mesh geometry={assembly.geometry} castShadow receiveShadow>
+                <MaterialTexture
+                  materialId={doorConfig?.material || frontMaterialId}
+                  fallbackColor={doorConfig?.color || frontColor}
+                />
+              </mesh>
+              {renderDoorHandle(assembly.handleKey, assembly.handlePosition, assembly.handleRotationOffsetY)}
+            </group>
+          </group>
         </group>
       ))}
     </group>
@@ -3319,11 +3360,11 @@ function DraggableFurniture({ furniture, children }: { furniture: any; children:
       // Calculate bounding box corners accounting for rotation
       const cos = Math.cos(rotation)
       const sin = Math.sin(rotation)
-      
+
       // Get the maximum extent in X and Z directions after rotation
       const halfWidth = furnitureWidth / 2
       const halfDepth = furnitureDepth / 2
-      
+
       // Calculate rotated bounding box extents
       const extentX = Math.abs(halfWidth * cos) + Math.abs(halfDepth * sin)
       const extentZ = Math.abs(halfWidth * sin) + Math.abs(halfDepth * cos)
@@ -3437,16 +3478,72 @@ export function FurnitureBuilderCanvas({
   const colorConfig = propsColorConfig || storeColorConfig
   const backPanelConfig = propsBackPanelConfig || storeBackPanelConfig
 
-  // Get selected furniture ID from the store
-  // const selectedFurnitureId = useFurnitureStore((state) => state.selectedFurnitureId) // already declared above
-
-  // Removed error handling logic as it's not strictly necessary for this component's core function
-  // if (error) {
-  //   return <ErrorFallback error={error} />
-  // }
-
+  // State for doors open/close
+  const [doorsOpen, setDoorsOpen] = React.useState(false) // Changed from true to false so doors default to closed
+  const [doorsVisible, setDoorsVisible] = React.useState(true)
+  // </CHANGE>
   return (
     <div className="w-full h-full relative">
+      <div className="absolute top-4 right-4 z-10 flex gap-2">
+        <button
+          onClick={() => setDoorsOpen(!doorsOpen)}
+          className="w-10 h-10 bg-white/90 hover:bg-white rounded-lg shadow-md flex items-center justify-center transition-colors"
+          title={doorsOpen ? "Close doors" : "Open doors"}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            {doorsOpen ? (
+              <>
+                <rect x="3" y="3" width="8" height="18" rx="1" />
+                <path d="M13 3h8v18h-8" />
+                <circle cx="7" cy="12" r="1" />
+              </>
+            ) : (
+              <>
+                <rect x="3" y="3" width="18" height="18" rx="1" />
+                <circle cx="9" cy="12" r="1" />
+              </>
+            )}
+          </svg>
+        </button>
+        <button
+          onClick={() => setDoorsVisible(!doorsVisible)}
+          className="w-10 h-10 bg-white/90 hover:bg-white rounded-lg shadow-md flex items-center justify-center transition-colors"
+          title={doorsVisible ? "Hide doors" : "Show doors"}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            {doorsVisible ? (
+              <>
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </>
+            ) : (
+              <>
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                <line x1="1" y1="1" x2="23" y2="23" />
+              </>
+            )}
+          </svg>
+        </button>
+      </div>
+      {/* </CHANGE> */}
       {/* Removed ErrorBoundary and Suspense for simplicity as requested */}
       {/* <ErrorBoundary fallback={<ErrorFallback error={error} />}> */}
       {/* <Suspense fallback={<CanvasLoader />}> */}
@@ -3489,10 +3586,11 @@ export function FurnitureBuilderCanvas({
                 customDividers={furniture.configuration?.customDividers || []}
                 compartmentConfigs={furniture.configuration?.compartmentConfigs || compartmentConfigs}
                 onPanelClick={() => selectFurniture(furniture.id)} // Use selectFurniture from store
-                doorConfig={furniture.configuration?.doorConfig}
+                doorConfig={{ ...furniture.configuration?.doorConfig, mountingType: furniture.configuration?.doorConfig?.mountingType || doorConfig?.mountingType }} // Merge mountingType
                 drawerConfig={furniture.configuration?.drawerConfig}
-                doorsOpen={furniture.configuration?.doorsOpen}
-                showDoors={showDoors}
+                doorsOpen={doorsOpen}
+                showDoors={doorsVisible}
+                // </CHANGE>
                 selectedFurnitureId={selectedFurnitureId}
                 rotation={furniture.rotation}
               />

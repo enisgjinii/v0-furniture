@@ -15,6 +15,7 @@ export interface DoorConfig {
   handleType?: string
   handleColor?: string
   softClose?: boolean
+  mountingType?: "overlay" | "inset"
 }
 
 interface DoorsTabProps {
@@ -76,7 +77,8 @@ export const DoorsTab = ({
         color: doorConfig.color || doorMaterials[0].options[0].color,
         handleType: doorConfig.handleType || "bar",
         handleColor: doorConfig.handleColor || "#C0C0C0",
-        softClose: doorConfig.softClose !== undefined ? doorConfig.softClose : true
+        softClose: doorConfig.softClose !== undefined ? doorConfig.softClose : true,
+        mountingType: doorConfig.mountingType || "overlay"
       })
     } else {
       setDoorConfig({
@@ -142,6 +144,21 @@ export const DoorsTab = ({
     })
   }
   
+  const mountingOptions = [
+    { id: "overlay", name: "Overlay", description: "Fronts cover the frame edges" },
+    { id: "inset", name: "Inset", description: "Fronts sit within the frame" }
+  ]
+
+  const handleMountingTypeChange = (value: string) => {
+    const mountingType = value as "overlay" | "inset"
+    console.log("[v0] Mounting type changed to:", mountingType)
+    setDoorConfig({
+      ...doorConfig,
+      mountingType
+    })
+  }
+  // </CHANGE>
+
   // If furniture type doesn't support doors, show message
   if (!supportsDoors) {
     return (
@@ -152,200 +169,52 @@ export const DoorsTab = ({
   }
 
   return (
-    <div className="space-y-4 md:space-y-6">
-      {/* Doors toggle */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div>
-          <Label htmlFor="doors-toggle" className="text-sm font-medium">
-            Add Doors
-          </Label>
-          <p className="text-xs text-gray-500">
-            Enable doors for this furniture piece
-          </p>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="space-y-0.5">
+          <Label htmlFor="has-doors" className="text-base">Enable Doors</Label>
+          <p className="text-sm text-gray-500">Add doors to your furniture</p>
         </div>
         <Switch 
-          id="doors-toggle" 
+          id="has-doors" 
           checked={doorConfig.hasDoors}
           onCheckedChange={handleToggleDoors}
         />
       </div>
 
-      {/* Only show door options if doors are enabled */}
       {doorConfig.hasDoors && (
         <>
-          {/* Door type selection */}
-          <div>
-            <Label className="mb-2 block">Door Type</Label>
+          <div className="space-y-3">
+            <Label>Mounting Style</Label>
             <RadioGroup 
-              value={doorConfig.type} 
-              onValueChange={handleDoorTypeChange}
-              className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+              value={doorConfig.mountingType || "overlay"} 
+              onValueChange={handleMountingTypeChange}
+              className="grid grid-cols-2 gap-3"
             >
-              {availableDoorTypes.map(type => (
-                <div
-                  key={type.id}
-                  className={`
-                    p-3 border rounded-md cursor-pointer
-                    ${doorConfig.type === type.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}
-                    hover:border-blue-300 transition-colors
-                  `}
-                  onClick={() => handleDoorTypeChange(type.id)}
-                >
-                  <RadioGroupItem value={type.id} id={`door-${type.id}`} className="sr-only" />
-                  <div className="flex items-center">
-                    <div className="w-8 h-8 bg-gray-200 rounded-md flex items-center justify-center mr-2">
-                      {/* Replace with actual icons for each door type */}
-                      <span className="text-xs">{type.id.split('-')[0].charAt(0).toUpperCase()}</span>
-                    </div>
-                    <Label htmlFor={`door-${type.id}`} className="font-medium">
-                      {type.name}
-                    </Label>
-                  </div>
-                </div>
-              ))}
-            </RadioGroup>
-          </div>
-
-          {/* Door material */}
-          <div>
-            <Label className="mb-2 block">Door Material</Label>
-            <RadioGroup 
-              value={doorConfig.material || doorMaterials[0].id} 
-              onValueChange={handleMaterialChange}
-              className="flex flex-col space-y-2"
-            >
-              {doorMaterials.map(material => (
-                <div key={material.id} className="flex items-center space-x-2">
-                  <RadioGroupItem value={material.id} id={`door-material-${material.id}`} />
-                  <Label htmlFor={`door-material-${material.id}`}>{material.name}</Label>
-                </div>
-              ))}
-            </RadioGroup>
-          </div>
-          
-          {/* Door color */}
-          <div>
-            <Label className="mb-2 block">Door Color</Label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-              {selectedMaterial.options.map(option => (
-                <div 
-                  key={option.id} 
-                  className={`
-                    p-1 border-2 rounded-md cursor-pointer
-                    ${option.color === doorConfig.color ? 'border-blue-500' : 'border-transparent'}
-                    hover:border-blue-300 transition-colors
-                  `}
-                  onClick={() => handleColorChange(option.color)}
-                  title={option.name}
-                >
-                  <div 
-                    className="w-full h-8 rounded-sm" 
-                    style={{ backgroundColor: option.color }}
+              {mountingOptions.map((option) => (
+                <div key={option.id}>
+                  <RadioGroupItem
+                    value={option.id}
+                    id={`mounting-${option.id}`}
+                    className="peer sr-only"
                   />
-                </div>
-                ))}
-            </div>
-                  </div>
-
-          {/* Handle type */}
-          <div>
-            <Label className="mb-2 block">Handle Type</Label>
-            <RadioGroup 
-              value={doorConfig.handleType || "bar"} 
-              onValueChange={handleHandleTypeChange}
-              className="grid grid-cols-1 sm:grid-cols-2 gap-3"
-            >
-              {Object.entries(HANDLE_TYPES).map(([id, name]) => (
-                <div
-                  key={id}
-                  className={`
-                    p-3 border rounded-md cursor-pointer
-                    ${doorConfig.handleType === id ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}
-                    hover:border-blue-300 transition-colors
-                  `}
-                  onClick={() => handleHandleTypeChange(id)}
-                      >
-                  <RadioGroupItem value={id} id={`handle-${id}`} className="sr-only" />
-                  <Label htmlFor={`handle-${id}`} className="font-medium">
-                    {name}
+                  <Label
+                    htmlFor={`mounting-${option.id}`}
+                    className={`
+                      flex flex-col items-start space-y-2 rounded-md border-2 p-4 cursor-pointer transition-all
+                      ${doorConfig.mountingType === option.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}
+                      hover:border-blue-300
+                    `}
+                  >
+                    <span className="font-medium">{option.name}</span>
+                    <span className="text-xs text-gray-500">{option.description}</span>
                   </Label>
                 </div>
               ))}
             </RadioGroup>
-                    </div>
-          
-          {/* Handle color (not for invisible handles) */}
-          {doorConfig.handleType !== "invisible" && (
-            <div>
-              <Label className="mb-2 block">Handle Color</Label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {Object.entries(HANDLE_COLORS).map(([name, color]) => (
-                  <div 
-                    key={name} 
-                    className={`
-                      p-1 border-2 rounded-md cursor-pointer
-                      ${color === doorConfig.handleColor ? 'border-blue-500' : 'border-transparent'}
-                      hover:border-blue-300 transition-colors
-                    `}
-                    onClick={() => handleHandleColorChange(color)}
-                    title={name}
-                  >
-                    <div 
-                      className="w-full h-8 rounded-sm" 
-                      style={{ backgroundColor: color }}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          
-          {/* Soft close switch */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div>
-              <Label htmlFor="soft-close-toggle" className="text-sm font-medium">
-                Soft-Close Hinges
-              </Label>
-              <p className="text-xs text-gray-500">
-                Add soft-close mechanism to prevent slamming
-              </p>
-            </div>
-            <Switch 
-              id="soft-close-toggle" 
-              checked={doorConfig.softClose || false}
-              onCheckedChange={handleSoftCloseChange}
-            />
           </div>
+
         </>
-      )}
-      
-      {/* Door configuration preview */}
-      {doorConfig.hasDoors && (
-        <div className="mt-4 p-3 bg-gray-50 rounded-md">
-          <h3 className="text-sm font-medium mb-2">Door Configuration</h3>
-          <div className="space-y-1 text-sm">
-            <p>Door Type: {DOOR_TYPES.find(t => t.id === doorConfig.type)?.name || doorConfig.type}</p>
-            <p>Material: {doorMaterials.find(m => m.id === doorConfig.material)?.name || "Custom"}</p>
-            <div className="flex items-center">
-              <span>Color:</span>
-              <span 
-                className="inline-block w-4 h-4 ml-2 align-middle border border-gray-300"
-                style={{ backgroundColor: doorConfig.color }}
-              ></span>
-            </div>
-            <p>Handle: {HANDLE_TYPES[doorConfig.handleType as keyof typeof HANDLE_TYPES] || "Default"}</p>
-            {doorConfig.handleType !== "invisible" && (
-              <div className="flex items-center">
-                <span>Handle Color:</span>
-                <span 
-                  className="inline-block w-4 h-4 ml-2 align-middle border border-gray-300"
-                  style={{ backgroundColor: doorConfig.handleColor }}
-                ></span>
-              </div>
-            )}
-            <p>Soft-Close: {doorConfig.softClose ? "Yes" : "No"}</p>
-          </div>
-        </div>
       )}
     </div>
   )
