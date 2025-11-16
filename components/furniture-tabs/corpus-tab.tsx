@@ -4,7 +4,7 @@ import { useState, Component, type ReactNode } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Furniture2DStructureVisualizer } from "@/components/furniture-2d-structure-visualizer"
-import { Grid3X3, RotateCcw } from "lucide-react"
+import { Grid3X3, RotateCcw } from 'lucide-react'
 import { useFurnitureStore } from "@/store/furniture-store"
 import type { BevelConfig } from "@/types/furniture-types"
 
@@ -162,28 +162,23 @@ export function CorpusTab({
                 </div>
 
                 {/* 2D Model with border - reduced size to 260px × 520px */}
-                <div
-                  className="relative bg-white rounded border-2 border-gray-300"
-                  style={{ width: "260px", height: "520px" }}
-                >
-                  <Furniture2DStructureVisualizer
-                    dimensions={dimensions}
-                    shelfCount={shelfCount}
-                    columnCount={columnCount}
-                    divisions={divisions}
-                    onDivisionAdd={handleDivisionAdd}
-                    onDivisionMove={handleDivisionMove}
-                    onDivisionRemove={handleDivisionRemove}
-                    onDividersChange={handleCustomDividersChange}
-                    baseConfig={undefined}
-                    existingDividers={existingDividers}
-                    bevelConfig={bevelConfig}
-                    resetTrigger={resetTrigger}
-                    showStats={false}
-                    showInstructions={false}
-                    containerSize={{ width: 260, height: 520 }}
-                  />
-                </div>
+                <Furniture2DStructureVisualizer
+                  dimensions={dimensions}
+                  shelfCount={shelfCount}
+                  columnCount={columnCount}
+                  divisions={divisions}
+                  onDivisionAdd={handleDivisionAdd}
+                  onDivisionMove={handleDivisionMove}
+                  onDivisionRemove={handleDivisionRemove}
+                  onDividersChange={handleCustomDividersChange}
+                  baseConfig={undefined}
+                  existingDividers={existingDividers}
+                  bevelConfig={bevelConfig}
+                  resetTrigger={resetTrigger}
+                  showStats={false}
+                  showInstructions={false}
+                  containerSize={{ width: 260, height: 520 }}
+                />
               </div>
             </div>
           </CardContent>

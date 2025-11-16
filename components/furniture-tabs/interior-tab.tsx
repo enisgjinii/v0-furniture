@@ -9,9 +9,10 @@ import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { ShoppingBasket, Grid3X3, Plus, RotateCcw } from "lucide-react"
+import { ShoppingBasket, Grid3X3, Plus, RotateCcw } from 'lucide-react'
 import { useFurnitureStore } from "@/store/furniture-store"
 import { calculateCompartmentsFromDividers } from "@/utils/compartment-helpers"
+import { Furniture2DStructureVisualizer } from "@/components/furniture-2d-structure-visualizer"
 
 interface CompartmentConfig {
   id: string
@@ -228,11 +229,7 @@ export function InteriorTab({
         )
         break
       default:
-        elements.push(
-          <div key="empty" className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-            <Plus className="w-6 h-6 text-gray-400" />
-          </div>,
-        )
+        break
     }
 
     if (config.hasLighting) {
@@ -242,101 +239,74 @@ export function InteriorTab({
     return elements
   }
 
-  const renderCompartmentsWithDividers = () => {
+  const renderInteriorStructure = () => {
+    const maxWidth = 280
+    const scale = maxWidth / Math.max(dimensions.width, dimensions.height)
+    const displayWidth = dimensions.width * scale
+    const displayHeight = dimensions.height * scale
+
     return (
-      <div className="relative w-full h-full">
-        {/* Render visual dividers */}
-        <svg className="absolute inset-0 w-full h-full" viewBox="0 0 160 400" preserveAspectRatio="none">
-          {corpusDividers.map((divider) => {
-            // Find the compartment that contains this divider
-            const parentCompartment = compartments.find((comp) => {
-              // Check if this compartment or its parent contains the divider
-              return (
-                divider.compartmentId === comp.id ||
-                divider.compartmentId.startsWith(comp.id.split("-").slice(0, -1).join("-")) ||
-                comp.id.startsWith(divider.compartmentId)
-              )
-            })
+      <div className="relative mx-auto max-w-full" style={{ width: "fit-content" }}>
+        <div className="text-center mb-2">
+          <span className="text-sm font-medium text-blue-600">{dimensions.width} cm</span>
+        </div>
 
-            if (!parentCompartment) return null
+        <div className="flex items-center gap-2">
+          {/* Height label */}
+          <div className="flex items-center" style={{ writingMode: "vertical-lr", transform: "rotate(180deg)" }}>
+            <span className="text-sm font-medium text-blue-600">{dimensions.height} cm</span>
+          </div>
 
-            // Calculate the actual compartment bounds that this divider applies to
-            let compartmentX = 0,
-              compartmentY = 0,
-              compartmentWidth = dimensions.width,
-              compartmentHeight = dimensions.height
-
-            // For dividers with specific compartmentIds, find the correct bounds
-            if (divider.compartmentId !== "root") {
-              // Find all compartments that could be the parent
-              const allCompartments = calculateCompartmentsFromDividers(
-                dimensions,
-                corpusDividers.filter((d) => d.id !== divider.id),
-              )
-              const targetCompartment = allCompartments.find((c) => c.id === divider.compartmentId)
-
-              if (targetCompartment) {
-                compartmentX = targetCompartment.x
-                compartmentY = targetCompartment.y
-                compartmentWidth = targetCompartment.width
-                compartmentHeight = targetCompartment.height
-              }
-            }
-
-            // Scale to SVG coordinates
-            const scaledX = (compartmentX / dimensions.width) * 160
-            const scaledY = (compartmentY / dimensions.height) * 400
-            const scaledWidth = (compartmentWidth / dimensions.width) * 160
-            const scaledHeight = (compartmentHeight / dimensions.height) * 400
-
-            if (divider.type === "vertical") {
-              const lineX = scaledX + scaledWidth * divider.position
-              return (
-                <line
-                  key={divider.id}
-                  x1={lineX}
-                  y1={scaledY}
-                  x2={lineX}
-                  y2={scaledY + scaledHeight}
-                  stroke="#666"
-                  strokeWidth="2"
-                />
-              )
-            } else {
-              const lineY = scaledY + scaledHeight * divider.position
-              return (
-                <line
-                  key={divider.id}
-                  x1={scaledX}
-                  y1={lineY}
-                  x2={scaledX + scaledWidth}
-                  y2={lineY}
-                  stroke="#666"
-                  strokeWidth="2"
-                />
-              )
-            }
-          })}
-        </svg>
-
-        {/* Render compartments */}
-        {compartments.map((compartment) => {
-          return (
-            <div
-              key={compartment.id}
-              className="absolute border border-gray-300 cursor-pointer hover:bg-blue-50 transition-colors"
-              style={{
-                left: `${(compartment.x / dimensions.width) * 100}%`,
-                top: `${(compartment.y / dimensions.height) * 100}%`,
-                width: `${(compartment.width / dimensions.width) * 100}%`,
-                height: `${(compartment.height / dimensions.height) * 100}%`,
-              }}
-              onClick={() => handleCompartmentClick(compartment.id)}
-            >
-              {renderCompartmentInterior(compartment.config)}
+          {/* 2D Model container */}
+          <div className="relative" style={{ width: displayWidth, height: displayHeight }}>
+            <div className="absolute inset-0">
+              <Furniture2DStructureVisualizer
+                dimensions={dimensions}
+                shelfCount={shelfCount}
+                columnCount={columnCount}
+                divisions={[]}
+                onDivisionAdd={() => {}}
+                onDivisionMove={() => {}}
+                onDivisionRemove={() => {}}
+                onDividersChange={onCustomDividersChange}
+                existingDividers={corpusDividers}
+                bevelConfig={bevelConfig}
+                resetTrigger={0}
+                showStats={false}
+                showInstructions={false}
+                containerSize={{ width: displayWidth, height: displayHeight }}
+              />
             </div>
-          )
-        })}
+            
+            {compartments.map((compartment) => {
+              const left = compartment.x * scale
+              const top = compartment.y * scale
+              const width = compartment.width * scale
+              const height = compartment.height * scale
+              
+              return (
+                <div
+                  key={compartment.id}
+                  className="absolute cursor-pointer hover:bg-blue-100 hover:bg-opacity-30 transition-colors"
+                  style={{
+                    left: `${left}px`,
+                    top: `${top}px`,
+                    width: `${width}px`,
+                    height: `${height}px`,
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleCompartmentClick(compartment.id)
+                  }}
+                >
+                  <div className="relative w-full h-full pointer-events-none">
+                    {renderCompartmentInterior(compartment.config)}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
       </div>
     )
   }
@@ -372,27 +342,8 @@ export function InteriorTab({
           </div>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="relative mx-auto max-w-full" style={{ width: "fit-content" }}>
-            {/* Width label */}
-            <div className="text-center mb-2">
-              <span className="text-sm font-medium text-blue-600">{dimensions.width} cm</span>
-            </div>
-
-            {/* Main container with height label */}
-            <div className="flex items-center gap-2">
-              {/* Height label */}
-              <div className="flex items-center" style={{ writingMode: "vertical-lr", transform: "rotate(180deg)" }}>
-                <span className="text-sm font-medium text-blue-600">{dimensions.height} cm</span>
-              </div>
-
-              {/* 2D Model with border - reduced size to 260px × 520px */}
-              <div
-                className="relative bg-white rounded border-2 border-gray-300"
-                style={{ width: "260px", height: "520px" }}
-              >
-                {renderCompartmentsWithDividers()}
-              </div>
-            </div>
+          <div className="relative mx-auto w-full flex justify-center">
+            {renderInteriorStructure()}
           </div>
         </CardContent>
       </Card>
