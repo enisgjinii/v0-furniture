@@ -1351,7 +1351,7 @@ function computeBasePositions(placement: BasePlacement, width: number, depth: nu
   }
 }
 
-function computeBaseY(
+function computeBaseCenterY(
   modelHeight: number,
   baseConfig: BaseConfig,
   baseHeight: number,
@@ -1361,26 +1361,29 @@ function computeBaseY(
   const offsetY = (placement?.offsetYCm ?? 0) / 100
   const mount = placement?.mount ?? (baseConfig.type === "legs" ? "ground" : "body")
 
-  if (mount === "body") {
-    const ratio = placement?.heightRatio ?? 0.5
+  if (mount === "body" || mount === "wall") {
+    const ratio = clampValue(placement?.heightRatio ?? 0.5, 0, 1)
     const anchor = baseHeight + furnitureHeight * ratio
+    let center = anchor
+
     switch (placement?.align) {
       case "top":
-        return anchor - modelHeight / 2 + offsetY
+        center = anchor - modelHeight / 2
+        break
       case "bottom":
-        return anchor + modelHeight / 2 + offsetY
+        center = anchor + modelHeight / 2
+        break
       default:
-        return anchor + offsetY
+        center = anchor
+        break
     }
+
+    return center + offsetY
   }
 
-  // Since cylinder geometry is centered at origin, we need to raise the group by half the leg height
-  // This way: leg bottom = yPosition - legHeight/2 = legHeight/2 - legHeight/2 = 0 (on floor)
-  const ratio = placement?.heightRatio ?? 0
-  const topTarget = baseHeight + ratio
-  const calculatedY = topTarget + modelHeight / 2 + offsetY
-
-  return calculatedY
+  const groundRatio = placement?.heightRatio ?? 0
+  const contactY = baseHeight + groundRatio
+  return contactY - modelHeight / 2 + offsetY
 }
 
 interface AccessoryHelperProps {
@@ -1527,7 +1530,7 @@ function SimpleLegFallback({
   const finalColor = colorOverride || "#8B4513" // Default to saddle brown
 
   const legPositions = computeBasePositions(placement as BasePlacement, width, depth)
-  const computedY = computeBaseY(legHeight, baseConfig as BaseConfig, baseHeight, furnitureHeight)
+  const centerY = computeBaseCenterY(legHeight, baseConfig as BaseConfig, baseHeight, furnitureHeight)
 
   return legPositions.map((pos, index) => {
     let legGeometry
@@ -1539,7 +1542,7 @@ function SimpleLegFallback({
     }
 
     return (
-      <mesh key={`${baseConfig.id}-leg-${index}`} position={[pos[0], computedY - legHeight / 2, pos[1]]} castShadow>
+      <mesh key={`${baseConfig.id}-leg-${index}`} position={[pos[0], centerY, pos[1]]} castShadow>
         {legGeometry}
         <meshStandardMaterial color={finalColor} metalness={0.2} roughness={0.5} />
       </mesh>
@@ -1559,6 +1562,39 @@ type BaseHardwareProps = {
   innerWidth: number
   innerDepth: number
   modelUrl?: string // Added for useGLTF
+}
+
+function SolidBase({
+  baseConfig,
+  width,
+  depth,
+  baseHeight,
+  furnitureHeight,
+  materialColor,
+}: Pick<BaseHardwareProps, "baseConfig" | "width" | "depth" | "baseHeight" | "furnitureHeight" | "materialColor">) {
+  if (!baseConfig?.showSolidBase) {
+    return null
+  }
+
+  const blockHeight = (baseConfig.targetHeightCm ?? baseConfig.height ?? 0) / 100
+  if (blockHeight <= 0) {
+    return null
+  }
+
+  const inset = (baseConfig.placement?.insetCm ?? 0) / 100
+  const offsetX = (baseConfig.placement?.offsetXCm ?? 0) / 100
+  const offsetZ = (baseConfig.placement?.offsetZCm ?? 0) / 100
+  const effectiveWidth = Math.max(width - inset * 2, 0.02)
+  const effectiveDepth = Math.max(depth - inset * 2, 0.02)
+  const centerY = computeBaseCenterY(blockHeight, baseConfig, baseHeight, furnitureHeight)
+  const baseColor = resolveBaseHardwareColor(baseConfig, materialColor) ?? materialColor ?? "#6b4b32"
+
+  return (
+    <mesh position={[offsetX, centerY, offsetZ]} castShadow receiveShadow>
+      <boxGeometry args={[effectiveWidth, blockHeight, effectiveDepth]} />
+      <meshStandardMaterial color={baseColor} roughness={0.7} metalness={0.1} />
+    </mesh>
+  )
 }
 
 function isValidModelPath(path?: string): boolean {
@@ -1598,7 +1634,7 @@ function BaseHardwareModel({
   }, [baseConfig])
 
   const baseY = useMemo(
-    () => computeBaseY(legHeight, baseConfig as BaseConfig, baseHeight, furnitureHeight),
+    () => computeBaseCenterY(legHeight, baseConfig as BaseConfig, baseHeight, furnitureHeight),
     [legHeight, baseConfig, baseHeight, furnitureHeight],
   )
 
@@ -1648,6 +1684,14 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
 
   return (
     <>
+      <SolidBase
+        baseConfig={baseConfig}
+        width={width}
+        depth={depth}
+        baseHeight={baseHeight}
+        furnitureHeight={furnitureHeight}
+        materialColor={materialColor}
+      />
       {normalizedModelPath && isValidPath && !modelPath?.endsWith(".step") && (
         <Suspense fallback={null}>
           <BaseHardwareModel
@@ -1863,6 +1907,7 @@ function DetailedFurnitureModel({
   const height = dimensions.height / 100
   const depth = dimensions.depth / 100
   const panelThickness = 0.018 // 18mm panels
+  const bodyBottomY = -height / 2
 
   const resolveBackPanelThickness = () => {
     const value = backPanelConfig?.thickness
@@ -1899,10 +1944,11 @@ function DetailedFurnitureModel({
 
   const clampHeight = (value: number) => Math.max(panelThickness + 0.005, Math.min(value, height))
 
-  const frontLeftTopY = clampHeight(convertCmToMeters(bevelConfig?.frontLeftTopY, dimensions.height))
-  const frontRightTopY = clampHeight(convertCmToMeters(bevelConfig?.frontRightTopY, dimensions.height))
-  const backLeftTopY = clampHeight(convertCmToMeters(bevelConfig?.backLeftTopY, dimensions.height))
-  const backRightTopYReal = clampHeight(convertCmToMeters(bevelConfig?.backRightTopY, dimensions.height))
+  // Convert from absolute coords (0 to height) to local coords (-height/2 to height/2)
+  const frontLeftTopY = clampHeight(convertCmToMeters(bevelConfig?.frontLeftTopY, dimensions.height)) - height / 2
+  const frontRightTopY = clampHeight(convertCmToMeters(bevelConfig?.frontRightTopY, dimensions.height)) - height / 2
+  const backLeftTopY = clampHeight(convertCmToMeters(bevelConfig?.backLeftTopY, dimensions.height)) - height / 2
+  const backRightTopYReal = clampHeight(convertCmToMeters(bevelConfig?.backRightTopY, dimensions.height)) - height / 2
   const backLeftBottomY = -height / 2 // Use -height / 2 for the bottom edge reference
   const backRightBottomY = -height / 2 // Use -height / 2 for the bottom edge reference
 
@@ -2103,8 +2149,8 @@ function DetailedFurnitureModel({
       : -depth / 2
   const usesBackDepthTrim = bevelType === "back" && bevelConfig?.backDepthUpper !== undefined
 
-  const backPanelTopLeftY = Math.min(cornerHeights.backLeft, height / 2)
-  const backPanelTopRightY = Math.min(cornerHeights.backRight, height / 2)
+  const backPanelTopLeftY = Math.min(cornerHeights.backLeft, height / 2 - panelThickness / 2)
+  const backPanelTopRightY = Math.min(cornerHeights.backRight, height / 2 - panelThickness / 2)
   const backPanelBottomY = backLeftBottomY
 
   const backPanelGeometry = useMemo(() => {
@@ -2232,9 +2278,11 @@ function DetailedFurnitureModel({
       return null
     }
 
-    const topThickness = panelThickness
-    const frontApexY = cornerHeights.frontLeft - height / 2
-    const backApexY = cornerHeights.backLeft - height / 2
+    const panelCenterY = height / 2 - panelThickness / 2
+    const frontLeftY = cornerHeights.frontLeft - panelCenterY
+    const frontRightY = cornerHeights.frontRight - panelCenterY
+    const backLeftY = cornerHeights.backLeft - panelCenterY
+    const backRightY = cornerHeights.backRight - panelCenterY
     const backTrimmedZ = usesBackDepthTrim ? backZ : -depth / 2
 
     const vertices = []
@@ -2242,12 +2290,12 @@ function DetailedFurnitureModel({
     const uvs = []
 
     // Front edge vertices
-    vertices.push(-width / 2, frontApexY, depth / 2) // 0
-    vertices.push(width / 2, frontApexY, depth / 2) // 1
+    vertices.push(-width / 2, frontLeftY, depth / 2) // 0 (front-left)
+    vertices.push(width / 2, frontRightY, depth / 2) // 1 (front-right)
 
     // Back edge vertices
-    vertices.push(-width / 2, backApexY, backTrimmedZ) // 2
-    vertices.push(width / 2, backApexY, backTrimmedZ) // 3
+    vertices.push(-width / 2, backLeftY, backTrimmedZ) // 2 (back-left)
+    vertices.push(width / 2, backRightY, backTrimmedZ) // 3 (back-right)
 
     // Geometry for the top surface
     indices.push(0, 1, 3, 0, 3, 2)
@@ -2265,7 +2313,9 @@ function DetailedFurnitureModel({
   }, [
     bevelType,
     cornerHeights.frontLeft,
+    cornerHeights.frontRight,
     cornerHeights.backLeft,
+    cornerHeights.backRight,
     height,
     width,
     usesBackDepthTrim,
@@ -2280,8 +2330,8 @@ function DetailedFurnitureModel({
     }
 
     const halfThickness = panelThickness / 2
-    const frontLocalTopY = cornerHeights.frontLeft - height / 2
-    const backLocalTopY = cornerHeights.backLeft - height / 2
+    const frontLocalTopY = cornerHeights.frontLeft
+    const backLocalTopY = cornerHeights.backLeft
     const backLocalTopZ = usesBackDepthTrim ? backZ : -depth / 2
 
     const positions = new Float32Array([
@@ -2397,8 +2447,8 @@ function DetailedFurnitureModel({
     }
 
     const halfThickness = panelThickness / 2
-    const frontLocalTopY = cornerHeights.frontRight - height / 2
-    const backLocalTopY = cornerHeights.backRight - height / 2
+    const frontLocalTopY = cornerHeights.frontRight
+    const backLocalTopY = cornerHeights.backRight
     const backLocalTopZ = usesBackDepthTrim ? backZ : -depth / 2
 
     const positions = new Float32Array([
@@ -3010,7 +3060,7 @@ function DetailedFurnitureModel({
           width={width}
           depth={depth}
           furnitureHeight={height}
-          baseHeight={0}
+          baseHeight={bodyBottomY}
           materialColor={materialColor}
           panelThickness={panelThickness}
           innerWidth={innerWidth}
