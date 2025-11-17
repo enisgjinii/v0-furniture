@@ -12,6 +12,7 @@ import { Hardware3DComponent } from "@/components/furniture-parts/Hardware3DComp
 import { useMaterialTexture } from "@/utils/material-texture-loader"
 import * as THREE from "three"
 import type { BevelConfig } from "@/types/furniture-types"
+import { normalizeBevelConfig } from "@/utils/bevel-helpers"
 import type { BaseConfig } from "@/components/furniture-tabs/base-tab"
 import { cn } from "@/lib/utils"
 import { useFurnitureStore } from "@/store/furniture-store"
@@ -1927,7 +1928,23 @@ function DetailedFurnitureModel({
   const backPanelInset = backPanelConfig?.inset && !backPanelConfig?.noOffset ? backPanelThickness * 2 : 0
   const backPanelSideExtension = backPanelConfig?.inset ? Math.min(backPanelThickness * 0.75, panelThickness) : 0
 
-  const bevelType = bevelConfig?.bevel ?? "without"
+  const bevelSelection = bevelConfig?.bevel ?? "without"
+
+  const normalizedBevelConfig = useMemo(() => {
+    return normalizeBevelConfig(
+      {
+        ...bevelConfig,
+        bevel: bevelSelection,
+      },
+      {
+        width: dimensions.width,
+        height: dimensions.height,
+        depth: dimensions.depth,
+      },
+    )
+  }, [bevelConfig, bevelSelection, dimensions.depth, dimensions.height, dimensions.width])
+
+  const bevelType = normalizedBevelConfig.bevel ?? "without"
 
   // Extract color and material properties from colorConfig
   const bodyColor = colorConfig?.bodyColor || materialColor || "#D2B48C"
@@ -1945,10 +1962,10 @@ function DetailedFurnitureModel({
   const clampHeight = (value: number) => Math.max(panelThickness + 0.005, Math.min(value, height))
 
   // Convert from absolute coords (0 to height) to local coords (-height/2 to height/2)
-  const frontLeftTopY = clampHeight(convertCmToMeters(bevelConfig?.frontLeftTopY, dimensions.height)) - height / 2
-  const frontRightTopY = clampHeight(convertCmToMeters(bevelConfig?.frontRightTopY, dimensions.height)) - height / 2
-  const backLeftTopY = clampHeight(convertCmToMeters(bevelConfig?.backLeftTopY, dimensions.height)) - height / 2
-  const backRightTopYReal = clampHeight(convertCmToMeters(bevelConfig?.backRightTopY, dimensions.height)) - height / 2
+  const frontLeftTopY = clampHeight(convertCmToMeters(normalizedBevelConfig.frontLeftTopY, dimensions.height)) - height / 2
+  const frontRightTopY = clampHeight(convertCmToMeters(normalizedBevelConfig.frontRightTopY, dimensions.height)) - height / 2
+  const backLeftTopY = clampHeight(convertCmToMeters(normalizedBevelConfig.backLeftTopY, dimensions.height)) - height / 2
+  const backRightTopYReal = clampHeight(convertCmToMeters(normalizedBevelConfig.backRightTopY, dimensions.height)) - height / 2
   const backLeftBottomY = -height / 2 // Use -height / 2 for the bottom edge reference
   const backRightBottomY = -height / 2 // Use -height / 2 for the bottom edge reference
 
@@ -2144,10 +2161,10 @@ function DetailedFurnitureModel({
   const halfInnerWidth = innerWidth / 2
   const frontZ = depth / 2
   const backZ =
-    bevelType === "back" && bevelConfig?.backDepthUpper !== undefined
-      ? frontZ - bevelConfig.backDepthUpper / 100
+    bevelType === "back" && normalizedBevelConfig.backDepthUpper !== undefined
+      ? frontZ - normalizedBevelConfig.backDepthUpper / 100
       : -depth / 2
-  const usesBackDepthTrim = bevelType === "back" && bevelConfig?.backDepthUpper !== undefined
+  const usesBackDepthTrim = bevelType === "back" && normalizedBevelConfig.backDepthUpper !== undefined
 
   const backPanelTopLeftY = Math.min(cornerHeights.backLeft, height / 2 - panelThickness / 2)
   const backPanelTopRightY = Math.min(cornerHeights.backRight, height / 2 - panelThickness / 2)
@@ -3199,7 +3216,7 @@ function DetailedFurnitureModel({
           dimensions.height,
           dimensions.depth,
           panelThickness,
-          bevelConfig,
+          normalizedBevelConfig,
         )
 
         // Calculate Z position to span from front edge (no panel) to just before back panel
