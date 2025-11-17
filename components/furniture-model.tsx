@@ -175,6 +175,11 @@ function BevelledTopPanel({ width, depth, thickness, heights, position, material
 
     positionAttr.needsUpdate = true
     panelGeometry.computeVertexNormals()
+    if (panelGeometry.attributes.normal) {
+      panelGeometry.attributes.normal.needsUpdate = true
+    }
+    panelGeometry.computeBoundingBox()
+    panelGeometry.computeBoundingSphere()
 
     return { geometry: panelGeometry, centerY }
   }, [width, depth, thickness, frontLeft, frontRight, backLeft, backRight])
@@ -1994,7 +1999,7 @@ export function FurnitureModel({
       : height
 
     return (
-      <group position={[0, -height / 2, 0]}>
+      <group position={[0, -height / 2, 0]} key={`cabinet-bevel-${bevelConfig?.bevel || 'without'}-${bevelConfig?.leftSideHeight || 0}-${bevelConfig?.rightSideHeight || 0}-${bevelConfig?.backHeight || 0}`}>
         {/* Basic cabinet structure - back panel with bevel support */}
         <RoundedBox
           args={[
@@ -2063,14 +2068,20 @@ export function FurnitureModel({
 
         {/* Bevel diagonal panels */}
         {bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight && (
-          <mesh position={[-width / 2 + panelThickness / 2, 0, 0]}>
+          <mesh 
+            position={[
+              -width / 2 + panelThickness / 2, 
+              (bevelConfig.leftSideHeight / 100 + height) / 2 / 2, 
+              0
+            ]}
+          >
             <extrudeGeometry
               args={[
                 new THREE.Shape([
-                  new THREE.Vector2(0, bevelConfig.leftSideHeight / 100),
-                  new THREE.Vector2(0, height),
-                  new THREE.Vector2(panelThickness, height),
-                  new THREE.Vector2(panelThickness, bevelConfig.leftSideHeight / 100),
+                  new THREE.Vector2(0, -(height - bevelConfig.leftSideHeight / 100) / 2),
+                  new THREE.Vector2(0, (height - bevelConfig.leftSideHeight / 100) / 2),
+                  new THREE.Vector2(panelThickness, (height - bevelConfig.leftSideHeight / 100) / 2),
+                  new THREE.Vector2(panelThickness, -(height - bevelConfig.leftSideHeight / 100) / 2),
                 ]),
                 {
                   depth: depth,
@@ -2083,14 +2094,20 @@ export function FurnitureModel({
         )}
 
         {bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight && (
-          <mesh position={[width / 2 - panelThickness / 2, 0, 0]}>
+          <mesh 
+            position={[
+              width / 2 - panelThickness / 2, 
+              (bevelConfig.rightSideHeight / 100 + height) / 2 / 2, 
+              0
+            ]}
+          >
             <extrudeGeometry
               args={[
                 new THREE.Shape([
-                  new THREE.Vector2(0, bevelConfig.rightSideHeight / 100),
-                  new THREE.Vector2(0, height),
-                  new THREE.Vector2(panelThickness, height),
-                  new THREE.Vector2(panelThickness, bevelConfig.rightSideHeight / 100),
+                  new THREE.Vector2(-panelThickness, -(height - bevelConfig.rightSideHeight / 100) / 2),
+                  new THREE.Vector2(-panelThickness, (height - bevelConfig.rightSideHeight / 100) / 2),
+                  new THREE.Vector2(0, (height - bevelConfig.rightSideHeight / 100) / 2),
+                  new THREE.Vector2(0, -(height - bevelConfig.rightSideHeight / 100) / 2),
                 ]),
                 {
                   depth: depth,
@@ -2103,17 +2120,24 @@ export function FurnitureModel({
         )}
 
         {bevelConfig?.bevel === "back" && bevelConfig.backHeight && bevelConfig.backDepthUpper && (
-          <mesh position={[0, 0, -depth / 2 + panelThickness / 2]} rotation={[0, Math.PI / 2, 0]}>
+          <mesh 
+            position={[
+              0, 
+              (bevelConfig.backHeight / 100 + height) / 2 / 2, 
+              -depth / 2 + panelThickness / 2
+            ]} 
+            rotation={[0, 0, 0]}
+          >
             <extrudeGeometry
               args={[
                 new THREE.Shape([
-                  new THREE.Vector2(0, bevelConfig.backHeight / 100),
-                  new THREE.Vector2(0, height),
-                  new THREE.Vector2(bevelConfig.backDepthUpper / 100, height),
-                  new THREE.Vector2(bevelConfig.backDepthUpper / 100, bevelConfig.backHeight / 100),
+                  new THREE.Vector2(-width / 2, -(height - bevelConfig.backHeight / 100) / 2),
+                  new THREE.Vector2(-width / 2, (height - bevelConfig.backHeight / 100) / 2),
+                  new THREE.Vector2(width / 2, (height - bevelConfig.backHeight / 100) / 2),
+                  new THREE.Vector2(width / 2, -(height - bevelConfig.backHeight / 100) / 2),
                 ]),
                 {
-                  depth: width,
+                  depth: bevelConfig.backDepthUpper / 100,
                   bevelEnabled: false,
                 },
               ]}
@@ -2703,7 +2727,7 @@ export function FurnitureModel({
       : height
 
     return (
-      <>
+      <group key={`bevel-${bevelConfig?.bevel || 'without'}-${bevelConfig?.leftSideHeight || 0}-${bevelConfig?.rightSideHeight || 0}-${bevelConfig?.backHeight || 0}`}>
         {/* Left side panel - with notch for back panel and bevel support */}
         <RoundedBox
           args={[
@@ -2770,6 +2794,86 @@ export function FurnitureModel({
           >
             <meshStandardMaterial {...materialProps} />
           </RoundedBox>
+        )}
+
+        {/* Bevel diagonal panels */}
+        {bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight && (
+          <mesh 
+            position={[
+              -width / 2 + sideThickness / 2, 
+              (bevelConfig.leftSideHeight / 100 + height) / 2 / 2, 
+              backPanelInset / 2
+            ]}
+          >
+            <extrudeGeometry
+              args={[
+                new THREE.Shape([
+                  new THREE.Vector2(0, -(height - bevelConfig.leftSideHeight / 100) / 2),
+                  new THREE.Vector2(0, (height - bevelConfig.leftSideHeight / 100) / 2),
+                  new THREE.Vector2(sideThickness, (height - bevelConfig.leftSideHeight / 100) / 2),
+                  new THREE.Vector2(sideThickness, -(height - bevelConfig.leftSideHeight / 100) / 2),
+                ]),
+                {
+                  depth: depth - backPanelInset,
+                  bevelEnabled: false,
+                },
+              ]}
+            />
+            <primitive object={furnitureMaterial} attach="material" />
+          </mesh>
+        )}
+
+        {bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight && (
+          <mesh 
+            position={[
+              width / 2 - sideThickness / 2, 
+              (bevelConfig.rightSideHeight / 100 + height) / 2 / 2, 
+              backPanelInset / 2
+            ]}
+          >
+            <extrudeGeometry
+              args={[
+                new THREE.Shape([
+                  new THREE.Vector2(-sideThickness, -(height - bevelConfig.rightSideHeight / 100) / 2),
+                  new THREE.Vector2(-sideThickness, (height - bevelConfig.rightSideHeight / 100) / 2),
+                  new THREE.Vector2(0, (height - bevelConfig.rightSideHeight / 100) / 2),
+                  new THREE.Vector2(0, -(height - bevelConfig.rightSideHeight / 100) / 2),
+                ]),
+                {
+                  depth: depth - backPanelInset,
+                  bevelEnabled: false,
+                },
+              ]}
+            />
+            <primitive object={furnitureMaterial} attach="material" />
+          </mesh>
+        )}
+
+        {bevelConfig?.bevel === "back" && bevelConfig.backHeight && bevelConfig.backDepthUpper && (
+          <mesh 
+            position={[
+              0, 
+              (bevelConfig.backHeight / 100 + height) / 2 / 2, 
+              -depth / 2 + backPanelThickness / 2 + backPanelInset
+            ]} 
+            rotation={[0, 0, 0]}
+          >
+            <extrudeGeometry
+              args={[
+                new THREE.Shape([
+                  new THREE.Vector2(-width / 2 + sideThickness, -(height - bevelConfig.backHeight / 100) / 2),
+                  new THREE.Vector2(-width / 2 + sideThickness, (height - bevelConfig.backHeight / 100) / 2),
+                  new THREE.Vector2(width / 2 - sideThickness, (height - bevelConfig.backHeight / 100) / 2),
+                  new THREE.Vector2(width / 2 - sideThickness, -(height - bevelConfig.backHeight / 100) / 2),
+                ]),
+                {
+                  depth: bevelConfig.backDepthUpper / 100,
+                  bevelEnabled: false,
+                },
+              ]}
+            />
+            <primitive object={furnitureMaterial} attach="material" />
+          </mesh>
         )}
 
         {/* Top panel - inset between side panels with dynamic depth, aligned to front */}
@@ -3135,7 +3239,7 @@ export function FurnitureModel({
 
         {/* Fasteners */}
         {renderFasteners()}
-      </>
+      </group>
     )
   }
 

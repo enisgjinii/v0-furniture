@@ -1,5 +1,5 @@
 import { create } from "zustand"
-import { subscribeWithSelector } from "zustand/middleware"
+import { subscribeWithSelector, persist, createJSONStorage } from "zustand/middleware"
 import type { Dimensions } from "@/types/furniture-types"
 import type { BevelConfig } from "@/types/furniture-types"
 
@@ -118,8 +118,8 @@ interface FurnitureState {
   setIsDraggingFurniture: (isDragging: boolean) => void
 }
 
-export const useFurnitureStore = create<FurnitureState>()(
-  subscribeWithSelector((set, get) => ({
+export const useFurnitureStore = create<FurnitureState>()(  persist(
+    subscribeWithSelector((set, get) => ({
     shelfPositions: [],
     columnPositions: [],
     compartmentOptions: [],
@@ -434,9 +434,18 @@ export const useFurnitureStore = create<FurnitureState>()(
       })),
 
     updateFurnitureBevel: (id, bevelConfig) =>
-      set((state) => ({
-        roomFurniture: state.roomFurniture.map((item) => (item.id === id ? { ...item, bevelConfig } : item)),
-      })),
+      set((state) => {
+        console.log('[FurnitureStore] Updating bevel for furniture:', id, 'with config:', bevelConfig)
+        const updatedFurniture = state.roomFurniture.map((item) => {
+          if (item.id === id) {
+            const updated = { ...item, bevelConfig }
+            console.log('[FurnitureStore] Updated furniture item:', updated)
+            return updated
+          }
+          return item
+        })
+        return { roomFurniture: updatedFurniture }
+      }),
 
     removeFurniture: (id) =>
       set((state) => ({
@@ -462,4 +471,13 @@ export const useFurnitureStore = create<FurnitureState>()(
     setIsInteractingWithFurniture: (isInteracting: boolean) => set({ isInteractingWithFurniture: isInteracting }),
     setIsDraggingFurniture: (isDragging: boolean) => set({ isDraggingFurniture: isDragging }),
   })),
+  {
+    name: "furniture-store-storage",
+    storage: createJSONStorage(() => localStorage),
+    partialize: (state) => ({
+      roomFurniture: state.roomFurniture,
+      selectedFurnitureId: state.selectedFurnitureId,
+    }),
+  }
+  ),
 )

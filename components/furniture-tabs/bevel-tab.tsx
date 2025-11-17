@@ -38,10 +38,33 @@ export function BevelTab({
     depth: { min: 20, max: 80 },
   }
 
+  // Sync config with incoming bevelConfig prop
+  useEffect(() => {
+    console.log("BevelTab: Incoming bevelConfig changed:", bevelConfig)
+    setConfig((prev) => {
+      const merged = {
+        ...prev,
+        ...bevelConfig,
+      }
+      console.log("BevelTab: Merged config:", merged)
+      return merged
+    })
+  }, [
+    bevelConfig.bevel,
+    bevelConfig.width,
+    bevelConfig.height,
+    bevelConfig.depth,
+    bevelConfig.leftSideHeight,
+    bevelConfig.rightSideHeight,
+    bevelConfig.topHeight,
+    bevelConfig.backDepthUpper,
+    bevelConfig.backHeight,
+  ])
+
   useEffect(() => {
     console.log("BevelTab: config changed, calling onBevelChange with:", config)
     onBevelChange(config)
-  }, [config])
+  }, [config.bevel, config.leftSideHeight, config.rightSideHeight, config.topHeight, config.backDepthUpper, config.backHeight])
 
   const handleBevelTypeChange = (bevel: "without" | "left" | "right" | "back") => {
     const newConfig: BevelConfig = {

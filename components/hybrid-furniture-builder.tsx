@@ -986,7 +986,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   // Handle bevel configuration changes
   const handleBevelChange = useCallback(
     (bevelConfig: BevelConfig) => {
+      console.log('[HybridBuilder] handleBevelChange called with:', bevelConfig)
       if (!selectedFurnitureId) {
+        console.log('[HybridBuilder] No selected furniture, skipping bevel update')
         return
       }
 
@@ -996,6 +998,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         depth: bevelConfig.depth ?? dimensions.depth,
       })
 
+      console.log('[HybridBuilder] Normalized bevel config:', normalized)
       updateFurnitureBevel(selectedFurnitureId, normalized)
 
       if (
@@ -1008,6 +1011,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           height: normalized.height,
           depth: normalized.depth,
         }
+        console.log('[HybridBuilder] Dimensions changed, updating to:', newDimensions)
         setDimensions(newDimensions)
         updateFurnitureDimensions(selectedFurnitureId, newDimensions)
       }
