@@ -123,6 +123,71 @@ interface FurnitureModelProps {
   }>
 }
 
+interface CornerHeights {
+  frontLeft: number
+  frontRight: number
+  backLeft: number
+  backRight: number
+}
+
+interface BevelledTopPanelProps {
+  width: number
+  depth: number
+  thickness: number
+  heights: CornerHeights
+  position: [number, number, number]
+  material: THREE.Material
+}
+
+function BevelledTopPanel({ width, depth, thickness, heights, position, material }: BevelledTopPanelProps) {
+  const { frontLeft, frontRight, backLeft, backRight } = heights
+
+  const { geometry, centerY } = useMemo(() => {
+    const topValues = [frontLeft, frontRight, backLeft, backRight]
+    const bottomValues = topValues.map((value) => value - thickness)
+    const minY = Math.min(...bottomValues)
+    const maxY = Math.max(...topValues)
+    const centerY = (minY + maxY) / 2
+
+    const panelGeometry = new THREE.BoxGeometry(width, thickness, depth, 1, 1, 1)
+    const positionAttr = panelGeometry.attributes.position as THREE.BufferAttribute
+
+    for (let i = 0; i < positionAttr.count; i++) {
+      const x = positionAttr.getX(i)
+      const z = positionAttr.getZ(i)
+
+      const normalizedX = width === 0 ? 0.5 : (x + width / 2) / width
+      const normalizedZ = depth === 0 ? 0.5 : (z + depth / 2) / depth
+
+      const interpolatedTop =
+        backLeft * (1 - normalizedX) * (1 - normalizedZ) +
+        backRight * normalizedX * (1 - normalizedZ) +
+        frontLeft * (1 - normalizedX) * normalizedZ +
+        frontRight * normalizedX * normalizedZ
+
+      const interpolatedBottom = interpolatedTop - thickness
+      const originalY = positionAttr.getY(i)
+      const isTopVertex = originalY >= 0
+      const target = isTopVertex ? interpolatedTop : interpolatedBottom
+
+      positionAttr.setY(i, target - centerY)
+    }
+
+    positionAttr.needsUpdate = true
+    panelGeometry.computeVertexNormals()
+
+    return { geometry: panelGeometry, centerY }
+  }, [width, depth, thickness, frontLeft, frontRight, backLeft, backRight])
+
+  useEffect(() => () => geometry.dispose(), [geometry])
+
+  return (
+    <mesh geometry={geometry} position={[position[0], position[1] + centerY, position[2]]}>
+      <primitive object={material} attach="material" />
+    </mesh>
+  )
+}
+
 function HardwareLegModel({
   legId,
   position,
@@ -1912,6 +1977,22 @@ export function FurnitureModel({
     // Calculate drawer height (if we have drawers)
     const totalDrawerHeight = hasDrawers ? height / 3 : 0 // Allocate 1/3 of height for drawers
 
+    const clampBevelHeightValue = (value?: number) => {
+      if (typeof value !== "number" || Number.isNaN(value)) {
+        return height
+      }
+      const meters = value / 100
+      return Math.max(panelThickness * 2, Math.min(height, meters))
+    }
+
+    const normalizedTopHeight = bevelConfig?.topHeight ? clampBevelHeightValue(bevelConfig.topHeight) : height
+    const normalizedLeftHeight = bevelConfig?.leftSideHeight
+      ? clampBevelHeightValue(bevelConfig.leftSideHeight)
+      : height
+    const normalizedRightHeight = bevelConfig?.rightSideHeight
+      ? clampBevelHeightValue(bevelConfig.rightSideHeight)
+      : height
+
     return (
       <group position={[0, -height / 2, 0]}>
         {/* Basic cabinet structure - back panel with bevel support */}
@@ -2042,14 +2123,44 @@ export function FurnitureModel({
         )}
 
         {/* Top panel */}
-        <RoundedBox
-          args={[width, panelThickness, depth]}
-          radius={edgeRadius}
-          position={[0, height - panelThickness / 2, 0]}
-          smoothness={4}
-        >
-          <primitive object={furnitureMaterial} attach="material" />
-        </RoundedBox>
+        {bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight ? (
+          <BevelledTopPanel
+            width={width}
+            depth={depth}
+            thickness={panelThickness}
+            position={[0, 0, 0]}
+            material={furnitureMaterial}
+            heights={{
+              frontLeft: normalizedLeftHeight,
+              backLeft: normalizedLeftHeight,
+              frontRight: normalizedTopHeight,
+              backRight: normalizedTopHeight,
+            }}
+          />
+        ) : bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight ? (
+          <BevelledTopPanel
+            width={width}
+            depth={depth}
+            thickness={panelThickness}
+            position={[0, 0, 0]}
+            material={furnitureMaterial}
+            heights={{
+              frontLeft: normalizedTopHeight,
+              backLeft: normalizedTopHeight,
+              frontRight: normalizedRightHeight,
+              backRight: normalizedRightHeight,
+            }}
+          />
+        ) : (
+          <RoundedBox
+            args={[width, panelThickness, depth]}
+            radius={edgeRadius}
+            position={[0, height - panelThickness / 2, 0]}
+            smoothness={4}
+          >
+            <primitive object={furnitureMaterial} attach="material" />
+          </RoundedBox>
+        )}
 
         {/* Bottom panel */}
         <RoundedBox
@@ -2294,6 +2405,7 @@ export function FurnitureModel({
         {hasDrawers &&
           drawerCount > 0 &&
           Array.from({ length: drawerCount }).map((_, index) => {
+            const drawerHeight = totalDrawerHeight / drawerCount
             const drawerY = height - (totalDrawerHeight * (drawerCount - index)) / drawerCount
             const drawerWidth = width - 2 * panelThickness - 0.01 // Slightly smaller than the space
             const drawerDepth = depth - panelThickness - 0.01
@@ -2582,6 +2694,14 @@ export function FurnitureModel({
       [getColumnExteriorHeightAtX, height, heightClearance, sideThickness],
     )
 
+    const normalizedTopHeight = bevelConfig?.topHeight ? clampBevelHeightValue(bevelConfig.topHeight) : height
+    const normalizedLeftHeight = bevelConfig?.leftSideHeight
+      ? clampBevelHeightValue(bevelConfig.leftSideHeight)
+      : height
+    const normalizedRightHeight = bevelConfig?.rightSideHeight
+      ? clampBevelHeightValue(bevelConfig.rightSideHeight)
+      : height
+
     return (
       <>
         {/* Left side panel - with notch for back panel and bevel support */}
@@ -2663,39 +2783,33 @@ export function FurnitureModel({
             <primitive object={furnitureMaterial} attach="material" />
           </RoundedBox>
         ) : bevelConfig.bevel === "left" && bevelConfig.leftSideHeight ? (
-          // Slanted top for left bevel
-          <mesh
-            position={[
-              0,
-              (height + bevelConfig.leftSideHeight / 100) / 2,
-              panelZPosition
-            ]}
-            rotation={[0, 0, -Math.atan((height - bevelConfig.leftSideHeight / 100) / topBottomPanelWidth)]}
-          >
-            <boxGeometry args={[
-              Math.sqrt(Math.pow(topBottomPanelWidth, 2) + Math.pow(height - bevelConfig.leftSideHeight / 100, 2)),
-              sideThickness,
-              topBottomPanelDepth
-            ]} />
-            <primitive object={furnitureMaterial} attach="material" />
-          </mesh>
+          <BevelledTopPanel
+            width={topBottomPanelWidth}
+            depth={topBottomPanelDepth}
+            thickness={sideThickness}
+            position={[0, 0, panelZPosition]}
+            material={furnitureMaterial}
+            heights={{
+              frontLeft: normalizedLeftHeight,
+              backLeft: normalizedLeftHeight,
+              frontRight: normalizedTopHeight,
+              backRight: normalizedTopHeight,
+            }}
+          />
         ) : bevelConfig.bevel === "right" && bevelConfig.rightSideHeight ? (
-          // Slanted top for right bevel
-          <mesh
-            position={[
-              0,
-              (height + bevelConfig.rightSideHeight / 100) / 2,
-              panelZPosition
-            ]}
-            rotation={[0, 0, Math.atan((height - bevelConfig.rightSideHeight / 100) / topBottomPanelWidth)]}
-          >
-            <boxGeometry args={[
-              Math.sqrt(Math.pow(topBottomPanelWidth, 2) + Math.pow(height - bevelConfig.rightSideHeight / 100, 2)),
-              sideThickness,
-              topBottomPanelDepth
-            ]} />
-            <primitive object={furnitureMaterial} attach="material" />
-          </mesh>
+          <BevelledTopPanel
+            width={topBottomPanelWidth}
+            depth={topBottomPanelDepth}
+            thickness={sideThickness}
+            position={[0, 0, panelZPosition]}
+            material={furnitureMaterial}
+            heights={{
+              frontLeft: normalizedTopHeight,
+              backLeft: normalizedTopHeight,
+              frontRight: normalizedRightHeight,
+              backRight: normalizedRightHeight,
+            }}
+          />
         ) : bevelConfig.bevel === "back" && bevelConfig.backHeight && bevelConfig.backDepthUpper ? (
           // Slanted top for back bevel
           <mesh
