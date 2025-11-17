@@ -1930,19 +1930,18 @@ function DetailedFurnitureModel({
 
   const bevelSelection = bevelConfig?.bevel ?? "without"
 
-  const normalizedBevelConfig = useMemo(() => {
-    return normalizeBevelConfig(
-      {
-        ...bevelConfig,
-        bevel: bevelSelection,
-      },
-      {
-        width: dimensions.width,
-        height: dimensions.height,
-        depth: dimensions.depth,
-      },
-    )
-  }, [bevelConfig, bevelSelection, dimensions.depth, dimensions.height, dimensions.width])
+  const normalizedBevelConfig = useMemo(
+    () =>
+      normalizeBevelConfig(
+        bevelConfig || { bevel: "without" },
+        {
+          width: dimensions.width,
+          height: dimensions.height,
+          depth: dimensions.depth,
+        },
+      ),
+    [bevelConfig, dimensions.depth, dimensions.height, dimensions.width],
+  )
 
   const bevelType = normalizedBevelConfig.bevel ?? "without"
 
@@ -2529,7 +2528,7 @@ function DetailedFurnitureModel({
     }
     geometry.computeVertexNormals()
     return geometry
-  }, [backZ, bevelType, depth, cornerHeights.frontLeft, height, panelThickness, usesBackDepthTrim, backLeftBottomY])
+  }, [backZ, bevelType, depth, cornerHeights.frontLeft, cornerHeights.backLeft, height, panelThickness, usesBackDepthTrim, backLeftBottomY])
 
   const rightPanelGeometry = useMemo(() => {
     if (bevelType !== "right" && bevelType !== "back") {
@@ -2651,6 +2650,7 @@ function DetailedFurnitureModel({
     bevelType,
     depth,
     cornerHeights.frontRight,
+    cornerHeights.backRight,
     height,
     panelThickness,
     usesBackDepthTrim,

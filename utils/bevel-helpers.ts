@@ -47,8 +47,8 @@ export function normalizeBevelConfig(config: BevelConfig, fallbackDimensions: Di
 
   switch (config.bevel) {
     case "left": {
-      const leftHeight = clampHeight(config.leftSideHeight, fullHeight)
-      const topHeight = clampHeight(config.topHeight, fullHeight)
+      const leftHeight = clampHeight(config.leftSideHeight ?? config.frontLeftTopY, fullHeight)
+      const topHeight = clampHeight(config.topHeight ?? config.frontRightTopY, fullHeight)
       nextConfig.leftSideHeight = leftHeight
       nextConfig.topHeight = topHeight
       nextConfig.frontLeftTopY = leftHeight
@@ -58,8 +58,8 @@ export function normalizeBevelConfig(config: BevelConfig, fallbackDimensions: Di
       break
     }
     case "right": {
-      const rightHeight = clampHeight(config.rightSideHeight, fullHeight)
-      const topHeight = clampHeight(config.topHeight, fullHeight)
+      const rightHeight = clampHeight(config.rightSideHeight ?? config.frontRightTopY, fullHeight)
+      const topHeight = clampHeight(config.topHeight ?? config.frontLeftTopY, fullHeight)
       nextConfig.rightSideHeight = rightHeight
       nextConfig.topHeight = topHeight
       nextConfig.frontRightTopY = rightHeight

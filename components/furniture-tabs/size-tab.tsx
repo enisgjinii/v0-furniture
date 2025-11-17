@@ -96,6 +96,10 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
       topHeight: undefined,
       backDepthUpper: undefined,
       backHeight: undefined,
+      frontLeftTopY: undefined,
+      frontRightTopY: undefined,
+      backLeftTopY: undefined,
+      backRightTopY: undefined,
     }
 
     if (bevel === "left") {
