@@ -2279,32 +2279,105 @@ function DetailedFurnitureModel({
     }
 
     const panelCenterY = height / 2 - panelThickness / 2
-    const frontLeftY = cornerHeights.frontLeft - panelCenterY
-    const frontRightY = cornerHeights.frontRight - panelCenterY
-    const backLeftY = cornerHeights.backLeft - panelCenterY
-    const backRightY = cornerHeights.backRight - panelCenterY
+    const frontLeftTop = cornerHeights.frontLeft - panelCenterY
+    const frontRightTop = cornerHeights.frontRight - panelCenterY
+    const backLeftTop = cornerHeights.backLeft - panelCenterY
+    const backRightTop = cornerHeights.backRight - panelCenterY
+
+    const frontLeftBottom = frontLeftTop - panelThickness
+    const frontRightBottom = frontRightTop - panelThickness
+    const backLeftBottom = backLeftTop - panelThickness
+    const backRightBottom = backRightTop - panelThickness
+
     const backTrimmedZ = usesBackDepthTrim ? backZ : -depth / 2
 
-    const vertices = []
-    const indices = []
-    const uvs = []
+    const positions = new Float32Array([
+      -halfInnerWidth,
+      frontLeftTop,
+      depth / 2,
+      halfInnerWidth,
+      frontRightTop,
+      depth / 2,
+      -halfInnerWidth,
+      backLeftTop,
+      backTrimmedZ,
+      halfInnerWidth,
+      backRightTop,
+      backTrimmedZ,
+      -halfInnerWidth,
+      frontLeftBottom,
+      depth / 2,
+      halfInnerWidth,
+      frontRightBottom,
+      depth / 2,
+      -halfInnerWidth,
+      backLeftBottom,
+      backTrimmedZ,
+      halfInnerWidth,
+      backRightBottom,
+      backTrimmedZ,
+    ])
 
-    // Front edge vertices
-    vertices.push(-width / 2, frontLeftY, depth / 2) // 0 (front-left)
-    vertices.push(width / 2, frontRightY, depth / 2) // 1 (front-right)
+    const indices = [
+      0,
+      1,
+      3,
+      0,
+      3,
+      2,
+      4,
+      5,
+      7,
+      4,
+      7,
+      6,
+      0,
+      4,
+      5,
+      0,
+      5,
+      1,
+      2,
+      3,
+      7,
+      2,
+      7,
+      6,
+      0,
+      2,
+      6,
+      0,
+      6,
+      4,
+      1,
+      5,
+      7,
+      1,
+      7,
+      3,
+    ]
 
-    // Back edge vertices
-    vertices.push(-width / 2, backLeftY, backTrimmedZ) // 2 (back-left)
-    vertices.push(width / 2, backRightY, backTrimmedZ) // 3 (back-right)
-
-    // Geometry for the top surface
-    indices.push(0, 1, 3, 0, 3, 2)
-
-    // UV mapping for the top surface
-    uvs.push(0, 0, 1, 0, 1, 1, 0, 1)
+    const uvs = new Float32Array([
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      1,
+      1,
+    ])
 
     const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3))
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
     geometry.setIndex(indices)
     geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))
     geometry.computeVertexNormals()
@@ -2317,7 +2390,7 @@ function DetailedFurnitureModel({
     cornerHeights.backLeft,
     cornerHeights.backRight,
     height,
-    width,
+    innerWidth,
     usesBackDepthTrim,
     backZ,
     depth,
