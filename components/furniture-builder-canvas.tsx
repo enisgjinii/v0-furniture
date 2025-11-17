@@ -1965,8 +1965,6 @@ function DetailedFurnitureModel({
   const frontRightTopY = clampHeight(convertCmToMeters(normalizedBevelConfig.frontRightTopY, dimensions.height)) - height / 2
   const backLeftTopY = clampHeight(convertCmToMeters(normalizedBevelConfig.backLeftTopY, dimensions.height)) - height / 2
   const backRightTopYReal = clampHeight(convertCmToMeters(normalizedBevelConfig.backRightTopY, dimensions.height)) - height / 2
-  const backLeftBottomY = -height / 2 // Use -height / 2 for the bottom edge reference
-  const backRightBottomY = -height / 2 // Use -height / 2 for the bottom edge reference
 
   const cornerHeights = useMemo(() => ({
     frontLeft: frontLeftTopY,
@@ -2165,29 +2163,125 @@ function DetailedFurnitureModel({
       : -depth / 2
   const usesBackDepthTrim = bevelType === "back" && normalizedBevelConfig.backDepthUpper !== undefined
 
-  const backPanelTopLeftY = Math.min(cornerHeights.backLeft, height / 2 - panelThickness / 2)
-  const backPanelTopRightY = Math.min(cornerHeights.backRight, height / 2 - panelThickness / 2)
-  const backPanelBottomY = backLeftBottomY
+  // Calculate top and bottom vertices for beveled top panel
+  const { topVertices, bottomVertices } = useMemo(() => {
+    const tv = [
+      new THREE.Vector3(-halfInnerWidth, frontLeftTopY, frontZ),
+      new THREE.Vector3(halfInnerWidth, frontRightTopY, frontZ),
+      new THREE.Vector3(halfInnerWidth, backRightTopYReal, backZ),
+      new THREE.Vector3(-halfInnerWidth, backLeftTopY, backZ),
+    ]
+
+    const edge1 = new THREE.Vector3().subVectors(tv[1], tv[0])
+    const edge2 = new THREE.Vector3().subVectors(tv[3], tv[0])
+    const normal = new THREE.Vector3().crossVectors(edge1, edge2)
+
+    if (normal.lengthSq() < 1e-8) {
+      normal.set(0, 1, 0)
+    } else {
+      normal.normalize()
+    }
+
+    if (normal.y < 0) {
+      normal.multiplyScalar(-1)
+    }
+
+    const planeConstant = normal.dot(tv[0])
+    const bottomPlaneConstant = planeConstant - panelThickness
+
+    const bv = tv.map((vertex) => {
+      if (Math.abs(normal.y) < 1e-6) {
+        return new THREE.Vector3(vertex.x, vertex.y - panelThickness, vertex.z)
+      }
+
+      const y = (bottomPlaneConstant - normal.x * vertex.x - normal.z * vertex.z) / normal.y
+      return new THREE.Vector3(vertex.x, y, vertex.z)
+    })
+
+    return { topVertices: tv, bottomVertices: bv }
+  }, [
+    frontLeftTopY,
+    frontRightTopY,
+    backLeftTopY,
+    backRightTopYReal,
+    halfInnerWidth,
+    frontZ,
+    backZ,
+    panelThickness,
+  ])
+
+  // Calculate bottom Y coordinates from bottomVertices
+  const frontLeftBottomY = bottomVertices[0]?.y ?? frontLeftTopY - panelThickness
+  const frontRightBottomY = bottomVertices[1]?.y ?? frontRightTopY - panelThickness
+  const backRightBottomY = bottomVertices[2]?.y ?? backRightTopYReal - panelThickness
+  const backLeftBottomY = bottomVertices[3]?.y ?? backLeftTopY - panelThickness
+
+  const leftPanelHeight = bevelType === "left" ? cornerHeights.frontLeft + height / 2 : height
+  const rightPanelHeight = bevelType === "right" ? cornerHeights.frontRight + height / 2 : height
+  const leftPanelCenterY = -height / 2 + leftPanelHeight / 2
+  const rightPanelCenterY = -height / 2 + rightPanelHeight / 2
+
+  const backPanelBottomY = -height / 2 + panelThickness
+  const defaultBackPanelTopY = height / 2 - panelThickness
+
+  const clampBackPanelTop = (value: number) =>
+    Math.min(height / 2 - 0.002, Math.max(backPanelBottomY + 0.005, value))
+
+  const backPanelTopLeftCandidate =
+    bevelType === "back"
+      ? Math.min(backLeftBottomY, backRightBottomY)
+      : bevelType === "left" || bevelType === "right"
+        ? backLeftBottomY
+        : defaultBackPanelTopY
+
+  const backPanelTopRightCandidate =
+    bevelType === "back"
+      ? Math.min(backLeftBottomY, backRightBottomY)
+      : bevelType === "left" || bevelType === "right"
+        ? backRightBottomY
+        : defaultBackPanelTopY
+
+  const backPanelTopLeftY = clampBackPanelTop(
+    Number.isFinite(backPanelTopLeftCandidate) ? backPanelTopLeftCandidate : defaultBackPanelTopY,
+  )
+  const backPanelTopRightY = clampBackPanelTop(
+    Number.isFinite(backPanelTopRightCandidate) ? backPanelTopRightCandidate : defaultBackPanelTopY,
+  )
+
+  const minBackPanelTopY = Math.min(backPanelTopLeftY, backPanelTopRightY)
+  const backPanelHeight = Math.max(minBackPanelTopY - backPanelBottomY, 0.01)
+  const backPanelCenterY = backPanelBottomY + backPanelHeight / 2
+  const needsBackPanelGeometry =
+    Math.abs(backPanelTopLeftY - backPanelTopRightY) > 1e-4 || usesBackDepthTrim
 
   const backPanelGeometry = useMemo(() => {
-    const outerTopZ = (usesBackDepthTrim ? backZ : -depth / 2) + effectiveBackInset
-    const outerBottomZ = -depth / 2 + effectiveBackInset
+    if (!needsBackPanelGeometry) {
+      return null
+    }
 
-    const backPanelOverlap = panelThickness
-    const topLeft = new THREE.Vector3(
-      -halfInnerWidth - backPanelOverlap,
-      backPanelTopLeftY, // Removed + backPanelOverlap to keep it flush with top
-      outerTopZ,
-    )
-    const topRight = new THREE.Vector3(
-      halfInnerWidth + backPanelOverlap,
-      backPanelTopRightY, // Removed + backPanelOverlap to keep it flush with top
-      outerTopZ,
-    )
-    const bottomRight = new THREE.Vector3(halfInnerWidth + backPanelOverlap, backPanelBottomY, outerBottomZ)
-    const bottomLeft = new THREE.Vector3(-halfInnerWidth - backPanelOverlap, backPanelBottomY, outerBottomZ)
+    const outerTopZ = usesBackDepthTrim ? backZ : -depth / 2
+    const outerBottomZ = -depth / 2
 
-    const offset = new THREE.Vector3(0, 0, -backPanelThickness)
+    const topLeft = new THREE.Vector3(-halfInnerWidth, backPanelTopLeftY, outerTopZ)
+    const topRight = new THREE.Vector3(halfInnerWidth, backPanelTopRightY, outerTopZ)
+    const bottomRight = new THREE.Vector3(halfInnerWidth, backPanelBottomY, outerBottomZ)
+    const bottomLeft = new THREE.Vector3(-halfInnerWidth, backPanelBottomY, outerBottomZ)
+
+    const edge1 = new THREE.Vector3().subVectors(topRight, topLeft)
+    const edge2 = new THREE.Vector3().subVectors(bottomLeft, topLeft)
+    const normal = new THREE.Vector3().crossVectors(edge1, edge2)
+
+    if (normal.lengthSq() < 1e-8) {
+      normal.set(0, 0, -1)
+    } else {
+      normal.normalize()
+    }
+
+    if (normal.z > 0) {
+      normal.negate()
+    }
+
+    const offset = normal.clone().multiplyScalar(-panelThickness)
     const innerVertices = [topLeft, topRight, bottomRight, bottomLeft].map((v) => v.clone().add(offset))
     const allVertices = [topLeft, topRight, bottomRight, bottomLeft, ...innerVertices]
 
@@ -2204,44 +2298,43 @@ function DetailedFurnitureModel({
       1,
       0,
       3,
-      2, // Front face (now facing back)
+      2,
       4,
       6,
       5,
       4,
       7,
-      6, // Back face
+      6,
       0,
       4,
       7,
       0,
       7,
-      3, // Left side connecting front and back faces
+      3,
       1,
       5,
       4,
       1,
       4,
-      0, // Top edge connecting front and back faces
+      0,
       2,
       6,
       5,
       2,
       5,
-      1, // Right side connecting front and back faces
+      1,
       3,
       7,
       6,
       3,
       6,
-      2, // Bottom edge connecting front and back faces
+      2,
     ]
 
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(finalPositions, 3))
     geometry.setIndex(finalIndices)
 
-    // Generate planar UVs
     try {
       const vertexCount = finalPositions.length / 3
       const uvs = new Float32Array(vertexCount * 2)
@@ -2284,9 +2377,9 @@ function DetailedFurnitureModel({
     backZ,
     depth,
     halfInnerWidth,
+    needsBackPanelGeometry,
+    panelThickness,
     usesBackDepthTrim,
-    effectiveBackInset,
-    backPanelThickness,
   ])
 
   const beveledTopGeometry = useMemo(() => {
@@ -2294,124 +2387,81 @@ function DetailedFurnitureModel({
       return null
     }
 
-    const panelCenterY = height / 2 - panelThickness / 2
-    const frontLeftTop = cornerHeights.frontLeft - panelCenterY
-    const frontRightTop = cornerHeights.frontRight - panelCenterY
-    const backLeftTop = cornerHeights.backLeft - panelCenterY
-    const backRightTop = cornerHeights.backRight - panelCenterY
+    if (topVertices.length < 4 || bottomVertices.length < 4) {
+      return null
+    }
 
-    const frontLeftBottom = frontLeftTop - panelThickness
-    const frontRightBottom = frontRightTop - panelThickness
-    const backLeftBottom = backLeftTop - panelThickness
-    const backRightBottom = backRightTop - panelThickness
+    const positions = new Float32Array(24)
 
-    const backTrimmedZ = usesBackDepthTrim ? backZ : -depth / 2
+    topVertices.forEach((vertex, index) => {
+      positions[index * 3] = vertex.x
+      positions[index * 3 + 1] = vertex.y
+      positions[index * 3 + 2] = vertex.z
+    })
 
-    const positions = new Float32Array([
-      -halfInnerWidth,
-      frontLeftTop,
-      depth / 2,
-      halfInnerWidth,
-      frontRightTop,
-      depth / 2,
-      -halfInnerWidth,
-      backLeftTop,
-      backTrimmedZ,
-      halfInnerWidth,
-      backRightTop,
-      backTrimmedZ,
-      -halfInnerWidth,
-      frontLeftBottom,
-      depth / 2,
-      halfInnerWidth,
-      frontRightBottom,
-      depth / 2,
-      -halfInnerWidth,
-      backLeftBottom,
-      backTrimmedZ,
-      halfInnerWidth,
-      backRightBottom,
-      backTrimmedZ,
-    ])
+    bottomVertices.forEach((vertex, index) => {
+      const offset = (index + 4) * 3
+      positions[offset] = vertex.x
+      positions[offset + 1] = vertex.y
+      positions[offset + 2] = vertex.z
+    })
 
     const indices = [
-      0,
-      1,
-      3,
-      0,
-      3,
-      2,
-      4,
-      5,
-      7,
-      4,
-      7,
-      6,
-      0,
-      4,
-      5,
-      0,
-      5,
-      1,
-      2,
-      3,
-      7,
-      2,
-      7,
-      6,
-      0,
-      2,
-      6,
-      0,
-      6,
-      4,
-      1,
-      5,
-      7,
-      1,
-      7,
-      3,
+      0, 1, 2,
+      0, 2, 3,
+      4, 6, 5,
+      4, 7, 6,
+      0, 4, 5,
+      0, 5, 1,
+      3, 2, 6,
+      3, 6, 7,
+      1, 5, 6,
+      1, 6, 2,
+      0, 3, 7,
+      0, 7, 4,
     ]
-
-    const uvs = new Float32Array([
-      0,
-      0,
-      1,
-      0,
-      0,
-      1,
-      1,
-      1,
-      0,
-      0,
-      1,
-      0,
-      0,
-      1,
-      1,
-      1,
-    ])
 
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
     geometry.setIndex(indices)
-    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))
-    geometry.computeVertexNormals()
+    
+    try {
+      const vertexCount = positions.length / 3
+      const uvs = new Float32Array(vertexCount * 2)
+      let minY = Number.POSITIVE_INFINITY
+      let maxY = Number.NEGATIVE_INFINITY
+      let minZ = Number.POSITIVE_INFINITY
+      let maxZ = Number.NEGATIVE_INFINITY
 
+      for (let i = 0; i < vertexCount; i++) {
+        const y = positions[i * 3 + 1]
+        const z = positions[i * 3 + 2]
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+        if (z < minZ) minZ = z
+        if (z > maxZ) maxZ = z
+      }
+
+      const spanY = Math.max(1e-6, maxY - minY)
+      const spanZ = Math.max(1e-6, maxZ - minZ)
+
+      for (let i = 0; i < vertexCount; i++) {
+        const y = positions[i * 3 + 1]
+        const z = positions[i * 3 + 2]
+        const u = (z - minZ) / spanZ
+        const v = (y - minY) / spanY
+        uvs[i * 2] = u
+        uvs[i * 2 + 1] = v
+      }
+
+      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))
+    } catch (e) {
+      // ignore
+    }
+    
+    geometry.computeVertexNormals()
     return geometry
-  }, [
-    bevelType,
-    cornerHeights.frontLeft,
-    cornerHeights.frontRight,
-    cornerHeights.backLeft,
-    cornerHeights.backRight,
-    height,
-    innerWidth,
-    usesBackDepthTrim,
-    backZ,
-    depth,
-    panelThickness,
-  ])
+  }, [bevelType, topVertices, bottomVertices])
 
   const leftPanelGeometry = useMemo(() => {
     if (bevelType !== "left" && bevelType !== "back") {
@@ -2419,74 +2469,51 @@ function DetailedFurnitureModel({
     }
 
     const halfThickness = panelThickness / 2
-    const frontLocalTopY = cornerHeights.frontLeft
-    const backLocalTopY = cornerHeights.backLeft
+    const frontLocalTopY = cornerHeights.frontLeft - leftPanelCenterY
+    const backLocalTopY = cornerHeights.backLeft - leftPanelCenterY
     const backLocalTopZ = usesBackDepthTrim ? backZ : -depth / 2
+    const bottomLocalY = (-height / 2) - leftPanelCenterY
 
     const positions = new Float32Array([
       -halfThickness,
       frontLocalTopY,
-      depth / 2, // Front Z
+      depth / 2,
       halfThickness,
       frontLocalTopY,
-      depth / 2, // Front Z
+      depth / 2,
       halfThickness,
       backLocalTopY,
-      backLocalTopZ, // Back Z (can be trimmed)
+      backLocalTopZ,
       -halfThickness,
       backLocalTopY,
-      backLocalTopZ, // Back Z (can be trimmed)
+      backLocalTopZ,
       -halfThickness,
-      backLeftBottomY, // Use backLeftBottomY here
-      depth / 2, // Front Z
+      bottomLocalY,
+      depth / 2,
       halfThickness,
-      backLeftBottomY, // Use backLeftBottomY here
-      depth / 2, // Front Z
+      bottomLocalY,
+      depth / 2,
       halfThickness,
-      backLeftBottomY, // Use backLeftBottomY here
-      -depth / 2, // Absolute back Z (if not trimmed)
+      bottomLocalY,
+      backLocalTopZ,
       -halfThickness,
-      backLeftBottomY, // Use backLeftBottomY here
-      -depth / 2, // Absolute back Z (if not trimmed)
+      bottomLocalY,
+      backLocalTopZ,
     ])
 
     const indices = [
-      0,
-      1,
-      2,
-      0,
-      2,
-      3, // Front face (top to bottom on the front plane)
-      4,
-      6,
-      5,
-      4,
-      7,
-      6, // Back face (top to bottom on the back plane)
-      0,
-      4,
-      7,
-      0,
-      7,
-      3, // Left side connecting front and back faces
-      1,
-      5,
-      4,
-      1,
-      4,
-      0, // Top edge connecting front and back faces
-      2,
-      6,
-      5,
-      2,
-      5,
-      1, // Right side connecting front and back faces
-      3,
-      7,
-      6,
-      3,
-      6,
-      2, // Bottom edge connecting front and back faces
+      // Front face (at depth/2)
+      0, 4, 5,  0, 5, 1,
+      // Back face (at backLocalTopZ)
+      2, 6, 7,  2, 7, 3,
+      // Left face (at -halfThickness)
+      3, 7, 4,  3, 4, 0,
+      // Right face (at halfThickness)
+      1, 5, 6,  1, 6, 2,
+      // Top face (slanted)
+      0, 1, 2,  0, 2, 3,
+      // Bottom face
+      4, 6, 5,  4, 7, 6,
     ]
 
     const geometry = new THREE.BufferGeometry()
@@ -2528,7 +2555,17 @@ function DetailedFurnitureModel({
     }
     geometry.computeVertexNormals()
     return geometry
-  }, [backZ, bevelType, depth, cornerHeights.frontLeft, cornerHeights.backLeft, height, panelThickness, usesBackDepthTrim, backLeftBottomY])
+  }, [
+    backZ,
+    bevelType,
+    cornerHeights.backLeft,
+    cornerHeights.frontLeft,
+    depth,
+    height,
+    leftPanelCenterY,
+    panelThickness,
+    usesBackDepthTrim,
+  ])
 
   const rightPanelGeometry = useMemo(() => {
     if (bevelType !== "right" && bevelType !== "back") {
@@ -2536,74 +2573,51 @@ function DetailedFurnitureModel({
     }
 
     const halfThickness = panelThickness / 2
-    const frontLocalTopY = cornerHeights.frontRight
-    const backLocalTopY = cornerHeights.backRight
+    const frontLocalTopY = cornerHeights.frontRight - rightPanelCenterY
+    const backLocalTopY = cornerHeights.backRight - rightPanelCenterY
     const backLocalTopZ = usesBackDepthTrim ? backZ : -depth / 2
+    const bottomLocalY = (-height / 2) - rightPanelCenterY
 
     const positions = new Float32Array([
       -halfThickness,
       frontLocalTopY,
-      depth / 2, // Front Z
+      depth / 2,
       halfThickness,
       frontLocalTopY,
-      depth / 2, // Front Z
+      depth / 2,
       halfThickness,
       backLocalTopY,
-      backLocalTopZ, // Back Z (can be trimmed)
+      backLocalTopZ,
       -halfThickness,
       backLocalTopY,
-      backLocalTopZ, // Back Z (can be trimmed)
+      backLocalTopZ,
       -halfThickness,
-      backRightBottomY, // Use backRightBottomY here
-      depth / 2, // Front Z
+      bottomLocalY,
+      depth / 2,
       halfThickness,
-      backRightBottomY, // Use backRightBottomY here
-      depth / 2, // Front Z
+      bottomLocalY,
+      depth / 2,
       halfThickness,
-      backRightBottomY, // Use backRightBottomY here
-      -depth / 2, // Absolute back Z (if not trimmed)
+      bottomLocalY,
+      backLocalTopZ,
       -halfThickness,
-      backRightBottomY, // Use backRightBottomY here
-      -depth / 2, // Absolute back Z (if not trimmed)
+      bottomLocalY,
+      backLocalTopZ,
     ])
 
     const indices = [
-      0,
-      1,
-      2,
-      0,
-      2,
-      3, // Front face
-      4,
-      6,
-      5,
-      4,
-      7,
-      6, // Back face
-      0,
-      4,
-      7,
-      0,
-      7,
-      3, // Left side
-      1,
-      5,
-      4,
-      1,
-      4,
-      0, // Top edge
-      2,
-      6,
-      5,
-      2,
-      5,
-      1, // Right side
-      3,
-      7,
-      6,
-      3,
-      6,
-      2, // Bottom edge
+      // Front face (at depth/2)
+      0, 4, 5,  0, 5, 1,
+      // Back face (at backLocalTopZ)
+      2, 6, 7,  2, 7, 3,
+      // Left face (at -halfThickness)
+      3, 7, 4,  3, 4, 0,
+      // Right face (at halfThickness)
+      1, 5, 6,  1, 6, 2,
+      // Top face (slanted)
+      0, 1, 2,  0, 2, 3,
+      // Bottom face
+      4, 6, 5,  4, 7, 6,
     ]
 
     const geometry = new THREE.BufferGeometry()
@@ -2645,16 +2659,15 @@ function DetailedFurnitureModel({
     geometry.computeVertexNormals()
     return geometry
   }, [
-    backRightTopYReal,
     backZ,
     bevelType,
-    depth,
-    cornerHeights.frontRight,
     cornerHeights.backRight,
+    cornerHeights.frontRight,
+    depth,
     height,
     panelThickness,
+    rightPanelCenterY,
     usesBackDepthTrim,
-    backRightBottomY,
   ])
 
   // Filter out overlapping dividers
@@ -3165,32 +3178,39 @@ function DetailedFurnitureModel({
       </mesh>
 
       {/* Left Side Panel */}
-      {leftPanelGeometry ? (
-        <mesh position={[-width / 2 + panelThickness / 2, 0, 0]} geometry={leftPanelGeometry} castShadow receiveShadow>
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-        </mesh>
-      ) : (
-        <mesh position={[-width / 2 + panelThickness / 2, 0, 0]} castShadow receiveShadow onClick={onPanelClick}>
-          <boxGeometry args={[panelThickness, height, depth]} />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-        </mesh>
-      )}
+      <mesh
+        position={[-width / 2 + panelThickness / 2, leftPanelCenterY, 0]}
+        castShadow
+        receiveShadow
+        onClick={onPanelClick}
+      >
+        {leftPanelGeometry ? (
+          <primitive object={leftPanelGeometry} attach="geometry" />
+        ) : (
+          <boxGeometry args={[panelThickness, leftPanelHeight, depth]} />
+        )}
+        <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+      </mesh>
 
       {/* Right Side Panel */}
-      {rightPanelGeometry ? (
-        <mesh position={[width / 2 - panelThickness / 2, 0, 0]} geometry={rightPanelGeometry} castShadow receiveShadow>
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-        </mesh>
-      ) : (
-        <mesh position={[width / 2 - panelThickness / 2, 0, 0]} castShadow receiveShadow onClick={onPanelClick}>
-          <boxGeometry args={[panelThickness, height, depth]} />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-        </mesh>
-      )}
+      <mesh
+        position={[width / 2 - panelThickness / 2, rightPanelCenterY, 0]}
+        castShadow
+        receiveShadow
+        onClick={onPanelClick}
+      >
+        {rightPanelGeometry ? (
+          <primitive object={rightPanelGeometry} attach="geometry" />
+        ) : (
+          <boxGeometry args={[panelThickness, rightPanelHeight, depth]} />
+        )}
+        <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+      </mesh>
 
       {/* Top Panel */}
       {beveledTopGeometry ? (
-        <mesh position={[0, height / 2 - panelThickness / 2, 0]} geometry={beveledTopGeometry} castShadow receiveShadow>
+        <mesh castShadow receiveShadow onClick={onPanelClick}>
+          <primitive object={beveledTopGeometry} attach="geometry" />
           <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
       ) : (
@@ -3201,8 +3221,19 @@ function DetailedFurnitureModel({
       )}
 
       {/* Back Panel */}
-      {backPanelGeometry && (
-        <mesh position={[0, 0, 0]} geometry={backPanelGeometry} castShadow receiveShadow>
+      {backPanelGeometry ? (
+        <mesh castShadow receiveShadow onClick={onPanelClick}>
+          <primitive object={backPanelGeometry} attach="geometry" />
+          <MaterialTexture materialId={backMaterialId || bodyMaterialId} fallbackColor={backColor || bodyColor} />
+        </mesh>
+      ) : (
+        <mesh
+          position={[0, backPanelCenterY, -depth / 2 + panelThickness / 2]}
+          castShadow
+          receiveShadow
+          onClick={onPanelClick}
+        >
+          <boxGeometry args={[width - 2 * panelThickness, backPanelHeight, panelThickness]} />
           <MaterialTexture materialId={backMaterialId || bodyMaterialId} fallbackColor={backColor || bodyColor} />
         </mesh>
       )}

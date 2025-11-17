@@ -75,9 +75,24 @@ export function BevelTab({
       topHeight: undefined,
       backDepthUpper: undefined,
       backHeight: undefined,
+      frontLeftTopY: undefined,
+      frontRightTopY: undefined,
+      backLeftTopY: undefined,
+      backRightTopY: undefined,
     }
 
-    if (bevel === "left") {
+    if (bevel === "without") {
+      // Explicitly set all heights to full height when "without" is selected
+      newConfig.leftSideHeight = config.height
+      newConfig.rightSideHeight = config.height
+      newConfig.topHeight = config.height
+      newConfig.backHeight = config.height
+      newConfig.backDepthUpper = 0
+      newConfig.frontLeftTopY = config.height
+      newConfig.frontRightTopY = config.height
+      newConfig.backLeftTopY = config.height
+      newConfig.backRightTopY = config.height
+    } else if (bevel === "left") {
       newConfig.leftSideHeight = 120 // Using leftSideHeight for left bevel
       newConfig.topHeight = 200
     } else if (bevel === "right") {
@@ -88,6 +103,7 @@ export function BevelTab({
       newConfig.backHeight = 120
     }
 
+    console.log("BevelTab: handleBevelTypeChange - new config:", newConfig)
     setConfig(newConfig)
   }
 
@@ -1037,14 +1053,14 @@ export function BevelTab({
       case "right":
         return (
           <svg {...baseProps}>
-            <path d="M 100 75 L 300 75 L 300 225 L 100 225 L 140 185 L 140 115 Z" fill="#f3f4f6" stroke="#374151" />
+            <path d="M 100 75 L 300 75 L 300 225 L 100 225 L 100 75 Z M 300 75 L 260 115 L 260 185 L 300 225" fill="#f3f4f6" stroke="#374151" />
             <text x="200" y="60" textAnchor="middle" fontSize="12" fill="#6b7280">
               {config.width} cm
             </text>
             <text x="85" y="150" textAnchor="middle" fontSize="12" fill="#6b7280" transform="rotate(-90 85 150)">
               {config.height} cm
             </text>
-            <text x="125" y="150" textAnchor="middle" fontSize="12" fill="#6b7280" transform="rotate(-90 125 150)">
+            <text x="275" y="150" textAnchor="middle" fontSize="12" fill="#6b7280" transform="rotate(-90 275 150)">
               {config.rightSideHeight || 120} cm
             </text>
             <text x="320" y="100" fontSize="12" fill="#6b7280">

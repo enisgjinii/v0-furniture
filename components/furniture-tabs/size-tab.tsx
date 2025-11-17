@@ -102,7 +102,18 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
       backRightTopY: undefined,
     }
 
-    if (bevel === "left") {
+    if (bevel === "without") {
+      // Explicitly set all heights to full height when "without" is selected
+      newConfig.leftSideHeight = bevelConfig.height
+      newConfig.rightSideHeight = bevelConfig.height
+      newConfig.topHeight = bevelConfig.height
+      newConfig.backHeight = bevelConfig.height
+      newConfig.backDepthUpper = 0
+      newConfig.frontLeftTopY = bevelConfig.height
+      newConfig.frontRightTopY = bevelConfig.height
+      newConfig.backLeftTopY = bevelConfig.height
+      newConfig.backRightTopY = bevelConfig.height
+    } else if (bevel === "left") {
       newConfig.leftSideHeight = Math.floor(bevelConfig.height * 0.6) // 60% of height
       newConfig.topHeight = Math.floor(bevelConfig.height * 0.8) // 80% of height
     } else if (bevel === "right") {
@@ -113,6 +124,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
       newConfig.backHeight = Math.floor(bevelConfig.height * 0.6)
     }
 
+    console.log("SizeTab: handleBevelTypeChange - new config:", newConfig)
     setBevelConfig(newConfig)
 
     const furnitureId = createFurnitureIfNeeded()
