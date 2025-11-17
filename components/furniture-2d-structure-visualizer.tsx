@@ -157,7 +157,7 @@ function isPointAboveLine(
 }
 
 // Helper function to generate clip-path for a compartment based on bevel
-function getCompartmentClipPath(compartment: Compartment, bevelParams: any, scale: number): string | undefined {
+function getCompartmentClipPath(compartment: Compartment, bevelParams: any): string | undefined {
   if (!bevelParams || bevelParams.type === "back") {
     return undefined
   }
@@ -166,26 +166,32 @@ function getCompartmentClipPath(compartment: Compartment, bevelParams: any, scal
   const clipped = clipRectangleWithLine(compartmentRect, bevelParams.line)
 
   if (clipped.length < 3) {
-    return "polygon(0% 0%, 0% 0%, 0% 0%)" // Effectively empty polygon
+    return undefined
   }
 
-  const xs = clipped.map((p) => p.x)
-  const ys = clipped.map((p) => p.y)
+  const originalCorners = [
+    { x: compartmentRect.x, y: compartmentRect.y },
+    { x: compartmentRect.x + compartmentRect.width, y: compartmentRect.y },
+    { x: compartmentRect.x + compartmentRect.width, y: compartmentRect.y + compartmentRect.height },
+    { x: compartmentRect.x, y: compartmentRect.y + compartmentRect.height },
+  ]
 
-  const minX = Math.min(...xs)
-  const maxX = Math.max(...xs)
-  const minY = Math.min(...ys)
-  const maxY = Math.max(...ys)
+  const approximatelyEquals = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+    const epsilon = 0.01
+    return Math.abs(a.x - b.x) < epsilon && Math.abs(a.y - b.y) < epsilon
+  }
 
-  // Calculate scaled coordinates relative to compartment's top-left
+  const isSameAsOriginal = originalCorners.every((corner) => clipped.some((point) => approximatelyEquals(point, corner)))
+
+  if (isSameAsOriginal) {
+    return undefined
+  }
+
   const relativePoints = clipped.map((p) => ({
     x: ((p.x - compartment.x) / compartment.width) * 100,
     y: ((p.y - compartment.y) / compartment.height) * 100,
   }))
 
-  // Ensure points are in a consistent order (e.g., clockwise or counter-clockwise)
-  // A simple approach is to sort by angle around the centroid, but for simple shapes,
-  // sorting by y then x often works. For more complex shapes, a convex hull algorithm might be needed.
   const centroidX = relativePoints.reduce((sum, p) => sum + p.x, 0) / relativePoints.length
   const centroidY = relativePoints.reduce((sum, p) => sum + p.y, 0) / relativePoints.length
 
@@ -1515,7 +1521,7 @@ export function Furniture2DStructureVisualizer({
 
               // Get effective bounds considering bevel
               const effectiveBounds = getEffectiveCompartmentBounds(compartment)
-              const clipPath = getCompartmentClipPath(compartment, bevelParams, scale)
+              const clipPath = getCompartmentClipPath(compartment, bevelParams)
 
               // Skip rendering if compartment is completely in bevel area
               if (effectiveBounds.width <= 0 || effectiveBounds.height <= 0) {
