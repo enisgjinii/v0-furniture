@@ -11,6 +11,7 @@ import { DEFAULT_BASE_CONFIG, normalizeBaseConfig } from "@/components/furniture
 import type { DoorConfig } from "@/components/furniture-tabs/doors-tab"
 import type { DrawerConfig } from "@/components/furniture-tabs/drawers-tab"
 import type { BevelConfig } from "@/types/furniture-types"
+import { normalizeBevelConfig } from "@/utils/bevel-helpers"
 import type { FrontConfig, FrontType } from "@/types/front-config"
 import type { HandleConfig } from "@/types/handle-config"
 import { calculateCompartmentsFromDividers } from "@/utils/compartment-helpers"
@@ -985,62 +986,33 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   // Handle bevel configuration changes
   const handleBevelChange = useCallback(
     (bevelConfig: BevelConfig) => {
-      if (selectedFurnitureId) {
-        const furnitureHeight = dimensions.height
-        let updatedBevelConfig = { ...bevelConfig }
+      if (!selectedFurnitureId) {
+        return
+      }
 
-        if (bevelConfig.bevel === "without") {
-          // All corners at full height
-          updatedBevelConfig = {
-            ...bevelConfig,
-            frontLeftTopY: furnitureHeight,
-            frontRightTopY: furnitureHeight,
-            backLeftTopY: furnitureHeight,
-            backRightTopY: furnitureHeight,
-            leftSideHeight: furnitureHeight,
-            rightSideHeight: furnitureHeight,
-          }
-        } else if (bevelConfig.bevel === "left") {
-          // Left side at 100cm (or half height), right side at full height
-          const leftHeight = furnitureHeight / 2
-          updatedBevelConfig = {
-            ...bevelConfig,
-            frontLeftTopY: leftHeight,
-            frontRightTopY: furnitureHeight,
-            backLeftTopY: leftHeight,
-            backRightTopY: furnitureHeight,
-            leftSideHeight: leftHeight,
-            rightSideHeight: furnitureHeight,
-          }
-        } else if (bevelConfig.bevel === "right") {
-          // Right side at 100cm (or half height), left side at full height
-          const rightHeight = furnitureHeight / 2
-          updatedBevelConfig = {
-            ...bevelConfig,
-            frontLeftTopY: furnitureHeight,
-            frontRightTopY: rightHeight,
-            backLeftTopY: furnitureHeight,
-            backRightTopY: rightHeight,
-            leftSideHeight: furnitureHeight,
-            rightSideHeight: rightHeight,
-          }
-        }
-        // </CHANGE>
+      const normalized = normalizeBevelConfig(bevelConfig, {
+        width: bevelConfig.width ?? dimensions.width,
+        height: bevelConfig.height ?? dimensions.height,
+        depth: bevelConfig.depth ?? dimensions.depth,
+      })
 
-        updateFurnitureBevel(selectedFurnitureId, updatedBevelConfig)
-        // Also update dimensions if they changed in the bevel config
-        if (bevelConfig.width !== undefined && bevelConfig.height !== undefined && bevelConfig.depth !== undefined) {
-          const newDimensions = {
-            width: bevelConfig.width,
-            height: bevelConfig.height,
-            depth: bevelConfig.depth,
-          }
-          setDimensions(newDimensions)
-          updateFurnitureDimensions(selectedFurnitureId, newDimensions)
+      updateFurnitureBevel(selectedFurnitureId, normalized)
+
+      if (
+        normalized.width !== dimensions.width ||
+        normalized.height !== dimensions.height ||
+        normalized.depth !== dimensions.depth
+      ) {
+        const newDimensions = {
+          width: normalized.width,
+          height: normalized.height,
+          depth: normalized.depth,
         }
+        setDimensions(newDimensions)
+        updateFurnitureDimensions(selectedFurnitureId, newDimensions)
       }
     },
-    [selectedFurnitureId, updateFurnitureBevel, updateFurnitureDimensions, dimensions.height],
+    [dimensions.depth, dimensions.height, dimensions.width, selectedFurnitureId, updateFurnitureBevel, updateFurnitureDimensions],
   )
 
   const handleBackPanelConfigChange = useCallback(

@@ -40,6 +40,7 @@ import * as THREE from "three"
 import { CutListModal } from "@/components/cut-list-modal"
 import { SizeTab } from "@/components/furniture-tabs/size-tab"
 import { BevelTab } from "@/components/furniture-tabs/bevel-tab"
+import { normalizeBevelConfig } from "@/utils/bevel-helpers"
 import { BackTab } from "@/components/furniture-tabs/back-tab"
 import { MATERIAL_CATEGORIES as CORE_MATERIAL_CATEGORIES } from "@/constants/furniture-constants"
 import type { BackPanelConfig, BevelConfig } from "@/types/furniture-types"
@@ -548,14 +549,23 @@ export function FurnitureBuilder({ initialConfigId = null }) {
 
   // Handle bevel configuration changes
   const handleBevelChange = (config: BevelConfig) => {
-    console.log("FurnitureBuilder: handleBevelChange called with:", config)
-    setBevelConfig(config)
-    // Also update dimensions if they changed in the bevel config
-    if (config.width !== dimensions.width || config.height !== dimensions.height || config.depth !== dimensions.depth) {
+    const normalized = normalizeBevelConfig(config, {
+      width: config.width ?? dimensions.width,
+      height: config.height ?? dimensions.height,
+      depth: config.depth ?? dimensions.depth,
+    })
+
+    setBevelConfig(normalized)
+
+    if (
+      normalized.width !== dimensions.width ||
+      normalized.height !== dimensions.height ||
+      normalized.depth !== dimensions.depth
+    ) {
       setDimensions({
-        width: config.width,
-        height: config.height,
-        depth: config.depth,
+        width: normalized.width,
+        height: normalized.height,
+        depth: normalized.depth,
       })
     }
   }

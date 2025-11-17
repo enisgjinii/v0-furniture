@@ -66,6 +66,10 @@ export interface BevelConfig {
   topHeight?: number
   backDepthUpper?: number
   backHeight?: number
+  frontLeftTopY?: number
+  frontRightTopY?: number
+  backLeftTopY?: number
+  backRightTopY?: number
 }
 
 export interface BackPanelConfig {
