@@ -2007,10 +2007,10 @@ export function FurnitureModel({
       rawCabinetBackDepth !== null &&
       normalizedCabinetBackDepth > 0 &&
       normalizedCabinetBackHeight < height - 1e-6
-    const cabinetBackBevelSlopeStart = hasBackBevel
-      ? Math.min(Math.max(depth - normalizedCabinetBackDepth, 0), depth)
-      : depth
-    const cabinetBackBevelSlopeSpan = hasBackBevel ? Math.max(depth - normalizedCabinetBackDepth, 1e-6) : depth
+
+    // normalizedCabinetBackDepth is the depth of the bevel (distance from back to start of bevel)
+    const cabinetBackBevelSlopeStart = depth - normalizedCabinetBackDepth // flat top depth
+    const cabinetBackBevelSlopeSpan = Math.max(normalizedCabinetBackDepth, 1e-6)
 
     return (
       <group position={[0, -height / 2, 0]} key={`cabinet-bevel-${bevelConfig?.bevel || 'without'}-${bevelConfig?.leftSideHeight || 0}-${bevelConfig?.rightSideHeight || 0}-${bevelConfig?.backHeight || 0}`}>
@@ -2018,17 +2018,13 @@ export function FurnitureModel({
         <RoundedBox
           args={[
             width,
-            bevelConfig?.bevel === "back" && bevelConfig.backHeight
-              ? bevelConfig.backHeight / 100
-              : height,
+            hasBackBevel ? normalizedCabinetBackHeight : height,
             panelThickness
           ]}
           radius={edgeRadius}
           position={[
             0,
-            bevelConfig?.bevel === "back" && bevelConfig.backHeight
-              ? (bevelConfig.backHeight / 100) / 2
-              : height / 2,
+            hasBackBevel ? normalizedCabinetBackHeight / 2 : height / 2,
             -depth / 2 + panelThickness / 2
           ]}
           smoothness={4}
@@ -2132,10 +2128,10 @@ export function FurnitureModel({
 
         {/* Bevel diagonal panels - only render when bevel type is active and height differs from full height */}
         {bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight && bevelConfig.leftSideHeight !== dimensions.height && (
-          <mesh 
+          <mesh
             position={[
-              -width / 2 + panelThickness, 
-              bevelConfig.leftSideHeight / 100 + (height - bevelConfig.leftSideHeight / 100) / 2, 
+              -width / 2 + panelThickness,
+              bevelConfig.leftSideHeight / 100 + (height - bevelConfig.leftSideHeight / 100) / 2,
               0
             ]}
           >
@@ -2158,10 +2154,10 @@ export function FurnitureModel({
         )}
 
         {bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight && bevelConfig.rightSideHeight !== dimensions.height && (
-          <mesh 
+          <mesh
             position={[
-              width / 2 - panelThickness, 
-              bevelConfig.rightSideHeight / 100 + (height - bevelConfig.rightSideHeight / 100) / 2, 
+              width / 2 - panelThickness,
+              bevelConfig.rightSideHeight / 100 + (height - bevelConfig.rightSideHeight / 100) / 2,
               0
             ]}
             rotation={[0, 0, Math.atan((height - bevelConfig.rightSideHeight / 100) / depth)]}
@@ -2184,31 +2180,7 @@ export function FurnitureModel({
           </mesh>
         )}
 
-        {hasBackBevel && (
-          <mesh 
-            position={[
-              0, 
-              normalizedCabinetBackHeight + (height - normalizedCabinetBackHeight) / 2, 
-              -depth / 2 + panelThickness + normalizedCabinetBackDepth / 2
-            ]}
-          >
-            <extrudeGeometry
-              args={[
-                new THREE.Shape([
-                  new THREE.Vector2(-width / 2, -(height - normalizedCabinetBackHeight) / 2),
-                  new THREE.Vector2(-width / 2, (height - normalizedCabinetBackHeight) / 2),
-                  new THREE.Vector2(width / 2, (height - normalizedCabinetBackHeight) / 2),
-                  new THREE.Vector2(width / 2, -(height - normalizedCabinetBackHeight) / 2),
-                ]),
-                {
-                  depth: normalizedCabinetBackDepth,
-                  bevelEnabled: false,
-                },
-              ]}
-            />
-            <primitive object={furnitureMaterial} attach="material" />
-          </mesh>
-        )}
+
 
         {/* Top panel */}
         {bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight ? (
@@ -2240,19 +2212,47 @@ export function FurnitureModel({
             }}
           />
         ) : hasBackBevel ? (
-          <mesh
-            position={[0, (height + normalizedCabinetBackHeight) / 2, depth / 2 - cabinetBackBevelSlopeSpan / 2]}
-            rotation={[-Math.atan((height - normalizedCabinetBackHeight) / cabinetBackBevelSlopeSpan), 0, 0]}
-          >
-            <boxGeometry
-              args={[
-                width,
-                panelThickness,
-                Math.sqrt(Math.pow(cabinetBackBevelSlopeSpan, 2) + Math.pow(height - normalizedCabinetBackHeight, 2))
+          <group>
+            {/* Flat top part */}
+            <RoundedBox
+              args={[width, panelThickness, cabinetBackBevelSlopeStart]}
+              radius={edgeRadius}
+              position={[
+                0,
+                height - panelThickness / 2,
+                -depth / 2 + cabinetBackBevelSlopeStart / 2,
               ]}
-            />
-            <primitive object={furnitureMaterial} attach="material" />
-          </mesh>
+              smoothness={4}
+            >
+              <primitive object={furnitureMaterial} attach="material" />
+            </RoundedBox>
+
+            {/* Slanted back part */}
+            <mesh
+              position={[
+                0,
+                (height + normalizedCabinetBackHeight) / 2,
+                -depth / 2 + cabinetBackBevelSlopeStart + cabinetBackBevelSlopeSpan / 2,
+              ]}
+              rotation={[
+                -Math.atan((height - normalizedCabinetBackHeight) / cabinetBackBevelSlopeSpan),
+                0,
+                0,
+              ]}
+            >
+              <boxGeometry
+                args={[
+                  width,
+                  panelThickness,
+                  Math.sqrt(
+                    Math.pow(cabinetBackBevelSlopeSpan, 2) +
+                    Math.pow(height - normalizedCabinetBackHeight, 2),
+                  ),
+                ]}
+              />
+              <primitive object={furnitureMaterial} attach="material" />
+            </mesh>
+          </group>
         ) : (
           <RoundedBox
             args={[width, panelThickness, depth]}
@@ -2940,10 +2940,10 @@ export function FurnitureModel({
 
         {/* Bevel diagonal panels - only render when bevel type is active and height differs from full height */}
         {bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight && bevelConfig.leftSideHeight !== dimensions.height && (
-          <mesh 
+          <mesh
             position={[
-              -width / 2 + sideThickness, 
-              bevelConfig.leftSideHeight / 100 + (height - bevelConfig.leftSideHeight / 100) / 2, 
+              -width / 2 + sideThickness,
+              bevelConfig.leftSideHeight / 100 + (height - bevelConfig.leftSideHeight / 100) / 2,
               backPanelInset / 2
             ]}
           >
@@ -2966,10 +2966,10 @@ export function FurnitureModel({
         )}
 
         {bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight && bevelConfig.rightSideHeight !== dimensions.height && (
-          <mesh 
+          <mesh
             position={[
-              width / 2 - sideThickness, 
-              bevelConfig.rightSideHeight / 100 + (height - bevelConfig.rightSideHeight / 100) / 2, 
+              width / 2 - sideThickness,
+              bevelConfig.rightSideHeight / 100 + (height - bevelConfig.rightSideHeight / 100) / 2,
               backPanelInset / 2
             ]}
           >
@@ -2992,10 +2992,10 @@ export function FurnitureModel({
         )}
 
         {hasBackBevel && (
-          <mesh 
+          <mesh
             position={[
-              0, 
-              normalizedBackHeight + (height - normalizedBackHeight) / 2, 
+              0,
+              normalizedBackHeight + (height - normalizedBackHeight) / 2,
               -depth / 2 + backPanelThickness + backPanelInset + normalizedBackDepth / 2
             ]}
           >
