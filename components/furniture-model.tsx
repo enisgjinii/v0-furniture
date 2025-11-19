@@ -1836,10 +1836,10 @@ export function FurnitureModel({
           return (
             <>
               {[
-                [-width / 2 + 0.05, -height / 2, -depth / 2 + 0.05] as [number, number, number],
-                [width / 2 - 0.05, -height / 2, -depth / 2 + 0.05] as [number, number, number],
-                [-width / 2 + 0.05, -height / 2, depth / 2 - 0.05] as [number, number, number],
-                [width / 2 - 0.05, -height / 2, depth / 2 - 0.05] as [number, number, number],
+                [-width / 2 + 0.05, -baseHeight / 2, -depth / 2 + 0.05] as [number, number, number],
+                [width / 2 - 0.05, -baseHeight / 2, -depth / 2 + 0.05] as [number, number, number],
+                [-width / 2 + 0.05, -baseHeight / 2, depth / 2 - 0.05] as [number, number, number],
+                [width / 2 - 0.05, -baseHeight / 2, depth / 2 - 0.05] as [number, number, number],
               ].map((position, index) => (
                 <HardwareLegModel
                   key={index}
@@ -1860,10 +1860,10 @@ export function FurnitureModel({
         return (
           <>
             {[
-              [-width / 2 + legThickness, -height / 2, -depth / 2 + legThickness] as [number, number, number],
-              [width / 2 - legThickness, -height / 2, -depth / 2 + legThickness] as [number, number, number],
-              [-width / 2 + legThickness, -height / 2, depth / 2 - legThickness] as [number, number, number],
-              [width / 2 - legThickness, -height / 2, depth / 2 - legThickness] as [number, number, number],
+              [-width / 2 + legThickness, -baseHeight / 2, -depth / 2 + legThickness] as [number, number, number],
+              [width / 2 - legThickness, -baseHeight / 2, -depth / 2 + legThickness] as [number, number, number],
+              [-width / 2 + legThickness, -baseHeight / 2, depth / 2 - legThickness] as [number, number, number],
+              [width / 2 - legThickness, -baseHeight / 2, depth / 2 - legThickness] as [number, number, number],
             ].map((position, index) => (
               <group key={index} position={position}>
                 {baseConfig.legStyle === "round" ? (
@@ -1896,7 +1896,7 @@ export function FurnitureModel({
           <RoundedBox
             args={[width - 0.05, baseHeight, depth - 0.05]}
             radius={edgeRadius}
-            position={[0, baseHeight / 2, 0]}
+            position={[0, -baseHeight / 2, 0]}
             smoothness={4}
           >
             <meshStandardMaterial {...materialProps} />
@@ -1911,7 +1911,7 @@ export function FurnitureModel({
             <RoundedBox
               args={[width, baseHeight, depth]}
               radius={edgeRadius}
-              position={[0, baseHeight / 2, 0]}
+              position={[0, -baseHeight / 2, 0]}
               smoothness={4}
             >
               <meshStandardMaterial {...materialProps} />
@@ -1921,7 +1921,7 @@ export function FurnitureModel({
             <RoundedBox
               args={[width - 0.1, baseHeight - 0.02, depth - 0.1]}
               radius={edgeRadius}
-              position={[0, baseHeight / 2, 0]}
+              position={[0, -baseHeight / 2, 0]}
               smoothness={4}
             >
               <meshStandardMaterial color="#222222" />

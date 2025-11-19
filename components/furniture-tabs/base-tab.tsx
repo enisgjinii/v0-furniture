@@ -49,6 +49,7 @@ export interface BaseConfig {
   category?: string
   selectedLegId?: string
   furnitureLegId?: string
+  legRadiusCm?: number
 }
 
 interface BaseOption extends BaseConfig {

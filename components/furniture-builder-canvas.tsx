@@ -465,7 +465,7 @@ function FloorPlane({ textureUrl }: { textureUrl?: string }) {
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         const anisotropyTarget = Math.max(1, Math.min(maxSupportedAnisotropy ?? 16, 16))
@@ -603,7 +603,7 @@ function RoomWalls({
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         loadedTexture.anisotropy = 16
@@ -665,7 +665,7 @@ function RoomWalls({
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         loadedTexture.anisotropy = 16
@@ -1074,7 +1074,7 @@ const MaterialTexture = React.memo(
             loadedTexture.repeat.set(repeatX, repeatY)
 
             if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-              ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+              ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
             }
 
             loadedTexture.flipY = false
@@ -1362,6 +1362,15 @@ function computeBaseCenterY(
   const offsetY = (placement?.offsetYCm ?? 0) / 100
   const mount = placement?.mount ?? (baseConfig.type === "legs" ? "ground" : "body")
 
+  console.log("[v0] computeBaseCenterY:", {
+    modelHeight,
+    baseConfigType: baseConfig.type,
+    baseHeight,
+    furnitureHeight,
+    mount,
+    placement: placement?.type
+  })
+
   if (mount === "body" || mount === "wall") {
     const ratio = clampValue(placement?.heightRatio ?? 0.5, 0, 1)
     const anchor = baseHeight + furnitureHeight * ratio
@@ -1379,12 +1388,17 @@ function computeBaseCenterY(
         break
     }
 
-    return center + offsetY
+    const result = center + offsetY
+    console.log("[v0] computeBaseCenterY result (body/wall):", result)
+    return result
   }
 
   const groundRatio = placement?.heightRatio ?? 0
   const contactY = baseHeight + groundRatio
-  return contactY - modelHeight / 2 + offsetY
+  // For ground-mounted: position so TOP of base is at ground level (baseHeight), not bottom
+  const result = contactY + modelHeight / 2 + offsetY
+  console.log("[v0] computeBaseCenterY result (ground):", { contactY, result, modelHeight })
+  return result
 }
 
 interface AccessoryHelperProps {
@@ -1654,6 +1668,33 @@ function BaseHardwareModel({
 
 // END: BaseHardware related types and functions
 
+// Error Boundary for Hardware Models
+class HardwareErrorBoundary extends React.Component<
+  { children: React.ReactNode; fallback: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode; fallback: React.ReactNode }) {
+    super(props)
+    this.state = { hasError: false }
+  }
+
+  static getDerivedStateFromError(error: any) {
+    return { hasError: true }
+  }
+
+  componentDidCatch(error: any, errorInfo: any) {
+    console.error("[v0] Hardware model load failed:", error, errorInfo)
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback
+    }
+
+    return this.props.children
+  }
+}
+
 const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
   baseConfig,
   width,
@@ -1683,6 +1724,17 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
     return null
   }
 
+  const fallback = (
+    <SimpleLegFallback
+      baseConfig={baseConfig}
+      width={width}
+      depth={depth}
+      furnitureHeight={furnitureHeight}
+      baseHeight={baseHeight}
+      colorOverride={colorOverride}
+    />
+  )
+
   return (
     <>
       <SolidBase
@@ -1693,31 +1745,25 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
         furnitureHeight={furnitureHeight}
         materialColor={materialColor}
       />
-      {normalizedModelPath && isValidPath && !modelPath?.endsWith(".step") && (
-        <Suspense fallback={null}>
-          <BaseHardwareModel
-            baseConfig={baseConfig}
-            modelUrl={normalizedModelPath}
-            width={width}
-            depth={depth}
-            furnitureHeight={furnitureHeight}
-            baseHeight={baseHeight}
-            panelThickness={panelThickness}
-            innerWidth={innerWidth}
-            innerDepth={innerDepth}
-            colorOverride={colorOverride}
-          />
-        </Suspense>
-      )}
-      {(!normalizedModelPath || !isValidPath) && baseConfig.type === "legs" && (
-        <SimpleLegFallback
-          baseConfig={baseConfig}
-          width={width}
-          depth={depth}
-          furnitureHeight={furnitureHeight}
-          baseHeight={baseHeight}
-          colorOverride={colorOverride}
-        />
+      {normalizedModelPath && isValidPath && !modelPath?.endsWith(".step") ? (
+        <HardwareErrorBoundary fallback={fallback}>
+          <Suspense fallback={fallback}>
+            <BaseHardwareModel
+              baseConfig={baseConfig}
+              modelUrl={normalizedModelPath}
+              width={width}
+              depth={depth}
+              furnitureHeight={furnitureHeight}
+              baseHeight={baseHeight}
+              panelThickness={panelThickness}
+              innerWidth={innerWidth}
+              innerDepth={innerDepth}
+              colorOverride={colorOverride}
+            />
+          </Suspense>
+        </HardwareErrorBoundary>
+      ) : (
+        baseConfig.type === "legs" && fallback
       )}
       {baseConfig.category && baseConfig.category !== "foundations" && (
         <AccessoryHelper
@@ -2003,13 +2049,13 @@ function DetailedFurnitureModel({
     const doorType = (doorConfig.type || "single").toLowerCase()
     const bottomClearance = mountingType === "inset" ? 0.003 : 0.001
     const topClearance = mountingType === "inset" ? 0.003 : 0.001
-    
+
     // Overlay: doors sit in front of the frame, covering panel edges
     // Inset: doors sit inside the frame opening, flush with front edge
     const frontSurfaceZ = mountingType === "overlay"
       ? depth / 2 + doorPanelThickness / 2 + 0.002 // Overlay: protrudes in front of frame
       : depth / 2 - doorPanelThickness / 2 + 0.001 // Inset: recessed to sit inside frame opening
-    
+
     console.log("[v0] Door positioning - mountingType:", mountingType, "frontSurfaceZ:", frontSurfaceZ, "depth:", depth, "availableWidth:", availableDoorWidth)
 
     const handleOffsetZ = doorPanelThickness / 2 + 0.01
@@ -2040,7 +2086,7 @@ function DetailedFurnitureModel({
         : -height / 2 + bottomClearance // Overlay: can cover bottom panel edge
 
       // Top of door should be just below the top panel (or sloped top)
-      const topEdgeClearance = mountingType === "inset" 
+      const topEdgeClearance = mountingType === "inset"
         ? panelThickness + topClearance // Inset: ends below top panel
         : topClearance // Overlay: can extend to cover top panel edge
       // </CHANGE>
@@ -2424,7 +2470,7 @@ function DetailedFurnitureModel({
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
     geometry.setIndex(indices)
-    
+
     try {
       const vertexCount = positions.length / 3
       const uvs = new Float32Array(vertexCount * 2)
@@ -2458,7 +2504,7 @@ function DetailedFurnitureModel({
     } catch (e) {
       // ignore
     }
-    
+
     geometry.computeVertexNormals()
     return geometry
   }, [bevelType, topVertices, bottomVertices])
@@ -2503,17 +2549,17 @@ function DetailedFurnitureModel({
 
     const indices = [
       // Front face (at depth/2)
-      0, 4, 5,  0, 5, 1,
+      0, 4, 5, 0, 5, 1,
       // Back face (at backLocalTopZ)
-      2, 6, 7,  2, 7, 3,
+      2, 6, 7, 2, 7, 3,
       // Left face (at -halfThickness)
-      3, 7, 4,  3, 4, 0,
+      3, 7, 4, 3, 4, 0,
       // Right face (at halfThickness)
-      1, 5, 6,  1, 6, 2,
+      1, 5, 6, 1, 6, 2,
       // Top face (slanted)
-      0, 1, 2,  0, 2, 3,
+      0, 1, 2, 0, 2, 3,
       // Bottom face
-      4, 6, 5,  4, 7, 6,
+      4, 6, 5, 4, 7, 6,
     ]
 
     const geometry = new THREE.BufferGeometry()
@@ -2607,17 +2653,17 @@ function DetailedFurnitureModel({
 
     const indices = [
       // Front face (at depth/2)
-      0, 4, 5,  0, 5, 1,
+      0, 4, 5, 0, 5, 1,
       // Back face (at backLocalTopZ)
-      2, 6, 7,  2, 7, 3,
+      2, 6, 7, 2, 7, 3,
       // Left face (at -halfThickness)
-      3, 7, 4,  3, 4, 0,
+      3, 7, 4, 3, 4, 0,
       // Right face (at halfThickness)
-      1, 5, 6,  1, 6, 2,
+      1, 5, 6, 1, 6, 2,
       // Top face (slanted)
-      0, 1, 2,  0, 2, 3,
+      0, 1, 2, 0, 2, 3,
       // Bottom face
-      4, 6, 5,  4, 7, 6,
+      4, 6, 5, 4, 7, 6,
     ]
 
     const geometry = new THREE.BufferGeometry()
@@ -2900,10 +2946,10 @@ function DetailedFurnitureModel({
   const doorHandleColor = doorConfig?.handleColor || "#C0C0C0"
   const handleMaterialOverride = doorHandleModelUrl
     ? {
-        color: doorHandleColor,
-        metalness: 0.7,
-        roughness: 0.3,
-      }
+      color: doorHandleColor,
+      metalness: 0.7,
+      roughness: 0.3,
+    }
     : undefined
 
   const handleSize = doorConfig ? (doorConfig as any).handleSize || "medium" : "medium"
@@ -3036,10 +3082,10 @@ function DetailedFurnitureModel({
   const drawerHandleColor = drawerConfig?.handleColor || "#C0C0C0"
   const drawerHandleMaterialOverride = drawerHandleModelUrl
     ? {
-        color: drawerHandleColor,
-        metalness: 0.7,
-        roughness: 0.3,
-      }
+      color: drawerHandleColor,
+      metalness: 0.7,
+      roughness: 0.3,
+    }
     : undefined
 
   // Same override hook for drawer handles
@@ -3154,6 +3200,22 @@ function DetailedFurnitureModel({
     }
   }
 
+  // Calculate elevation offset for ground-mounted bases
+  const furnitureElevation = useMemo(() => {
+    if (!baseConfig) return 0
+    const placement = baseConfig.placement
+    const mount = placement?.mount ?? (baseConfig.type === "legs" ? "ground" : "body")
+
+    // Only elevate for ground-mounted bases
+    if (mount === "ground") {
+      const baseHeightCm = baseConfig.targetHeightCm ?? baseConfig.height ?? 0
+      return baseHeightCm / 100 // Convert cm to meters
+    }
+    return 0
+  }, [baseConfig])
+
+  console.log("[v0] Furniture elevation offset:", furnitureElevation)
+
   return (
     <group position={position} rotation={rotation}>
       {/* Floor and base placement */}
@@ -3171,142 +3233,145 @@ function DetailedFurnitureModel({
         />
       )}
 
-      {/* Bottom Panel */}
-      <mesh position={[0, -height / 2 + panelThickness / 2, 0]} castShadow receiveShadow onClick={onPanelClick}>
-        <boxGeometry args={[innerWidth, panelThickness, depth]} />
-        <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-      </mesh>
-
-      {/* Left Side Panel */}
-      <mesh
-        position={[-width / 2 + panelThickness / 2, leftPanelCenterY, 0]}
-        castShadow
-        receiveShadow
-        onClick={onPanelClick}
-      >
-        {leftPanelGeometry ? (
-          <primitive object={leftPanelGeometry} attach="geometry" />
-        ) : (
-          <boxGeometry args={[panelThickness, leftPanelHeight, depth]} />
-        )}
-        <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-      </mesh>
-
-      {/* Right Side Panel */}
-      <mesh
-        position={[width / 2 - panelThickness / 2, rightPanelCenterY, 0]}
-        castShadow
-        receiveShadow
-        onClick={onPanelClick}
-      >
-        {rightPanelGeometry ? (
-          <primitive object={rightPanelGeometry} attach="geometry" />
-        ) : (
-          <boxGeometry args={[panelThickness, rightPanelHeight, depth]} />
-        )}
-        <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-      </mesh>
-
-      {/* Top Panel */}
-      {beveledTopGeometry ? (
-        <mesh castShadow receiveShadow onClick={onPanelClick}>
-          <primitive object={beveledTopGeometry} attach="geometry" />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-        </mesh>
-      ) : (
-        <mesh position={[0, height / 2 - panelThickness / 2, 0]} castShadow receiveShadow onClick={onPanelClick}>
+      {/* Furniture body - elevated if there's a ground-mounted base */}
+      <group position={[0, furnitureElevation, 0]}>
+        {/* Bottom Panel */}
+        <mesh position={[0, -height / 2 + panelThickness / 2, 0]} castShadow receiveShadow onClick={onPanelClick}>
           <boxGeometry args={[innerWidth, panelThickness, depth]} />
           <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
-      )}
 
-      {/* Back Panel */}
-      {backPanelGeometry ? (
-        <mesh castShadow receiveShadow onClick={onPanelClick}>
-          <primitive object={backPanelGeometry} attach="geometry" />
-          <MaterialTexture materialId={backMaterialId || bodyMaterialId} fallbackColor={backColor || bodyColor} />
-        </mesh>
-      ) : (
+        {/* Left Side Panel */}
         <mesh
-          position={[0, backPanelCenterY, -depth / 2 + panelThickness / 2]}
+          position={[-width / 2 + panelThickness / 2, leftPanelCenterY, 0]}
           castShadow
           receiveShadow
           onClick={onPanelClick}
         >
-          <boxGeometry args={[width - 2 * panelThickness, backPanelHeight, panelThickness]} />
-          <MaterialTexture materialId={backMaterialId || bodyMaterialId} fallbackColor={backColor || bodyColor} />
+          {leftPanelGeometry ? (
+            <primitive object={leftPanelGeometry} attach="geometry" />
+          ) : (
+            <boxGeometry args={[panelThickness, leftPanelHeight, depth]} />
+          )}
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
         </mesh>
-      )}
 
-      {/* Custom dividers */}
-      {filteredDividers.map((divider) => {
-        const compartmentBounds = calculateCompartmentBounds(
-          divider.compartmentId,
-          filteredDividers,
-          dimensions.width,
-          dimensions.height,
-          dimensions.depth,
-          panelThickness,
-          normalizedBevelConfig,
-        )
+        {/* Right Side Panel */}
+        <mesh
+          position={[width / 2 - panelThickness / 2, rightPanelCenterY, 0]}
+          castShadow
+          receiveShadow
+          onClick={onPanelClick}
+        >
+          {rightPanelGeometry ? (
+            <primitive object={rightPanelGeometry} attach="geometry" />
+          ) : (
+            <boxGeometry args={[panelThickness, rightPanelHeight, depth]} />
+          )}
+          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+        </mesh>
 
-        // Calculate Z position to span from front edge (no panel) to just before back panel
-        const dividerZ = -depth / 2 + innerDepth / 2
-        // Calculate actual depth span - from front opening to back panel interior
-        const dividerDepth = innerDepth - panelThickness
+        {/* Top Panel */}
+        {beveledTopGeometry ? (
+          <mesh castShadow receiveShadow onClick={onPanelClick}>
+            <primitive object={beveledTopGeometry} attach="geometry" />
+            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+          </mesh>
+        ) : (
+          <mesh position={[0, height / 2 - panelThickness / 2, 0]} castShadow receiveShadow onClick={onPanelClick}>
+            <boxGeometry args={[innerWidth, panelThickness, depth]} />
+            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+          </mesh>
+        )}
 
-        const dividerPosition: [number, number, number] =
-          divider.type === "horizontal"
-            ? [
+        {/* Back Panel */}
+        {backPanelGeometry ? (
+          <mesh castShadow receiveShadow onClick={onPanelClick}>
+            <primitive object={backPanelGeometry} attach="geometry" />
+            <MaterialTexture materialId={backMaterialId || bodyMaterialId} fallbackColor={backColor || bodyColor} />
+          </mesh>
+        ) : (
+          <mesh
+            position={[0, backPanelCenterY, -depth / 2 + panelThickness / 2]}
+            castShadow
+            receiveShadow
+            onClick={onPanelClick}
+          >
+            <boxGeometry args={[width - 2 * panelThickness, backPanelHeight, panelThickness]} />
+            <MaterialTexture materialId={backMaterialId || bodyMaterialId} fallbackColor={backColor || bodyColor} />
+          </mesh>
+        )}
+
+        {/* Custom dividers */}
+        {filteredDividers.map((divider) => {
+          const compartmentBounds = calculateCompartmentBounds(
+            divider.compartmentId,
+            filteredDividers,
+            dimensions.width,
+            dimensions.height,
+            dimensions.depth,
+            panelThickness,
+            normalizedBevelConfig,
+          )
+
+          // Calculate Z position to span from front edge (no panel) to just before back panel
+          const dividerZ = -depth / 2 + innerDepth / 2
+          // Calculate actual depth span - from front opening to back panel interior
+          const dividerDepth = innerDepth - panelThickness
+
+          const dividerPosition: [number, number, number] =
+            divider.type === "horizontal"
+              ? [
                 compartmentBounds.centerX,
                 // FIX: Corrected Y position for horizontal dividers to match 2D view (inverted Y axis)
                 compartmentBounds.y + compartmentBounds.height * (1 - divider.position),
                 dividerZ,
               ]
-            : [
+              : [
                 compartmentBounds.x + compartmentBounds.width * divider.position,
                 compartmentBounds.centerY,
                 dividerZ,
               ]
 
-        const dividerDimensions: [number, number, number] =
-          divider.type === "horizontal"
-            ? [compartmentBounds.width, panelThickness, dividerDepth]
-            : [panelThickness, compartmentBounds.height, dividerDepth]
+          const dividerDimensions: [number, number, number] =
+            divider.type === "horizontal"
+              ? [compartmentBounds.width, panelThickness, dividerDepth]
+              : [panelThickness, compartmentBounds.height, dividerDepth]
 
-        return (
-          <mesh
-            key={divider.id}
-            position={dividerPosition}
-            castShadow
-            receiveShadow
-            onClick={onDividerClick}
-          >
-            <boxGeometry args={dividerDimensions} />
-            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-          </mesh>
-        )
-      })}
+          return (
+            <mesh
+              key={divider.id}
+              position={dividerPosition}
+              castShadow
+              receiveShadow
+              onClick={onDividerClick}
+            >
+              <boxGeometry args={dividerDimensions} />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+            </mesh>
+          )
+        })}
 
-      {/* Compartment interior elements */}
-      {compartmentInteriorElements}
+        {/* Compartment interior elements */}
+        {compartmentInteriorElements}
 
-      {/* Door assemblies */}
-      {doorAssemblies.map((assembly) => (
-        <group key={`${assembly.key}-hinge`} position={assembly.hingePosition}>
-          <group rotation={assembly.rotation}>
-            <group position={assembly.meshPosition}>
-              <mesh geometry={assembly.geometry} castShadow receiveShadow>
-                <MaterialTexture
-                  materialId={doorConfig?.material || frontMaterialId}
-                  fallbackColor={doorConfig?.color || frontColor}
-                />
-              </mesh>
-              {renderDoorHandle(assembly.handleKey, assembly.handlePosition, assembly.handleRotationOffsetY)}
+        {/* Door assemblies */}
+        {doorAssemblies.map((assembly) => (
+          <group key={`${assembly.key}-hinge`} position={assembly.hingePosition}>
+            <group rotation={assembly.rotation}>
+              <group position={assembly.meshPosition}>
+                <mesh geometry={assembly.geometry} castShadow receiveShadow>
+                  <MaterialTexture
+                    materialId={doorConfig?.material || frontMaterialId}
+                    fallbackColor={doorConfig?.color || frontColor}
+                  />
+                </mesh>
+                {renderDoorHandle(assembly.handleKey, assembly.handlePosition, assembly.handleRotationOffsetY)}
+              </group>
             </group>
           </group>
-        </group>
-      ))}
+        ))}
+      </group>{/* End of furniture body wrapper */}
     </group>
   )
 }
@@ -3618,8 +3683,8 @@ export function FurnitureBuilderCanvas({
   colorConfig: propsColorConfig,
   backPanelConfig: propsBackPanelConfig,
   // furnitureType = 'cabinet', // Removed as it's not used
-  // baseConfig = {}, // Removed as baseConfig comes from furniture object
-  // bevelConfig = {}, // Removed as bevelConfig comes from furniture object
+  // baseConfig = { }, // Removed as baseConfig comes from furniture object
+  // bevelConfig = { }, // Removed as bevelConfig comes from furniture object
   showDoors = false,
   showWalls = false,
   wallColor = "#f5f5f5",

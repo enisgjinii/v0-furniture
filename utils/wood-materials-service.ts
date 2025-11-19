@@ -379,15 +379,15 @@ function transformMaterialsToWoodMaterials(data: any[]): WoodMaterial[] {
       available_dimensions: Array.isArray(availableDimensions)
         ? availableDimensions
         : [
-            {
-              width: width,
-              height: length,
-              thickness: thickness,
-              base_price: basePrice,
-              price_per_sqm: pricePerSqm,
-              wait_time_days: 5,
-            },
-          ],
+          {
+            width: width,
+            height: length,
+            thickness: thickness,
+            base_price: basePrice,
+            price_per_sqm: pricePerSqm,
+            wait_time_days: 5,
+          },
+        ],
       wait_time_days: Number(waitTimeDays),
       active: Boolean(active),
       created_at: material.created_at,
@@ -438,6 +438,14 @@ export async function getWoodMaterialByMaterialId(materialId: string): Promise<W
   try {
     const supabase = getSupabase()
     console.log(`🔍 Fetching material with material_id: ${materialId}`)
+
+    // First check if the material_id column exists
+    const availableColumns = await getAvailableColumns()
+    if (!availableColumns.includes("material_id")) {
+      console.log("material_id column doesn't exist, falling back to id query")
+      // Fall back to querying by id
+      return await getWoodMaterialById(materialId)
+    }
 
     const { data, error } = await supabase.from("materials").select("*").eq("material_id", materialId).single()
 
