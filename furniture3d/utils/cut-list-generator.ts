@@ -250,6 +250,28 @@ export function generateCutList(
     }
   }
 
+  // Add automatic middle vertical panel if width exceeds 122cm
+  if (width > 1220 && (furnitureType === "cabinet" || furnitureType === "sideboard")) {
+    parts.push({
+      id: partId++,
+      material: materialCode,
+      width: depth - 10,
+      height: internalHeight,
+      thickness: panelThickness,
+      edgeBanding: ["front", "top", "bottom"],
+      count: 1,
+      description: "Middle vertical panel (automatic)",
+      holes: [
+        { type: "euro", x: 32, y: 32 },
+        { type: "euro", x: 32, y: internalHeight - 32 },
+      ],
+    })
+
+    totalArea += ((depth - 10) * internalHeight * panelThickness) / 1000000
+    totalEdgeBanding += (depth + 2 * internalHeight) / 1000
+    euroScrewCount += 2
+  }
+
   // Add back panel
   const backPanelInset = backPanelConfig?.inset ? 10 : 0;
   
@@ -414,18 +436,55 @@ export function generateCutList(
       totalEdgeBanding += 2 * (2 * (depth - 10 - panelThickness)) / 1000;
     }
     else if (baseConfig.type === "legs") {
+      // Calculate leg count including middle legs if width > 80cm
+      let legCount = 4; // Default corner legs
+      
+      if (width > 800) {
+        // Add middle legs (one per 80cm span after first 80cm)
+        const extraSpan = width - 800;
+        const middleLegCount = Math.floor(extraSpan / 800) + 1;
+        legCount += middleLegCount * 2; // Two rows (front and back)
+      }
+      
       // No additional parts, just hardware
       hardware.push({
         type: `${baseConfig.legStyle || "Round"} furniture legs`,
-        count: 4
+        count: legCount
       });
       
       if (baseConfig.hasAdjustableFeet) {
         hardware.push({
           type: "Adjustable feet",
-          count: 4
+          count: legCount
         });
       }
+    }
+    else if (baseConfig.type === "wall-mounted") {
+      // Calculate bracket count (2 minimum, add 1 for every 120cm width)
+      let bracketCount = 2;
+      if (width > 1200) {
+        bracketCount += Math.floor((width - 1200) / 1200) + 1;
+      }
+      
+      hardware.push({
+        type: "Wall mounting brackets",
+        count: bracketCount
+      });
+      
+      hardware.push({
+        type: "Wall mounting screws (M8x80mm)",
+        count: bracketCount * 2 // 2 screws per bracket
+      });
+      
+      hardware.push({
+        type: "Wall plugs (heavy duty)",
+        count: bracketCount * 2
+      });
+      
+      hardware.push({
+        type: "Wall mounting rail",
+        count: 1
+      });
     }
   }
 

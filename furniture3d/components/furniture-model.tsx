@@ -1377,14 +1377,33 @@ export function FurnitureModel({
         // Render legs
         const legThickness = baseConfig.legStyle === "round" ? 0.04 : 0.05
         const legColor = baseConfig.legColor || "#222222"
+        // Calculate leg positions including middle legs if width > 80cm
+        const legPositions: [number, number, number][] = [
+          [-width / 2 + legThickness, baseHeight / 2, -depth / 2 + legThickness],
+          [width / 2 - legThickness, baseHeight / 2, -depth / 2 + legThickness],
+          [-width / 2 + legThickness, baseHeight / 2, depth / 2 - legThickness],
+          [width / 2 - legThickness, baseHeight / 2, depth / 2 - legThickness],
+        ]
+
+        // Add middle leg(s) if width exceeds 80cm
+        if (width > 0.8) {
+          // Calculate number of middle legs needed (one per 80cm span after first 80cm)
+          const extraSpan = width - 0.8
+          const middleLegCount = Math.floor(extraSpan / 0.8) + 1
+          
+          // Distribute middle legs evenly across the width
+          for (let i = 0; i < middleLegCount; i++) {
+            const xPosition = -width / 2 + 0.8 * (i + 1)
+            // Front middle leg
+            legPositions.push([xPosition, baseHeight / 2, -depth / 2 + legThickness])
+            // Back middle leg
+            legPositions.push([xPosition, baseHeight / 2, depth / 2 - legThickness])
+          }
+        }
+
         return (
           <>
-            {[
-              [-width / 2 + legThickness, baseHeight / 2, -depth / 2 + legThickness] as [number, number, number],
-              [width / 2 - legThickness, baseHeight / 2, -depth / 2 + legThickness] as [number, number, number],
-              [-width / 2 + legThickness, baseHeight / 2, depth / 2 - legThickness] as [number, number, number],
-              [width / 2 - legThickness, baseHeight / 2, depth / 2 - legThickness] as [number, number, number],
-            ].map((position, index) => (
+            {legPositions.map((position, index) => (
               <group key={index} position={position}>
                 {baseConfig.legStyle === "round" ? (
                   <Cylinder args={[legThickness/2, legThickness/2, baseHeight, 16]} rotation={[Math.PI/2, 0, 0]}>
@@ -1446,6 +1465,87 @@ export function FurnitureModel({
             >
               <meshStandardMaterial color="#222222" />
             </RoundedBox>
+          </>
+        )
+      
+      case "wall-mounted":
+        // Render wall mounting brackets and wall background
+        return (
+          <>
+            {/* Wall background - larger visible wall */}
+            <Box
+              args={[Math.max(width * 1.5, 2), Math.max(height * 1.3, 2.5), 0.02]}
+              position={[0, height / 2, -depth / 2 - 0.02]}
+            >
+              <meshStandardMaterial color="#F5F5F5" roughness={0.9} />
+            </Box>
+
+            {/* Wall mounting rail (horizontal bar at top) */}
+            <Box
+              args={[width - 0.2, 0.04, 0.04]}
+              position={[0, height - 0.05, -depth / 2 + 0.02]}
+            >
+              <meshStandardMaterial color="#999999" metalness={0.5} roughness={0.4} />
+            </Box>
+
+            {/* Left mounting bracket */}
+            <group position={[-width / 2 + 0.15, height - 0.1, -depth / 2]}>
+              {/* Vertical bracket plate */}
+              <Box args={[0.06, 0.15, 0.01]}>
+                <meshStandardMaterial color="#666666" metalness={0.7} roughness={0.3} />
+              </Box>
+              {/* Horizontal support arm */}
+              <Box args={[0.04, 0.04, 0.08]} position={[0, -0.05, 0.04]}>
+                <meshStandardMaterial color="#666666" metalness={0.7} roughness={0.3} />
+              </Box>
+              {/* Mounting screws */}
+              <Cylinder args={[0.005, 0.005, 0.015, 8]} position={[0, 0.05, -0.01]} rotation={[Math.PI / 2, 0, 0]}>
+                <meshStandardMaterial color="#333333" metalness={0.8} roughness={0.2} />
+              </Cylinder>
+              <Cylinder args={[0.005, 0.005, 0.015, 8]} position={[0, -0.05, -0.01]} rotation={[Math.PI / 2, 0, 0]}>
+                <meshStandardMaterial color="#333333" metalness={0.8} roughness={0.2} />
+              </Cylinder>
+            </group>
+
+            {/* Right mounting bracket */}
+            <group position={[width / 2 - 0.15, height - 0.1, -depth / 2]}>
+              {/* Vertical bracket plate */}
+              <Box args={[0.06, 0.15, 0.01]}>
+                <meshStandardMaterial color="#666666" metalness={0.7} roughness={0.3} />
+              </Box>
+              {/* Horizontal support arm */}
+              <Box args={[0.04, 0.04, 0.08]} position={[0, -0.05, 0.04]}>
+                <meshStandardMaterial color="#666666" metalness={0.7} roughness={0.3} />
+              </Box>
+              {/* Mounting screws */}
+              <Cylinder args={[0.005, 0.005, 0.015, 8]} position={[0, 0.05, -0.01]} rotation={[Math.PI / 2, 0, 0]}>
+                <meshStandardMaterial color="#333333" metalness={0.8} roughness={0.2} />
+              </Cylinder>
+              <Cylinder args={[0.005, 0.005, 0.015, 8]} position={[0, -0.05, -0.01]} rotation={[Math.PI / 2, 0, 0]}>
+                <meshStandardMaterial color="#333333" metalness={0.8} roughness={0.2} />
+              </Cylinder>
+            </group>
+
+            {/* Optional middle bracket for wider furniture */}
+            {width > 1.2 && (
+              <group position={[0, height - 0.1, -depth / 2]}>
+                {/* Vertical bracket plate */}
+                <Box args={[0.06, 0.15, 0.01]}>
+                  <meshStandardMaterial color="#666666" metalness={0.7} roughness={0.3} />
+                </Box>
+                {/* Horizontal support arm */}
+                <Box args={[0.04, 0.04, 0.08]} position={[0, -0.05, 0.04]}>
+                  <meshStandardMaterial color="#666666" metalness={0.7} roughness={0.3} />
+                </Box>
+                {/* Mounting screws */}
+                <Cylinder args={[0.005, 0.005, 0.015, 8]} position={[0, 0.05, -0.01]} rotation={[Math.PI / 2, 0, 0]}>
+                  <meshStandardMaterial color="#333333" metalness={0.8} roughness={0.2} />
+                </Cylinder>
+                <Cylinder args={[0.005, 0.005, 0.015, 8]} position={[0, -0.05, -0.01]} rotation={[Math.PI / 2, 0, 0]}>
+                  <meshStandardMaterial color="#333333" metalness={0.8} roughness={0.2} />
+                </Cylinder>
+              </group>
+            )}
           </>
         )
       
@@ -1626,6 +1726,22 @@ export function FurnitureModel({
               {renderDoorHandle([0, hasDrawers ? totalDrawerHeight / 2 : 0, 0], false)}
             </group>
           </group>
+        )}
+
+        {/* Middle vertical panel if width exceeds 122cm */}
+        {width > 1.22 && (
+          <RoundedBox
+            args={[
+              panelThickness,
+              height - 2 * panelThickness,
+              depth - panelThickness
+            ]}
+            radius={edgeRadius}
+            position={[0, height / 2, 0]}
+            smoothness={4}
+          >
+            <meshStandardMaterial {...materialProps} />
+          </RoundedBox>
         )}
 
         {/* Render the base separately */}
@@ -1864,6 +1980,22 @@ export function FurnitureModel({
               {renderDoorHandle([-width / 8, 0, 0], true)}
             </group>
           </group>
+        )}
+
+        {/* Middle vertical panel if width exceeds 122cm */}
+        {width > 1.22 && (
+          <RoundedBox
+            args={[
+              panelThickness,
+              height - 2 * panelThickness,
+              depth - panelThickness
+            ]}
+            radius={edgeRadius}
+            position={[0, height / 2, 0]}
+            smoothness={4}
+          >
+            <meshStandardMaterial {...materialProps} />
+          </RoundedBox>
         )}
 
         {/* Render the base separately */}
