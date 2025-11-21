@@ -16,6 +16,7 @@ export interface DrawerConfig {
   handleColor?: string
   softClose?: boolean
   fullExtension?: boolean
+  mountingType?: 'inset' | 'overlay'
 }
 
 interface DrawersTabProps {
@@ -39,6 +40,18 @@ const HANDLE_COLORS = {
   white: "#FFFFFF",
   silver: "#C0C0C0",
   brass: "#B5A642"
+}
+
+// Drawer mounting types
+const MOUNTING_TYPES = {
+  inset: {
+    name: "Inset",
+    description: "Drawer front sits flush with internal frame"
+  },
+  overlay: {
+    name: "Overlay",
+    description: "Drawer front extends over panel edges"
+  }
 }
 
 export const DrawersTab = ({
@@ -71,7 +84,8 @@ export const DrawersTab = ({
         handleType: drawerConfig.handleType || "bar",
         handleColor: drawerConfig.handleColor || "#C0C0C0",
         softClose: drawerConfig.softClose !== undefined ? drawerConfig.softClose : true,
-        fullExtension: drawerConfig.fullExtension !== undefined ? drawerConfig.fullExtension : false
+        fullExtension: drawerConfig.fullExtension !== undefined ? drawerConfig.fullExtension : false,
+        mountingType: drawerConfig.mountingType || "overlay"
       })
     } else {
       setDrawerConfig({
@@ -180,6 +194,34 @@ export const DrawersTab = ({
       {/* Only show drawer options if drawers are enabled */}
       {drawerConfig.hasDrawers && (
         <>
+          {/* Mounting Type Selection */}
+          <div>
+            <Label className="mb-2 block">Mounting Type</Label>
+            <RadioGroup 
+              value={drawerConfig.mountingType || "overlay"} 
+              onValueChange={(value: 'inset' | 'overlay') => setDrawerConfig({ ...drawerConfig, mountingType: value })}
+              className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+            >
+              {Object.entries(MOUNTING_TYPES).map(([id, info]) => (
+                <div
+                  key={id}
+                  className={`
+                    p-3 border rounded-md cursor-pointer
+                    ${drawerConfig.mountingType === id ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}
+                    hover:border-blue-300 transition-colors
+                  `}
+                  onClick={() => setDrawerConfig({ ...drawerConfig, mountingType: id as 'inset' | 'overlay' })}
+                >
+                  <RadioGroupItem value={id} id={`mounting-${id}`} className="sr-only" />
+                  <Label htmlFor={`mounting-${id}`} className="font-medium cursor-pointer">
+                    {info.name}
+                  </Label>
+                  <p className="text-xs text-gray-500 mt-1">{info.description}</p>
+                </div>
+              ))}
+            </RadioGroup>
+          </div>
+
           {/* Drawer count slider */}
           <div>
             <div className="flex justify-between mb-2">
@@ -347,6 +389,7 @@ export const DrawersTab = ({
                 style={{ backgroundColor: drawerConfig.color }}
               ></span>
             </div>
+            <p>Mounting: {MOUNTING_TYPES[drawerConfig.mountingType as keyof typeof MOUNTING_TYPES]?.name || "Overlay"}</p>
             <p>Handle: {DRAWER_HANDLE_TYPES[drawerConfig.handleType as keyof typeof DRAWER_HANDLE_TYPES] || "Default"}</p>
             {drawerConfig.handleType !== "push" && (
               <div className="flex items-center">

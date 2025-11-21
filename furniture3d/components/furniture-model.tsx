@@ -1087,30 +1087,72 @@ export function FurnitureModel({
         {/* Mounting holes and dowels for adjustable shelves */}
         {hasMountingStrip && (
           <>
-            {/* Simplified mounting strip rendering */}
+            {/* Mounting strip hole arrays */}
             {(() => {
-              const stripWidth = 0.01
-              const stripHeight = height - 0.1 // 5cm from top and bottom
-
-              return (
-                <>
-                  {/* Left side mounting strip */}
-                  <Box
-                    args={[stripWidth, stripHeight, depth - 0.05]}
-                    position={[-width / 2 + panelThickness + stripWidth / 2, height / 2, 0]}
+              // Standard furniture mounting strip spacing: 32mm (3.2cm)
+              const holeSpacing = 0.032 // 32mm in meters
+              const holeDiameter = 0.005 // 5mm diameter holes
+              const holeDepth = 0.012 // 12mm depth
+              const edgeMarginTop = 0.05 // 5cm from top
+              const edgeMarginBottom = 0.05 // 5cm from bottom
+              const frontBackMargin = 0.037 // 37mm from front/back edges
+              
+              // Calculate usable height for holes
+              const usableHeight = height - edgeMarginTop - edgeMarginBottom
+              const holeCount = Math.floor(usableHeight / holeSpacing) + 1
+              
+              // Generate hole positions
+              const holes: JSX.Element[] = []
+              
+              for (let i = 0; i < holeCount; i++) {
+                const yPos = -height / 2 + edgeMarginBottom + (i * holeSpacing)
+                
+                // Left side panel holes - two rows (front and back)
+                holes.push(
+                  <Cylinder
+                    key={`left-front-${i}`}
+                    args={[holeDiameter, holeDiameter, holeDepth, 16]}
+                    rotation={[0, 0, Math.PI / 2]}
+                    position={[-width / 2 + sideThickness / 2, yPos, depth / 2 - frontBackMargin]}
                   >
-                    <meshStandardMaterial color="#444444" />
-                  </Box>
-
-                  {/* Right side mounting strip */}
-                  <Box
-                    args={[stripWidth, stripHeight, depth - 0.05]}
-                    position={[width / 2 - panelThickness - stripWidth / 2, height / 2, 0]}
+                    <meshStandardMaterial color="#333333" />
+                  </Cylinder>
+                )
+                holes.push(
+                  <Cylinder
+                    key={`left-back-${i}`}
+                    args={[holeDiameter, holeDiameter, holeDepth, 16]}
+                    rotation={[0, 0, Math.PI / 2]}
+                    position={[-width / 2 + sideThickness / 2, yPos, -depth / 2 + frontBackMargin]}
                   >
-                    <meshStandardMaterial color="#444444" />
-                  </Box>
-                </>
-              )
+                    <meshStandardMaterial color="#333333" />
+                  </Cylinder>
+                )
+                
+                // Right side panel holes - two rows (front and back)
+                holes.push(
+                  <Cylinder
+                    key={`right-front-${i}`}
+                    args={[holeDiameter, holeDiameter, holeDepth, 16]}
+                    rotation={[0, 0, Math.PI / 2]}
+                    position={[width / 2 - sideThickness / 2, yPos, depth / 2 - frontBackMargin]}
+                  >
+                    <meshStandardMaterial color="#333333" />
+                  </Cylinder>
+                )
+                holes.push(
+                  <Cylinder
+                    key={`right-back-${i}`}
+                    args={[holeDiameter, holeDiameter, holeDepth, 16]}
+                    rotation={[0, 0, Math.PI / 2]}
+                    position={[width / 2 - sideThickness / 2, yPos, -depth / 2 + frontBackMargin]}
+                  >
+                    <meshStandardMaterial color="#333333" />
+                  </Cylinder>
+                )
+              }
+              
+              return <group>{holes}</group>
             })()}
           </>
         )}
@@ -1534,23 +1576,36 @@ export function FurnitureModel({
         {/* Drawers */}
         {hasDrawers && drawerCount > 0 && Array.from({ length: drawerCount }).map((_, index) => {
           const drawerY = panelThickness + (index + 0.5) * drawerHeight;
-          const drawerWidth = width - 2 * panelThickness - 0.01; // Slightly smaller than the space
-          const drawerDepth = depth - panelThickness - 0.01;
+          
+          // Calculate drawer dimensions and positioning based on mounting type
+          const mountingType = drawerConfig?.mountingType || "overlay";
+          const drawerGap = 0.002; // Small gap between drawers
+          
+          // Inset: drawer sits flush inside frame, overlay: extends over panel edges
+          const drawerWidth = mountingType === "inset"
+            ? width - 2 * panelThickness - 0.01 // Inset: fits within internal frame
+            : width - 0.01; // Overlay: covers panel edges
+          
+          // Calculate Z position based on mounting type
+          // Inset: flush with front panel edge, Overlay: protrudes beyond frame
+          const drawerZ = mountingType === "inset"
+            ? depth / 2 - panelThickness + drawerThickness / 2 + 0.001 // Inset: recessed to sit inside
+            : depth / 2 + drawerThickness / 2 + 0.002; // Overlay: protrudes in front
           
           return (
             <group key={`drawer-${index}`}>
               {/* Drawer front */}
               <RoundedBox
-                args={[drawerWidth, drawerHeight - 0.01, drawerThickness]}
+                args={[drawerWidth, drawerHeight - drawerGap, drawerThickness]}
                 radius={edgeRadius}
-                position={[0, drawerY, depth / 2 - drawerThickness / 2]}
+                position={[0, drawerY, drawerZ]}
                 smoothness={4}
               >
                 <meshStandardMaterial {...drawerMaterialProps} />
               </RoundedBox>
               
               {/* Drawer handle */}
-              {renderDrawerHandle([0, drawerY, depth / 2])}
+              {renderDrawerHandle([0, drawerY, drawerZ + drawerThickness / 2])}
             </group>
           );
         })}
@@ -1743,23 +1798,36 @@ export function FurnitureModel({
         {/* Drawers */}
         {hasDrawers && drawerCount > 0 && Array.from({ length: drawerCount }).map((_, index) => {
           const drawerY = height - totalDrawerHeight * (drawerCount - index) / drawerCount;
-          const drawerWidth = width - 2 * panelThickness - 0.01; // Slightly smaller than the space
-          const drawerDepth = depth - panelThickness - 0.01;
+          
+          // Calculate drawer dimensions and positioning based on mounting type
+          const mountingType = drawerConfig?.mountingType || "overlay";
+          const drawerGap = 0.002; // Small gap between drawers
+          
+          // Inset: drawer sits flush inside frame, overlay: extends over panel edges
+          const drawerWidth = mountingType === "inset"
+            ? width - 2 * panelThickness - 0.01 // Inset: fits within internal frame
+            : width - 0.01; // Overlay: covers panel edges
+          
+          // Calculate Z position based on mounting type
+          // Inset: flush with front panel edge, Overlay: protrudes beyond frame
+          const drawerZ = mountingType === "inset"
+            ? depth / 2 - panelThickness + drawerThickness / 2 + 0.001 // Inset: recessed to sit inside
+            : depth / 2 + drawerThickness / 2 + 0.002; // Overlay: protrudes in front
           
           return (
             <group key={`drawer-${index}`}>
               {/* Drawer front */}
               <RoundedBox
-                args={[drawerWidth, drawerHeight - 0.01, drawerThickness]}
+                args={[drawerWidth, drawerHeight - drawerGap, drawerThickness]}
                 radius={edgeRadius}
-                position={[0, drawerY, depth / 2 - drawerThickness / 2]}
+                position={[0, drawerY, drawerZ]}
                 smoothness={4}
               >
                 <meshStandardMaterial {...drawerMaterialProps} />
               </RoundedBox>
               
               {/* Drawer handle */}
-              {renderDrawerHandle([0, drawerY, depth / 2])}
+              {renderDrawerHandle([0, drawerY, drawerZ + drawerThickness / 2])}
             </group>
           );
         })}

@@ -47,6 +47,7 @@ type CompartmentInteriorConfig = {
   drawerCount?: number
   rodHeight?: number // in cm
   hasLighting?: boolean
+  mountingType?: 'inset' | 'overlay' // For drawer mounting
 }
 
 // Default values for interior elements
@@ -2805,6 +2806,10 @@ function DetailedFurnitureModel({
             panelThickness * drawerCount * 1.1,
           )
           const drawerHeight = availableHeight / drawerCount
+          
+          // Support mounting type for interior drawers
+          const mountingType = config.mountingType || "overlay"
+          const drawerThickness = 0.02
 
           for (let index = 0; index < drawerCount; index++) {
             const centerYForDrawer = clampValue(
@@ -2812,15 +2817,27 @@ function DetailedFurnitureModel({
               bottomY + drawerHeight / 2,
               topY - drawerHeight / 2,
             )
+            
+            // Calculate drawer width and Z position based on mounting type
+            // Inset: drawer sits flush inside frame, overlay: extends over panel edges
+            const drawerWidth = mountingType === "inset"
+              ? usableWidth * 0.96 // Inset: fits within internal frame
+              : usableWidth * 0.98 // Overlay: covers more of the panel edges
+            
+            // Calculate Z position offset based on mounting type
+            // Inset: flush with front edge, Overlay: protrudes slightly
+            const zOffset = mountingType === "inset"
+              ? 0 // Inset: centered in compartment
+              : 0.005 // Overlay: slightly forward
 
             items.push(
               <mesh
                 key={`${config.id}-drawer-${index}`}
-                position={[centerX, centerYForDrawer, centerZ]}
+                position={[centerX, centerYForDrawer, centerZ + zOffset]}
                 castShadow
                 receiveShadow
               >
-                <boxGeometry args={[usableWidth * 0.96, drawerHeight, usableDepth * 0.85]} />
+                <boxGeometry args={[drawerWidth, drawerHeight, drawerThickness]} />
                 <MaterialTexture
                   materialId={frontMaterialId || bodyMaterialId}
                   fallbackColor={frontColor || bodyColor}

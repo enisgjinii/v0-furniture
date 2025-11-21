@@ -134,6 +134,31 @@ export function generateCutList(
 
   // Add side panels
   for (let i = 0; i < 2; i++) {
+    // Generate mounting strip holes
+    const holeSpacing = 32; // 32mm standard spacing
+    const edgeMarginTop = 50; // 50mm from top
+    const edgeMarginBottom = 50; // 50mm from bottom
+    const frontBackMargin = 37; // 37mm from front/back edges
+    const usableHeight = height - edgeMarginTop - edgeMarginBottom;
+    const holeCount = Math.floor(usableHeight / holeSpacing) + 1;
+    
+    // Create mounting strip holes array
+    const mountingHoles: Array<{ type: string; x: number; y: number }> = [
+      { type: "euro", x: 32, y: 32 },
+      { type: "euro", x: 32, y: height - 32 },
+      { type: "euro", x: depth - 32, y: 32 },
+      { type: "euro", x: depth - 32, y: height - 32 },
+    ];
+    
+    // Add mounting strip holes (two rows per side)
+    for (let j = 0; j < holeCount; j++) {
+      const yPos = edgeMarginBottom + (j * holeSpacing);
+      mountingHoles.push(
+        { type: "mounting", x: frontBackMargin, y: yPos },
+        { type: "mounting", x: depth - frontBackMargin, y: yPos }
+      );
+    }
+    
     parts.push({
       id: partId++,
       material: materialCode,
@@ -142,13 +167,8 @@ export function generateCutList(
       thickness: panelThickness,
       edgeBanding: ["top", "bottom", "front", "back"],
       count: 1,
-      description: `Side panel ${i === 0 ? "left" : "right"}`,
-      holes: [
-        { type: "euro", x: 32, y: 32 },
-        { type: "euro", x: 32, y: height - 32 },
-        { type: "euro", x: depth - 32, y: 32 },
-        { type: "euro", x: depth - 32, y: height - 32 },
-      ],
+      description: `Side panel ${i === 0 ? "left" : "right"} with mounting strips`,
+      holes: mountingHoles,
     })
 
     totalArea += (depth * height * panelThickness) / 1000000 // Convert to m²
@@ -281,22 +301,27 @@ export function generateCutList(
     const totalDrawerHeight = height / 3; // Allocate 1/3 of height for drawers
     const drawerHeight = totalDrawerHeight / drawerCount;
     
+    // Account for mounting type in drawer dimensions
+    const mountingType = drawerConfig.mountingType || "overlay";
+    // Inset drawers fit inside frame, overlay drawers cover panel edges
+    const drawerFrontWidthReduction = mountingType === "inset" ? 10 : 5;
+    
     for (let i = 0; i < drawerCount; i++) {
-      // Drawer front
+      // Drawer front - dimensions vary based on mounting type
       parts.push({
         id: partId++,
         material: drawerConfig.material ? drawerConfig.material : materialCode,
-        width: internalWidth - 10, // Slightly smaller than the opening
+        width: internalWidth - drawerFrontWidthReduction,
         height: drawerHeight - 10,
         thickness: panelThickness,
         edgeBanding: ["top", "bottom", "left", "right"],
         count: 1,
-        description: `Drawer ${i+1} front`,
+        description: `Drawer ${i+1} front (${mountingType})`,
         holes: [],
       });
       
-      totalArea += ((internalWidth - 10) * (drawerHeight - 10) * panelThickness) / 1000000;
-      totalEdgeBanding += (2 * (internalWidth - 10) + 2 * (drawerHeight - 10)) / 1000;
+      totalArea += ((internalWidth - drawerFrontWidthReduction) * (drawerHeight - 10) * panelThickness) / 1000000;
+      totalEdgeBanding += (2 * (internalWidth - drawerFrontWidthReduction) + 2 * (drawerHeight - 10)) / 1000;
       
       // Drawer sides (2)
       parts.push({
