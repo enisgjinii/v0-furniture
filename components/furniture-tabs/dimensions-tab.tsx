@@ -18,31 +18,38 @@ export function DimensionsTab({
   dimensions,
   onDimensionsChange,
   furnitureType,
-  bevelConfig = { type: "none" },
-  onBevelChange = () => {},
+  bevelConfig,
+  onBevelChange,
 }: DimensionsTabProps) {
   const handleBevelChange = (config: BevelConfig) => {
-    // Update dimensions when bevel config changes
-    if (config.width !== undefined && config.height !== undefined && config.depth !== undefined) {
+    // Update dimensions when bevel config changes (if present)
+    if (typeof config.width === "number" && typeof config.height === "number" && typeof config.depth === "number") {
       onDimensionsChange({
         width: config.width,
         height: config.height,
         depth: config.depth,
       })
     }
-    onBevelChange(config)
+    if (typeof onBevelChange === "function") {
+      onBevelChange(config)
+    }
   }
 
   const enhancedBevelConfig = {
-    ...bevelConfig,
-    width: dimensions.width,
-    height: dimensions.height,
-    depth: dimensions.depth,
+    bevel: bevelConfig?.bevel ?? "without",
+    width: bevelConfig?.width ?? dimensions.width,
+    height: bevelConfig?.height ?? dimensions.height,
+    depth: bevelConfig?.depth ?? dimensions.depth,
+    leftSideHeight: bevelConfig?.leftSideHeight,
+    rightSideHeight: bevelConfig?.rightSideHeight,
+    topHeight: bevelConfig?.topHeight,
+    backDepthUpper: bevelConfig?.backDepthUpper,
+    backHeight: bevelConfig?.backHeight,
   }
 
   return (
     <div className="space-y-6">
-      <BevelTab bevelConfig={enhancedBevelConfig} onBevelChange={handleBevelChange} />
+      <BevelTab bevelConfig={enhancedBevelConfig} onBevelChange={handleBevelChange} furnitureType={furnitureType} />
     </div>
   )
 }

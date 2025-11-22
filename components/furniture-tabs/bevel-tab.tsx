@@ -64,7 +64,17 @@ export function BevelTab({
   useEffect(() => {
     console.log("BevelTab: config changed, calling onBevelChange with:", config)
     onBevelChange(config)
-  }, [config.bevel, config.leftSideHeight, config.rightSideHeight, config.topHeight, config.backDepthUpper, config.backHeight])
+  }, [
+    config.bevel,
+    config.width,
+    config.height,
+    config.depth,
+    config.leftSideHeight,
+    config.rightSideHeight,
+    config.topHeight,
+    config.backDepthUpper,
+    config.backHeight,
+  ])
 
   const handleBevelTypeChange = (bevel: "without" | "left" | "right" | "back") => {
     const newConfig: BevelConfig = {

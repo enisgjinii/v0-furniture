@@ -2358,6 +2358,8 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     dimensions={selectedFurniture.dimensions}
                     onDimensionsChange={handleDimensionsChange}
                     furnitureType={selectedFurniture.type}
+                    bevelConfig={selectedFurniture.bevelConfig}
+                    onBevelChange={handleBevelChange}
                   />
                 </TabsContent>
               </div>
