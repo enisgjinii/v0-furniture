@@ -1681,13 +1681,13 @@ function BaseHardwareModel({
     return (
       <group position={[0, baseY, 0]}>
         {/* Front Left */}
-        <primitive object={legInstances[0]} scale={scale} position={[-xOffset, 0, zOffset]} />
+        <primitive object={legInstances[0]} scale={scale} position={[-xOffset, 0, zOffset]} rotation={[0, 0, 0]} />
         {/* Front Right */}
-        <primitive object={legInstances[1]} scale={scale} position={[xOffset, 0, zOffset]} />
+        <primitive object={legInstances[1]} scale={scale} position={[xOffset, 0, zOffset]} rotation={[0, -Math.PI / 2, 0]} />
         {/* Back Left */}
-        <primitive object={legInstances[2]} scale={scale} position={[-xOffset, 0, -zOffset]} />
+        <primitive object={legInstances[2]} scale={scale} position={[-xOffset, 0, -zOffset]} rotation={[0, Math.PI / 2, 0]} />
         {/* Back Right */}
-        <primitive object={legInstances[3]} scale={scale} position={[xOffset, 0, -zOffset]} />
+        <primitive object={legInstances[3]} scale={scale} position={[xOffset, 0, -zOffset]} rotation={[0, Math.PI, 0]} />
       </group>
     )
   }
@@ -2354,14 +2354,14 @@ function DetailedFurnitureModel({
 
   const backPanelTopLeftCandidate =
     bevelType === "back"
-      ? Math.min(backLeftBottomY, backRightBottomY)
+      ? backLeftBottomY
       : bevelType === "left" || bevelType === "right"
         ? backLeftBottomY
         : defaultBackPanelTopY
 
   const backPanelTopRightCandidate =
     bevelType === "back"
-      ? Math.min(backLeftBottomY, backRightBottomY)
+      ? backRightBottomY
       : bevelType === "left" || bevelType === "right"
         ? backRightBottomY
         : defaultBackPanelTopY
