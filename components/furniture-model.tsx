@@ -12,7 +12,7 @@ import { Hardware3DComponent } from "@/components/furniture-parts/Hardware3DComp
 
 interface CompartmentInteriorConfig {
   id: string
-  type: "empty" | "shelves" | "drawers" | "hanging-rod" | "shoe-rack" | "pull-out-basket"
+  type: "empty" | "shelves" | "drawers" | "hanging-rod" | "shoe-rack" | "pull-out-basket" | "clothes-lift"
   shelfCount?: number
   drawerCount?: number
   rodHeight?: number
@@ -1494,10 +1494,67 @@ export function FurnitureModel({
               {config.type === "hanging-rod" && renderHangingRod(config, compWidth, compHeight, compDepth)}
               {config.type === "shoe-rack" && renderShoeRack(config, compWidth, compHeight, compDepth)}
               {config.type === "pull-out-basket" && renderPullOutBasket(config, compWidth, compHeight, compDepth)}
+              {config.type === "clothes-lift" && renderClothesLift(config, compWidth, compHeight, compDepth)}
               {config.hasLighting && renderLEDLighting(compWidth, compHeight, compDepth)}
             </group>
           )
         })}
+      </group>
+    )
+  }
+
+  // Render clothes lift
+  const renderClothesLift = (
+    config: CompartmentInteriorConfig,
+    compWidth: number,
+    compHeight: number,
+    compDepth: number
+  ) => {
+    const liftY = compHeight / 2 - 0.15 // Position near top
+    const rodRadius = 0.012
+    const mechanismWidth = 0.04
+    
+    return (
+      <group>
+        {/* Main rod */}
+        <Cylinder
+          args={[rodRadius, rodRadius, compWidth - mechanismWidth * 2, 16]}
+          rotation={[0, 0, Math.PI / 2]}
+          position={[0, liftY, 0]}
+        >
+          <meshStandardMaterial color="#C0C0C0" metalness={0.8} roughness={0.2} />
+        </Cylinder>
+        
+        {/* Side mechanisms */}
+        <Box 
+          args={[mechanismWidth, 0.25, 0.05]} 
+          position={[-compWidth / 2 + mechanismWidth / 2, liftY - 0.05, 0]}
+        >
+           <meshStandardMaterial color="#888888" metalness={0.6} roughness={0.3} />
+        </Box>
+        <Box 
+          args={[mechanismWidth, 0.25, 0.05]} 
+          position={[compWidth / 2 - mechanismWidth / 2, liftY - 0.05, 0]}
+        >
+           <meshStandardMaterial color="#888888" metalness={0.6} roughness={0.3} />
+        </Box>
+        
+        {/* Pull handle rod (vertical) */}
+        <Cylinder
+          args={[0.008, 0.008, 0.8, 8]}
+          position={[0, liftY - 0.4, 0.05]}
+        >
+          <meshStandardMaterial color="#C0C0C0" metalness={0.8} roughness={0.2} />
+        </Cylinder>
+        
+        {/* Handle grip */}
+        <Cylinder
+          args={[0.012, 0.012, 0.15, 8]}
+          rotation={[0, 0, Math.PI / 2]}
+          position={[0, liftY - 0.8, 0.05]}
+        >
+           <meshStandardMaterial color="#333333" roughness={0.8} />
+        </Cylinder>
       </group>
     )
   }
@@ -3308,7 +3365,7 @@ export function FurnitureModel({
           })}
 
         {/* Mounting holes and dowels for adjustable shelves */}
-        {hasMountingStrip && (
+        {(hasMountingStrip || shelfPositionsFromStore.length > 0) && (
           <>
             {/* Mounting strip hole arrays */}
             {(() => {
@@ -3509,6 +3566,40 @@ export function FurnitureModel({
                           </RoundedBox>
                           {/* Door handle */}
                           {renderDoorHandle([-compartmentWidth / 2, 0, doorThickness / 2], true)}
+                        </group>
+                      </group>
+                    )
+                  } else if (door.type === "flap-up" || door.type === "flap-down") {
+                    // Flap door (opens up or down)
+                    const isFlapUp = door.type === "flap-up"
+                    // For flaps, we use the full compartment width
+                    const flapWidth = width / 2 // Assuming 2 columns for now as per existing logic
+                    
+                    return (
+                      <group
+                        key={`door-${compartmentIndex}-flap`}
+                        position={[compartmentPosition, height / 2, depth / 2 + doorOutset]}
+                      >
+                        <group
+                          ref={(el) => {
+                            if (compartmentDoorRefs.current[compartmentIndex]) {
+                              compartmentDoorRefs.current[compartmentIndex][0] = el
+                            }
+                          }}
+                          // Pivot point: top for flap-up, bottom for flap-down
+                          position={[0, isFlapUp ? (height - 2 * panelThickness) / 2 : -(height - 2 * panelThickness) / 2, 0]}
+                        >
+                          <RoundedBox
+                            args={[flapWidth, height - 2 * panelThickness, doorThickness]}
+                            radius={edgeRadius}
+                            // Offset geometry so pivot is at edge
+                            position={[0, isFlapUp ? -(height - 2 * panelThickness) / 2 : (height - 2 * panelThickness) / 2, 0]}
+                            smoothness={4}
+                          >
+                            <meshStandardMaterial {...doorMaterialProps} />
+                          </RoundedBox>
+                          {/* Door handle - centered horizontally, positioned based on flap direction */}
+                          {renderDoorHandle([0, isFlapUp ? -(height - 2 * panelThickness) + 0.05 : (height - 2 * panelThickness) - 0.05, doorThickness / 2], false)}
                         </group>
                       </group>
                     )
