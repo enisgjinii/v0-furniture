@@ -788,6 +788,31 @@ export function FurnitureBuilder({ initialConfigId = null }) {
       depth: defaultDimensions.depth,
     })
 
+    // Update bevel config dimensions to match new furniture type
+    setBevelConfig((prev) => {
+      const newConfig = {
+        ...prev,
+        width: defaultDimensions.width,
+        height: defaultDimensions.height,
+        depth: defaultDimensions.depth,
+      }
+
+      // If a bevel is active, ensure the parameters make sense for the new dimensions
+      if (prev.bevel === "back") {
+        newConfig.backDepthUpper = defaultDimensions.depth
+        // Scale the back height to 70% of the new height
+        newConfig.backHeight = Math.round(defaultDimensions.height * 0.7)
+      } else if (prev.bevel === "left") {
+        newConfig.leftSideHeight = Math.round(defaultDimensions.height * 0.7)
+        newConfig.topHeight = defaultDimensions.height
+      } else if (prev.bevel === "right") {
+        newConfig.rightSideHeight = Math.round(defaultDimensions.height * 0.7)
+        newConfig.topHeight = defaultDimensions.height
+      }
+
+      return newConfig
+    })
+
     // Reset component options based on furniture type
     if (furnitureType === "table") {
       setHasDoors(false)

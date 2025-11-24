@@ -103,14 +103,15 @@ export function BevelTab({
       newConfig.backLeftTopY = config.height
       newConfig.backRightTopY = config.height
     } else if (bevel === "left") {
-      newConfig.leftSideHeight = 120 // Using leftSideHeight for left bevel
-      newConfig.topHeight = 200
+      newConfig.leftSideHeight = Math.round(config.height * 0.7) // Default to 70% height
+      newConfig.topHeight = config.height
     } else if (bevel === "right") {
-      newConfig.rightSideHeight = 120 // Using rightSideHeight for right bevel
-      newConfig.topHeight = 200
+      newConfig.rightSideHeight = Math.round(config.height * 0.7) // Default to 70% height
+      newConfig.topHeight = config.height
     } else if (bevel === "back") {
-      newConfig.backDepthUpper = 34
-      newConfig.backHeight = 120
+      // Match bookshelf behavior: slope spans the full depth so the cut looks consistent across furniture types
+      newConfig.backDepthUpper = config.depth
+      newConfig.backHeight = Math.round(config.height * 0.7)
     }
 
     console.log("BevelTab: handleBevelTypeChange - new config:", newConfig)
