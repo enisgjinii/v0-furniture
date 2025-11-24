@@ -161,6 +161,7 @@ const HARDWARE_FINISHES = [
 ]
 
 export default function HardwarePage() {
+  console.log("[v0] Hardware page loaded")
   const [components, setComponents] = useState<HardwareComponent[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

@@ -17,11 +17,25 @@ import type { HandleConfig } from "@/types/handle-config"
 import { calculateCompartmentsFromDividers } from "@/utils/compartment-helpers"
 import type { DividerConfig } from "@/utils/compartment-helpers"
 import { toast } from "@/components/ui/use-toast"
-import { useRouter } from 'next/navigation'
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Home, Grid3X3, Save, ShoppingCart, Package, Ruler, Box, DoorOpen, Palette, PanelTop, Hand, ChevronDown, Menu } from 'lucide-react'
+import {
+  Home,
+  Grid3X3,
+  Save,
+  ShoppingCart,
+  Package,
+  Ruler,
+  Box,
+  DoorOpen,
+  Palette,
+  PanelTop,
+  Hand,
+  ChevronDown,
+  Menu,
+} from "lucide-react"
 import { FurnitureBuilderCanvas } from "@/components/furniture-builder-canvas"
 import SaveDesignDialog, { type SaveDesignDialogValues } from "@/components/save-design-dialog"
 import SignInDialog from "@/components/sign-in-dialog"
@@ -40,6 +54,7 @@ import { BackTab } from "@/components/furniture-tabs/back-tab"
 import { BevelTab } from "@/components/furniture-tabs/bevel-tab"
 import { HandlesTab } from "@/components/furniture-tabs/handles-tab"
 import { BaseTab } from "@/components/furniture-tabs/base-tab"
+import { getAllWoodMaterials } from "@/utils/wood-materials-service"
 
 const FRONT_GROUPING_TOLERANCE = 0.1
 
@@ -426,6 +441,7 @@ function FurnitureLibrary({ className }: { className?: string }) {
           noOffset: false,
           material: "premium-decor",
           color: MATERIAL_CATEGORIES[0]?.options?.[0]?.color || "#FFFFFF",
+          mountingType: "whole-back-covered", // Added default mountingType
         },
         baseConfig: normalizeBaseConfig(DEFAULT_BASE_CONFIG),
         doorConfig: {
@@ -515,6 +531,7 @@ interface BackPanelConfig {
   noOffset?: boolean
   material?: string
   color?: string
+  mountingType?: "inset-in-cutout" | "inset-from-back" | "whole-back-covered" // Added mountingType
 }
 
 interface CompartmentConfig {
@@ -597,6 +614,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       noOffset: false,
       material: "premium-decor",
       color: MATERIAL_CATEGORIES[0].options[0].color,
+      mountingType: "whole-back-covered", // Added default mountingType
     },
   )
 
@@ -640,11 +658,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const [compartmentConfigs, setCompartmentConfigs] = useState<CompartmentConfig[]>([])
   const [frontConfigs, setFrontConfigs] = useState<FrontConfig[]>([])
   const [colorConfig, setColorConfig] = useState<ColorConfig>({
-    bodyMaterial: "8685",
+    bodyMaterial: "",
     bodyColor: "#FFFFFF",
-    frontMaterial: "8685",
+    frontMaterial: "",
     frontColor: "#FFFFFF",
-    backMaterial: "8685",
+    backMaterial: "",
     backColor: "#FFFFFF",
   })
   const [globalHandleConfig, setGlobalHandleConfig] = useState<HandleConfig>({
@@ -654,7 +672,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     size: "small",
     position: "bottom",
   })
-  const [individualHandleConfigs, setIndividualHandleConfigs] = useState<Record<string, HandleConfig>>({});
+  const [individualHandleConfigs, setIndividualHandleConfigs] = useState<Record<string, HandleConfig>>({})
   const [useGlobalHandles, setUseGlobalHandles] = useState(true)
 
   // State for door open/close animation
@@ -716,6 +734,41 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   // Get custom dividers from selected furniture (avoid state duplication)
   const rawCustomDividers = selectedFurniture?.configuration?.customDividers
   const customDividers: DividerConfig[] = Array.isArray(rawCustomDividers) ? (rawCustomDividers as DividerConfig[]) : []
+
+  useEffect(() => {
+    const loadDefaultMaterials = async () => {
+      try {
+        const materials = await getAllWoodMaterials(false)
+
+        if (materials.length > 0) {
+          // Find first 18mm material for body and front
+          const bodyMaterial = materials.find((m) => m.available_dimensions.some((d) => d.thickness === 18))
+
+          // Find first 8mm material for back panel
+          const backMaterial = materials.find((m) => m.available_dimensions.some((d) => d.thickness === 8))
+
+          // Only update if colorConfig is still empty (hasn't been loaded from template)
+          setColorConfig((prev) => {
+            if (prev.bodyMaterial === "" && bodyMaterial) {
+              return {
+                bodyMaterial: bodyMaterial.id,
+                bodyColor: "#FFFFFF",
+                frontMaterial: bodyMaterial.id,
+                frontColor: "#FFFFFF",
+                backMaterial: backMaterial?.id || bodyMaterial.id,
+                backColor: "#FFFFFF",
+              }
+            }
+            return prev
+          })
+        }
+      } catch (error) {
+        console.error("[v0] Error loading default materials:", error)
+      }
+    }
+
+    loadDefaultMaterials()
+  }, [])
 
   const updateCompartmentConfigsState = useCallback(
     (updater: (prev: CompartmentConfig[]) => CompartmentConfig[]) => {
@@ -986,9 +1039,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   // Handle bevel configuration changes
   const handleBevelChange = useCallback(
     (bevelConfig: BevelConfig) => {
-      console.log('[HybridBuilder] handleBevelChange called with:', bevelConfig)
+      console.log("[HybridBuilder] handleBevelChange called with:", bevelConfig)
       if (!selectedFurnitureId) {
-        console.log('[HybridBuilder] No selected furniture, skipping bevel update')
+        console.log("[HybridBuilder] No selected furniture, skipping bevel update")
         return
       }
 
@@ -998,7 +1051,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         depth: bevelConfig.depth ?? dimensions.depth,
       })
 
-      console.log('[HybridBuilder] Normalized bevel config:', normalized)
+      console.log("[HybridBuilder] Normalized bevel config:", normalized)
       updateFurnitureBevel(selectedFurnitureId, normalized)
 
       if (
@@ -1011,12 +1064,19 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           height: normalized.height,
           depth: normalized.depth,
         }
-        console.log('[HybridBuilder] Dimensions changed, updating to:', newDimensions)
+        console.log("[HybridBuilder] Dimensions changed, updating to:", newDimensions)
         setDimensions(newDimensions)
         updateFurnitureDimensions(selectedFurnitureId, newDimensions)
       }
     },
-    [dimensions.depth, dimensions.height, dimensions.width, selectedFurnitureId, updateFurnitureBevel, updateFurnitureDimensions],
+    [
+      dimensions.depth,
+      dimensions.height,
+      dimensions.width,
+      selectedFurnitureId,
+      updateFurnitureBevel,
+      updateFurnitureDimensions,
+    ],
   )
 
   const handleBackPanelConfigChange = useCallback(
@@ -1483,6 +1543,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           noOffset: false,
           material: "premium-decor",
           color: "#FFFFFF",
+          mountingType: "whole-back-covered", // Load from config
         },
       )
       setBaseConfig(normalizeBaseConfig(config.baseConfig || DEFAULT_BASE_CONFIG))

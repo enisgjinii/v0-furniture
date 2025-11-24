@@ -29,7 +29,8 @@ interface AnalyticsData {
 }
 
 export default function AdminAnalyticsDashboard() {
-  const [data, setData] = useState<AnalyticsData | null>(null)
+  console.log("[v0] Analytics dashboard component loaded")
+  const [analyticsData, setAnalyticsData] = useState<AnalyticsData | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -134,7 +135,7 @@ export default function AdminAnalyticsDashboard() {
         },
       ]
 
-      setData({
+      setAnalyticsData({
         totalUsers,
         totalOrders,
         totalRevenue,
@@ -187,7 +188,7 @@ export default function AdminAnalyticsDashboard() {
     )
   }
 
-  if (!data) {
+  if (!analyticsData) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <p className="text-gray-600">No analytics data available</p>
@@ -205,7 +206,7 @@ export default function AdminAnalyticsDashboard() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{data.totalUsers.toLocaleString()}</div>
+            <div className="text-2xl font-bold">{analyticsData.totalUsers.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground flex items-center">
               <TrendingUp className="h-3 w-3 mr-1 text-green-500" />
               <span className="text-green-600">+12%</span> from last month
@@ -219,7 +220,7 @@ export default function AdminAnalyticsDashboard() {
             <ShoppingCart className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{data.totalOrders.toLocaleString()}</div>
+            <div className="text-2xl font-bold">{analyticsData.totalOrders.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground flex items-center">
               <TrendingUp className="h-3 w-3 mr-1 text-green-500" />
               <span className="text-green-600">+8%</span> from last month
@@ -233,7 +234,7 @@ export default function AdminAnalyticsDashboard() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${data.totalRevenue.toLocaleString()}</div>
+            <div className="text-2xl font-bold">${analyticsData.totalRevenue.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground flex items-center">
               <TrendingUp className="h-3 w-3 mr-1 text-green-500" />
               <span className="text-green-600">+15%</span> from last month
@@ -247,7 +248,7 @@ export default function AdminAnalyticsDashboard() {
             <Package className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{data.totalConfigurations.toLocaleString()}</div>
+            <div className="text-2xl font-bold">{analyticsData.totalConfigurations.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground flex items-center">
               <TrendingUp className="h-3 w-3 mr-1 text-green-500" />
               <span className="text-green-600">+5%</span> from last month
@@ -268,20 +269,20 @@ export default function AdminAnalyticsDashboard() {
           <div className="grid gap-4 md:grid-cols-3">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium">Database</span>
-              <Badge variant={data.systemHealth.database ? "default" : "destructive"}>
-                {data.systemHealth.database ? "Healthy" : "Issues"}
+              <Badge variant={analyticsData.systemHealth.database ? "default" : "destructive"}>
+                {analyticsData.systemHealth.database ? "Healthy" : "Issues"}
               </Badge>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium">Storage</span>
-              <Badge variant={data.systemHealth.storage ? "default" : "destructive"}>
-                {data.systemHealth.storage ? "Healthy" : "Issues"}
+              <Badge variant={analyticsData.systemHealth.storage ? "default" : "destructive"}>
+                {analyticsData.systemHealth.storage ? "Healthy" : "Issues"}
               </Badge>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium">Authentication</span>
-              <Badge variant={data.systemHealth.auth ? "default" : "destructive"}>
-                {data.systemHealth.auth ? "Healthy" : "Issues"}
+              <Badge variant={analyticsData.systemHealth.auth ? "default" : "destructive"}>
+                {analyticsData.systemHealth.auth ? "Healthy" : "Issues"}
               </Badge>
             </div>
           </div>
@@ -305,7 +306,7 @@ export default function AdminAnalyticsDashboard() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {data.ordersByMonth.map((item, index) => (
+                {analyticsData.ordersByMonth.map((item, index) => (
                   <div key={item.month} className="flex items-center justify-between">
                     <div className="flex items-center space-x-4">
                       <div className="w-12 text-sm font-medium">{item.month}</div>
@@ -332,7 +333,7 @@ export default function AdminAnalyticsDashboard() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {data.userGrowth.map((item, index) => (
+                {analyticsData.userGrowth.map((item, index) => (
                   <div key={item.month} className="flex items-center justify-between">
                     <div className="flex items-center space-x-4">
                       <div className="w-12 text-sm font-medium">{item.month}</div>
@@ -341,11 +342,13 @@ export default function AdminAnalyticsDashboard() {
                           <span className="text-sm">Users: {item.users}</span>
                           <span className="text-sm">
                             {index > 0 && (
-                              <span className="text-green-600">+{item.users - data.userGrowth[index - 1].users}</span>
+                              <span className="text-green-600">
+                                +{item.users - analyticsData.userGrowth[index - 1].users}
+                              </span>
                             )}
                           </span>
                         </div>
-                        <Progress value={(item.users / data.totalUsers) * 100} className="h-2" />
+                        <Progress value={(item.users / analyticsData.totalUsers) * 100} className="h-2" />
                       </div>
                     </div>
                   </div>
@@ -363,7 +366,7 @@ export default function AdminAnalyticsDashboard() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {data.popularMaterials.map((material) => (
+                {analyticsData.popularMaterials.map((material) => (
                   <div key={material.name} className="flex items-center justify-between">
                     <div className="flex items-center space-x-4">
                       <div className="w-16 text-sm font-medium">{material.name}</div>
@@ -390,7 +393,7 @@ export default function AdminAnalyticsDashboard() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {data.orderStatusDistribution.map((item) => (
+                {analyticsData.orderStatusDistribution.map((item) => (
                   <div key={item.status} className="flex items-center justify-between">
                     <div className="flex items-center space-x-4">
                       <div className="w-20 text-sm font-medium capitalize">{item.status}</div>
@@ -420,7 +423,7 @@ export default function AdminAnalyticsDashboard() {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {data.recentActivity.map((activity) => (
+            {analyticsData.recentActivity.map((activity) => (
               <div key={activity.id} className="flex items-center justify-between border-b pb-2 last:border-b-0">
                 <div>
                   <p className="text-sm font-medium">{activity.description}</p>

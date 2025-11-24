@@ -339,7 +339,6 @@ function preparePreviewScene(model: THREE.Object3D, option: BaseOption) {
   const finalBox = new THREE.Box3().setFromObject(root)
   const finalCenter = finalBox.getCenter(new THREE.Vector3())
   root.position.sub(finalCenter)
-
   // Create 4 legs for "legs" type options to show a more logical preview
   if (option.type === "legs" && option.placement?.type === "corners") {
     const group = new THREE.Group()
@@ -379,7 +378,6 @@ function preparePreviewScene(model: THREE.Object3D, option: BaseOption) {
     
     return group
   }
-
   return root
 }
 
