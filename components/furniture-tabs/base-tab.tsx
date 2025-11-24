@@ -340,6 +340,46 @@ function preparePreviewScene(model: THREE.Object3D, option: BaseOption) {
   const finalCenter = finalBox.getCenter(new THREE.Vector3())
   root.position.sub(finalCenter)
 
+  // Create 4 legs for "legs" type options to show a more logical preview
+  if (option.type === "legs" && option.placement?.type === "corners") {
+    const group = new THREE.Group()
+    
+    // Calculate spacing based on leg size to make it look proportional
+    // Use a fixed reasonable spacing for preview (e.g., 20cm square)
+    const spacing = 0.2 
+    
+    const positions = [
+      [-spacing / 2, 0, -spacing / 2],
+      [spacing / 2, 0, -spacing / 2],
+      [-spacing / 2, 0, spacing / 2],
+      [spacing / 2, 0, spacing / 2],
+    ]
+    
+    positions.forEach((pos) => {
+      const clone = root.clone()
+      // root is centered, so we just add the offset
+      clone.position.add(new THREE.Vector3(pos[0], 0, pos[2]))
+      group.add(clone)
+    })
+    
+    // Re-center the group
+    const groupBox = new THREE.Box3().setFromObject(group)
+    const groupCenter = groupBox.getCenter(new THREE.Vector3())
+    group.position.sub(groupCenter)
+    
+    // Scale down the group to fit the preview view
+    const groupSize = groupBox.getSize(new THREE.Vector3())
+    const maxGroupDim = Math.max(groupSize.x, groupSize.y, groupSize.z)
+    
+    // Target size is around 0.45 (similar to single leg target)
+    if (maxGroupDim > 0.45) {
+       const scaleDown = 0.45 / maxGroupDim
+       group.scale.multiplyScalar(scaleDown)
+    }
+    
+    return group
+  }
+
   return root
 }
 

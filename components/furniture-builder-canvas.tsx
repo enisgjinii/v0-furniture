@@ -42,7 +42,7 @@ type BackPanelConfig = {
 
 type CompartmentInteriorConfig = {
   id: string
-  type: "shelves" | "drawers" | "hanging-rod" | "shoe-rack" | "pull-out-basket"
+  type: "shelves" | "drawers" | "hanging-rod" | "shoe-rack" | "pull-out-basket" | "clothes-lift"
   shelfCount?: number
   drawerCount?: number
   rodHeight?: number // in cm
@@ -97,6 +97,7 @@ type DetailedFurnitureModelProps = {
   backPanelConfig?: BackPanelConfig
   baseConfig?: BaseConfig
   bevelConfig?: BevelConfig
+  hasMountingStrip?: boolean
   isSelected?: boolean
   shelfCount?: number
   columnCount?: number
@@ -1660,6 +1661,37 @@ function BaseHardwareModel({
 
   const { scene, size, scale } = preparedBaseModel
 
+  // Clone scenes for multiple legs to ensure independent positioning
+  const legInstances = useMemo(() => {
+    if (baseConfig.type === "legs") {
+      return [scene.clone(), scene.clone(), scene.clone(), scene.clone()]
+    }
+    return null
+  }, [scene, baseConfig.type])
+
+  if (baseConfig.type === "legs" && legInstances) {
+    const inset = (baseConfig.placement?.insetCm ?? 2) / 100
+    // Ensure inset doesn't make legs cross center
+    const safeInsetX = Math.min(inset, width / 2 - 0.05)
+    const safeInsetZ = Math.min(inset, depth / 2 - 0.05)
+    
+    const xOffset = width / 2 - safeInsetX
+    const zOffset = depth / 2 - safeInsetZ
+
+    return (
+      <group position={[0, baseY, 0]}>
+        {/* Front Left */}
+        <primitive object={legInstances[0]} scale={scale} position={[-xOffset, 0, zOffset]} />
+        {/* Front Right */}
+        <primitive object={legInstances[1]} scale={scale} position={[xOffset, 0, zOffset]} />
+        {/* Back Left */}
+        <primitive object={legInstances[2]} scale={scale} position={[-xOffset, 0, -zOffset]} />
+        {/* Back Right */}
+        <primitive object={legInstances[3]} scale={scale} position={[xOffset, 0, -zOffset]} />
+      </group>
+    )
+  }
+
   return (
     <group position={[0, baseY, 0]}>
       <primitive object={scene} scale={scale} />
@@ -1932,6 +1964,7 @@ function DetailedFurnitureModel({
   backPanelConfig,
   baseConfig,
   bevelConfig,
+  hasMountingStrip,
   isSelected = false,
   shelfCount = 0,
   columnCount = 0,
@@ -1980,7 +2013,7 @@ function DetailedFurnitureModel({
   const normalizedBevelConfig = useMemo(
     () =>
       normalizeBevelConfig(
-        bevelConfig || { bevel: "without" },
+        bevelConfig || { bevel: "without", width: dimensions.width, height: dimensions.height, depth: dimensions.depth },
         {
           width: dimensions.width,
           height: dimensions.height,
@@ -2177,6 +2210,51 @@ function DetailedFurnitureModel({
         handleKey: "handle-single",
         handleDirection: -1,
         offset: new THREE.Vector3(0, 0, 0), // ADDED FOR THE MERGE
+      })
+    }
+    
+    if (doorType === "flap-up" || doorType === "flap-down") {
+      const leafWidth = Math.max(availableDoorWidth - doorPanelGap, 0.05)
+      const isFlapUp = doorType === "flap-up"
+      
+      const doorBottom = mountingType === "inset"
+        ? -height / 2 + panelThickness + bottomClearance
+        : -height / 2 + bottomClearance
+        
+      const topEdgeClearance = mountingType === "inset"
+        ? panelThickness + topClearance
+        : topClearance
+        
+      const topY = height / 2 - topEdgeClearance
+      
+      // Hinge Y position
+      const hingeY = isFlapUp ? topY : doorBottom
+      
+      // Rotation
+      const rotationX = isFlapUp ? -openAngle : openAngle
+      
+      // Mesh offset to align hinge with pivot
+      const meshOffsetY = -hingeY
+      
+      const { geometry, handleY, centerY } = createSlopedDoorGeometry(
+        leafWidth,
+        doorPanelThickness,
+        doorBottom,
+        topY,
+        topY,
+        isFlapUp ? 0.1 : 0.9 // Handle position
+      )
+      
+      assemblies.push({
+        key: "door-flap",
+        hingePosition: [0, hingeY, frontSurfaceZ],
+        rotation: [rotationX, 0, 0],
+        meshPosition: [0, meshOffsetY, 0],
+        geometry,
+        handleKey: "handle-flap",
+        handlePosition: [0, centerY + handleY, handleOffsetZ],
+        handleRotationOffsetY: Math.PI / 2,
+        offset: new THREE.Vector3(0, 0, 0)
       })
     }
 
@@ -2884,6 +2962,28 @@ function DetailedFurnitureModel({
             </mesh>,
           )
         }
+      } else if (config.type === "clothes-lift" && widthIsValid && heightIsValid && depthIsValid) {
+        const liftY = topY - 0.15
+        items.push(
+          <group key={`${config.id}-clothes-lift`} position={[centerX, liftY, centerZ]}>
+            <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+              <cylinderGeometry args={[0.01, 0.01, usableWidth * 0.9, 16]} />
+              <meshStandardMaterial color="#888" metalness={0.8} roughness={0.2} />
+            </mesh>
+            <mesh position={[-usableWidth * 0.45, -0.2, 0]}>
+              <boxGeometry args={[0.02, 0.4, 0.02]} />
+              <meshStandardMaterial color="#333" />
+            </mesh>
+            <mesh position={[usableWidth * 0.45, -0.2, 0]}>
+              <boxGeometry args={[0.02, 0.4, 0.02]} />
+              <meshStandardMaterial color="#333" />
+            </mesh>
+            <mesh position={[0, -0.4, 0]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.008, 0.008, usableWidth * 0.9, 16]} />
+              <meshStandardMaterial color="#888" metalness={0.8} roughness={0.2} />
+            </mesh>
+          </group>
+        )
       } else if (config.type === "pull-out-basket" && widthIsValid && heightIsValid && depthIsValid) {
         const basketHeight = Math.min(compartmentHeight * 0.45, 0.28)
         const basketCenterY = clampValue(
@@ -3233,6 +3333,36 @@ function DetailedFurnitureModel({
 
   console.log("[v0] Furniture elevation offset:", furnitureElevation)
 
+  const mountingHoles = useMemo(() => {
+    if (!hasMountingStrip) return null
+
+    const holeRadius = 0.0025
+    const holeDepth = 0.001
+    const spacing = 0.032
+    const startY = -height / 2 + 0.1
+    const endY = height / 2 - 0.1
+    const holeCount = Math.floor((endY - startY) / spacing)
+    
+    const holes = []
+    const holeGeometry = new THREE.CylinderGeometry(holeRadius, holeRadius, holeDepth, 8)
+    holeGeometry.rotateZ(Math.PI / 2)
+    const holeMaterial = new THREE.MeshStandardMaterial({ color: "#333", roughness: 0.8 })
+
+    const xLeft = -width / 2 + panelThickness
+    const xRight = width / 2 - panelThickness
+    const zFront = depth / 2 - 0.037
+    const zBack = -depth / 2 + 0.037
+
+    for (let i = 0; i < holeCount; i++) {
+      const y = startY + i * spacing
+      holes.push(<mesh key={`hlf-${i}`} position={[xLeft, y, zFront]} geometry={holeGeometry} material={holeMaterial} />)
+      holes.push(<mesh key={`hlb-${i}`} position={[xLeft, y, zBack]} geometry={holeGeometry} material={holeMaterial} />)
+      holes.push(<mesh key={`hrf-${i}`} position={[xRight, y, zFront]} geometry={holeGeometry} material={holeMaterial} />)
+      holes.push(<mesh key={`hrb-${i}`} position={[xRight, y, zBack]} geometry={holeGeometry} material={holeMaterial} />)
+    }
+    return holes
+  }, [hasMountingStrip, height, width, depth, panelThickness])
+
   return (
     <group position={position} rotation={rotation}>
       {/* Floor and base placement */}
@@ -3252,6 +3382,7 @@ function DetailedFurnitureModel({
 
       {/* Furniture body - elevated if there's a ground-mounted base */}
       <group position={[0, furnitureElevation, 0]}>
+        {mountingHoles}
         {/* Bottom Panel */}
         <mesh position={[0, -height / 2 + panelThickness / 2, 0]} castShadow receiveShadow onClick={onPanelClick}>
           <boxGeometry args={[innerWidth, panelThickness, depth]} />
@@ -3551,9 +3682,9 @@ function DraggableFurniture({ furniture, children }: { furniture: any; children:
       }
     } else {
       // Sync with furniture position when not dragging
-      currentPosition.current.set(...furniture.position)
-      targetPosition.current.set(...furniture.position)
-      lastUpdatedPosition.current.set(...furniture.position)
+      currentPosition.current.set(furniture.position[0], furniture.position[1], furniture.position[2])
+      targetPosition.current.set(furniture.position[0], furniture.position[1], furniture.position[2])
+      lastUpdatedPosition.current.set(furniture.position[0], furniture.position[1], furniture.position[2])
     }
   })
 
@@ -3569,10 +3700,10 @@ function DraggableFurniture({ furniture, children }: { furniture: any; children:
     setIsDragging(true)
 
     raycaster.current.setFromCamera(
-      {
-        x: (e.clientX / gl.domElement.clientWidth) * 2 - 1,
-        y: -(e.clientY / gl.domElement.clientHeight) * 2 + 1,
-      },
+      new THREE.Vector2(
+        (e.clientX / gl.domElement.clientWidth) * 2 - 1,
+        -(e.clientY / gl.domElement.clientHeight) * 2 + 1
+      ),
       camera
     )
 
@@ -3595,10 +3726,10 @@ function DraggableFurniture({ furniture, children }: { furniture: any; children:
     e.stopPropagation()
 
     raycaster.current.setFromCamera(
-      {
-        x: (e.clientX / gl.domElement.clientWidth) * 2 - 1,
-        y: -(e.clientY / gl.domElement.clientHeight) * 2 + 1,
-      },
+      new THREE.Vector2(
+        (e.clientX / gl.domElement.clientWidth) * 2 - 1,
+        -(e.clientY / gl.domElement.clientHeight) * 2 + 1
+      ),
       camera
     )
 
@@ -3722,14 +3853,12 @@ export function FurnitureBuilderCanvas({
   const isInteractingWithFurniture = useFurnitureStore((state) => state.isInteractingWithFurniture) // Get from store
   const isDraggingFurniture = useFurnitureStore((state) => state.isDraggingFurniture)
 
-  const storeColorConfig = useFurnitureStore((state) => state.colorConfig)
-  const storeBackPanelConfig = useFurnitureStore((state) => state.backPanelConfig)
-  const compartmentConfigs = useFurnitureStore((state) => state.compartmentConfigs)
   // const roomFurniture = useFurnitureStore((state) => state.roomFurniture) // already declared above
 
   // Merge store config with props, props take priority
-  const colorConfig = propsColorConfig || storeColorConfig
-  const backPanelConfig = propsBackPanelConfig || storeBackPanelConfig
+  const colorConfig = propsColorConfig
+  const backPanelConfig = propsBackPanelConfig
+  const compartmentConfigs: any[] = []
 
   // State for doors open/close
   const [doorsOpen, setDoorsOpen] = React.useState(false) // Changed from true to false so doors default to closed
@@ -3835,6 +3964,7 @@ export function FurnitureBuilderCanvas({
                 backPanelConfig={furniture.configuration?.backPanelConfig || backPanelConfig}
                 baseConfig={furniture.configuration?.baseConfig}
                 bevelConfig={furniture.bevelConfig}
+                hasMountingStrip={furniture.configuration?.hasMountingStrip}
                 isSelected={selectedFurnitureId === furniture.id}
                 customDividers={furniture.configuration?.customDividers || []}
                 compartmentConfigs={furniture.configuration?.compartmentConfigs || compartmentConfigs}
