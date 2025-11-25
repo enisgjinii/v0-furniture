@@ -1190,7 +1190,6 @@ interface PreparedBaseModel {
   object: THREE.Object3D
   size: THREE.Vector3
   scene: THREE.Object3D
-  scale: number
 }
 
 const LEG_COLOR_MAP: Record<string, string> = {
@@ -1317,7 +1316,6 @@ function prepareBaseModel(
     object: root,
     size,
     scene: root,
-    scale: scaleMultiplier,
   }
 }
 
@@ -1659,7 +1657,7 @@ function BaseHardwareModel({
     return null
   }
 
-  const { scene, size, scale } = preparedBaseModel
+  const { scene } = preparedBaseModel
 
   // Clone scenes for multiple legs to ensure independent positioning
   const legInstances = useMemo(() => {
@@ -1681,20 +1679,20 @@ function BaseHardwareModel({
     return (
       <group position={[0, baseY, 0]}>
         {/* Front Left */}
-        <primitive object={legInstances[0]} scale={scale} position={[-xOffset, 0, zOffset]} rotation={[0, 0, 0]} />
+        <primitive object={legInstances[0]} position={[-xOffset, 0, zOffset]} rotation={[0, 0, 0]} />
         {/* Front Right */}
-        <primitive object={legInstances[1]} scale={scale} position={[xOffset, 0, zOffset]} rotation={[0, -Math.PI / 2, 0]} />
+        <primitive object={legInstances[1]} position={[xOffset, 0, zOffset]} rotation={[0, -Math.PI / 2, 0]} />
         {/* Back Left */}
-        <primitive object={legInstances[2]} scale={scale} position={[-xOffset, 0, -zOffset]} rotation={[0, Math.PI / 2, 0]} />
+        <primitive object={legInstances[2]} position={[-xOffset, 0, -zOffset]} rotation={[0, Math.PI / 2, 0]} />
         {/* Back Right */}
-        <primitive object={legInstances[3]} scale={scale} position={[xOffset, 0, -zOffset]} rotation={[0, Math.PI, 0]} />
+        <primitive object={legInstances[3]} position={[xOffset, 0, -zOffset]} rotation={[0, Math.PI, 0]} />
       </group>
     )
   }
 
   return (
     <group position={[0, baseY, 0]}>
-      <primitive object={scene} scale={scale} />
+      <primitive object={scene} />
     </group>
   )
 }
