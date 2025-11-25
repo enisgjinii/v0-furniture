@@ -32,103 +32,15 @@ export function createClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-  if (typeof window !== "undefined" && process.env.NODE_ENV === "development") {
-    console.log("[supabase-client] Environment check:", {
-      hasUrl: !!supabaseUrl,
-      hasKey: !!supabaseAnonKey,
-      urlLength: supabaseUrl?.length || 0,
-      keyLength: supabaseAnonKey?.length || 0,
-      nodeEnv: process.env.NODE_ENV,
-    })
-  }
+  console.log("[v0] Supabase URL:", supabaseUrl ? "present" : "missing")
+  console.log("[v0] Supabase Key:", supabaseAnonKey ? "present" : "missing")
 
   if (!supabaseUrl || !supabaseAnonKey) {
-    console.warn("Supabase environment variables not found. Some features may not work.")
-    console.warn("Required variables: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY")
-
-    return {
-      auth: {
-        getUser: () =>
-          Promise.resolve({
-            data: { user: null },
-            error: new Error(
-              "Authentication unavailable - Supabase not configured. Please check environment variables.",
-            ),
-          }),
-        getSession: () =>
-          Promise.resolve({
-            data: { session: null },
-            error: new Error("Authentication unavailable - Supabase not configured"),
-          }),
-        signInWithPassword: () =>
-          Promise.resolve({
-            data: null,
-            error: new Error("Sign in unavailable - Supabase not configured"),
-          }),
-        signInWithOAuth: () =>
-          Promise.resolve({
-            error: new Error("OAuth sign in unavailable - Supabase not configured"),
-          }),
-        signUp: () =>
-          Promise.resolve({
-            data: null,
-            error: new Error("Sign up unavailable - Supabase not configured"),
-          }),
-        signOut: () =>
-          Promise.resolve({
-            error: new Error("Sign out unavailable - Supabase not configured"),
-          }),
-        onAuthStateChange: () => ({
-          data: { subscription: { unsubscribe: () => {} } },
-        }),
-      },
-      from: () => ({
-        select: () => ({
-          eq: () => ({
-            single: () =>
-              Promise.resolve({
-                data: null,
-                error: new Error("Database unavailable - Supabase not configured"),
-              }),
-            order: () =>
-              Promise.resolve({
-                data: [],
-                error: new Error("Database unavailable - Supabase not configured"),
-              }),
-          }),
-        }),
-        insert: () => ({
-          select: () => ({
-            single: () =>
-              Promise.resolve({
-                data: null,
-                error: new Error("Database unavailable - Supabase not configured"),
-              }),
-          }),
-        }),
-        update: () => ({
-          eq: () => ({
-            select: () => ({
-              single: () =>
-                Promise.resolve({
-                  data: null,
-                  error: new Error("Database unavailable - Supabase not configured"),
-                }),
-            }),
-          }),
-        }),
-        delete: () => ({
-          eq: () =>
-            Promise.resolve({
-              error: new Error("Database unavailable - Supabase not configured"),
-            }),
-        }),
-      }),
-    } as any
-  }
-
-  if (typeof window !== "undefined" && process.env.NODE_ENV === "development") {
-    console.log("[supabase-client] ✅ Supabase configured successfully")
+    console.error("[v0] Missing Supabase environment variables", {
+      url: !!supabaseUrl,
+      key: !!supabaseAnonKey,
+    })
+    throw new Error("Missing Supabase environment variables")
   }
 
   return createBrowserClient(supabaseUrl, supabaseAnonKey)

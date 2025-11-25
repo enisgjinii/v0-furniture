@@ -1,13 +1,20 @@
 "use client"
 
+import { useState } from "react"
+
+import { useCallback } from "react"
+
+import { useEffect } from "react"
+
+import { useMemo } from "react"
+
 import { useRef } from "react"
 
 import React from "react"
-import { useCallback, useEffect, useMemo, useState } from "react"
 import { Suspense } from "react"
 import { Canvas, useThree, useFrame } from "@react-three/fiber"
 import { OrbitControls, Html, useGLTF, Environment } from "@react-three/drei"
-import { X, Copy, RotateCcw, RotateCw } from 'lucide-react'
+import { X, Copy, RotateCcw, RotateCw } from "lucide-react"
 import { Hardware3DComponent } from "@/components/furniture-parts/Hardware3DComponent"
 import { useMaterialTexture } from "@/utils/material-texture-loader"
 import * as THREE from "three"
@@ -20,6 +27,9 @@ import type { ThreeEvent } from "@react-three/fiber"
 import { Line } from "@react-three/drei" // ADDED FOR THE MERGE
 
 // --- HELPER TYPES AND CONSTANTS ---
+
+// Cutout offset for inset-in-cutout mounting type (16mm from back)
+const CUTOUT_OFFSET = 0.016
 
 // Clamp function
 const clampValue = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
@@ -38,6 +48,7 @@ type BackPanelConfig = {
   thickness?: number
   inset?: boolean
   noOffset?: boolean // If true, back panel is flush with the back edge of the side panels.
+  mountingType?: "whole-back-covered" | "inset-in-cutout" | "inset-from-back"
 }
 
 type CompartmentInteriorConfig = {
@@ -47,7 +58,7 @@ type CompartmentInteriorConfig = {
   drawerCount?: number
   rodHeight?: number // in cm
   hasLighting?: boolean
-  mountingType?: 'inset' | 'overlay' // For drawer mounting
+  mountingType?: "inset" | "overlay" // For drawer mounting
 }
 
 // Default values for interior elements
@@ -212,6 +223,7 @@ const normalizeCompartmentConfig = (config: any): CompartmentInteriorConfig => {
     drawerCount: config.drawerCount,
     rodHeight: config.rodHeight,
     hasLighting: config.hasLighting,
+    mountingType: config.mountingType,
   }
 }
 
@@ -467,7 +479,7 @@ function FloorPlane({ textureUrl }: { textureUrl?: string }) {
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         const anisotropyTarget = Math.max(1, Math.min(maxSupportedAnisotropy ?? 16, 16))
@@ -605,7 +617,7 @@ function RoomWalls({
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         loadedTexture.anisotropy = 16
@@ -667,7 +679,7 @@ function RoomWalls({
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         loadedTexture.anisotropy = 16
@@ -1076,7 +1088,7 @@ const MaterialTexture = React.memo(
             loadedTexture.repeat.set(repeatX, repeatY)
 
             if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-              ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+              ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
             }
 
             loadedTexture.flipY = false
@@ -1190,6 +1202,7 @@ interface PreparedBaseModel {
   object: THREE.Object3D
   size: THREE.Vector3
   scene: THREE.Object3D
+  scale: number
 }
 
 const LEG_COLOR_MAP: Record<string, string> = {
@@ -1316,6 +1329,7 @@ function prepareBaseModel(
     object: root,
     size,
     scene: root,
+    scale: scaleMultiplier,
   }
 }
 
@@ -1368,7 +1382,7 @@ function computeBaseCenterY(
     baseHeight,
     furnitureHeight,
     mount,
-    placement: placement?.type
+    placement: placement?.type,
   })
 
   if (mount === "body" || mount === "wall") {
@@ -1657,8 +1671,7 @@ function BaseHardwareModel({
     return null
   }
 
-  const { scene } = preparedBaseModel
-
+  const { scene, scale } = preparedBaseModel
   // Clone scenes for multiple legs to ensure independent positioning
   const legInstances = useMemo(() => {
     if (baseConfig.type === "legs") {
@@ -1679,53 +1692,45 @@ function BaseHardwareModel({
     return (
       <group position={[0, baseY, 0]}>
         {/* Front Left */}
-        <primitive object={legInstances[0]} position={[-xOffset, 0, zOffset]} rotation={[0, 0, 0]} />
+        <primitive
+          object={legInstances[0]}
+          scale={scale}
+          position={[-xOffset, 0, zOffset]}
+          rotation={[0, 0, 0]}
+        />
         {/* Front Right */}
-        <primitive object={legInstances[1]} position={[xOffset, 0, zOffset]} rotation={[0, -Math.PI / 2, 0]} />
+        <primitive
+          object={legInstances[1]}
+          scale={scale}
+          position={[xOffset, 0, zOffset]}
+          rotation={[0, -Math.PI / 2, 0]}
+        />
         {/* Back Left */}
-        <primitive object={legInstances[2]} position={[-xOffset, 0, -zOffset]} rotation={[0, Math.PI / 2, 0]} />
+        <primitive
+          object={legInstances[2]}
+          scale={scale}
+          position={[-xOffset, 0, -zOffset]}
+          rotation={[0, Math.PI / 2, 0]}
+        />
         {/* Back Right */}
-        <primitive object={legInstances[3]} position={[xOffset, 0, -zOffset]} rotation={[0, Math.PI, 0]} />
+        <primitive
+          object={legInstances[3]}
+          scale={scale}
+          position={[xOffset, 0, -zOffset]}
+          rotation={[0, Math.PI, 0]}
+        />
       </group>
     )
   }
 
   return (
     <group position={[0, baseY, 0]}>
-      <primitive object={scene} />
+      <primitive object={scene} scale={scale} />
     </group>
   )
 }
 
 // END: BaseHardware related types and functions
-
-// Error Boundary for Hardware Models
-class HardwareErrorBoundary extends React.Component<
-  { children: React.ReactNode; fallback: React.ReactNode },
-  { hasError: boolean }
-> {
-  constructor(props: { children: React.ReactNode; fallback: React.ReactNode }) {
-    super(props)
-    this.state = { hasError: false }
-  }
-
-  static getDerivedStateFromError(error: any) {
-    return { hasError: true }
-  }
-
-  componentDidCatch(error: any, errorInfo: any) {
-    console.error("[v0] Hardware model load failed:", error, errorInfo)
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return this.props.fallback
-    }
-
-    return this.props.children
-  }
-}
-
 const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
   baseConfig,
   width,
@@ -1810,6 +1815,33 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
       )}
     </>
   )
+}
+
+// Error Boundary for Hardware Models
+class HardwareErrorBoundary extends React.Component<
+  { children: React.ReactNode; fallback: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode; fallback: React.ReactNode }) {
+    super(props)
+    this.state = { hasError: false }
+  }
+
+  static getDerivedStateFromError(error: any) {
+    return { hasError: true }
+  }
+
+  componentDidCatch(error: any, errorInfo: any) {
+    console.error("[v0] Hardware model load failed:", error, errorInfo)
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback
+    }
+
+    return this.props.children
+  }
 }
 
 // --- DIMENSION OVERLAY ---
@@ -1966,7 +1998,7 @@ function DetailedFurnitureModel({
   isSelected = false,
   shelfCount = 0,
   columnCount = 0,
-  customDividers = [],
+  customDividers,
   compartmentConfigs,
   onPanelClick,
   onShelfClick,
@@ -2010,14 +2042,11 @@ function DetailedFurnitureModel({
 
   const normalizedBevelConfig = useMemo(
     () =>
-      normalizeBevelConfig(
-        bevelConfig || { bevel: "without", width: dimensions.width, height: dimensions.height, depth: dimensions.depth },
-        {
-          width: dimensions.width,
-          height: dimensions.height,
-          depth: dimensions.depth,
-        },
-      ),
+      normalizeBevelConfig(bevelConfig || { bevel: "without", width: dimensions.width, height: dimensions.height, depth: dimensions.depth }, {
+        width: dimensions.width,
+        height: dimensions.height,
+        depth: dimensions.depth,
+      }),
     [bevelConfig, dimensions.depth, dimensions.height, dimensions.width],
   )
 
@@ -2027,9 +2056,9 @@ function DetailedFurnitureModel({
   const bodyColor = colorConfig?.bodyColor || materialColor || "#D2B48C"
   const frontColor = colorConfig?.frontColor || materialColor || "#D2B48C"
   const backColor = colorConfig?.backColor || materialColor || "#D2B48C"
-  const bodyMaterialId = colorConfig?.bodyMaterial || "8685"
-  const frontMaterialId = colorConfig?.frontMaterial || "8685"
-  const backMaterialId = colorConfig?.backMaterial || "8685"
+  const bodyMaterialId = colorConfig?.bodyMaterial || ""
+  const frontMaterialId = colorConfig?.frontMaterial || ""
+  const backMaterialId = colorConfig?.backMaterial || ""
 
   const convertCmToMeters = (value: number | undefined, fallbackCm: number) => {
     const source = typeof value === "number" ? value : fallbackCm
@@ -2039,19 +2068,25 @@ function DetailedFurnitureModel({
   const clampHeight = (value: number) => Math.max(panelThickness + 0.005, Math.min(value, height))
 
   // Convert from absolute coords (0 to height) to local coords (-height/2 to height/2)
-  const frontLeftTopY = clampHeight(convertCmToMeters(normalizedBevelConfig.frontLeftTopY, dimensions.height)) - height / 2
-  const frontRightTopY = clampHeight(convertCmToMeters(normalizedBevelConfig.frontRightTopY, dimensions.height)) - height / 2
-  const backLeftTopY = clampHeight(convertCmToMeters(normalizedBevelConfig.backLeftTopY, dimensions.height)) - height / 2
-  const backRightTopYReal = clampHeight(convertCmToMeters(normalizedBevelConfig.backRightTopY, dimensions.height)) - height / 2
+  const frontLeftTopY =
+    clampHeight(convertCmToMeters(normalizedBevelConfig.frontLeftTopY, dimensions.height)) - height / 2
+  const frontRightTopY =
+    clampHeight(convertCmToMeters(normalizedBevelConfig.frontRightTopY, dimensions.height)) - height / 2
+  const backLeftTopY =
+    clampHeight(convertCmToMeters(normalizedBevelConfig.backLeftTopY, dimensions.height)) - height / 2
+  const backRightTopYReal =
+    clampHeight(convertCmToMeters(normalizedBevelConfig.backRightTopY, dimensions.height)) - height / 2
 
-  const cornerHeights = useMemo(() => ({
-    frontLeft: frontLeftTopY,
-    frontRight: frontRightTopY,
-    backLeft: backLeftTopY,
-    backRight: backRightTopYReal,
-  }), [frontLeftTopY, frontRightTopY, backLeftTopY, backRightTopYReal])
+  const cornerHeights = useMemo(
+    () => ({
+      frontLeft: frontLeftTopY,
+      frontRight: frontRightTopY,
+      backLeft: backLeftTopY,
+      backRight: backRightTopYReal,
+    }),
+    [frontLeftTopY, frontRightTopY, backLeftTopY, backRightTopYReal],
+  )
   // </CHANGE>
-
   const getFrontTopYAtX = useCallback(
     (x: number) => {
       if (width === 0) return cornerHeights.frontLeft
@@ -2067,10 +2102,16 @@ function DetailedFurnitureModel({
   const doorPanelGap = 0.004
   const hingeClearance = panelThickness
   const mountingType = doorConfig?.mountingType || "overlay"
-  console.log("[v0] Canvas - doorConfig.mountingType:", doorConfig?.mountingType, "resolved mountingType:", mountingType)
-  const availableDoorWidth = mountingType === "overlay"
-    ? Math.max(width - panelThickness * 2, panelThickness * 2) // Overlay: same as interior width
-    : Math.max(width - panelThickness * 4, panelThickness * 2) // Inset: reduced to fit inside frame
+  console.log(
+    "[v0] Canvas - doorConfig.mountingType:",
+    doorConfig?.mountingType,
+    "resolved mountingType:",
+    mountingType,
+  )
+  const availableDoorWidth =
+    mountingType === "overlay"
+      ? Math.max(width - panelThickness * 2, panelThickness * 2) // Overlay: same as interior width
+      : Math.max(width - panelThickness * 4, panelThickness * 2) // Inset: reduced to fit inside frame
   const handlePositionRatio = doorConfig?.handlePositionRatio ?? 0.65 // 65% from bottom by default
 
   const doorAssemblies = useMemo<DoorAssembly[]>(() => {
@@ -2084,11 +2125,21 @@ function DetailedFurnitureModel({
 
     // Overlay: doors sit in front of the frame, covering panel edges
     // Inset: doors sit inside the frame opening, flush with front edge
-    const frontSurfaceZ = mountingType === "overlay"
-      ? depth / 2 + doorPanelThickness / 2 + 0.002 // Overlay: protrudes in front of frame
-      : depth / 2 - doorPanelThickness / 2 + 0.001 // Inset: recessed to sit inside frame opening
+    const frontSurfaceZ =
+      mountingType === "overlay"
+        ? depth / 2 + doorPanelThickness / 2 + 0.002 // Overlay: protrudes in front of frame
+        : depth / 2 - doorPanelThickness / 2 + 0.001 // Inset: recessed to sit inside frame opening
 
-    console.log("[v0] Door positioning - mountingType:", mountingType, "frontSurfaceZ:", frontSurfaceZ, "depth:", depth, "availableWidth:", availableDoorWidth)
+    console.log(
+      "[v0] Door positioning - mountingType:",
+      mountingType,
+      "frontSurfaceZ:",
+      frontSurfaceZ,
+      "depth:",
+      depth,
+      "availableWidth:",
+      availableDoorWidth,
+    )
 
     const handleOffsetZ = doorPanelThickness / 2 + 0.01
 
@@ -2113,14 +2164,16 @@ function DetailedFurnitureModel({
       }
 
       // Bottom of door
-      const doorBottom = mountingType === "inset"
-        ? -height / 2 + panelThickness + bottomClearance // Inset: starts above bottom panel
-        : -height / 2 + bottomClearance // Overlay: can cover bottom panel edge
+      const doorBottom =
+        mountingType === "inset"
+          ? -height / 2 + panelThickness + bottomClearance // Inset: starts above bottom panel
+          : -height / 2 + bottomClearance // Overlay: can cover bottom panel edge
 
       // Top of door should be just below the top panel (or sloped top)
-      const topEdgeClearance = mountingType === "inset"
-        ? panelThickness + topClearance // Inset: ends below top panel
-        : topClearance // Overlay: can extend to cover top panel edge
+      const topEdgeClearance =
+        mountingType === "inset"
+          ? panelThickness + topClearance // Inset: ends below top panel
+          : topClearance // Overlay: can extend to cover top panel edge
       // </CHANGE>
       const leftTopBound = Math.min(getFrontTopYAtX(params.leftEdgeX), height / 2) - topEdgeClearance
       const rightTopBound = Math.min(getFrontTopYAtX(params.rightEdgeX), height / 2) - topEdgeClearance
@@ -2158,12 +2211,10 @@ function DetailedFurnitureModel({
 
     if (doorType === "double") {
       const leafWidth = Math.max(availableDoorWidth / 2 - doorPanelGap / 2, 0.05)
-      const hingeXLeft = mountingType === "inset"
-        ? -width / 2 + panelThickness + hingeClearance
-        : -width / 2 + hingeClearance
-      const hingeXRight = mountingType === "inset"
-        ? width / 2 - panelThickness - hingeClearance
-        : width / 2 - hingeClearance
+      const hingeXLeft =
+        mountingType === "inset" ? -width / 2 + panelThickness + hingeClearance : -width / 2 + hingeClearance
+      const hingeXRight =
+        mountingType === "inset" ? width / 2 - panelThickness - hingeClearance : width / 2 - hingeClearance
 
       addDoor({
         key: "door-left",
@@ -2194,8 +2245,12 @@ function DetailedFurnitureModel({
       const leafWidth = Math.max(availableDoorWidth - doorPanelGap, 0.05)
       const isLeftHinge = doorType === "single-left"
       const hingeX = isLeftHinge
-        ? (mountingType === "inset" ? -width / 2 + panelThickness + hingeClearance : -width / 2 + hingeClearance)
-        : (mountingType === "inset" ? width / 2 - panelThickness - hingeClearance : width / 2 - hingeClearance)
+        ? mountingType === "inset"
+          ? -width / 2 + panelThickness + hingeClearance
+          : -width / 2 + hingeClearance
+        : mountingType === "inset"
+          ? width / 2 - panelThickness - hingeClearance
+          : width / 2 - hingeClearance
 
       addDoor({
         key: "door-single",
@@ -2255,7 +2310,6 @@ function DetailedFurnitureModel({
         offset: new THREE.Vector3(0, 0, 0)
       })
     }
-
     return assemblies
   }, [
     doorConfig,
@@ -2322,16 +2376,7 @@ function DetailedFurnitureModel({
     })
 
     return { topVertices: tv, bottomVertices: bv }
-  }, [
-    frontLeftTopY,
-    frontRightTopY,
-    backLeftTopY,
-    backRightTopYReal,
-    halfInnerWidth,
-    frontZ,
-    backZ,
-    panelThickness,
-  ])
+  }, [frontLeftTopY, frontRightTopY, backLeftTopY, backRightTopYReal, halfInnerWidth, frontZ, backZ, panelThickness])
 
   // Calculate bottom Y coordinates from bottomVertices
   const frontLeftBottomY = bottomVertices[0]?.y ?? frontLeftTopY - panelThickness
@@ -2347,19 +2392,18 @@ function DetailedFurnitureModel({
   const backPanelBottomY = -height / 2 + panelThickness
   const defaultBackPanelTopY = height / 2 - panelThickness
 
-  const clampBackPanelTop = (value: number) =>
-    Math.min(height / 2 - 0.002, Math.max(backPanelBottomY + 0.005, value))
+  const clampBackPanelTop = (value: number) => Math.min(height / 2 - 0.002, Math.max(backPanelBottomY + 0.005, value))
 
   const backPanelTopLeftCandidate =
     bevelType === "back"
-      ? backLeftBottomY
+      ? Math.min(backLeftBottomY, backRightBottomY)
       : bevelType === "left" || bevelType === "right"
         ? backLeftBottomY
         : defaultBackPanelTopY
 
   const backPanelTopRightCandidate =
     bevelType === "back"
-      ? backRightBottomY
+      ? Math.min(backLeftBottomY, backRightBottomY)
       : bevelType === "left" || bevelType === "right"
         ? backRightBottomY
         : defaultBackPanelTopY
@@ -2374,8 +2418,7 @@ function DetailedFurnitureModel({
   const minBackPanelTopY = Math.min(backPanelTopLeftY, backPanelTopRightY)
   const backPanelHeight = Math.max(minBackPanelTopY - backPanelBottomY, 0.01)
   const backPanelCenterY = backPanelBottomY + backPanelHeight / 2
-  const needsBackPanelGeometry =
-    Math.abs(backPanelTopLeftY - backPanelTopRightY) > 1e-4 || usesBackDepthTrim
+  const needsBackPanelGeometry = Math.abs(backPanelTopLeftY - backPanelTopRightY) > 1e-4 || usesBackDepthTrim
 
   const backPanelGeometry = useMemo(() => {
     if (!needsBackPanelGeometry) {
@@ -2416,42 +2459,7 @@ function DetailedFurnitureModel({
     })
 
     const finalIndices = [
-      0,
-      2,
-      1,
-      0,
-      3,
-      2,
-      4,
-      6,
-      5,
-      4,
-      7,
-      6,
-      0,
-      4,
-      7,
-      0,
-      7,
-      3,
-      1,
-      5,
-      4,
-      1,
-      4,
-      0,
-      2,
-      6,
-      5,
-      2,
-      5,
-      1,
-      3,
-      7,
-      6,
-      3,
-      6,
-      2,
+      0, 2, 1, 0, 3, 2, 4, 6, 5, 4, 7, 6, 0, 4, 7, 0, 7, 3, 1, 5, 4, 1, 4, 0, 2, 6, 5, 2, 5, 1, 3, 7, 6, 3, 6, 2,
     ]
 
     const geometry = new THREE.BufferGeometry()
@@ -2530,18 +2538,7 @@ function DetailedFurnitureModel({
     })
 
     const indices = [
-      0, 1, 2,
-      0, 2, 3,
-      4, 6, 5,
-      4, 7, 6,
-      0, 4, 5,
-      0, 5, 1,
-      3, 2, 6,
-      3, 6, 7,
-      1, 5, 6,
-      1, 6, 2,
-      0, 3, 7,
-      0, 7, 4,
+      0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7, 1, 5, 6, 1, 6, 2, 0, 3, 7, 0, 7, 4,
     ]
 
     const geometry = new THREE.BufferGeometry()
@@ -2595,7 +2592,7 @@ function DetailedFurnitureModel({
     const frontLocalTopY = cornerHeights.frontLeft - leftPanelCenterY
     const backLocalTopY = cornerHeights.backLeft - leftPanelCenterY
     const backLocalTopZ = usesBackDepthTrim ? backZ : -depth / 2
-    const bottomLocalY = (-height / 2) - leftPanelCenterY
+    const bottomLocalY = -height / 2 - leftPanelCenterY
 
     const positions = new Float32Array([
       -halfThickness,
@@ -2699,7 +2696,7 @@ function DetailedFurnitureModel({
     const frontLocalTopY = cornerHeights.frontRight - rightPanelCenterY
     const backLocalTopY = cornerHeights.backRight - rightPanelCenterY
     const backLocalTopZ = usesBackDepthTrim ? backZ : -depth / 2
-    const bottomLocalY = (-height / 2) - rightPanelCenterY
+    const bottomLocalY = -height / 2 - rightPanelCenterY
 
     const positions = new Float32Array([
       -halfThickness,
@@ -2882,7 +2879,7 @@ function DetailedFurnitureModel({
             panelThickness * drawerCount * 1.1,
           )
           const drawerHeight = availableHeight / drawerCount
-          
+
           // Support mounting type for interior drawers
           const mountingType = config.mountingType || "overlay"
           const drawerThickness = 0.02
@@ -2893,18 +2890,20 @@ function DetailedFurnitureModel({
               bottomY + drawerHeight / 2,
               topY - drawerHeight / 2,
             )
-            
+
             // Calculate drawer width and Z position based on mounting type
             // Inset: drawer sits flush inside frame, overlay: extends over panel edges
-            const drawerWidth = mountingType === "inset"
-              ? usableWidth * 0.96 // Inset: fits within internal frame
-              : usableWidth * 0.98 // Overlay: covers more of the panel edges
-            
+            const drawerWidth =
+              mountingType === "inset"
+                ? usableWidth * 0.96 // Inset: fits within internal frame
+                : usableWidth * 0.98 // Overlay: covers more of the panel edges
+
             // Calculate Z position offset based on mounting type
             // Inset: flush with front edge, Overlay: protrudes slightly
-            const zOffset = mountingType === "inset"
-              ? 0 // Inset: centered in compartment
-              : 0.005 // Overlay: slightly forward
+            const zOffset =
+              mountingType === "inset"
+                ? 0 // Inset: centered in compartment
+                : 0.005 // Overlay: slightly forward
 
             items.push(
               <mesh
@@ -3061,10 +3060,10 @@ function DetailedFurnitureModel({
   const doorHandleColor = doorConfig?.handleColor || "#C0C0C0"
   const handleMaterialOverride = doorHandleModelUrl
     ? {
-      color: doorHandleColor,
-      metalness: 0.7,
-      roughness: 0.3,
-    }
+        color: doorHandleColor,
+        metalness: 0.7,
+        roughness: 0.3,
+      }
     : undefined
 
   const handleSize = doorConfig ? (doorConfig as any).handleSize || "medium" : "medium"
@@ -3160,7 +3159,7 @@ function DetailedFurnitureModel({
         </group>
       )
     } else {
-      // Default bar handle with detailed geometry
+      // Default bar handle
       return (
         <group key={key} position={position} rotation={finalRotation}>
           {/* Main bar */}
@@ -3197,10 +3196,10 @@ function DetailedFurnitureModel({
   const drawerHandleColor = drawerConfig?.handleColor || "#C0C0C0"
   const drawerHandleMaterialOverride = drawerHandleModelUrl
     ? {
-      color: drawerHandleColor,
-      metalness: 0.7,
-      roughness: 0.3,
-    }
+        color: drawerHandleColor,
+        metalness: 0.7,
+        roughness: 0.3,
+      }
     : undefined
 
   // Same override hook for drawer handles
@@ -3330,7 +3329,6 @@ function DetailedFurnitureModel({
   }, [baseConfig])
 
   console.log("[v0] Furniture elevation offset:", furnitureElevation)
-
   const mountingHoles = useMemo(() => {
     if (!hasMountingStrip) return null
 
@@ -3380,73 +3378,247 @@ function DetailedFurnitureModel({
 
       {/* Furniture body - elevated if there's a ground-mounted base */}
       <group position={[0, furnitureElevation, 0]}>
-        {mountingHoles}
-        {/* Bottom Panel */}
-        <mesh position={[0, -height / 2 + panelThickness / 2, 0]} castShadow receiveShadow onClick={onPanelClick}>
-          <boxGeometry args={[innerWidth, panelThickness, depth]} />
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-        </mesh>
+                {mountingHoles}
+        {(() => {
+          const backMountingType = backPanelConfig?.mountingType || "inset-in-cutout"
+          const isInsetInCutout = backMountingType === "inset-in-cutout"
+          const isInsetFromBack = backMountingType === "inset-from-back"
 
-        {/* Left Side Panel */}
-        <mesh
-          position={[-width / 2 + panelThickness / 2, leftPanelCenterY, 0]}
-          castShadow
-          receiveShadow
-          onClick={onPanelClick}
-        >
-          {leftPanelGeometry ? (
-            <primitive object={leftPanelGeometry} attach="geometry" />
-          ) : (
-            <boxGeometry args={[panelThickness, leftPanelHeight, depth]} />
-          )}
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-        </mesh>
+          if (isInsetInCutout || isInsetFromBack) {
+            const halfThickness = panelThickness / 2
+            // For inset-in-cutout: back section (full thickness) at very back, then cutout section (half thickness)
+            // For inset-from-back: cutout extends all the way to back
+            const backSectionDepth = isInsetFromBack ? 0 : CUTOUT_OFFSET - backPanelThickness
+            const cutoutSectionDepth = isInsetFromBack ? CUTOUT_OFFSET : backPanelThickness
+            const mainBodyDepth = depth - CUTOUT_OFFSET
 
-        {/* Right Side Panel */}
-        <mesh
-          position={[width / 2 - panelThickness / 2, rightPanelCenterY, 0]}
-          castShadow
-          receiveShadow
-          onClick={onPanelClick}
-        >
-          {rightPanelGeometry ? (
-            <primitive object={rightPanelGeometry} attach="geometry" />
-          ) : (
-            <boxGeometry args={[panelThickness, rightPanelHeight, depth]} />
-          )}
-          <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-        </mesh>
+            return (
+              <group position={[-width / 2 + panelThickness / 2, leftPanelCenterY, 0]}>
+                {/* 1. Main body - full thickness, front section */}
+                <mesh position={[0, 0, CUTOUT_OFFSET / 2]} castShadow receiveShadow onClick={onPanelClick}>
+                  {leftPanelGeometry ? (
+                    <primitive object={leftPanelGeometry} attach="geometry" />
+                  ) : (
+                    <boxGeometry args={[panelThickness, leftPanelHeight, mainBodyDepth]} />
+                  )}
+                  <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+                </mesh>
+                {/* 2. Back section - full thickness at the very back (only for inset-in-cutout) */}
+                {backSectionDepth > 0 && (
+                  <mesh
+                    position={[0, 0, -depth / 2 + backSectionDepth / 2]}
+                    castShadow
+                    receiveShadow
+                    onClick={onPanelClick}
+                  >
+                    <boxGeometry args={[panelThickness, leftPanelHeight, backSectionDepth]} />
+                    <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+                  </mesh>
+                )}
+                {/* 3. Cutout section - half thickness on OUTER side (left edge), inner half cut away for back panel */}
+                <mesh
+                  position={[-halfThickness / 2, 0, -depth / 2 + backSectionDepth + cutoutSectionDepth / 2]}
+                  castShadow
+                  receiveShadow
+                  onClick={onPanelClick}
+                >
+                  <boxGeometry args={[halfThickness, leftPanelHeight, cutoutSectionDepth]} />
+                  <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+                </mesh>
+              </group>
+            )
+          }
 
-        {/* Top Panel */}
-        {beveledTopGeometry ? (
-          <mesh castShadow receiveShadow onClick={onPanelClick}>
-            <primitive object={beveledTopGeometry} attach="geometry" />
-            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-          </mesh>
-        ) : (
-          <mesh position={[0, height / 2 - panelThickness / 2, 0]} castShadow receiveShadow onClick={onPanelClick}>
-            <boxGeometry args={[innerWidth, panelThickness, depth]} />
-            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-          </mesh>
-        )}
+          // Default rendering for non-inset-in-cutout
+          return (
+            <mesh
+              position={[-width / 2 + panelThickness / 2, leftPanelCenterY, 0]}
+              castShadow
+              receiveShadow
+              onClick={onPanelClick}
+            >
+              {leftPanelGeometry ? (
+                <primitive object={leftPanelGeometry} attach="geometry" />
+              ) : (
+                <boxGeometry args={[panelThickness, leftPanelHeight, depth]} />
+              )}
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+            </mesh>
+          )
+        })()}
+
+        {(() => {
+          const backMountingType = backPanelConfig?.mountingType || "inset-in-cutout"
+          const isInsetInCutout = backMountingType === "inset-in-cutout"
+          const isInsetFromBack = backMountingType === "inset-from-back"
+
+          if (isInsetInCutout || isInsetFromBack) {
+            const halfThickness = panelThickness / 2
+            const backSectionDepth = isInsetFromBack ? 0 : CUTOUT_OFFSET - backPanelThickness
+            const cutoutSectionDepth = isInsetFromBack ? CUTOUT_OFFSET : backPanelThickness
+            const mainBodyDepth = depth - CUTOUT_OFFSET
+
+            return (
+              <group position={[width / 2 - panelThickness / 2, rightPanelCenterY, 0]}>
+                {/* 1. Main body - full thickness, front section */}
+                <mesh position={[0, 0, CUTOUT_OFFSET / 2]} castShadow receiveShadow onClick={onPanelClick}>
+                  {rightPanelGeometry ? (
+                    <primitive object={rightPanelGeometry} attach="geometry" />
+                  ) : (
+                    <boxGeometry args={[panelThickness, rightPanelHeight, mainBodyDepth]} />
+                  )}
+                  <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+                </mesh>
+                {/* 2. Back section - full thickness at the very back (only for inset-in-cutout) */}
+                {backSectionDepth > 0 && (
+                  <mesh
+                    position={[0, 0, -depth / 2 + backSectionDepth / 2]}
+                    castShadow
+                    receiveShadow
+                    onClick={onPanelClick}
+                  >
+                    <boxGeometry args={[panelThickness, rightPanelHeight, backSectionDepth]} />
+                    <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+                  </mesh>
+                )}
+                {/* 3. Cutout section - half thickness on OUTER side (right edge), inner half cut away for back panel */}
+                <mesh
+                  position={[halfThickness / 2, 0, -depth / 2 + backSectionDepth + cutoutSectionDepth / 2]}
+                  castShadow
+                  receiveShadow
+                  onClick={onPanelClick}
+                >
+                  <boxGeometry args={[halfThickness, rightPanelHeight, cutoutSectionDepth]} />
+                  <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+                </mesh>
+              </group>
+            )
+          }
+
+          // Default rendering for non-inset-in-cutout
+          return (
+            <mesh
+              position={[width / 2 - panelThickness / 2, rightPanelCenterY, 0]}
+              castShadow
+              receiveShadow
+              onClick={onPanelClick}
+            >
+              {rightPanelGeometry ? (
+                <primitive object={rightPanelGeometry} attach="geometry" />
+              ) : (
+                <boxGeometry args={[panelThickness, rightPanelHeight, depth]} />
+              )}
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+            </mesh>
+          )
+        })()}
+
+        {(() => {
+          const backMountingType = backPanelConfig?.mountingType || "inset-in-cutout"
+          const isInsetInCutout = backMountingType === "inset-in-cutout"
+          const isInsetFromBack = backMountingType === "inset-from-back"
+
+          if (beveledTopGeometry) {
+            return (
+              <mesh castShadow receiveShadow onClick={onPanelClick}>
+                <primitive object={beveledTopGeometry} attach="geometry" />
+                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+              </mesh>
+            )
+          }
+
+          const topDepth = isInsetInCutout || isInsetFromBack ? depth - CUTOUT_OFFSET : depth
+          const topZOffset = isInsetInCutout || isInsetFromBack ? CUTOUT_OFFSET / 2 : 0
+
+          return (
+            <mesh
+              position={[0, height / 2 - panelThickness / 2, topZOffset]}
+              castShadow
+              receiveShadow
+              onClick={onPanelClick}
+            >
+              <boxGeometry args={[innerWidth, panelThickness, topDepth]} />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+            </mesh>
+          )
+        })()}
+
+        {(() => {
+          const backMountingType = backPanelConfig?.mountingType || "inset-in-cutout"
+          const isInsetInCutout = backMountingType === "inset-in-cutout"
+          const isInsetFromBack = backMountingType === "inset-from-back"
+
+          const bottomDepth = isInsetInCutout || isInsetFromBack ? depth - CUTOUT_OFFSET : depth
+          const bottomZOffset = isInsetInCutout || isInsetFromBack ? CUTOUT_OFFSET / 2 : 0
+
+          return (
+            <mesh
+              position={[0, -height / 2 + panelThickness / 2, bottomZOffset]}
+              castShadow
+              receiveShadow
+              onClick={onPanelClick}
+            >
+              <boxGeometry args={[innerWidth, panelThickness, bottomDepth]} />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+            </mesh>
+          )
+        })()}
 
         {/* Back Panel */}
-        {backPanelGeometry ? (
-          <mesh castShadow receiveShadow onClick={onPanelClick}>
-            <primitive object={backPanelGeometry} attach="geometry" />
-            <MaterialTexture materialId={backMaterialId || bodyMaterialId} fallbackColor={backColor || bodyColor} />
-          </mesh>
-        ) : (
-          <mesh
-            position={[0, backPanelCenterY, -depth / 2 + panelThickness / 2]}
-            castShadow
-            receiveShadow
-            onClick={onPanelClick}
-          >
-            <boxGeometry args={[width - 2 * panelThickness, backPanelHeight, panelThickness]} />
-            <MaterialTexture materialId={backMaterialId || bodyMaterialId} fallbackColor={backColor || bodyColor} />
-          </mesh>
-        )}
+        {(() => {
+          const backMountingType = backPanelConfig?.mountingType || "inset-in-cutout"
+          const isWholeBackCovered = backMountingType === "whole-back-covered"
+          const isInsetInCutout = backMountingType === "inset-in-cutout"
+          const isInsetFromBack = backMountingType === "inset-from-back"
+
+          let finalBackPanelWidth: number
+          let finalBackPanelHeight: number
+          let finalBackPanelZ: number
+          let finalBackPanelCenterY: number
+
+          if (isWholeBackCovered) {
+            // Panel covers full outer dimensions
+            finalBackPanelWidth = width
+            finalBackPanelHeight = height
+            finalBackPanelZ = -depth / 2 - backPanelThickness / 2
+            finalBackPanelCenterY = 0
+          } else if (isInsetInCutout || isInsetFromBack) {
+            // Panel fits into cutouts - width spans between the cutout grooves
+            finalBackPanelWidth = width - panelThickness // Fits into the cutouts (half thickness on each side)
+            finalBackPanelHeight = height // Full height (fits in top/bottom cutouts too)
+            // Z position: back panel rear face is at the back edge for inset-from-back,
+            // or inset by backSectionDepth for inset-in-cutout
+            finalBackPanelZ = -depth / 2 + CUTOUT_OFFSET - backPanelThickness / 2
+            finalBackPanelCenterY = 0
+          } else {
+            // Default inset-from-back: fits between side panels
+            finalBackPanelWidth = width - 2 * panelThickness
+            finalBackPanelHeight = backPanelHeight
+            finalBackPanelZ = -depth / 2 + panelThickness / 2
+            finalBackPanelCenterY = backPanelCenterY
+          }
+
+          if (backPanelGeometry && !isWholeBackCovered && !isInsetInCutout) {
+            return (
+              <mesh castShadow receiveShadow onClick={onPanelClick}>
+                <primitive object={backPanelGeometry} attach="geometry" />
+                <MaterialTexture materialId={backMaterialId || bodyMaterialId} fallbackColor={backColor || bodyColor} />
+              </mesh>
+            )
+          }
+
+          return (
+            <mesh
+              position={[0, finalBackPanelCenterY, finalBackPanelZ]}
+              castShadow
+              receiveShadow
+              onClick={onPanelClick}
+            >
+              <boxGeometry args={[finalBackPanelWidth, finalBackPanelHeight, backPanelThickness]} />
+              <MaterialTexture materialId={backMaterialId || bodyMaterialId} fallbackColor={backColor || bodyColor} />
+            </mesh>
+          )
+        })()}
 
         {/* Custom dividers */}
         {filteredDividers.map((divider) => {
@@ -3468,16 +3640,12 @@ function DetailedFurnitureModel({
           const dividerPosition: [number, number, number] =
             divider.type === "horizontal"
               ? [
-                compartmentBounds.centerX,
-                // FIX: Corrected Y position for horizontal dividers to match 2D view (inverted Y axis)
-                compartmentBounds.y + compartmentBounds.height * (1 - divider.position),
-                dividerZ,
-              ]
-              : [
-                compartmentBounds.x + compartmentBounds.width * divider.position,
-                compartmentBounds.centerY,
-                dividerZ,
-              ]
+                  compartmentBounds.centerX,
+                  // FIX: Corrected Y position for horizontal dividers to match 2D view (inverted Y axis)
+                  compartmentBounds.y + compartmentBounds.height * (1 - divider.position),
+                  dividerZ,
+                ]
+              : [compartmentBounds.x + compartmentBounds.width * divider.position, compartmentBounds.centerY, dividerZ]
 
           const dividerDimensions: [number, number, number] =
             divider.type === "horizontal"
@@ -3485,13 +3653,7 @@ function DetailedFurnitureModel({
               : [panelThickness, compartmentBounds.height, dividerDepth]
 
           return (
-            <mesh
-              key={divider.id}
-              position={dividerPosition}
-              castShadow
-              receiveShadow
-              onClick={onDividerClick}
-            >
+            <mesh key={divider.id} position={dividerPosition} castShadow receiveShadow onClick={onDividerClick}>
               <boxGeometry args={dividerDimensions} />
               <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
             </mesh>
@@ -3517,7 +3679,8 @@ function DetailedFurnitureModel({
             </group>
           </group>
         ))}
-      </group>{/* End of furniture body wrapper */}
+      </group>
+      {/* End of furniture body wrapper */}
     </group>
   )
 }
@@ -3702,21 +3865,21 @@ function DraggableFurniture({ furniture, children }: { furniture: any; children:
         (e.clientX / gl.domElement.clientWidth) * 2 - 1,
         -(e.clientY / gl.domElement.clientHeight) * 2 + 1
       ),
-      camera
+      camera,
     )
 
     if (raycaster.current.ray.intersectPlane(floorPlane.current, intersectionPoint.current)) {
       dragOffset.current.set(
         furniture.position[0] - intersectionPoint.current.x,
         0,
-        furniture.position[2] - intersectionPoint.current.z
+        furniture.position[2] - intersectionPoint.current.z,
       )
     }
 
     // @ts-ignore
     e.target.setPointerCapture(e.pointerId)
 
-    gl.domElement.style.cursor = 'grabbing'
+    gl.domElement.style.cursor = "grabbing"
   }
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
@@ -3728,7 +3891,7 @@ function DraggableFurniture({ furniture, children }: { furniture: any; children:
         (e.clientX / gl.domElement.clientWidth) * 2 - 1,
         -(e.clientY / gl.domElement.clientHeight) * 2 + 1
       ),
-      camera
+      camera,
     )
 
     if (raycaster.current.ray.intersectPlane(floorPlane.current, intersectionPoint.current)) {
@@ -3769,7 +3932,7 @@ function DraggableFurniture({ furniture, children }: { furniture: any; children:
     // @ts-ignore
     e.target.releasePointerCapture(e.pointerId)
 
-    gl.domElement.style.cursor = 'default'
+    gl.domElement.style.cursor = "default"
   }
 
   return (
@@ -3780,10 +3943,10 @@ function DraggableFurniture({ furniture, children }: { furniture: any; children:
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onPointerEnter={() => {
-        if (!isDragging) gl.domElement.style.cursor = 'grab'
+        if (!isDragging) gl.domElement.style.cursor = "grab"
       }}
       onPointerLeave={() => {
-        if (!isDragging) gl.domElement.style.cursor = 'default'
+        if (!isDragging) gl.domElement.style.cursor = "default"
       }}
     >
       {children}
@@ -3967,7 +4130,10 @@ export function FurnitureBuilderCanvas({
                 customDividers={furniture.configuration?.customDividers || []}
                 compartmentConfigs={furniture.configuration?.compartmentConfigs || compartmentConfigs}
                 onPanelClick={() => selectFurniture(furniture.id)} // Use selectFurniture from store
-                doorConfig={{ ...furniture.configuration?.doorConfig, mountingType: furniture.configuration?.doorConfig?.mountingType || doorConfig?.mountingType }} // Merge mountingType
+                doorConfig={{
+                  ...furniture.configuration?.doorConfig,
+                  mountingType: furniture.configuration?.doorConfig?.mountingType || doorConfig?.mountingType,
+                }} // Merge mountingType
                 drawerConfig={furniture.configuration?.drawerConfig}
                 doorsOpen={doorsOpen}
                 showDoors={doorsVisible}

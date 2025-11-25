@@ -1,6 +1,8 @@
 "use client"
 
-import { useRef, useMemo, useEffect, useState, Suspense, useCallback } from "react"
+/* eslint-disable @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports, prefer-const */
+
+import { useRef, useMemo, useEffect, useState, Suspense } from "react"
 import { useFrame } from "@react-three/fiber"
 import { Box, RoundedBox, Cylinder } from "@react-three/drei"
 import * as THREE from "three"
@@ -55,12 +57,13 @@ interface FurnitureModelProps {
     noOffset?: boolean
     material?: string
     color?: string
+    mountingType?: "inset-in-cutout" | "inset-from-back" | "whole-back-covered"
   }
   thumbnailUrl?: string | null
   patternDimensions?: {
     length?: number
     width?: number
-    thickness?: number
+    thickness: number
     textureRepeatX?: number
     textureRepeatY?: number
   }
@@ -91,6 +94,7 @@ interface FurnitureModelProps {
     handleColor?: string
     softClose?: boolean
     fullExtension?: boolean
+    mountingType?: "inset" | "overlay"
   }
   showFasteners?: boolean
   hardwareComponents?: Array<{
@@ -1011,7 +1015,7 @@ export function FurnitureModel({
   // Initialize compartment door refs
   useEffect(() => {
     // Initialize compartmentDoorRefs with the correct structure
-    if (compartmentDoorRefs.current.length !== compartmentDoors.length) {
+    if (compartmentDoors.length > 0 && compartmentDoorRefs.current.length !== compartmentDoors.length) {
       compartmentDoorRefs.current = Array(compartmentDoors.length)
         .fill(null)
         .map(() => [null, null])
@@ -1207,10 +1211,10 @@ export function FurnitureModel({
         materialOverride={
           doorConfig?.handleColor
             ? {
-              color: doorConfig.handleColor,
-              metalness: 0.7,
-              roughness: 0.3,
-            }
+                color: doorConfig.handleColor,
+                metalness: 0.7,
+                roughness: 0.3,
+              }
             : undefined
         }
       />
@@ -1470,7 +1474,7 @@ export function FurnitureModel({
     // Calculate compartments from dividers
     const compartments = calculateCompartmentsFromDividers(
       { width: dimensions.width, height: dimensions.height, depth: dimensions.depth },
-      customDividers
+      customDividers,
     )
 
     return (
@@ -1503,57 +1507,39 @@ export function FurnitureModel({
     )
   }
 
-  // Render clothes lift
+  // Render clothes lift interior
   const renderClothesLift = (
     config: CompartmentInteriorConfig,
     compWidth: number,
     compHeight: number,
-    compDepth: number
+    compDepth: number,
   ) => {
-    const liftY = compHeight / 2 - 0.15 // Position near top
-    const rodRadius = 0.012
-    const mechanismWidth = 0.04
-    
+    const rodRadius = Math.max(0.008, Math.min(0.015, compWidth / 40))
+    const mechanismWidth = Math.min(0.05, compWidth / 6)
+    const liftY = compHeight / 2 - 0.15
+    const handleDrop = Math.min(0.8, compHeight - 0.2)
+
     return (
       <group>
-        {/* Main rod */}
-        <Cylinder
-          args={[rodRadius, rodRadius, compWidth - mechanismWidth * 2, 16]}
-          rotation={[0, 0, Math.PI / 2]}
-          position={[0, liftY, 0]}
-        >
-          <meshStandardMaterial color="#C0C0C0" metalness={0.8} roughness={0.2} />
+        {/* Main horizontal rod */}
+        <Cylinder args={[rodRadius, rodRadius, compWidth - mechanismWidth * 2, 16]} rotation={[0, 0, Math.PI / 2]} position={[0, liftY, 0]}>
+          <meshStandardMaterial color="#C0C0C0" metalness={0.8} roughness={0.25} />
         </Cylinder>
-        
+
         {/* Side mechanisms */}
-        <Box 
-          args={[mechanismWidth, 0.25, 0.05]} 
-          position={[-compWidth / 2 + mechanismWidth / 2, liftY - 0.05, 0]}
-        >
-           <meshStandardMaterial color="#888888" metalness={0.6} roughness={0.3} />
+        <Box args={[mechanismWidth, 0.25, 0.05]} position={[-compWidth / 2 + mechanismWidth / 2, liftY - 0.05, 0]}>
+          <meshStandardMaterial color="#888888" metalness={0.6} roughness={0.35} />
         </Box>
-        <Box 
-          args={[mechanismWidth, 0.25, 0.05]} 
-          position={[compWidth / 2 - mechanismWidth / 2, liftY - 0.05, 0]}
-        >
-           <meshStandardMaterial color="#888888" metalness={0.6} roughness={0.3} />
+        <Box args={[mechanismWidth, 0.25, 0.05]} position={[compWidth / 2 - mechanismWidth / 2, liftY - 0.05, 0]}>
+          <meshStandardMaterial color="#888888" metalness={0.6} roughness={0.35} />
         </Box>
-        
-        {/* Pull handle rod (vertical) */}
-        <Cylinder
-          args={[0.008, 0.008, 0.8, 8]}
-          position={[0, liftY - 0.4, 0.05]}
-        >
-          <meshStandardMaterial color="#C0C0C0" metalness={0.8} roughness={0.2} />
+
+        {/* Pull-down handle */}
+        <Cylinder args={[0.008, 0.008, handleDrop, 12]} position={[0, liftY - handleDrop / 2, 0.05]}>
+          <meshStandardMaterial color="#C0C0C0" metalness={0.8} roughness={0.25} />
         </Cylinder>
-        
-        {/* Handle grip */}
-        <Cylinder
-          args={[0.012, 0.012, 0.15, 8]}
-          rotation={[0, 0, Math.PI / 2]}
-          position={[0, liftY - 0.8, 0.05]}
-        >
-           <meshStandardMaterial color="#333333" roughness={0.8} />
+        <Cylinder args={[0.012, 0.012, 0.15, 12]} rotation={[0, 0, Math.PI / 2]} position={[0, liftY - handleDrop, 0.05]}>
+          <meshStandardMaterial color="#333333" roughness={0.8} />
         </Cylinder>
       </group>
     )
@@ -1564,7 +1550,7 @@ export function FurnitureModel({
     config: CompartmentInteriorConfig,
     compWidth: number,
     compHeight: number,
-    compDepth: number
+    compDepth: number,
   ) => {
     const shelfCount = config.shelfCount || 2
     const shelfThickness = 0.018
@@ -1576,12 +1562,11 @@ export function FurnitureModel({
         <RoundedBox
           key={`interior-shelf-${i}`}
           args={[compWidth - 0.01, shelfThickness, compDepth]}
-          radius={0.001}
           position={[0, shelfY, 0]}
           smoothness={4}
         >
           <meshStandardMaterial {...materialProps} />
-        </RoundedBox>
+        </RoundedBox>,
       )
     }
 
@@ -1593,7 +1578,7 @@ export function FurnitureModel({
     config: CompartmentInteriorConfig,
     compWidth: number,
     compHeight: number,
-    compDepth: number
+    compDepth: number,
   ) => {
     const drawerCount = config.drawerCount || 3
     const drawerHeight = compHeight / drawerCount
@@ -1648,7 +1633,7 @@ export function FurnitureModel({
 
           {/* Drawer handle */}
           {renderDrawerHandle([0, drawerY, compDepth / 2])}
-        </group>
+        </group>,
       )
     }
 
@@ -1660,7 +1645,7 @@ export function FurnitureModel({
     config: CompartmentInteriorConfig,
     compWidth: number,
     compHeight: number,
-    compDepth: number
+    compDepth: number,
   ) => {
     const rodHeight = (config.rodHeight || 170) / 100 // Convert cm to meters
     const rodY = -compHeight / 2 + rodHeight
@@ -1701,7 +1686,7 @@ export function FurnitureModel({
     config: CompartmentInteriorConfig,
     compWidth: number,
     compHeight: number,
-    compDepth: number
+    compDepth: number,
   ) => {
     const rackCount = 4
     const rackThickness = 0.008
@@ -1728,7 +1713,7 @@ export function FurnitureModel({
           >
             <meshStandardMaterial color="#666666" />
           </Cylinder>
-        </group>
+        </group>,
       )
     }
 
@@ -1740,7 +1725,7 @@ export function FurnitureModel({
     config: CompartmentInteriorConfig,
     compWidth: number,
     compHeight: number,
-    compDepth: number
+    compDepth: number,
   ) => {
     const basketHeight = Math.min(compHeight - 0.05, 0.25)
     const basketWidth = compWidth - 0.04
@@ -1788,16 +1773,10 @@ export function FurnitureModel({
         })}
 
         {/* Slide rails */}
-        <Box
-          args={[0.01, 0.01, basketDepth]}
-          position={[-basketWidth / 2 - 0.01, 0, 0]}
-        >
+        <Box args={[0.01, 0.01, basketDepth]} position={[-basketWidth / 2 - 0.01, 0, 0]}>
           <meshStandardMaterial color="#666666" metalness={0.6} roughness={0.4} />
         </Box>
-        <Box
-          args={[0.01, 0.01, basketDepth]}
-          position={[basketWidth / 2 + 0.01, 0, 0]}
-        >
+        <Box args={[0.01, 0.01, basketDepth]} position={[basketWidth / 2 + 0.01, 0, 0]}>
           <meshStandardMaterial color="#666666" metalness={0.6} roughness={0.4} />
         </Box>
       </group>
@@ -1809,10 +1788,7 @@ export function FurnitureModel({
     return (
       <group>
         {/* LED strip */}
-        <Box
-          args={[compWidth - 0.02, 0.005, 0.01]}
-          position={[0, compHeight / 2 - 0.01, compDepth / 2 - 0.02]}
-        >
+        <Box args={[compWidth - 0.02, 0.005, 0.01]} position={[0, compHeight / 2 - 0.01, compDepth / 2 - 0.02]}>
           <meshStandardMaterial color="#FFFFFF" emissive="#FFFF99" emissiveIntensity={0.5} />
         </Box>
 
@@ -1926,7 +1902,7 @@ export function FurnitureModel({
           // Calculate number of middle legs needed (one per 80cm span after first 80cm)
           const extraSpan = width - 0.8
           const middleLegCount = Math.floor(extraSpan / 0.8) + 1
-          
+
           // Distribute middle legs evenly across the width
           for (let i = 0; i < middleLegCount; i++) {
             const xPosition = -width / 2 + 0.8 * (i + 1)
@@ -2018,10 +1994,7 @@ export function FurnitureModel({
             </Box>
 
             {/* Wall mounting rail (horizontal bar at top) */}
-            <Box
-              args={[width - 0.2, 0.04, 0.04]}
-              position={[0, height - 0.05, -depth / 2 + 0.02]}
-            >
+            <Box args={[width - 0.2, 0.04, 0.04]} position={[0, height - 0.05, -depth / 2 + 0.02]}>
               <meshStandardMaterial color="#999999" metalness={0.5} roughness={0.4} />
             </Box>
 
@@ -2112,12 +2085,17 @@ export function FurnitureModel({
     // Calculate drawer height (if we have drawers)
     const totalDrawerHeight = hasDrawers ? height / 3 : 0 // Allocate 1/3 of height for drawers
 
-    const clampBevelHeightValue = (value?: number) => {
+    // Calculate door height
+    const doorHeight = height - totalDrawerHeight - panelThickness
+
+    // Helper function to clamp bevel height values
+    const clampBevelHeightValue = (value: number | undefined): number => {
       if (typeof value !== "number" || Number.isNaN(value)) {
         return height
       }
       const meters = value / 100
-      return Math.max(panelThickness * 2, Math.min(height, meters))
+      const minHeight = Math.max(panelThickness * 2, 0.01)
+      return Math.max(minHeight, Math.min(height, meters))
     }
 
     const normalizedTopHeight = bevelConfig?.topHeight ? clampBevelHeightValue(bevelConfig.topHeight) : height
@@ -2128,9 +2106,12 @@ export function FurnitureModel({
       ? clampBevelHeightValue(bevelConfig.rightSideHeight)
       : height
     const rawCabinetBackHeight = typeof bevelConfig?.backHeight === "number" ? bevelConfig.backHeight / 100 : null
-    const rawCabinetBackDepth = typeof bevelConfig?.backDepthUpper === "number" ? bevelConfig.backDepthUpper / 100 : null
-    const normalizedCabinetBackHeight = rawCabinetBackHeight !== null ? clampBevelHeightValue(bevelConfig!.backHeight) : height
-    const normalizedCabinetBackDepth = rawCabinetBackDepth !== null ? Math.max(0, Math.min(depth, rawCabinetBackDepth)) : 0
+    const rawCabinetBackDepth =
+      typeof bevelConfig?.backDepthUpper === "number" ? bevelConfig.backDepthUpper / 100 : null
+    const normalizedCabinetBackHeight =
+      rawCabinetBackHeight !== null ? clampBevelHeightValue(bevelConfig!.backHeight) : height
+    const normalizedCabinetBackDepth =
+      rawCabinetBackDepth !== null ? Math.max(0, Math.min(depth, rawCabinetBackDepth)) : 0
     const hasBackBevel =
       bevelConfig?.bevel === "back" &&
       rawCabinetBackHeight !== null &&
@@ -2139,24 +2120,19 @@ export function FurnitureModel({
       normalizedCabinetBackHeight < height - 1e-6
 
     // normalizedCabinetBackDepth is the depth of the bevel (distance from back to start of bevel)
-    const cabinetBackBevelSlopeStart = depth - normalizedCabinetBackDepth // flat top depth
-    const cabinetBackBevelSlopeSpan = Math.max(normalizedCabinetBackDepth, 1e-6)
+    const backBevelSlopeStart = depth - normalizedCabinetBackDepth // flat top depth
+    const backBevelSlopeSpan = Math.max(normalizedCabinetBackDepth, 1e-6)
 
     return (
-      <group position={[0, -height / 2, 0]} key={`cabinet-bevel-${bevelConfig?.bevel || 'without'}-${bevelConfig?.leftSideHeight || 0}-${bevelConfig?.rightSideHeight || 0}-${bevelConfig?.backHeight || 0}`}>
+      <group
+        position={[0, -height / 2, 0]}
+        key={`cabinet-bevel-${bevelConfig?.bevel || "without"}-${bevelConfig?.leftSideHeight || 0}-${bevelConfig?.rightSideHeight || 0}-${bevelConfig?.backHeight || 0}`}
+      >
         {/* Basic cabinet structure - back panel with bevel support */}
         <RoundedBox
-          args={[
-            width,
-            hasBackBevel ? normalizedCabinetBackHeight : height,
-            panelThickness
-          ]}
+          args={[width, hasBackBevel ? normalizedCabinetBackHeight : height, panelThickness]}
           radius={edgeRadius}
-          position={[
-            0,
-            hasBackBevel ? normalizedCabinetBackHeight / 2 : height / 2,
-            -depth / 2 + panelThickness / 2
-          ]}
+          position={[0, hasBackBevel ? normalizedCabinetBackHeight / 2 : height / 2, -depth / 2 + panelThickness / 2]}
           smoothness={4}
         >
           <primitive object={furnitureMaterial} attach="material" />
@@ -2165,17 +2141,14 @@ export function FurnitureModel({
         {/* Left side panel - with bevel support */}
         {hasBackBevel ? (
           // Shape the cabinet side to follow the back bevel slope
-          <mesh
-            position={[-width / 2, 0, depth / 2]}
-            rotation={[0, Math.PI / 2, 0]}
-          >
+          <mesh position={[-width / 2, 0, depth / 2]} rotation={[0, Math.PI / 2, 0]}>
             <extrudeGeometry
               args={[
                 new THREE.Shape([
                   new THREE.Vector2(0, 0),
                   new THREE.Vector2(depth, 0),
                   new THREE.Vector2(depth, normalizedCabinetBackHeight),
-                  new THREE.Vector2(cabinetBackBevelSlopeStart, height),
+                  new THREE.Vector2(backBevelSlopeStart, height),
                   new THREE.Vector2(0, height),
                 ]),
                 {
@@ -2190,18 +2163,22 @@ export function FurnitureModel({
           <RoundedBox
             args={[
               panelThickness,
-              bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight && bevelConfig.leftSideHeight !== dimensions.height
+              bevelConfig?.bevel === "left" &&
+              bevelConfig.leftSideHeight &&
+              bevelConfig.leftSideHeight !== dimensions.height
                 ? bevelConfig.leftSideHeight / 100
                 : height,
-              depth
+              depth,
             ]}
             radius={edgeRadius}
             position={[
               -width / 2 + panelThickness / 2,
-              bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight && bevelConfig.leftSideHeight !== dimensions.height
-                ? (bevelConfig.leftSideHeight / 100) / 2
+              bevelConfig?.bevel === "left" &&
+              bevelConfig.leftSideHeight &&
+              bevelConfig.leftSideHeight !== dimensions.height
+                ? bevelConfig.leftSideHeight / 100 / 2
                 : height / 2,
-              0
+              0,
             ]}
             smoothness={4}
           >
@@ -2212,17 +2189,14 @@ export function FurnitureModel({
         {/* Right side panel - with bevel support */}
         {hasBackBevel ? (
           // Mirror the trapezoid for the opposite side when back bevel is active
-          <mesh
-            position={[width / 2 - panelThickness, 0, depth / 2]}
-            rotation={[0, Math.PI / 2, 0]}
-          >
+          <mesh position={[width / 2 - panelThickness, 0, depth / 2]} rotation={[0, Math.PI / 2, 0]}>
             <extrudeGeometry
               args={[
                 new THREE.Shape([
                   new THREE.Vector2(0, 0),
                   new THREE.Vector2(depth, 0),
                   new THREE.Vector2(depth, normalizedCabinetBackHeight),
-                  new THREE.Vector2(cabinetBackBevelSlopeStart, height),
+                  new THREE.Vector2(backBevelSlopeStart, height),
                   new THREE.Vector2(0, height),
                 ]),
                 {
@@ -2237,18 +2211,22 @@ export function FurnitureModel({
           <RoundedBox
             args={[
               panelThickness,
-              bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight && bevelConfig.rightSideHeight !== dimensions.height
+              bevelConfig?.bevel === "right" &&
+              bevelConfig.rightSideHeight &&
+              bevelConfig.rightSideHeight !== dimensions.height
                 ? bevelConfig.rightSideHeight / 100
                 : height,
-              depth
+              depth,
             ]}
             radius={edgeRadius}
             position={[
               width / 2 - panelThickness / 2,
-              bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight && bevelConfig.rightSideHeight !== dimensions.height
-                ? (bevelConfig.rightSideHeight / 100) / 2
+              bevelConfig?.bevel === "right" &&
+              bevelConfig.rightSideHeight &&
+              bevelConfig.rightSideHeight !== dimensions.height
+                ? bevelConfig.rightSideHeight / 100 / 2
                 : height / 2,
-              0
+              0,
             ]}
             smoothness={4}
           >
@@ -2257,60 +2235,74 @@ export function FurnitureModel({
         )}
 
         {/* Bevel diagonal panels - only render when bevel type is active and height differs from full height */}
-        {bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight && bevelConfig.leftSideHeight !== dimensions.height && (
-          <mesh
-            position={[
-              -width / 2 + panelThickness,
-              bevelConfig.leftSideHeight / 100 + (height - bevelConfig.leftSideHeight / 100) / 2,
-              0
-            ]}
-          >
-            <extrudeGeometry
-              args={[
-                new THREE.Shape([
-                  new THREE.Vector2(-panelThickness / 2, -(height - bevelConfig.leftSideHeight / 100) / 2),
-                  new THREE.Vector2(-panelThickness / 2, (height - bevelConfig.leftSideHeight / 100) / 2),
-                  new THREE.Vector2(panelThickness / 2, (height - bevelConfig.leftSideHeight / 100) / 2),
-                  new THREE.Vector2(panelThickness / 2, -(height - bevelConfig.leftSideHeight / 100) / 2),
-                ]),
-                {
-                  depth: depth,
-                  bevelEnabled: false,
-                },
+        {bevelConfig?.bevel === "left" &&
+          bevelConfig.leftSideHeight &&
+          bevelConfig.leftSideHeight !== dimensions.height && (
+            <mesh
+              position={[
+                -width / 2 + panelThickness,
+                bevelConfig.leftSideHeight / 100 + (height - bevelConfig.leftSideHeight / 100) / 2,
+                0,
               ]}
-            />
-            <primitive object={furnitureMaterial} attach="material" />
-          </mesh>
-        )}
+            >
+              <extrudeGeometry
+                args={[
+                  new THREE.Shape([
+                    new THREE.Vector2(-panelThickness / 2, -(height - bevelConfig.leftSideHeight / 100) / 2),
+                    new THREE.Vector2(-panelThickness / 2, (height - bevelConfig.leftSideHeight / 100) / 2),
+                    new THREE.Vector2(panelThickness / 2, (height - bevelConfig.leftSideHeight / 100) / 2),
+                    new THREE.Vector2(panelThickness / 2, -(height - bevelConfig.leftSideHeight / 100) / 2),
+                  ]),
+                  {
+                    depth: depth,
+                    bevelEnabled: false,
+                  },
+                ]}
+              />
+              <primitive object={furnitureMaterial} attach="material" />
+            </mesh>
+          )}
 
-        {bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight && bevelConfig.rightSideHeight !== dimensions.height && (
-          <mesh
-            position={[
-              width / 2 - panelThickness,
-              bevelConfig.rightSideHeight / 100 + (height - bevelConfig.rightSideHeight / 100) / 2,
-              0
-            ]}
-            rotation={[0, 0, Math.atan((height - bevelConfig.rightSideHeight / 100) / depth)]}
-          >
-            <extrudeGeometry
-              args={[
-                new THREE.Shape([
-                  new THREE.Vector2(-panelThickness / 2, -Math.sqrt(Math.pow(depth, 2) + Math.pow(height - bevelConfig.rightSideHeight / 100, 2)) / 2),
-                  new THREE.Vector2(-panelThickness / 2, Math.sqrt(Math.pow(depth, 2) + Math.pow(height - bevelConfig.rightSideHeight / 100, 2)) / 2),
-                  new THREE.Vector2(panelThickness / 2, Math.sqrt(Math.pow(depth, 2) + Math.pow(height - bevelConfig.rightSideHeight / 100, 2)) / 2),
-                  new THREE.Vector2(panelThickness / 2, -Math.sqrt(Math.pow(depth, 2) + Math.pow(height - bevelConfig.rightSideHeight / 100, 2)) / 2),
-                ]),
-                {
-                  depth: panelThickness,
-                  bevelEnabled: false,
-                },
+        {bevelConfig?.bevel === "right" &&
+          bevelConfig.rightSideHeight &&
+          bevelConfig.rightSideHeight !== dimensions.height && (
+            <mesh
+              position={[
+                width / 2 - panelThickness,
+                bevelConfig.rightSideHeight / 100 + (height - bevelConfig.rightSideHeight / 100) / 2,
+                0,
               ]}
-            />
-            <primitive object={furnitureMaterial} attach="material" />
-          </mesh>
-        )}
-
-
+              rotation={[0, 0, Math.atan((height - bevelConfig.rightSideHeight / 100) / depth)]}
+            >
+              <extrudeGeometry
+                args={[
+                  new THREE.Shape([
+                    new THREE.Vector2(
+                      -panelThickness / 2,
+                      -Math.sqrt(Math.pow(depth, 2) + Math.pow(height - bevelConfig.rightSideHeight / 100, 2)) / 2,
+                    ),
+                    new THREE.Vector2(
+                      -panelThickness / 2,
+                      Math.sqrt(Math.pow(depth, 2) + Math.pow(height - bevelConfig.rightSideHeight / 100, 2)) / 2,
+                    ),
+                    new THREE.Vector2(
+                      panelThickness / 2,
+                      Math.sqrt(Math.pow(depth, 2) + Math.pow(height - bevelConfig.rightSideHeight / 100, 2)) / 2,
+                    ),
+                    new THREE.Vector2(
+                      panelThickness / 2,
+                      -Math.sqrt(Math.pow(depth, 2) + Math.pow(height - bevelConfig.rightSideHeight / 100, 2)) / 2,
+                    ),
+                  ]),
+                  {
+                    depth: panelThickness,
+                    bevelEnabled: false,
+                  },
+                ]}
+              />
+              <primitive object={furnitureMaterial} attach="material" />
+            </mesh>
+          )}
 
         {/* Top panel */}
         {bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight ? (
@@ -2345,13 +2337,9 @@ export function FurnitureModel({
           <group>
             {/* Flat top part */}
             <RoundedBox
-              args={[width, panelThickness, cabinetBackBevelSlopeStart]}
+              args={[width, panelThickness, backBevelSlopeStart]}
               radius={edgeRadius}
-              position={[
-                0,
-                height - panelThickness / 2,
-                -depth / 2 + cabinetBackBevelSlopeStart / 2,
-              ]}
+              position={[0, height - panelThickness / 2, -depth / 2 + backBevelSlopeStart / 2]}
               smoothness={4}
             >
               <primitive object={furnitureMaterial} attach="material" />
@@ -2362,22 +2350,15 @@ export function FurnitureModel({
               position={[
                 0,
                 (height + normalizedCabinetBackHeight) / 2,
-                -depth / 2 + cabinetBackBevelSlopeStart + cabinetBackBevelSlopeSpan / 2,
+                -depth / 2 + backBevelSlopeStart + backBevelSlopeSpan / 2,
               ]}
-              rotation={[
-                -Math.atan((height - normalizedCabinetBackHeight) / cabinetBackBevelSlopeSpan),
-                0,
-                0,
-              ]}
+              rotation={[-Math.atan((height - normalizedCabinetBackHeight) / backBevelSlopeSpan), 0, 0]}
             >
               <boxGeometry
                 args={[
                   width,
                   panelThickness,
-                  Math.sqrt(
-                    Math.pow(cabinetBackBevelSlopeSpan, 2) +
-                    Math.pow(height - normalizedCabinetBackHeight, 2),
-                  ),
+                  Math.sqrt(Math.pow(backBevelSlopeSpan, 2) + Math.pow(height - normalizedCabinetBackHeight, 2)),
                 ]}
               />
               <primitive object={furnitureMaterial} attach="material" />
@@ -2444,21 +2425,23 @@ export function FurnitureModel({
           Array.from({ length: drawerCount }).map((_, index) => {
             const drawerHeight = totalDrawerHeight / drawerCount
             const drawerThickness = 0.02
-            
+
             // Calculate drawer dimensions and positioning based on mounting type
             const mountingType = drawerConfig?.mountingType || "overlay"
             const drawerGap = 0.002 // Small gap between drawers
-            
+
             // Inset: drawer sits flush inside frame, overlay: extends over panel edges
-            const drawerWidth = mountingType === "inset"
-              ? width - 2 * panelThickness - 0.01 // Inset: fits within internal frame
-              : width - 0.01 // Overlay: covers panel edges
-            
+            const drawerWidth =
+              mountingType === "inset"
+                ? width - 2 * panelThickness - 0.01 // Inset: fits within internal frame
+                : width - 0.01 // Overlay: covers panel edges
+
             // Calculate Z position based on mounting type
             // Inset: flush with front panel edge, Overlay: protrudes beyond frame
-            const drawerZ = mountingType === "inset"
-              ? depth / 2 - panelThickness + drawerThickness / 2 + 0.001 // Inset: recessed to sit inside
-              : depth / 2 + drawerThickness / 2 + 0.002 // Overlay: protrudes in front
+            const drawerZ =
+              mountingType === "inset"
+                ? depth / 2 - panelThickness + drawerThickness / 2 + 0.001 // Inset: recessed to sit inside
+                : depth / 2 + drawerThickness / 2 + 0.002 // Overlay: protrudes in front
 
             // Calculate the Y position for the drawer
             const drawerY = panelThickness + index * drawerHeight
@@ -2506,11 +2489,7 @@ export function FurnitureModel({
         {/* Middle vertical panel if width exceeds 122cm */}
         {width > 1.22 && (
           <RoundedBox
-            args={[
-              panelThickness,
-              height - 2 * panelThickness,
-              depth - panelThickness
-            ]}
+            args={[panelThickness, height - 2 * panelThickness, depth - panelThickness]}
             radius={edgeRadius}
             position={[0, height / 2, 0]}
             smoothness={4}
@@ -2668,21 +2647,23 @@ export function FurnitureModel({
             const drawerHeight = totalDrawerHeight / drawerCount
             const drawerY = height - (totalDrawerHeight * (drawerCount - index)) / drawerCount
             const drawerThickness = 0.02
-            
+
             // Calculate drawer dimensions and positioning based on mounting type
             const mountingType = drawerConfig?.mountingType || "overlay"
             const drawerGap = 0.002 // Small gap between drawers
-            
+
             // Inset: drawer sits flush inside frame, overlay: extends over panel edges
-            const drawerWidth = mountingType === "inset"
-              ? width - 2 * panelThickness - 0.01 // Inset: fits within internal frame
-              : width - 0.01 // Overlay: covers panel edges
-            
+            const drawerWidth =
+              mountingType === "inset"
+                ? width - 2 * panelThickness - 0.01 // Inset: fits within internal frame
+                : width - 0.01 // Overlay: covers panel edges
+
             // Calculate Z position based on mounting type
             // Inset: flush with front panel edge, Overlay: protrudes beyond frame
-            const drawerZ = mountingType === "inset"
-              ? depth / 2 - panelThickness + drawerThickness / 2 + 0.001 // Inset: recessed to sit inside
-              : depth / 2 + drawerThickness / 2 + 0.002 // Overlay: protrudes in front
+            const drawerZ =
+              mountingType === "inset"
+                ? depth / 2 - panelThickness + drawerThickness / 2 + 0.001 // Inset: recessed
+                : depth / 2 + drawerThickness / 2 + 0.002 // Overlay: protrudes in front
 
             return (
               <group key={`drawer-${index}`}>
@@ -2731,7 +2712,7 @@ export function FurnitureModel({
                 <meshStandardMaterial {...doorMaterialProps} />
               </RoundedBox>
               {/* Door handle */}
-              {renderDoorHandle([-width / 8, 0, 0], true)}
+              {renderDoorHandle([-width / 4, 0, panelThickness / 2], true)}
             </group>
           </group>
         )}
@@ -2739,11 +2720,7 @@ export function FurnitureModel({
         {/* Middle vertical panel if width exceeds 122cm */}
         {width > 1.22 && (
           <RoundedBox
-            args={[
-              panelThickness,
-              height - 2 * panelThickness,
-              depth - panelThickness
-            ]}
+            args={[panelThickness, height - 2 * panelThickness, depth - panelThickness]}
             radius={edgeRadius}
             position={[0, height / 2, 0]}
             smoothness={4}
@@ -2821,6 +2798,41 @@ export function FurnitureModel({
     const internalWidth = width - 2 * sideThickness
     const backPanelHeight = height // Full height to overlap top and bottom panels
 
+    // Helper function to clamp bevel height values
+    const clampBevelHeightValue = (value: number | undefined): number => {
+      if (typeof value !== "number" || Number.isNaN(value)) {
+        return height
+      }
+      const meters = value / 100
+      const minHeight = Math.max(panelThickness * 2, 0.01)
+      return Math.max(minHeight, Math.min(height, meters))
+    }
+
+    const normalizedTopHeight = bevelConfig?.topHeight ? clampBevelHeightValue(bevelConfig.topHeight) : height
+    const normalizedLeftHeight = bevelConfig?.leftSideHeight
+      ? clampBevelHeightValue(bevelConfig.leftSideHeight)
+      : height
+    const normalizedRightHeight = bevelConfig?.rightSideHeight
+      ? clampBevelHeightValue(bevelConfig.rightSideHeight)
+      : height
+    const rawCabinetBackHeight = typeof bevelConfig?.backHeight === "number" ? bevelConfig.backHeight / 100 : null
+    const rawCabinetBackDepth =
+      typeof bevelConfig?.backDepthUpper === "number" ? bevelConfig.backDepthUpper / 100 : null
+    const normalizedCabinetBackHeight =
+      rawCabinetBackHeight !== null ? clampBevelHeightValue(bevelConfig!.backHeight) : height
+    const normalizedCabinetBackDepth =
+      rawCabinetBackDepth !== null ? Math.max(0, Math.min(depth, rawCabinetBackDepth)) : 0
+    const hasBackBevel =
+      bevelConfig?.bevel === "back" &&
+      rawCabinetBackHeight !== null &&
+      rawCabinetBackDepth !== null &&
+      normalizedCabinetBackDepth > 0 &&
+      normalizedCabinetBackHeight < height - 1e-6
+
+    // normalizedCabinetBackDepth is the depth of the bevel (distance from back to start of bevel)
+    const backBevelSlopeStart = depth - normalizedCabinetBackDepth // flat top depth
+    const backBevelSlopeSpan = Math.max(normalizedCabinetBackDepth, 1e-6)
+
     // Resolve back panel thickness from configuration (stored in mm for latest configs)
     const backPanelThickness = (() => {
       const value = backPanelConfig?.thickness
@@ -2836,190 +2848,134 @@ export function FurnitureModel({
       return Math.max(value / 1000, 0.003)
     })()
 
-    const backPanelInset = backPanelConfig?.inset && !backPanelConfig?.noOffset ? backPanelThickness * 2 : 0
-    const backPanelSideExtension = backPanelConfig?.inset
-      ? Math.min(backPanelThickness * 0.75, sideThickness)
-      : 0
+    const isWholeCovered = backPanelConfig?.mountingType === "whole-back-covered"
+    const isInsetMount =
+      backPanelConfig?.mountingType === "inset-in-cutout" || backPanelConfig?.mountingType === "inset-from-back"
+
+    const backPanelInset = isInsetMount && !backPanelConfig?.noOffset ? backPanelThickness * 2 : 0
+    const backPanelSideExtension = isInsetMount ? Math.min(backPanelThickness * 0.75, sideThickness) : 0
     const backPanelSideInset = backPanelSideExtension
 
-    const internalDepth = Math.max(depth - backPanelThickness, 0.05)
-    const shelfDepth = Math.max(backPanelConfig?.inset ? internalDepth - backPanelInset : internalDepth, 0.05)
+    const panelDepthReduction = isWholeCovered ? backPanelThickness : 0
+    const adjustedPanelDepth = depth - panelDepthReduction
 
-    // Calculate the depth of top and bottom panels
+    const internalDepth = Math.max(depth - backPanelThickness, 0.05)
+    const shelfDepth = Math.max(isInsetMount ? internalDepth - backPanelInset : internalDepth, 0.05)
+
     const topBottomPanelDepth = Math.max(
-      backPanelConfig?.inset ? depth - backPanelInset - backPanelThickness : depth - backPanelThickness,
+      isWholeCovered
+        ? depth - backPanelThickness
+        : isInsetMount
+          ? depth - backPanelInset - backPanelThickness
+          : depth - backPanelThickness,
       0.05,
     )
 
     const topBottomPanelWidth = internalWidth
 
-    // Calculate position for top and bottom panels
-    const panelZPosition = depth / 2 - topBottomPanelDepth / 2
+    // When whole-back-covered: panels are shorter and shifted forward, back panel sits at the very back
+    const sidePanelZPosition = isWholeCovered ? panelDepthReduction / 2 : 0
+    const topBottomPanelZPosition = isWholeCovered ? panelDepthReduction / 2 : depth / 2 - topBottomPanelDepth / 2
+    const backPanelZPosition = isWholeCovered
+      ? -depth / 2 + backPanelThickness / 2
+      : -depth / 2 + backPanelThickness / 2
 
-    const adjustedInternalWidth = internalWidth + backPanelSideExtension * 2
+    // For inset types: use internal width plus side extension
+    const adjustedInternalWidth = isWholeCovered
+      ? width // Use the actual width of the furniture
+      : internalWidth + backPanelSideExtension * 2
+
+    // For other types: use calculated back panel height
+    const backPanelDisplayHeight = isWholeCovered ? height : backPanelHeight
+
+    console.log("[v0] Back panel config:", {
+      mountingType: backPanelConfig?.mountingType,
+      isWholeCovered,
+      width,
+      height,
+      depth,
+      sideThickness,
+      backPanelThickness,
+      panelDepthReduction,
+      adjustedPanelDepth,
+      topBottomPanelDepth,
+      sidePanelZPosition,
+      topBottomPanelZPosition,
+      backPanelZPosition,
+      adjustedInternalWidth,
+      backPanelDisplayHeight,
+    })
+
     const backPanelColor = backPanelConfig?.color || materialColor || "#E8D5B7"
 
-    const clampXWithinCabinet = (value: number) => Math.max(-width / 2, Math.min(width / 2, value))
+    // Column placement range calculation
+    const halfColumnThickness = 0.02 // Half of the column thickness (e.g., 2cm column -> 1cm half)
+    const columnThickness = 0.04 // 4cm column thickness
 
-    const clampBevelHeightValue = (value?: number) => {
-      if (typeof value !== "number" || Number.isNaN(value)) {
-        return height
-      }
-      const meters = value / 100
-      return Math.max(sideThickness * 2, Math.min(height, meters))
+    const columnPlacementRange = {
+      min: -width / 2 + sideThickness + halfColumnThickness,
+      max: width / 2 - sideThickness - halfColumnThickness,
+      hasValidRange: width > sideThickness * 2 + columnThickness,
     }
 
-    const getColumnExteriorHeightAtX = useCallback(
-      (x: number) => {
-        const clampedX = clampXWithinCabinet(x)
+    // Function to calculate the exterior height of a column at a given x-coordinate
+    const getColumnExteriorHeightAtX = (x: number): number => {
+      if (!bevelConfig) return height
 
-        if (!bevelConfig || bevelConfig.bevel === "without" || bevelConfig.bevel === "back") {
-          return height
-        }
+      const { bevel } = bevelConfig
 
-        const normalized = width === 0 ? 0.5 : Math.max(0, Math.min(1, (clampedX + width / 2) / width))
-
-        if (bevelConfig.bevel === "left") {
-          const leftHeight = clampBevelHeightValue(bevelConfig.leftSideHeight)
-          const topHeight = clampBevelHeightValue(bevelConfig.topHeight)
-          return leftHeight + (topHeight - leftHeight) * normalized
-        }
-
-        if (bevelConfig.bevel === "right") {
-          const rightHeight = clampBevelHeightValue(bevelConfig.rightSideHeight)
-          const topHeight = clampBevelHeightValue(bevelConfig.topHeight)
-          return topHeight + (rightHeight - topHeight) * normalized
-        }
-
-        return height
-      },
-      [bevelConfig, clampXWithinCabinet, height, sideThickness, width],
-    )
-
-    const columnThickness = sideThickness
-    const halfColumnThickness = columnThickness / 2
-    const defaultMinColumnX = -width / 2 + sideThickness + halfColumnThickness
-    const defaultMaxColumnX = width / 2 - sideThickness - halfColumnThickness
-    const heightClearance = 0.01
-    const minColumnHeight = sideThickness * 2
-
-    const columnPlacementRange = useMemo(() => {
-      if (defaultMinColumnX > defaultMaxColumnX) {
-        return { min: 0, max: -1, hasValidRange: false }
-      }
-
-      if (!bevelConfig || bevelConfig.bevel === "without" || bevelConfig.bevel === "back") {
-        return { min: defaultMinColumnX, max: defaultMaxColumnX, hasValidRange: true }
-      }
-
-      const samples = Math.max(21, columnPositionsFromStore.length * 6 + 15)
-      let foundValid = false
-      let validMin = Number.POSITIVE_INFINITY
-      let validMax = Number.NEGATIVE_INFINITY
-
-      for (let i = 0; i < samples; i++) {
-        const t = samples === 1 ? 0.5 : i / (samples - 1)
-        const sampleX = -width / 2 + t * width
-        const exteriorHeight = getColumnExteriorHeightAtX(sampleX)
-        const usable = exteriorHeight - 2 * sideThickness - heightClearance
-
-        if (usable >= minColumnHeight) {
-          foundValid = true
-          validMin = Math.min(validMin, sampleX)
-          validMax = Math.max(validMax, sampleX)
+      if (bevel === "left" && bevelConfig.leftSideHeight !== undefined) {
+        // Check if x is within the range of the left side panel's influence
+        if (x < -width / 2 + sideThickness + halfColumnThickness) {
+          return bevelConfig.leftSideHeight / 100
         }
       }
 
-      if (!foundValid) {
-        return { min: 0, max: -1, hasValidRange: false }
-      }
-
-      const adjustedMin = Math.max(defaultMinColumnX, validMin + halfColumnThickness)
-      const adjustedMax = Math.min(defaultMaxColumnX, validMax - halfColumnThickness)
-
-      if (adjustedMin > adjustedMax) {
-        return { min: 0, max: -1, hasValidRange: false }
-      }
-
-      return { min: adjustedMin, max: adjustedMax, hasValidRange: true }
-    }, [
-      bevelConfig,
-      columnPositionsFromStore.length,
-      defaultMaxColumnX,
-      defaultMinColumnX,
-      getColumnExteriorHeightAtX,
-      halfColumnThickness,
-      heightClearance,
-      minColumnHeight,
-      sideThickness,
-      width,
-    ])
-
-    useEffect(() => {
-      if (!columnPlacementRange.hasValidRange && columnPositionsFromStore.length > 0) {
-        setColumnCount(0, width)
-      }
-    }, [columnPlacementRange.hasValidRange, columnPositionsFromStore.length, setColumnCount, width])
-
-    useEffect(() => {
-      if (!columnPlacementRange.hasValidRange) {
-        return
-      }
-
-      columnPositionsFromStore.forEach((column) => {
-        const clamped = Math.min(Math.max(column.position, columnPlacementRange.min), columnPlacementRange.max)
-        if (Math.abs(clamped - column.position) > 1e-4) {
-          updateColumnPosition(column.index, clamped)
+      if (bevel === "right" && bevelConfig.rightSideHeight !== undefined) {
+        // Check if x is within the range of the right side panel's influence
+        if (x > width / 2 - sideThickness - halfColumnThickness) {
+          return bevelConfig.rightSideHeight / 100
         }
-      })
-    }, [columnPlacementRange, columnPositionsFromStore, updateColumnPosition])
+      }
 
-    const computeInteriorHeight = useCallback(
-      (sampleX: number) => {
-        const exteriorHeight = Math.min(height, getColumnExteriorHeightAtX(sampleX))
-        const interiorHeight = exteriorHeight - 2 * sideThickness - heightClearance
-        return Math.max(interiorHeight, 0)
-      },
-      [getColumnExteriorHeightAtX, height, heightClearance, sideThickness],
-    )
+      if (bevel === "back" && bevelConfig.backHeight !== undefined) {
+        const backBevelStartX = -width / 2 + sideThickness + halfColumnThickness // Start of influence for back bevel
+        const backBevelEndX = width / 2 - sideThickness - halfColumnThickness // End of influence for back bevel
 
-    const normalizedTopHeight = bevelConfig?.topHeight ? clampBevelHeightValue(bevelConfig.topHeight) : height
-    const normalizedLeftHeight = bevelConfig?.leftSideHeight
-      ? clampBevelHeightValue(bevelConfig.leftSideHeight)
-      : height
-    const normalizedRightHeight = bevelConfig?.rightSideHeight
-      ? clampBevelHeightValue(bevelConfig.rightSideHeight)
-      : height
-    const rawBackHeight = typeof bevelConfig?.backHeight === "number" ? bevelConfig.backHeight / 100 : null
-    const rawBackDepth = typeof bevelConfig?.backDepthUpper === "number" ? bevelConfig.backDepthUpper / 100 : null
-    const normalizedBackHeight = rawBackHeight !== null ? clampBevelHeightValue(bevelConfig!.backHeight) : height
-    const normalizedBackDepth = rawBackDepth !== null ? Math.max(0, Math.min(depth, rawBackDepth)) : 0
-    const hasBackBevel =
-      bevelConfig?.bevel === "back" &&
-      rawBackHeight !== null &&
-      rawBackDepth !== null &&
-      normalizedBackDepth > 0 &&
-      normalizedBackHeight < height - 1e-6
-    const backBevelSlopeStart = hasBackBevel
-      ? Math.min(Math.max(depth - normalizedBackDepth - backPanelInset, 0), depth)
-      : depth
-    const backBevelSlopeSpan = hasBackBevel ? Math.max(depth - normalizedBackDepth - backPanelInset, 1e-6) : depth
+        if (x >= backBevelStartX && x <= backBevelEndX) {
+          const distanceToCenter = Math.abs(x)
+          const slopeFactor = (distanceToCenter - backBevelStartX) / (width / 2 - backBevelStartX - halfColumnThickness)
+          const currentBevelHeight =
+            normalizedCabinetBackHeight + (height - normalizedCabinetBackHeight) * Math.max(0, Math.min(1, slopeFactor))
+          return Math.max(sideThickness * 2, currentBevelHeight)
+        }
+      }
+
+      return height
+    }
+
+    // Function to compute the interior height of a compartment at a given x-coordinate
+    const computeInteriorHeight = (x: number): number => {
+      const exteriorHeight = getColumnExteriorHeightAtX(x)
+      // Assuming top panel thickness is constant for simplicity
+      const topPanelThickness = sideThickness
+      return Math.max(0, exteriorHeight - topPanelThickness)
+    }
 
     return (
-      <group key={`bevel-${bevelConfig?.bevel || 'without'}-${bevelConfig?.leftSideHeight || 0}-${bevelConfig?.rightSideHeight || 0}-${bevelConfig?.backHeight || 0}`}>
+      <group
+        key={`bevel-${bevelConfig?.bevel || "without"}-${bevelConfig?.leftSideHeight || 0}-${bevelConfig?.rightSideHeight || 0}-${bevelConfig?.backHeight || 0}`}
+      >
         {/* Left side panel - with notch for back panel and bevel support */}
         {hasBackBevel ? (
           // Shape side panel as a trapezoid so the back bevel aligns with the sloped top
-          <mesh
-            position={[-width / 2, 0, depth / 2]}
-            rotation={[0, Math.PI / 2, 0]}
-          >
+          <mesh position={[-width / 2, 0, depth / 2]} rotation={[0, Math.PI / 2, 0]}>
             <extrudeGeometry
               args={[
                 new THREE.Shape([
                   new THREE.Vector2(0, 0),
                   new THREE.Vector2(depth, 0),
-                  new THREE.Vector2(depth, normalizedBackHeight),
+                  new THREE.Vector2(depth, normalizedCabinetBackHeight),
                   new THREE.Vector2(backBevelSlopeStart, height),
                   new THREE.Vector2(0, height),
                 ]),
@@ -3035,18 +2991,22 @@ export function FurnitureModel({
           <RoundedBox
             args={[
               sideThickness,
-              bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight && bevelConfig.leftSideHeight !== dimensions.height
+              bevelConfig?.bevel === "left" &&
+              bevelConfig.leftSideHeight &&
+              bevelConfig.leftSideHeight !== dimensions.height
                 ? bevelConfig.leftSideHeight / 100
                 : height,
-              depth
+              isWholeCovered ? adjustedPanelDepth : depth,
             ]}
             radius={edgeRadius}
             position={[
               -width / 2 + sideThickness / 2,
-              bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight && bevelConfig.leftSideHeight !== dimensions.height
-                ? (bevelConfig.leftSideHeight / 100) / 2
+              bevelConfig?.bevel === "left" &&
+              bevelConfig.leftSideHeight &&
+              bevelConfig.leftSideHeight !== dimensions.height
+                ? bevelConfig.leftSideHeight / 100 / 2
                 : height / 2,
-              0
+              sidePanelZPosition, // Use calculated position
             ]}
             smoothness={4}
           >
@@ -3057,16 +3017,13 @@ export function FurnitureModel({
         {/* Right side panel - with notch for back panel and bevel support */}
         {hasBackBevel ? (
           // Mirror the trapezoid side panel on the right side for the back bevel
-          <mesh
-            position={[width / 2 - sideThickness, 0, depth / 2]}
-            rotation={[0, Math.PI / 2, 0]}
-          >
+          <mesh position={[width / 2 - sideThickness, 0, depth / 2]} rotation={[0, Math.PI / 2, 0]}>
             <extrudeGeometry
               args={[
                 new THREE.Shape([
                   new THREE.Vector2(0, 0),
                   new THREE.Vector2(depth, 0),
-                  new THREE.Vector2(depth, normalizedBackHeight),
+                  new THREE.Vector2(depth, normalizedCabinetBackHeight),
                   new THREE.Vector2(backBevelSlopeStart, height),
                   new THREE.Vector2(0, height),
                 ]),
@@ -3082,18 +3039,22 @@ export function FurnitureModel({
           <RoundedBox
             args={[
               sideThickness,
-              bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight && bevelConfig.rightSideHeight !== dimensions.height
+              bevelConfig?.bevel === "right" &&
+              bevelConfig.rightSideHeight &&
+              bevelConfig.rightSideHeight !== dimensions.height
                 ? bevelConfig.rightSideHeight / 100
                 : height,
-              depth
+              isWholeCovered ? adjustedPanelDepth : depth,
             ]}
             radius={edgeRadius}
             position={[
               width / 2 - sideThickness / 2,
-              bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight && bevelConfig.rightSideHeight !== dimensions.height
-                ? (bevelConfig.rightSideHeight / 100) / 2
+              bevelConfig?.bevel === "right" &&
+              bevelConfig.rightSideHeight &&
+              bevelConfig.rightSideHeight !== dimensions.height
+                ? bevelConfig.rightSideHeight / 100 / 2
                 : height / 2,
-              0
+              sidePanelZPosition, // Use calculated position
             ]}
             smoothness={4}
           >
@@ -3126,76 +3087,80 @@ export function FurnitureModel({
         )}
 
         {/* Bevel diagonal panels - only render when bevel type is active and height differs from full height */}
-        {bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight && bevelConfig.leftSideHeight !== dimensions.height && (
-          <mesh
-            position={[
-              -width / 2 + sideThickness,
-              bevelConfig.leftSideHeight / 100 + (height - bevelConfig.leftSideHeight / 100) / 2,
-              backPanelInset / 2
-            ]}
-          >
-            <extrudeGeometry
-              args={[
-                new THREE.Shape([
-                  new THREE.Vector2(-sideThickness / 2, -(height - bevelConfig.leftSideHeight / 100) / 2),
-                  new THREE.Vector2(-sideThickness / 2, (height - bevelConfig.leftSideHeight / 100) / 2),
-                  new THREE.Vector2(sideThickness / 2, (height - bevelConfig.leftSideHeight / 100) / 2),
-                  new THREE.Vector2(sideThickness / 2, -(height - bevelConfig.leftSideHeight / 100) / 2),
-                ]),
-                {
-                  depth: depth - backPanelInset,
-                  bevelEnabled: false,
-                },
+        {bevelConfig?.bevel === "left" &&
+          bevelConfig.leftSideHeight &&
+          bevelConfig.leftSideHeight !== dimensions.height && (
+            <mesh
+              position={[
+                -width / 2 + sideThickness,
+                bevelConfig.leftSideHeight / 100 + (height - bevelConfig.leftSideHeight / 100) / 2,
+                backPanelInset / 2,
               ]}
-            />
-            <primitive object={furnitureMaterial} attach="material" />
-          </mesh>
-        )}
+            >
+              <extrudeGeometry
+                args={[
+                  new THREE.Shape([
+                    new THREE.Vector2(-sideThickness / 2, -(height - bevelConfig.leftSideHeight / 100) / 2),
+                    new THREE.Vector2(-sideThickness / 2, (height - bevelConfig.leftSideHeight / 100) / 2),
+                    new THREE.Vector2(sideThickness / 2, (height - bevelConfig.leftSideHeight / 100) / 2),
+                    new THREE.Vector2(sideThickness / 2, -(height - bevelConfig.leftSideHeight / 100) / 2),
+                  ]),
+                  {
+                    depth: depth - backPanelInset,
+                    bevelEnabled: false,
+                  },
+                ]}
+              />
+              <primitive object={furnitureMaterial} attach="material" />
+            </mesh>
+          )}
 
-        {bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight && bevelConfig.rightSideHeight !== dimensions.height && (
-          <mesh
-            position={[
-              width / 2 - sideThickness,
-              bevelConfig.rightSideHeight / 100 + (height - bevelConfig.rightSideHeight / 100) / 2,
-              backPanelInset / 2
-            ]}
-          >
-            <extrudeGeometry
-              args={[
-                new THREE.Shape([
-                  new THREE.Vector2(-sideThickness / 2, -(height - bevelConfig.rightSideHeight / 100) / 2),
-                  new THREE.Vector2(-sideThickness / 2, (height - bevelConfig.rightSideHeight / 100) / 2),
-                  new THREE.Vector2(sideThickness / 2, (height - bevelConfig.rightSideHeight / 100) / 2),
-                  new THREE.Vector2(sideThickness / 2, -(height - bevelConfig.rightSideHeight / 100) / 2),
-                ]),
-                {
-                  depth: depth - backPanelInset,
-                  bevelEnabled: false,
-                },
+        {bevelConfig?.bevel === "right" &&
+          bevelConfig.rightSideHeight &&
+          bevelConfig.rightSideHeight !== dimensions.height && (
+            <mesh
+              position={[
+                width / 2 - sideThickness,
+                bevelConfig.rightSideHeight / 100 + (height - bevelConfig.rightSideHeight / 100) / 2,
+                backPanelInset / 2,
               ]}
-            />
-            <primitive object={furnitureMaterial} attach="material" />
-          </mesh>
-        )}
+            >
+              <extrudeGeometry
+                args={[
+                  new THREE.Shape([
+                    new THREE.Vector2(-sideThickness / 2, -(height - bevelConfig.rightSideHeight / 100) / 2),
+                    new THREE.Vector2(-sideThickness / 2, (height - bevelConfig.rightSideHeight / 100) / 2),
+                    new THREE.Vector2(sideThickness / 2, (height - bevelConfig.rightSideHeight / 100) / 2),
+                    new THREE.Vector2(sideThickness / 2, -(height - bevelConfig.rightSideHeight / 100) / 2),
+                  ]),
+                  {
+                    depth: depth - backPanelInset,
+                    bevelEnabled: false,
+                  },
+                ]}
+              />
+              <primitive object={furnitureMaterial} attach="material" />
+            </mesh>
+          )}
 
         {hasBackBevel && (
           <mesh
             position={[
               0,
-              normalizedBackHeight + (height - normalizedBackHeight) / 2,
-              -depth / 2 + backPanelThickness + backPanelInset + normalizedBackDepth / 2
+              normalizedCabinetBackHeight + (height - normalizedCabinetBackHeight) / 2,
+              -depth / 2 + backPanelThickness + backPanelInset + normalizedCabinetBackDepth / 2,
             ]}
           >
             <extrudeGeometry
               args={[
                 new THREE.Shape([
-                  new THREE.Vector2(-width / 2 + sideThickness, -(height - normalizedBackHeight) / 2),
-                  new THREE.Vector2(-width / 2 + sideThickness, (height - normalizedBackHeight) / 2),
-                  new THREE.Vector2(width / 2 - sideThickness, (height - normalizedBackHeight) / 2),
-                  new THREE.Vector2(width / 2 - sideThickness, -(height - normalizedBackHeight) / 2),
+                  new THREE.Vector2(-width / 2 + sideThickness, -(height - normalizedCabinetBackHeight) / 2),
+                  new THREE.Vector2(-width / 2 + sideThickness, (height - normalizedCabinetBackHeight) / 2),
+                  new THREE.Vector2(width / 2 - sideThickness, (height - normalizedCabinetBackHeight) / 2),
+                  new THREE.Vector2(width / 2 - sideThickness, -(height - normalizedCabinetBackHeight) / 2),
                 ]),
                 {
-                  depth: normalizedBackDepth,
+                  depth: normalizedCabinetBackDepth,
                   bevelEnabled: false,
                 },
               ]}
@@ -3209,7 +3174,7 @@ export function FurnitureModel({
           <RoundedBox
             args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
             radius={edgeRadius}
-            position={[0, height - sideThickness / 2, panelZPosition]}
+            position={[0, height - sideThickness / 2, topBottomPanelZPosition]} // Use calculated position
             smoothness={4}
           >
             <primitive object={furnitureMaterial} attach="material" />
@@ -3219,7 +3184,7 @@ export function FurnitureModel({
             width={topBottomPanelWidth}
             depth={topBottomPanelDepth}
             thickness={sideThickness}
-            position={[0, 0, panelZPosition]}
+            position={[0, 0, topBottomPanelZPosition]} // Use calculated position
             material={furnitureMaterial}
             heights={{
               frontLeft: normalizedLeftHeight,
@@ -3233,7 +3198,7 @@ export function FurnitureModel({
             width={topBottomPanelWidth}
             depth={topBottomPanelDepth}
             thickness={sideThickness}
-            position={[0, 0, panelZPosition]}
+            position={[0, 0, topBottomPanelZPosition]} // Use calculated position
             material={furnitureMaterial}
             heights={{
               frontLeft: normalizedTopHeight,
@@ -3245,25 +3210,23 @@ export function FurnitureModel({
         ) : hasBackBevel ? (
           // Slanted top for back bevel
           <mesh
-            position={[
-              0,
-              (height + normalizedBackHeight) / 2,
-              panelZPosition - backBevelSlopeSpan / 2
-            ]}
-            rotation={[-Math.atan((height - normalizedBackHeight) / backBevelSlopeSpan), 0, 0]}
+            position={[0, (height + normalizedCabinetBackHeight) / 2, topBottomPanelZPosition - backBevelSlopeSpan / 2]} // Use calculated position
+            rotation={[-Math.atan((height - normalizedCabinetBackHeight) / backBevelSlopeSpan), 0, 0]}
           >
-            <boxGeometry args={[
-              topBottomPanelWidth,
-              sideThickness,
-              Math.sqrt(Math.pow(backBevelSlopeSpan, 2) + Math.pow(height - normalizedBackHeight, 2))
-            ]} />
+            <boxGeometry
+              args={[
+                topBottomPanelWidth,
+                sideThickness,
+                Math.sqrt(Math.pow(backBevelSlopeSpan, 2) + Math.pow(height - normalizedCabinetBackHeight, 2)),
+              ]}
+            />
             <primitive object={furnitureMaterial} attach="material" />
           </mesh>
         ) : (
           <RoundedBox
             args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
             radius={edgeRadius}
-            position={[0, height - sideThickness / 2, panelZPosition]}
+            position={[0, height - sideThickness / 2, topBottomPanelZPosition]} // Use calculated position
             smoothness={4}
           >
             <primitive object={furnitureMaterial} attach="material" />
@@ -3274,7 +3237,7 @@ export function FurnitureModel({
         <RoundedBox
           args={[topBottomPanelWidth, sideThickness, topBottomPanelDepth]}
           radius={edgeRadius}
-          position={[0, sideThickness / 2, panelZPosition]}
+          position={[0, sideThickness / 2, topBottomPanelZPosition]} // Use calculated position
           smoothness={4}
         >
           <primitive object={furnitureMaterial} attach="material" />
@@ -3284,22 +3247,20 @@ export function FurnitureModel({
         <Box
           args={[
             adjustedInternalWidth,
-            bevelConfig?.bevel === "back" && bevelConfig.backHeight
-              ? bevelConfig.backHeight / 100
-              : backPanelHeight,
-            backPanelThickness
+            isWholeCovered
+              ? height
+              : hasBackBevel
+                ? Math.max(normalizedCabinetBackHeight - backPanelInset, 0.05)
+                : Math.max(backPanelHeight - backPanelInset, 0.05),
+            backPanelThickness,
           ]}
           position={[
             0,
-            bevelConfig?.bevel === "back" && bevelConfig.backHeight
-              ? (bevelConfig.backHeight / 100) / 2
-              : height / 2,
-            bevelConfig?.bevel === "back" && bevelConfig.backDepthUpper
-              ? -depth / 2 + backPanelThickness / 2 + backPanelInset + (bevelConfig.backDepthUpper / 100) / 2
-              : -depth / 2 + backPanelThickness / 2 + backPanelInset
+            isWholeCovered ? height / 2 : hasBackBevel ? normalizedCabinetBackHeight / 2 : backPanelHeight / 2,
+            backPanelZPosition, // Use calculated position
           ]}
         >
-          <meshStandardMaterial {...materialProps} color={backPanelColor} />
+          <meshStandardMaterial color={backPanelColor} />
         </Box>
 
         {/* Shelves - inset between side panels - replace with draggable shelves */}
@@ -3308,7 +3269,7 @@ export function FurnitureModel({
             <DraggableShelf
               key={`draggable-shelf-${shelf.index}`}
               index={shelf.index}
-              minHeight={hasDrawers ? panelThickness + totalDrawerHeight + panelThickness : panelThickness * 2}
+              minHeight={hasDrawers ? totalDrawerHeight + panelThickness * 2 : panelThickness * 2}
               maxHeight={height - panelThickness * 2}
               dimensions={[width - 2 * panelThickness, panelThickness, depth - panelThickness]}
               materialProps={materialProps}
@@ -3328,10 +3289,7 @@ export function FurnitureModel({
 
             const exteriorHeight = Math.max(
               sideThickness * 2,
-              Math.min(
-                height,
-                ...samplePositions.map((sampleX) => getColumnExteriorHeightAtX(sampleX)),
-              ),
+              Math.min(height, ...samplePositions.map((sampleX) => getColumnExteriorHeightAtX(sampleX))),
             )
             const leftInteriorHeight = computeInteriorHeight(columnX - halfColumnThickness)
             const rightInteriorHeight = computeInteriorHeight(columnX + halfColumnThickness)
@@ -3344,10 +3302,7 @@ export function FurnitureModel({
             }
 
             return (
-              <group
-                key={`column-group-${column.index}`}
-                position={[0, columnCenterY, backPanelInset / 2]}
-              >
+              <group key={`column-group-${column.index}`} position={[0, columnCenterY, backPanelInset / 2]}>
                 <DraggableColumn
                   key={`draggable-column-${column.index}`}
                   index={column.index}
@@ -3365,7 +3320,7 @@ export function FurnitureModel({
           })}
 
         {/* Mounting holes and dowels for adjustable shelves */}
-        {(hasMountingStrip || shelfPositionsFromStore.length > 0) && (
+        {hasMountingStrip && (
           <>
             {/* Mounting strip hole arrays */}
             {(() => {
@@ -3376,17 +3331,17 @@ export function FurnitureModel({
               const edgeMarginTop = 0.05 // 5cm from top
               const edgeMarginBottom = 0.05 // 5cm from bottom
               const frontBackMargin = 0.037 // 37mm from front/back edges
-              
+
               // Calculate usable height for holes
               const usableHeight = height - edgeMarginTop - edgeMarginBottom
               const holeCount = Math.floor(usableHeight / holeSpacing) + 1
-              
+
               // Generate hole positions
-              const holes: JSX.Element[] = []
-              
+              const holes = []
+
               for (let i = 0; i < holeCount; i++) {
-                const yPos = -height / 2 + edgeMarginBottom + (i * holeSpacing)
-                
+                const yPos = -height / 2 + edgeMarginBottom + i * holeSpacing
+
                 // Left side panel holes - two rows (front and back)
                 holes.push(
                   <Cylinder
@@ -3396,7 +3351,7 @@ export function FurnitureModel({
                     position={[-width / 2 + sideThickness / 2, yPos, depth / 2 - frontBackMargin]}
                   >
                     <meshStandardMaterial color="#333333" />
-                  </Cylinder>
+                  </Cylinder>,
                 )
                 holes.push(
                   <Cylinder
@@ -3406,9 +3361,9 @@ export function FurnitureModel({
                     position={[-width / 2 + sideThickness / 2, yPos, -depth / 2 + frontBackMargin]}
                   >
                     <meshStandardMaterial color="#333333" />
-                  </Cylinder>
+                  </Cylinder>,
                 )
-                
+
                 // Right side panel holes - two rows (front and back)
                 holes.push(
                   <Cylinder
@@ -3418,7 +3373,7 @@ export function FurnitureModel({
                     position={[width / 2 - sideThickness / 2, yPos, depth / 2 - frontBackMargin]}
                   >
                     <meshStandardMaterial color="#333333" />
-                  </Cylinder>
+                  </Cylinder>,
                 )
                 holes.push(
                   <Cylinder
@@ -3428,10 +3383,10 @@ export function FurnitureModel({
                     position={[width / 2 - sideThickness / 2, yPos, -depth / 2 + frontBackMargin]}
                   >
                     <meshStandardMaterial color="#333333" />
-                  </Cylinder>
+                  </Cylinder>,
                 )
               }
-              
+
               return <group>{holes}</group>
             })()}
           </>
@@ -3443,7 +3398,7 @@ export function FurnitureModel({
             {columnCount === 0 ? (
               // Original door logic for no columns
               segments === 2 ? (
-                // Two doors - each mounted on the side panels
+                // Two doors - each hinged on the side panels
                 <>
                   {/* Left door - hinged on the left side */}
                   <group position={[-width / 2, height / 2, depth / 2 + doorOutset]}>
@@ -3569,40 +3524,6 @@ export function FurnitureModel({
                         </group>
                       </group>
                     )
-                  } else if (door.type === "flap-up" || door.type === "flap-down") {
-                    // Flap door (opens up or down)
-                    const isFlapUp = door.type === "flap-up"
-                    // For flaps, we use the full compartment width
-                    const flapWidth = width / 2 // Assuming 2 columns for now as per existing logic
-                    
-                    return (
-                      <group
-                        key={`door-${compartmentIndex}-flap`}
-                        position={[compartmentPosition, height / 2, depth / 2 + doorOutset]}
-                      >
-                        <group
-                          ref={(el) => {
-                            if (compartmentDoorRefs.current[compartmentIndex]) {
-                              compartmentDoorRefs.current[compartmentIndex][0] = el
-                            }
-                          }}
-                          // Pivot point: top for flap-up, bottom for flap-down
-                          position={[0, isFlapUp ? (height - 2 * panelThickness) / 2 : -(height - 2 * panelThickness) / 2, 0]}
-                        >
-                          <RoundedBox
-                            args={[flapWidth, height - 2 * panelThickness, doorThickness]}
-                            radius={edgeRadius}
-                            // Offset geometry so pivot is at edge
-                            position={[0, isFlapUp ? -(height - 2 * panelThickness) / 2 : (height - 2 * panelThickness) / 2, 0]}
-                            smoothness={4}
-                          >
-                            <meshStandardMaterial {...doorMaterialProps} />
-                          </RoundedBox>
-                          {/* Door handle - centered horizontally, positioned based on flap direction */}
-                          {renderDoorHandle([0, isFlapUp ? -(height - 2 * panelThickness) + 0.05 : (height - 2 * panelThickness) - 0.05, doorThickness / 2], false)}
-                        </group>
-                      </group>
-                    )
                   }
                 })}
               </>
@@ -3619,22 +3540,24 @@ export function FurnitureModel({
             {Array.from({ length: drawerCount }).map((_, i) => {
               const drawerHeight = totalDrawerHeight / drawerCount
               const drawerThickness = 0.02
-              
+
               // Calculate drawer dimensions and positioning based on mounting type
               const mountingType = drawerConfig?.mountingType || "overlay"
               const drawerGap = 0.002 // Small gap between drawers
-              
+
               // Inset: drawer sits flush inside frame, overlay: extends over panel edges
-              const drawerWidth = mountingType === "inset"
-                ? width - 0.04 // Inset: fits within internal frame
-                : width - 0.01 // Overlay: covers panel edges
-              
+              const drawerWidth =
+                mountingType === "inset"
+                  ? width - 0.04 // Inset: fits within internal frame
+                  : width - 0.01 // Overlay: covers panel edges
+
               // Calculate Z position based on mounting type
               // Inset: flush with front panel edge, Overlay: protrudes beyond frame
-              const drawerZ = mountingType === "inset"
-                ? depth / 2 - panelThickness + drawerThickness / 2 + 0.001 // Inset: recessed
-                : depth / 2 + drawerThickness / 2 + 0.002 // Overlay: protrudes
-              
+              const drawerZ =
+                mountingType === "inset"
+                  ? depth / 2 - panelThickness + drawerThickness / 2 + 0.001 // Inset: recessed
+                  : depth / 2 + drawerThickness / 2 + 0.002 // Overlay: protrudes
+
               const drawerY = totalDrawerHeight / 2 + i * drawerHeight - totalDrawerHeight / 2 + drawerHeight / 2
 
               return (

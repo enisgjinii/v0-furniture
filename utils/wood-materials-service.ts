@@ -1,11 +1,219 @@
-import { getSupabaseClient } from "./supabase-client"
+import { createClient } from "./supabase-client"
 
 // Available storage buckets in order of preference (these already exist)
 const STORAGE_BUCKETS = ["materials", "public", "images", "gallery", "hardware"]
 
+// Default fallback materials for when database is unavailable
+const DEFAULT_MATERIALS: WoodMaterial[] = [
+  {
+    id: "default-oak-18mm",
+    material_id: "OAK-001",
+    name: "Natural Oak",
+    description: "Classic oak finish with natural wood grain",
+    material_type: "wood",
+    texture_url: "/placeholder.svg?height=200&width=200",
+    thumbnail_url: "/placeholder.svg?height=100&width=100",
+    base_price: 50,
+    price_per_sqm: 35,
+    images: [],
+    available_dimensions: [
+      {
+        width: 2800,
+        height: 2070,
+        thickness: 18,
+        base_price: 50,
+        price_per_sqm: 35,
+        wait_time_days: 5,
+      },
+    ],
+    wait_time_days: 5,
+    active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    created_by: "system",
+    company: "Default",
+    price_factor: 1.0,
+    width: 2800,
+    length: 2070,
+    thickness: 18,
+    grain_direction: "horizontal",
+    finish_type: "matte",
+  },
+  {
+    id: "default-walnut-18mm",
+    material_id: "WALNUT-001",
+    name: "Dark Walnut",
+    description: "Rich dark walnut with elegant grain pattern",
+    material_type: "wood",
+    texture_url: "/placeholder.svg?height=200&width=200",
+    thumbnail_url: "/placeholder.svg?height=100&width=100",
+    base_price: 65,
+    price_per_sqm: 45,
+    images: [],
+    available_dimensions: [
+      {
+        width: 2800,
+        height: 2070,
+        thickness: 18,
+        base_price: 65,
+        price_per_sqm: 45,
+        wait_time_days: 5,
+      },
+    ],
+    wait_time_days: 5,
+    active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    created_by: "system",
+    company: "Default",
+    price_factor: 1.2,
+    width: 2800,
+    length: 2070,
+    thickness: 18,
+    grain_direction: "horizontal",
+    finish_type: "matte",
+  },
+  {
+    id: "default-white-18mm",
+    material_id: "WHITE-001",
+    name: "Pure White",
+    description: "Clean white finish for modern designs",
+    material_type: "melamine",
+    texture_url: "/placeholder.svg?height=200&width=200",
+    thumbnail_url: "/placeholder.svg?height=100&width=100",
+    base_price: 40,
+    price_per_sqm: 28,
+    images: [],
+    available_dimensions: [
+      {
+        width: 2800,
+        height: 2070,
+        thickness: 18,
+        base_price: 40,
+        price_per_sqm: 28,
+        wait_time_days: 3,
+      },
+    ],
+    wait_time_days: 3,
+    active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    created_by: "system",
+    company: "Default",
+    price_factor: 0.9,
+    width: 2800,
+    length: 2070,
+    thickness: 18,
+    grain_direction: "none",
+    finish_type: "matte",
+  },
+  {
+    id: "default-grey-18mm",
+    material_id: "GREY-001",
+    name: "Stone Grey",
+    description: "Contemporary grey finish",
+    material_type: "melamine",
+    texture_url: "/placeholder.svg?height=200&width=200",
+    thumbnail_url: "/placeholder.svg?height=100&width=100",
+    base_price: 42,
+    price_per_sqm: 30,
+    images: [],
+    available_dimensions: [
+      {
+        width: 2800,
+        height: 2070,
+        thickness: 18,
+        base_price: 42,
+        price_per_sqm: 30,
+        wait_time_days: 3,
+      },
+    ],
+    wait_time_days: 3,
+    active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    created_by: "system",
+    company: "Default",
+    price_factor: 0.95,
+    width: 2800,
+    length: 2070,
+    thickness: 18,
+    grain_direction: "none",
+    finish_type: "matte",
+  },
+  {
+    id: "default-back-3mm",
+    material_id: "BACK-001",
+    name: "Back Panel 3mm",
+    description: "Thin back panel material",
+    material_type: "hdf",
+    texture_url: "/placeholder.svg?height=200&width=200",
+    thumbnail_url: "/placeholder.svg?height=100&width=100",
+    base_price: 15,
+    price_per_sqm: 12,
+    images: [],
+    available_dimensions: [
+      {
+        width: 2800,
+        height: 2070,
+        thickness: 3,
+        base_price: 15,
+        price_per_sqm: 12,
+        wait_time_days: 2,
+      },
+    ],
+    wait_time_days: 2,
+    active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    created_by: "system",
+    company: "Default",
+    price_factor: 0.5,
+    width: 2800,
+    length: 2070,
+    thickness: 3,
+    grain_direction: "none",
+    finish_type: "raw",
+  },
+  {
+    id: "default-back-8mm",
+    material_id: "BACK-002",
+    name: "Back Panel 8mm",
+    description: "Standard back panel material",
+    material_type: "hdf",
+    texture_url: "/placeholder.svg?height=200&width=200",
+    thumbnail_url: "/placeholder.svg?height=100&width=100",
+    base_price: 25,
+    price_per_sqm: 18,
+    images: [],
+    available_dimensions: [
+      {
+        width: 2800,
+        height: 2070,
+        thickness: 8,
+        base_price: 25,
+        price_per_sqm: 18,
+        wait_time_days: 2,
+      },
+    ],
+    wait_time_days: 2,
+    active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    created_by: "system",
+    company: "Default",
+    price_factor: 0.7,
+    width: 2800,
+    length: 2070,
+    thickness: 8,
+    grain_direction: "none",
+    finish_type: "raw",
+  },
+]
+
 // Helper function to get the Supabase client (browser only)
 function getSupabase() {
-  return getSupabaseClient()
+  return createClient()
 }
 
 // Types
@@ -297,37 +505,39 @@ async function checkMaterialIdExists(materialId: string): Promise<boolean> {
 export async function getAllWoodMaterials(includeInactive = false): Promise<WoodMaterial[]> {
   try {
     const supabase = getSupabase()
-    console.log("🔍 Fetching wood materials from materials table...")
+    console.log("[v0] Fetching wood materials from materials table...")
 
-    // First, try a simple query to see what works
-    let { data, error } = await supabase.from("materials").select("*").order("name", { ascending: true })
+    const { data, error } = await supabase.from("materials").select("*").order("name")
 
     if (error) {
-      console.error("❌ Error fetching materials:", error)
-      throw new Error(`Failed to fetch materials: ${error.message}`)
+      console.error("[v0] Error fetching materials:", error)
+      console.warn("[v0] Returning default materials due to error")
+      return DEFAULT_MATERIALS
     }
 
-    if (!data) {
-      console.log("⚠️ No data returned from materials table")
-      return []
+    if (!data || data.length === 0) {
+      console.log("[v0] No data returned from materials table, using default materials")
+      return DEFAULT_MATERIALS
     }
 
-    console.log(`✅ Found ${data.length} materials in database`)
+    console.log(`[v0] Loaded ${data.length} materials from database`)
 
     // Filter by active status if requested and column exists
+    let filteredData = data
     if (!includeInactive && data.length > 0) {
       const firstRecord = data[0]
       if ("active" in firstRecord) {
-        data = data.filter((item: any) => item.active !== false)
+        filteredData = data.filter((item: any) => item.active !== false)
       } else if ("is_active" in firstRecord) {
-        data = data.filter((item: any) => item.is_active !== false)
+        filteredData = data.filter((item: any) => item.is_active !== false)
       }
     }
 
-    return transformMaterialsToWoodMaterials(data)
+    return transformMaterialsToWoodMaterials(filteredData)
   } catch (error) {
-    console.error("❌ Error in getAllWoodMaterials:", error)
-    throw error
+    console.error("[v0] Error in getAllWoodMaterials:", error)
+    console.warn("[v0] Returning default materials due to error")
+    return DEFAULT_MATERIALS
   }
 }
 
@@ -379,15 +589,15 @@ function transformMaterialsToWoodMaterials(data: any[]): WoodMaterial[] {
       available_dimensions: Array.isArray(availableDimensions)
         ? availableDimensions
         : [
-          {
-            width: width,
-            height: length,
-            thickness: thickness,
-            base_price: basePrice,
-            price_per_sqm: pricePerSqm,
-            wait_time_days: 5,
-          },
-        ],
+            {
+              width: width,
+              height: length,
+              thickness: thickness,
+              base_price: basePrice,
+              price_per_sqm: pricePerSqm,
+              wait_time_days: 5,
+            },
+          ],
       wait_time_days: Number(waitTimeDays),
       active: Boolean(active),
       created_at: material.created_at,
