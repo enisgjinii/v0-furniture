@@ -9,7 +9,7 @@ import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { ShoppingBasket, Grid3X3, Plus, RotateCcw } from 'lucide-react'
+import { ShoppingBasket, Grid3X3, RotateCcw } from "lucide-react"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { calculateCompartmentsFromDividers } from "@/utils/compartment-helpers"
 import { Furniture2DStructureVisualizer } from "@/components/furniture-2d-structure-visualizer"
@@ -240,8 +240,12 @@ export function InteriorTab({
   }
 
   const renderInteriorStructure = () => {
-    const maxWidth = 280
-    const scale = maxWidth / Math.max(dimensions.width, dimensions.height)
+    const containerWidth = 260
+    const containerHeight = 520
+
+    const scaleByWidth = containerWidth / dimensions.width
+    const scaleByHeight = containerHeight / dimensions.height
+    const scale = Math.min(scaleByWidth, scaleByHeight)
     const displayWidth = dimensions.width * scale
     const displayHeight = dimensions.height * scale
 
@@ -257,54 +261,61 @@ export function InteriorTab({
             <span className="text-sm font-medium text-blue-600">{dimensions.height} cm</span>
           </div>
 
-          {/* 2D Model container */}
           <div className="relative" style={{ width: displayWidth, height: displayHeight }}>
-            <div className="absolute inset-0">
-              <Furniture2DStructureVisualizer
-                dimensions={dimensions}
-                shelfCount={shelfCount}
-                columnCount={columnCount}
-                divisions={[]}
-                onDivisionAdd={() => {}}
-                onDivisionMove={() => {}}
-                onDivisionRemove={() => {}}
-                onDividersChange={onCustomDividersChange}
-                existingDividers={corpusDividers}
-                bevelConfig={bevelConfig}
-                resetTrigger={0}
-                showStats={false}
-                showInstructions={false}
-                containerSize={{ width: displayWidth, height: displayHeight }}
-              />
-            </div>
-            
-            {compartments.map((compartment) => {
-              const left = compartment.x * scale
-              const top = compartment.y * scale
-              const width = compartment.width * scale
-              const height = compartment.height * scale
-              
-              return (
-                <div
-                  key={compartment.id}
-                  className="absolute cursor-pointer hover:bg-blue-100 hover:bg-opacity-30 transition-colors"
-                  style={{
-                    left: `${left}px`,
-                    top: `${top}px`,
-                    width: `${width}px`,
-                    height: `${height}px`,
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    handleCompartmentClick(compartment.id)
-                  }}
-                >
-                  <div className="relative w-full h-full pointer-events-none">
-                    {renderCompartmentInterior(compartment.config)}
+            <Furniture2DStructureVisualizer
+              dimensions={dimensions}
+              shelfCount={shelfCount}
+              columnCount={columnCount}
+              divisions={[]}
+              onDivisionAdd={() => {}}
+              onDivisionMove={() => {}}
+              onDivisionRemove={() => {}}
+              onDividersChange={onCustomDividersChange}
+              existingDividers={corpusDividers}
+              bevelConfig={bevelConfig}
+              resetTrigger={0}
+              showStats={false}
+              showInstructions={false}
+              containerSize={{ width: displayWidth, height: displayHeight }}
+            />
+
+            <div
+              className="absolute pointer-events-none"
+              style={{
+                left: 0,
+                top: 0,
+                width: displayWidth,
+                height: displayHeight,
+              }}
+            >
+              {compartments.map((compartment) => {
+                const left = compartment.x * scale
+                const top = compartment.y * scale
+                const width = compartment.width * scale
+                const height = compartment.height * scale
+
+                return (
+                  <div
+                    key={compartment.id}
+                    className="absolute cursor-pointer hover:bg-blue-100 hover:bg-opacity-30 transition-colors pointer-events-auto"
+                    style={{
+                      left: `${left}px`,
+                      top: `${top}px`,
+                      width: `${width}px`,
+                      height: `${height}px`,
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleCompartmentClick(compartment.id)
+                    }}
+                  >
+                    <div className="relative w-full h-full pointer-events-none">
+                      {renderCompartmentInterior(compartment.config)}
+                    </div>
                   </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
         </div>
       </div>
@@ -342,9 +353,7 @@ export function InteriorTab({
           </div>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="relative mx-auto w-full flex justify-center">
-            {renderInteriorStructure()}
-          </div>
+          <div className="relative mx-auto w-full flex justify-center">{renderInteriorStructure()}</div>
         </CardContent>
       </Card>
 
