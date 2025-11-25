@@ -45,9 +45,13 @@ export function BevelTab({
     depth: { min: 20, max: 80 },
   }
 
+  // Track if the change is from external props (to prevent calling onBevelChange)
+  const isUpdatingFromPropsRef = useRef(false)
+
   // Sync config with incoming bevelConfig prop
   useEffect(() => {
     console.log("BevelTab: Incoming bevelConfig changed:", bevelConfig)
+    isUpdatingFromPropsRef.current = true
     setConfig((prev) => {
       const merged = {
         ...prev,
@@ -56,9 +60,18 @@ export function BevelTab({
       console.log("BevelTab: Merged config:", merged)
       return merged
     })
+    // Reset flag after state update completes
+    setTimeout(() => {
+      isUpdatingFromPropsRef.current = false
+    }, 0)
   }, [bevelConfig])
 
   useEffect(() => {
+    // Only call onBevelChange if the change came from user interaction, not from props
+    if (isUpdatingFromPropsRef.current) {
+      console.log("BevelTab: Skipping onBevelChange - update from props")
+      return
+    }
     console.log("BevelTab: config changed, calling onBevelChange with:", config)
     onBevelChange(config)
   }, [config, onBevelChange])
@@ -130,6 +143,7 @@ export function BevelTab({
     const isDraggingRef = useRef(false)
     const controlObjectsRef = useRef<FabricObject[]>([])
     const tempConfigRef = useRef<{ height?: number; width?: number; depth?: number }>({})
+    const isEditingInputRef = useRef(false)
 
     const [inputValues, setInputValues] = useState({
       height: config.height,
@@ -138,6 +152,8 @@ export function BevelTab({
     })
 
     useEffect(() => {
+      // Don't sync from config while user is editing input to prevent flickering
+      if (isEditingInputRef.current) return
       setInputValues({
         height: config.height,
         width: config.width,
@@ -778,7 +794,7 @@ export function BevelTab({
       controlObjectsRef.current.push(widthControl2)
 
       canvas.renderAll()
-    }, [config, renderWardrobe])
+    }, [config])
 
     useEffect(() => {
       if (!canvasRef.current || !containerRef.current) return
@@ -852,7 +868,11 @@ export function BevelTab({
                 setInputValues((prev) => ({ ...prev, height: numValue || 0 }))
               }
             }}
+            onFocus={() => {
+              isEditingInputRef.current = true
+            }}
             onBlur={(e) => {
+              isEditingInputRef.current = false
               const value = Number(e.target.value)
               if (isNaN(value) || value < constraints.height.min) {
                 clampField("height", constraints.height.min)
@@ -895,7 +915,11 @@ export function BevelTab({
                 setInputValues((prev) => ({ ...prev, width: numValue || 0 }))
               }
             }}
+            onFocus={() => {
+              isEditingInputRef.current = true
+            }}
             onBlur={(e) => {
+              isEditingInputRef.current = false
               const value = Number(e.target.value)
               if (isNaN(value) || value < constraints.width.min) {
                 clampField("width", constraints.width.min)
@@ -937,7 +961,11 @@ export function BevelTab({
                 setInputValues((prev) => ({ ...prev, depth: numValue || 0 }))
               }
             }}
+            onFocus={() => {
+              isEditingInputRef.current = true
+            }}
             onBlur={(e) => {
+              isEditingInputRef.current = false
               const value = Number(e.target.value)
               if (isNaN(value) || value < constraints.depth.min) {
                 clampField("depth", constraints.depth.min)
