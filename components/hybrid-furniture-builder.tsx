@@ -531,7 +531,7 @@ interface BackPanelConfig {
   noOffset?: boolean
   material?: string
   color?: string
-  mountingType?: "inset-in-cutout" | "inset-from-back" | "whole-back-covered" // Added mountingType
+  mountingType?: "inset-in-cutout" | "inset-from-back" | "whole-back-covered" | "no-back"
 }
 
 interface CompartmentConfig {

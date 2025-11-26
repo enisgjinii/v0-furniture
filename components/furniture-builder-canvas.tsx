@@ -48,7 +48,7 @@ type BackPanelConfig = {
   thickness?: number
   inset?: boolean
   noOffset?: boolean // If true, back panel is flush with the back edge of the side panels.
-  mountingType?: "whole-back-covered" | "inset-in-cutout" | "inset-from-back"
+  mountingType?: "whole-back-covered" | "inset-in-cutout" | "inset-from-back" | "no-back"
 }
 
 type CompartmentInteriorConfig = {
@@ -1667,37 +1667,39 @@ function BaseHardwareModel({
     [legHeight, baseConfig, baseHeight, furnitureHeight],
   )
 
+  // Clone scenes for multiple legs to ensure independent positioning
+  const legInstances = useMemo(() => {
+    if (!preparedBaseModel) return null
+    if (baseConfig.type === "legs") {
+      return [
+        preparedBaseModel.scene.clone(),
+        preparedBaseModel.scene.clone(),
+        preparedBaseModel.scene.clone(),
+        preparedBaseModel.scene.clone(),
+      ]
+    }
+    return null
+  }, [preparedBaseModel, baseConfig.type])
+
   if (!preparedBaseModel) {
     return null
   }
 
   const { scene, scale } = preparedBaseModel
-  // Clone scenes for multiple legs to ensure independent positioning
-  const legInstances = useMemo(() => {
-    if (baseConfig.type === "legs") {
-      return [scene.clone(), scene.clone(), scene.clone(), scene.clone()]
-    }
-    return null
-  }, [scene, baseConfig.type])
 
   if (baseConfig.type === "legs" && legInstances) {
     const inset = (baseConfig.placement?.insetCm ?? 2) / 100
     // Ensure inset doesn't make legs cross center
     const safeInsetX = Math.min(inset, width / 2 - 0.05)
     const safeInsetZ = Math.min(inset, depth / 2 - 0.05)
-    
+
     const xOffset = width / 2 - safeInsetX
     const zOffset = depth / 2 - safeInsetZ
 
     return (
       <group position={[0, baseY, 0]}>
         {/* Front Left */}
-        <primitive
-          object={legInstances[0]}
-          scale={scale}
-          position={[-xOffset, 0, zOffset]}
-          rotation={[0, 0, 0]}
-        />
+        <primitive object={legInstances[0]} scale={scale} position={[-xOffset, 0, zOffset]} rotation={[0, 0, 0]} />
         {/* Front Right */}
         <primitive
           object={legInstances[1]}
@@ -2042,11 +2044,19 @@ function DetailedFurnitureModel({
 
   const normalizedBevelConfig = useMemo(
     () =>
-      normalizeBevelConfig(bevelConfig || { bevel: "without", width: dimensions.width, height: dimensions.height, depth: dimensions.depth }, {
-        width: dimensions.width,
-        height: dimensions.height,
-        depth: dimensions.depth,
-      }),
+      normalizeBevelConfig(
+        bevelConfig || {
+          bevel: "without",
+          width: dimensions.width,
+          height: dimensions.height,
+          depth: dimensions.depth,
+        },
+        {
+          width: dimensions.width,
+          height: dimensions.height,
+          depth: dimensions.depth,
+        },
+      ),
     [bevelConfig, dimensions.depth, dimensions.height, dimensions.width],
   )
 
@@ -2265,39 +2275,36 @@ function DetailedFurnitureModel({
         offset: new THREE.Vector3(0, 0, 0), // ADDED FOR THE MERGE
       })
     }
-    
+
     if (doorType === "flap-up" || doorType === "flap-down") {
       const leafWidth = Math.max(availableDoorWidth - doorPanelGap, 0.05)
       const isFlapUp = doorType === "flap-up"
-      
-      const doorBottom = mountingType === "inset"
-        ? -height / 2 + panelThickness + bottomClearance
-        : -height / 2 + bottomClearance
-        
-      const topEdgeClearance = mountingType === "inset"
-        ? panelThickness + topClearance
-        : topClearance
-        
+
+      const doorBottom =
+        mountingType === "inset" ? -height / 2 + panelThickness + bottomClearance : -height / 2 + bottomClearance
+
+      const topEdgeClearance = mountingType === "inset" ? panelThickness + topClearance : topClearance
+
       const topY = height / 2 - topEdgeClearance
-      
+
       // Hinge Y position
       const hingeY = isFlapUp ? topY : doorBottom
-      
+
       // Rotation
       const rotationX = isFlapUp ? -openAngle : openAngle
-      
+
       // Mesh offset to align hinge with pivot
       const meshOffsetY = -hingeY
-      
+
       const { geometry, handleY, centerY } = createSlopedDoorGeometry(
         leafWidth,
         doorPanelThickness,
         doorBottom,
         topY,
         topY,
-        isFlapUp ? 0.1 : 0.9 // Handle position
+        isFlapUp ? 0.1 : 0.9, // Handle position
       )
-      
+
       assemblies.push({
         key: "door-flap",
         hingePosition: [0, hingeY, frontSurfaceZ],
@@ -2307,7 +2314,7 @@ function DetailedFurnitureModel({
         handleKey: "handle-flap",
         handlePosition: [0, centerY + handleY, handleOffsetZ],
         handleRotationOffsetY: Math.PI / 2,
-        offset: new THREE.Vector3(0, 0, 0)
+        offset: new THREE.Vector3(0, 0, 0),
       })
     }
     return assemblies
@@ -2979,7 +2986,7 @@ function DetailedFurnitureModel({
               <cylinderGeometry args={[0.008, 0.008, usableWidth * 0.9, 16]} />
               <meshStandardMaterial color="#888" metalness={0.8} roughness={0.2} />
             </mesh>
-          </group>
+          </group>,
         )
       } else if (config.type === "pull-out-basket" && widthIsValid && heightIsValid && depthIsValid) {
         const basketHeight = Math.min(compartmentHeight * 0.45, 0.28)
@@ -3338,7 +3345,7 @@ function DetailedFurnitureModel({
     const startY = -height / 2 + 0.1
     const endY = height / 2 - 0.1
     const holeCount = Math.floor((endY - startY) / spacing)
-    
+
     const holes = []
     const holeGeometry = new THREE.CylinderGeometry(holeRadius, holeRadius, holeDepth, 8)
     holeGeometry.rotateZ(Math.PI / 2)
@@ -3351,10 +3358,16 @@ function DetailedFurnitureModel({
 
     for (let i = 0; i < holeCount; i++) {
       const y = startY + i * spacing
-      holes.push(<mesh key={`hlf-${i}`} position={[xLeft, y, zFront]} geometry={holeGeometry} material={holeMaterial} />)
+      holes.push(
+        <mesh key={`hlf-${i}`} position={[xLeft, y, zFront]} geometry={holeGeometry} material={holeMaterial} />,
+      )
       holes.push(<mesh key={`hlb-${i}`} position={[xLeft, y, zBack]} geometry={holeGeometry} material={holeMaterial} />)
-      holes.push(<mesh key={`hrf-${i}`} position={[xRight, y, zFront]} geometry={holeGeometry} material={holeMaterial} />)
-      holes.push(<mesh key={`hrb-${i}`} position={[xRight, y, zBack]} geometry={holeGeometry} material={holeMaterial} />)
+      holes.push(
+        <mesh key={`hrf-${i}`} position={[xRight, y, zFront]} geometry={holeGeometry} material={holeMaterial} />,
+      )
+      holes.push(
+        <mesh key={`hrb-${i}`} position={[xRight, y, zBack]} geometry={holeGeometry} material={holeMaterial} />,
+      )
     }
     return holes
   }, [hasMountingStrip, height, width, depth, panelThickness])
@@ -3378,7 +3391,7 @@ function DetailedFurnitureModel({
 
       {/* Furniture body - elevated if there's a ground-mounted base */}
       <group position={[0, furnitureElevation, 0]}>
-                {mountingHoles}
+        {mountingHoles}
         {(() => {
           const backMountingType = backPanelConfig?.mountingType || "inset-in-cutout"
           const isInsetInCutout = backMountingType === "inset-in-cutout"
@@ -3567,6 +3580,11 @@ function DetailedFurnitureModel({
         {/* Back Panel */}
         {(() => {
           const backMountingType = backPanelConfig?.mountingType || "inset-in-cutout"
+
+          if (backMountingType === "no-back") {
+            return null
+          }
+
           const isWholeBackCovered = backMountingType === "whole-back-covered"
           const isInsetInCutout = backMountingType === "inset-in-cutout"
           const isInsetFromBack = backMountingType === "inset-from-back"
@@ -3863,7 +3881,7 @@ function DraggableFurniture({ furniture, children }: { furniture: any; children:
     raycaster.current.setFromCamera(
       new THREE.Vector2(
         (e.clientX / gl.domElement.clientWidth) * 2 - 1,
-        -(e.clientY / gl.domElement.clientHeight) * 2 + 1
+        -(e.clientY / gl.domElement.clientHeight) * 2 + 1,
       ),
       camera,
     )
@@ -3889,7 +3907,7 @@ function DraggableFurniture({ furniture, children }: { furniture: any; children:
     raycaster.current.setFromCamera(
       new THREE.Vector2(
         (e.clientX / gl.domElement.clientWidth) * 2 - 1,
-        -(e.clientY / gl.domElement.clientHeight) * 2 + 1
+        -(e.clientY / gl.domElement.clientHeight) * 2 + 1,
       ),
       camera,
     )

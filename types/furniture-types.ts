@@ -73,7 +73,7 @@ export interface BevelConfig {
 }
 
 export interface BackPanelConfig {
-  mountingType: "whole-back-covered" | "inset-in-cutout" | "inset-from-back"
+  mountingType: "whole-back-covered" | "inset-in-cutout" | "inset-from-back" | "no-back"
   thickness: number
   material?: string
   color?: string
