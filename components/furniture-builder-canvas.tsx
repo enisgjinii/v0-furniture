@@ -28,8 +28,10 @@ import { Line } from "@react-three/drei" // ADDED FOR THE MERGE
 
 // --- HELPER TYPES AND CONSTANTS ---
 
-// Cutout offset for inset-in-cutout mounting type (16mm from back)
-const CUTOUT_OFFSET = 0.016
+// Cutout depth in side panels for inset mounting types
+const CUTOUT_INSET = 0.016 // 16mm
+// Back panel inset from back edge (based on back panel thickness)
+const BACK_PANEL_INSET = 0.008 // 8mm
 
 // Clamp function
 const clampValue = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
@@ -2750,6 +2752,7 @@ function DetailedFurnitureModel({
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
     geometry.setIndex(indices)
+    // Generate planar UVs (X,Z or X,Y depending on shape) so textures can show
     try {
       const vertexCount = positions.length / 3
       const uvs = new Float32Array(vertexCount * 2)
@@ -2797,7 +2800,118 @@ function DetailedFurnitureModel({
     usesBackDepthTrim,
   ])
 
-  // Filter out overlapping dividers
+  const topFillGeometry = useMemo(() => {
+    // Only needed for bevel-left where right side is at full height
+    if (bevelType !== "left") {
+      return null
+    }
+
+    // Check if there's actually a height difference that needs filling
+    const fullTopY = height / 2 - panelThickness / 2
+    const leftTopY = frontLeftTopY + panelThickness / 2
+    const heightDiff = fullTopY - leftTopY
+
+    // If the height difference is minimal, no fill needed
+    if (heightDiff < 0.01) {
+      return null
+    }
+
+    // The fill panel spans from the right edge (halfInnerWidth) to the left edge (-halfInnerWidth)
+    // Top surface at fullTopY, bottom where the sloped panel ends
+    const topY = fullTopY
+    const bottomFrontY = frontLeftTopY + panelThickness / 2
+    const bottomBackY = backLeftTopY + panelThickness / 2
+    const frontZPos = depth / 2
+    const backZPos = usesBackDepthTrim ? backZ : -depth / 2
+
+    // Create a wedge-shaped geometry that fills the gap
+    // Vertices: 8 corners of the fill volume
+    const positions = new Float32Array([
+      // Top face (flat at full height)
+      -halfInnerWidth,
+      topY,
+      frontZPos, // 0 - front left top
+      halfInnerWidth,
+      topY,
+      frontZPos, // 1 - front right top
+      halfInnerWidth,
+      topY,
+      backZPos, // 2 - back right top
+      -halfInnerWidth,
+      topY,
+      backZPos, // 3 - back left top
+      // Bottom face (follows the slope of the beveled top)
+      -halfInnerWidth,
+      bottomFrontY,
+      frontZPos, // 4 - front left bottom (at bevel level)
+      halfInnerWidth,
+      topY - panelThickness,
+      frontZPos, // 5 - front right bottom (at full height - thickness)
+      halfInnerWidth,
+      topY - panelThickness,
+      backZPos, // 6 - back right bottom
+      -halfInnerWidth,
+      bottomBackY,
+      backZPos, // 7 - back left bottom (at bevel level)
+    ])
+
+    const indices = [
+      // Top face
+      0, 1, 2, 0, 2, 3,
+      // Bottom face
+      4, 6, 5, 4, 7, 6,
+      // Front face
+      0, 4, 5, 0, 5, 1,
+      // Back face
+      2, 6, 7, 2, 7, 3,
+      // Right face
+      1, 5, 6, 1, 6, 2,
+      // Left face
+      0, 3, 7, 0, 7, 4,
+    ]
+
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
+    geometry.setIndex(indices)
+
+    try {
+      const vertexCount = positions.length / 3
+      const uvs = new Float32Array(vertexCount * 2)
+      let minX = Number.POSITIVE_INFINITY
+      let maxX = Number.NEGATIVE_INFINITY
+      let minZ = Number.POSITIVE_INFINITY
+      let maxZ = Number.NEGATIVE_INFINITY
+
+      for (let i = 0; i < vertexCount; i++) {
+        const x = positions[i * 3]
+        const z = positions[i * 3 + 2]
+        if (x < minX) minX = x
+        if (x > maxX) maxX = x
+        if (z < minZ) minZ = z
+        if (z > maxZ) maxZ = z
+      }
+
+      const spanX = Math.max(1e-6, maxX - minX)
+      const spanZ = Math.max(1e-6, maxZ - minZ)
+
+      for (let i = 0; i < vertexCount; i++) {
+        const x = positions[i * 3]
+        const z = positions[i * 3 + 2]
+        const u = (x - minX) / spanX
+        const v = (z - minZ) / spanZ
+        uvs[i * 2] = u
+        uvs[i * 2 + 1] = v
+      }
+
+      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))
+    } catch (e) {
+      // ignore
+    }
+
+    geometry.computeVertexNormals()
+    return geometry
+  }, [bevelType, height, panelThickness, frontLeftTopY, backLeftTopY, depth, backZ, usesBackDepthTrim, halfInnerWidth])
+
   const filteredDividers = filterOverlappingDividers(customDividers)
 
   const normalizedCompartmentConfigs = useMemo(() => {
@@ -3396,19 +3510,21 @@ function DetailedFurnitureModel({
           const backMountingType = backPanelConfig?.mountingType || "inset-in-cutout"
           const isInsetInCutout = backMountingType === "inset-in-cutout"
           const isInsetFromBack = backMountingType === "inset-from-back"
+          const isWholeBackCovered = backMountingType === "whole-back-covered"
 
           if (isInsetInCutout || isInsetFromBack) {
             const halfThickness = panelThickness / 2
+            const insetDepth = isInsetFromBack ? BACK_PANEL_INSET : CUTOUT_INSET
             // For inset-in-cutout: back section (full thickness) at very back, then cutout section (half thickness)
-            // For inset-from-back: cutout extends all the way to back
-            const backSectionDepth = isInsetFromBack ? 0 : CUTOUT_OFFSET - backPanelThickness
-            const cutoutSectionDepth = isInsetFromBack ? CUTOUT_OFFSET : backPanelThickness
-            const mainBodyDepth = depth - CUTOUT_OFFSET
+            // For inset-from-back: cutout extends all the way to back (8mm only)
+            const backSectionDepth = isInsetFromBack ? 0 : CUTOUT_INSET - backPanelThickness
+            const cutoutSectionDepth = isInsetFromBack ? BACK_PANEL_INSET : backPanelThickness
+            const mainBodyDepth = depth - insetDepth
 
             return (
               <group position={[-width / 2 + panelThickness / 2, leftPanelCenterY, 0]}>
                 {/* 1. Main body - full thickness, front section */}
-                <mesh position={[0, 0, CUTOUT_OFFSET / 2]} castShadow receiveShadow onClick={onPanelClick}>
+                <mesh position={[0, 0, insetDepth / 2]} castShadow receiveShadow onClick={onPanelClick}>
                   {leftPanelGeometry ? (
                     <primitive object={leftPanelGeometry} attach="geometry" />
                   ) : (
@@ -3442,6 +3558,27 @@ function DetailedFurnitureModel({
             )
           }
 
+          if (isWholeBackCovered) {
+            const reducedDepth = depth - backPanelThickness
+            const zOffset = backPanelThickness / 2
+
+            return (
+              <mesh
+                position={[-width / 2 + panelThickness / 2, leftPanelCenterY, zOffset]}
+                castShadow
+                receiveShadow
+                onClick={onPanelClick}
+              >
+                {leftPanelGeometry ? (
+                  <primitive object={leftPanelGeometry} attach="geometry" />
+                ) : (
+                  <boxGeometry args={[panelThickness, leftPanelHeight, reducedDepth]} />
+                )}
+                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+              </mesh>
+            )
+          }
+
           // Default rendering for non-inset-in-cutout
           return (
             <mesh
@@ -3464,17 +3601,21 @@ function DetailedFurnitureModel({
           const backMountingType = backPanelConfig?.mountingType || "inset-in-cutout"
           const isInsetInCutout = backMountingType === "inset-in-cutout"
           const isInsetFromBack = backMountingType === "inset-from-back"
+          const isWholeBackCovered = backMountingType === "whole-back-covered"
 
           if (isInsetInCutout || isInsetFromBack) {
             const halfThickness = panelThickness / 2
-            const backSectionDepth = isInsetFromBack ? 0 : CUTOUT_OFFSET - backPanelThickness
-            const cutoutSectionDepth = isInsetFromBack ? CUTOUT_OFFSET : backPanelThickness
-            const mainBodyDepth = depth - CUTOUT_OFFSET
+            const insetDepth = isInsetFromBack ? BACK_PANEL_INSET : CUTOUT_INSET
+            // For inset-in-cutout: back section (full thickness) at very back, then cutout section (half thickness)
+            // For inset-from-back: cutout extends all the way to back (8mm only)
+            const backSectionDepth = isInsetFromBack ? 0 : CUTOUT_INSET - backPanelThickness
+            const cutoutSectionDepth = isInsetFromBack ? BACK_PANEL_INSET : backPanelThickness
+            const mainBodyDepth = depth - insetDepth
 
             return (
               <group position={[width / 2 - panelThickness / 2, rightPanelCenterY, 0]}>
                 {/* 1. Main body - full thickness, front section */}
-                <mesh position={[0, 0, CUTOUT_OFFSET / 2]} castShadow receiveShadow onClick={onPanelClick}>
+                <mesh position={[0, 0, insetDepth / 2]} castShadow receiveShadow onClick={onPanelClick}>
                   {rightPanelGeometry ? (
                     <primitive object={rightPanelGeometry} attach="geometry" />
                   ) : (
@@ -3508,6 +3649,27 @@ function DetailedFurnitureModel({
             )
           }
 
+          if (isWholeBackCovered) {
+            const reducedDepth = depth - backPanelThickness
+            const zOffset = backPanelThickness / 2
+
+            return (
+              <mesh
+                position={[width / 2 - panelThickness / 2, rightPanelCenterY, zOffset]}
+                castShadow
+                receiveShadow
+                onClick={onPanelClick}
+              >
+                {rightPanelGeometry ? (
+                  <primitive object={rightPanelGeometry} attach="geometry" />
+                ) : (
+                  <boxGeometry args={[panelThickness, rightPanelHeight, reducedDepth]} />
+                )}
+                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+              </mesh>
+            )
+          }
+
           // Default rendering for non-inset-in-cutout
           return (
             <mesh
@@ -3530,18 +3692,19 @@ function DetailedFurnitureModel({
           const backMountingType = backPanelConfig?.mountingType || "inset-in-cutout"
           const isInsetInCutout = backMountingType === "inset-in-cutout"
           const isInsetFromBack = backMountingType === "inset-from-back"
+          const isWholeBackCovered = backMountingType === "whole-back-covered"
 
-          if (beveledTopGeometry) {
-            return (
-              <mesh castShadow receiveShadow onClick={onPanelClick}>
-                <primitive object={beveledTopGeometry} attach="geometry" />
-                <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
-              </mesh>
-            )
-          }
-
-          const topDepth = isInsetInCutout || isInsetFromBack ? depth - CUTOUT_OFFSET : depth
-          const topZOffset = isInsetInCutout || isInsetFromBack ? CUTOUT_OFFSET / 2 : 0
+          const insetDepth = isInsetFromBack ? BACK_PANEL_INSET : CUTOUT_INSET
+          const topDepth = isWholeBackCovered
+            ? depth - backPanelThickness
+            : isInsetInCutout || isInsetFromBack
+              ? depth - insetDepth
+              : depth
+          const topZOffset = isWholeBackCovered
+            ? backPanelThickness / 2
+            : isInsetInCutout || isInsetFromBack
+              ? insetDepth / 2
+              : 0
 
           return (
             <mesh
@@ -3556,13 +3719,30 @@ function DetailedFurnitureModel({
           )
         })()}
 
+        {topFillGeometry && (
+          <mesh castShadow receiveShadow onClick={onPanelClick}>
+            <primitive object={topFillGeometry} attach="geometry" />
+            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+          </mesh>
+        )}
+
         {(() => {
           const backMountingType = backPanelConfig?.mountingType || "inset-in-cutout"
           const isInsetInCutout = backMountingType === "inset-in-cutout"
           const isInsetFromBack = backMountingType === "inset-from-back"
+          const isWholeBackCovered = backMountingType === "whole-back-covered"
 
-          const bottomDepth = isInsetInCutout || isInsetFromBack ? depth - CUTOUT_OFFSET : depth
-          const bottomZOffset = isInsetInCutout || isInsetFromBack ? CUTOUT_OFFSET / 2 : 0
+          const insetDepth = isInsetFromBack ? BACK_PANEL_INSET : CUTOUT_INSET
+          const bottomDepth = isWholeBackCovered
+            ? depth - backPanelThickness
+            : isInsetInCutout || isInsetFromBack
+              ? depth - insetDepth
+              : depth
+          const bottomZOffset = isWholeBackCovered
+            ? backPanelThickness / 2
+            : isInsetInCutout || isInsetFromBack
+              ? insetDepth / 2
+              : 0
 
           return (
             <mesh
@@ -3595,18 +3775,18 @@ function DetailedFurnitureModel({
           let finalBackPanelCenterY: number
 
           if (isWholeBackCovered) {
-            // Panel covers full outer dimensions
             finalBackPanelWidth = width
             finalBackPanelHeight = height
-            finalBackPanelZ = -depth / 2 - backPanelThickness / 2
+            finalBackPanelZ = -depth / 2 + backPanelThickness / 2
             finalBackPanelCenterY = 0
           } else if (isInsetInCutout || isInsetFromBack) {
+            const insetDepth = isInsetFromBack ? BACK_PANEL_INSET : CUTOUT_INSET
             // Panel fits into cutouts - width spans between the cutout grooves
             finalBackPanelWidth = width - panelThickness // Fits into the cutouts (half thickness on each side)
             finalBackPanelHeight = height // Full height (fits in top/bottom cutouts too)
             // Z position: back panel rear face is at the back edge for inset-from-back,
             // or inset by backSectionDepth for inset-in-cutout
-            finalBackPanelZ = -depth / 2 + CUTOUT_OFFSET - backPanelThickness / 2
+            finalBackPanelZ = -depth / 2 + insetDepth - backPanelThickness / 2
             finalBackPanelCenterY = 0
           } else {
             // Default inset-from-back: fits between side panels

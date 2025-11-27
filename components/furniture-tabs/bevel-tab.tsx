@@ -10,7 +10,7 @@ import { BEVEL_TYPES, FURNITURE_TYPES } from "@/constants/furniture-constants"
 import type { BevelConfig } from "@/types/furniture-types"
 import { Canvas, Circle, Line, Polygon, type Object as FabricObject } from "fabric"
 
-type DimensionKey = "width" | "height" | "depth"
+type DimensionKey = "width" | "height" | "depth" | "topWidth"
 
 type DimensionConstraints = Record<DimensionKey, { min: number; max: number }>
 
@@ -23,56 +23,80 @@ interface BevelTabProps {
   mobileCompact?: boolean
 }
 
+function areBevelConfigsEqual(a: BevelConfig, b: BevelConfig): boolean {
+  const keysToCompare: (keyof BevelConfig)[] = [
+    "bevel",
+    "width",
+    "height",
+    "depth",
+    "leftSideHeight",
+    "rightSideHeight",
+    "topHeight",
+    "topWidth",
+    "backDepthUpper",
+    "backHeight",
+    "frontLeftTopY",
+    "frontRightTopY",
+    "backLeftTopY",
+    "backRightTopY",
+  ]
+  return keysToCompare.every((key) => a[key] === b[key])
+}
+
 export function BevelTab({
   bevelConfig,
   onBevelChange,
   furnitureType = "closet",
   mobileCompact = false,
 }: BevelTabProps) {
-  const furnitureDefaults =
-    FURNITURE_TYPES[furnitureType as keyof typeof FURNITURE_TYPES] || FURNITURE_TYPES.closet
-  const [config, setConfig] = useState<BevelConfig>({
+  const furnitureDefaults = FURNITURE_TYPES[furnitureType as keyof typeof FURNITURE_TYPES] || FURNITURE_TYPES.closet
+
+  const isSyncingRef = useRef(false)
+
+  const [config, setConfig] = useState<BevelConfig>(() => ({
     bevel: "without",
     width: furnitureDefaults.width ?? 300,
     height: furnitureDefaults.height ?? 200,
     depth: furnitureDefaults.depth ?? 60,
     ...bevelConfig,
-  })
+  }))
 
   const constraints: DimensionConstraints = {
     width: { min: 30, max: 300 },
     height: { min: 50, max: 300 },
     depth: { min: 20, max: 80 },
+    topWidth: { min: 10, max: 300 },
   }
 
-  // Track if the change is from external props (to prevent calling onBevelChange)
-  const isUpdatingFromPropsRef = useRef(false)
-
-  // Sync config with incoming bevelConfig prop
+  const lastPropsBevelRef = useRef(JSON.stringify(bevelConfig))
   useEffect(() => {
-    console.log("BevelTab: Incoming bevelConfig changed:", bevelConfig)
-    isUpdatingFromPropsRef.current = true
-    setConfig((prev) => {
-      const merged = {
-        ...prev,
-        ...bevelConfig,
-      }
-      console.log("BevelTab: Merged config:", merged)
-      return merged
-    })
-    // Reset flag after state update completes
-    setTimeout(() => {
-      isUpdatingFromPropsRef.current = false
-    }, 0)
-  }, [bevelConfig])
+    const propsStr = JSON.stringify(bevelConfig)
+    if (propsStr === lastPropsBevelRef.current) {
+      return // Props haven't changed
+    }
+    lastPropsBevelRef.current = propsStr
 
-  useEffect(() => {
-    // Only call onBevelChange if the change came from user interaction, not from props
-    if (isUpdatingFromPropsRef.current) {
-      console.log("BevelTab: Skipping onBevelChange - update from props")
+    // Don't sync if we're the source of this update
+    if (isSyncingRef.current) {
+      isSyncingRef.current = false
       return
     }
-    console.log("BevelTab: config changed, calling onBevelChange with:", config)
+
+    setConfig((prev) => ({
+      ...prev,
+      ...bevelConfig,
+    }))
+  }, [bevelConfig])
+
+  const lastSentConfigRef = useRef(JSON.stringify(config))
+  useEffect(() => {
+    const configStr = JSON.stringify(config)
+    if (configStr === lastSentConfigRef.current) {
+      return // Config hasn't changed
+    }
+    lastSentConfigRef.current = configStr
+    lastPropsBevelRef.current = configStr // Prevent echo
+    isSyncingRef.current = true
     onBevelChange(config)
   }, [config, onBevelChange])
 
@@ -83,6 +107,7 @@ export function BevelTab({
       leftSideHeight: undefined,
       rightSideHeight: undefined,
       topHeight: undefined,
+      topWidth: undefined,
       backDepthUpper: undefined,
       backHeight: undefined,
       frontLeftTopY: undefined,
@@ -93,6 +118,7 @@ export function BevelTab({
 
     const fullHeight = config.height
     const fullDepth = config.depth
+    const fullWidth = config.width
 
     if (bevel === "without") {
       // Explicitly set all heights to full height when "without" is selected
@@ -108,9 +134,11 @@ export function BevelTab({
     } else if (bevel === "left") {
       newConfig.leftSideHeight = Math.round(fullHeight * 0.7)
       newConfig.topHeight = fullHeight
+      newConfig.topWidth = Math.round(fullWidth * 0.5)
     } else if (bevel === "right") {
       newConfig.rightSideHeight = Math.round(fullHeight * 0.7)
       newConfig.topHeight = fullHeight
+      newConfig.topWidth = Math.round(fullWidth * 0.5)
     } else if (bevel === "back") {
       newConfig.backDepthUpper = fullDepth
       newConfig.backHeight = Math.round(fullHeight * 0.7)
@@ -132,6 +160,8 @@ export function BevelTab({
       clampedValue = Math.max(constraints.height.min, Math.min(constraints.height.max, value))
     } else if (field === "depth") {
       clampedValue = Math.max(constraints.depth.min, Math.min(constraints.depth.max, value))
+    } else if (field === "topWidth") {
+      clampedValue = Math.max(constraints.topWidth.min, Math.min(constraints.topWidth.max, value))
     }
     setConfig((prev) => ({ ...prev, [field]: clampedValue }))
   }
@@ -142,13 +172,14 @@ export function BevelTab({
     const fabricCanvasRef = useRef<Canvas | null>(null)
     const isDraggingRef = useRef(false)
     const controlObjectsRef = useRef<FabricObject[]>([])
-    const tempConfigRef = useRef<{ height?: number; width?: number; depth?: number }>({})
+    const tempConfigRef = useRef<{ height?: number; width?: number; depth?: number; topWidth?: number }>({})
     const isEditingInputRef = useRef(false)
 
     const [inputValues, setInputValues] = useState({
       height: config.height,
       width: config.width,
       depth: config.depth,
+      topWidth: config.topWidth,
     })
 
     useEffect(() => {
@@ -158,8 +189,9 @@ export function BevelTab({
         height: config.height,
         width: config.width,
         depth: config.depth,
+        topWidth: config.topWidth,
       })
-    }, [config.height, config.width, config.depth])
+    }, [config.height, config.width, config.depth, config.topWidth])
 
     const renderWardrobe = useCallback(() => {
       const canvas = fabricCanvasRef.current
@@ -185,6 +217,7 @@ export function BevelTab({
       const w = scale * (currentConfig.depth / 200) * 100
       const h = scale * (currentConfig.height / 200) * 100
       const d = scale * (currentConfig.width / 200) * 100
+      const tw = scale * ((currentConfig.topWidth || 150) / 200) * 100
 
       const isoX = (x: number, y: number) => baseX + x * 0.866 - y * 0.866
       const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
@@ -198,6 +231,8 @@ export function BevelTab({
         backBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
         backTopLeft: { x: isoX(0, 0), y: isoY(0, 0, h) },
         backTopRight: { x: isoX(w, 0), y: isoY(w, 0, h) },
+        topFrontLeft: { x: isoX(0, d), y: isoY(0, d, h) },
+        topFrontRight: { x: isoX(tw, d), y: isoY(tw, d, h) },
       }
 
       const lineWidth = Math.max(1.5, Math.min(3, canvasWidth / 300))
@@ -278,11 +313,16 @@ export function BevelTab({
         canvas.add(backBottomEdgeLine)
       } else if (currentConfig.bevel === "left") {
         const bevelHeight = scale * ((currentConfig.leftSideHeight || 120) / 200) * 100
+        const topWidth = scale * ((currentConfig.topWidth || 150) / 200) * 100
         const leftBevelFrontPoint = { x: isoX(0, d), y: isoY(0, d, bevelHeight) }
         const leftBevelBackPoint = { x: isoX(0, 0), y: isoY(0, 0, bevelHeight) }
 
-        const topFace = new Polygon(
-          [leftBevelFrontPoint, corners.backTopRight, corners.frontTopRight, leftBevelBackPoint],
+        const splitX = w - topWidth
+        const topSplitFrontPoint = { x: isoX(splitX, d), y: isoY(splitX, d, h) }
+        const topSplitBackPoint = { x: isoX(splitX, 0), y: isoY(splitX, 0, h) }
+
+        const topFaceRight = new Polygon(
+          [topSplitFrontPoint, corners.backTopRight, corners.frontTopRight, topSplitBackPoint],
           {
             fill: "#f3f4f6",
             stroke: "#4b5563",
@@ -290,7 +330,18 @@ export function BevelTab({
             selectable: false,
           },
         )
-        canvas.add(topFace)
+        canvas.add(topFaceRight)
+
+        const topFaceLeft = new Polygon(
+          [leftBevelFrontPoint, topSplitFrontPoint, topSplitBackPoint, leftBevelBackPoint],
+          {
+            fill: "#e5e7eb",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(topFaceLeft)
 
         const rightFace = new Polygon(
           [corners.backBottomRight, corners.frontBottomRight, corners.frontTopRight, corners.backTopRight],
@@ -342,7 +393,7 @@ export function BevelTab({
         const rightBevelBackPoint = { x: isoX(w, 0), y: isoY(w, 0, bevelHeight) }
 
         const topFace = new Polygon(
-          [corners.backTopLeft, rightBevelBackPoint, rightBevelFrontPoint, corners.frontTopLeft],
+          [corners.backTopLeft, corners.backTopRight, rightBevelBackPoint, rightBevelFrontPoint],
           {
             fill: "#f3f4f6",
             stroke: "#4b5563",
@@ -483,6 +534,7 @@ export function BevelTab({
       const w = scale * (config.depth / 200) * 100
       const h = scale * (config.height / 200) * 100
       const d = scale * (config.width / 200) * 100
+      const tw = scale * ((config.topWidth || 150) / 200) * 100
 
       const isoX = (x: number, y: number) => baseX + x * 0.866 - y * 0.866
       const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
@@ -492,6 +544,8 @@ export function BevelTab({
         backBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
         frontBottomLeft: { x: isoX(0, d), y: isoY(0, d, 0) },
         frontTopLeft: { x: isoX(0, d), y: isoY(0, d, h) },
+        topFrontLeft: { x: isoX(0, d), y: isoY(0, d, h) },
+        topFrontRight: { x: isoX(tw, d), y: isoY(tw, d, h) },
       }
 
       const lineWidth = Math.max(1.5, Math.min(3, canvasWidth / 300))
@@ -534,7 +588,7 @@ export function BevelTab({
       const createDraggableControl = (
         x: number,
         y: number,
-        dimension: "height" | "width" | "depth",
+        dimension: "height" | "width" | "depth" | "topWidth",
         direction: "vertical" | "horizontal" | "diagonal" | "diagonal-depth",
         associatedLine: Line,
       ) => {
@@ -543,6 +597,8 @@ export function BevelTab({
           buttonColor = "#22c55e" // green for height
         } else if (dimension === "width") {
           buttonColor = "#ef4444" // red for width
+        } else if (dimension === "topWidth") {
+          buttonColor = "#10b981" // teal for topWidth
         }
 
         const circle = new Circle({
@@ -652,6 +708,11 @@ export function BevelTab({
               x2: circleCenterX,
               y2: circleCenterY,
             })
+          } else if (dimension === "topWidth") {
+            associatedLine.set({
+              x2: circleCenterX,
+              y2: circleCenterY,
+            })
           }
 
           const deltaX = obj.left! - (startX - circleRadius)
@@ -683,6 +744,7 @@ export function BevelTab({
           const w = scale * (currentConfig.depth / 200) * 100
           const h = scale * (currentConfig.height / 200) * 100
           const d = scale * (currentConfig.width / 200) * 100
+          const tw = scale * ((currentConfig.topWidth || 150) / 200) * 100
 
           const isoX = (x: number, y: number) => baseX + x * 0.866 - y * 0.866
           const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
@@ -692,6 +754,8 @@ export function BevelTab({
             backBottomRight: { x: isoX(w, 0), y: isoY(w, 0, 0) },
             frontBottomLeft: { x: isoX(0, d), y: isoY(0, d, 0) },
             frontTopLeft: { x: isoX(0, d), y: isoY(0, d, h) },
+            topFrontLeft: { x: isoX(0, d), y: isoY(0, d, h) },
+            topFrontRight: { x: isoX(tw, d), y: isoY(tw, d, h) },
           }
 
           const heightLineObj = controlObjectsRef.current.find(
@@ -745,6 +809,11 @@ export function BevelTab({
                   left: updatedCorners.backBottomRight.x - circleRadius,
                   top: updatedCorners.backBottomRight.y - circleRadius,
                 })
+              } else if (dimType === "topWidth") {
+                controlObj.set({
+                  left: updatedCorners.topFrontRight.x - circleRadius,
+                  top: updatedCorners.topFrontRight.y - circleRadius,
+                })
               }
             }
           })
@@ -792,6 +861,16 @@ export function BevelTab({
       )
       canvas.add(widthControl2)
       controlObjectsRef.current.push(widthControl2)
+
+      const topWidthControl = createDraggableControl(
+        corners.topFrontRight.x,
+        corners.topFrontRight.y,
+        "topWidth",
+        "horizontal",
+        widthLine,
+      )
+      canvas.add(topWidthControl)
+      controlObjectsRef.current.push(topWidthControl)
 
       canvas.renderAll()
     }, [config])
@@ -990,6 +1069,53 @@ export function BevelTab({
           />
           <span className="text-sm font-medium text-gray-500">cm</span>
         </div>
+
+        <div
+          className="absolute flex items-center gap-1 bg-white rounded-lg border border-gray-300 px-2 py-1 shadow-md"
+          style={{
+            left: "15%",
+            top: "40%",
+            transform: "translateX(-50%)",
+          }}
+        >
+          <input
+            type="number"
+            value={inputValues.topWidth}
+            onChange={(e) => {
+              const numValue = Number(e.target.value)
+              if (!isNaN(numValue) || e.target.value === "") {
+                setInputValues((prev) => ({ ...prev, topWidth: numValue || 0 }))
+              }
+            }}
+            onFocus={() => {
+              isEditingInputRef.current = true
+            }}
+            onBlur={(e) => {
+              isEditingInputRef.current = false
+              const value = Number(e.target.value)
+              if (isNaN(value) || value < 0) {
+                clampField("topWidth", 0)
+              } else if (value > config.width) {
+                clampField("topWidth", config.width)
+              } else {
+                updateField("topWidth", value)
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.currentTarget.blur()
+              }
+            }}
+            onClick={(e) => {
+              const target = e.target as HTMLInputElement
+              target.select()
+            }}
+            className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+            min={0}
+            max={config.width}
+          />
+          <span className="text-sm font-medium text-gray-500">cm</span>
+        </div>
       </div>
     )
   }
@@ -1046,11 +1172,11 @@ export function BevelTab({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-sm">Top height (cm)</Label>
+                  <Label className="text-sm">Top panel width (cm)</Label>
                   <Input
                     type="number"
-                    value={config.topHeight || 0}
-                    onChange={(e) => updateField("topHeight", Number(e.target.value) || 0)}
+                    value={config.topWidth || 0}
+                    onChange={(e) => updateField("topWidth", Number(e.target.value) || 0)}
                     onFocus={(e) => e.target.select()}
                     min="0"
                   />
@@ -1074,11 +1200,11 @@ export function BevelTab({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-sm">Top height (cm)</Label>
+                  <Label className="text-sm">Top panel width (cm)</Label>
                   <Input
                     type="number"
-                    value={config.topHeight || 0}
-                    onChange={(e) => updateField("topHeight", Number(e.target.value) || 0)}
+                    value={config.topWidth || 0}
+                    onChange={(e) => updateField("topWidth", Number(e.target.value) || 0)}
                     onFocus={(e) => e.target.select()}
                     min="0"
                   />

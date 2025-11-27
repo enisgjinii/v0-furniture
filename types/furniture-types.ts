@@ -64,6 +64,7 @@ export interface BevelConfig {
   leftSideHeight?: number
   rightSideHeight?: number
   topHeight?: number
+  topWidth?: number // Added topWidth for top panel width in bevel left/right
   backDepthUpper?: number
   backHeight?: number
   frontLeftTopY?: number

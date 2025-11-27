@@ -9,11 +9,111 @@ import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Book as Door, RotateCcw } from 'lucide-react'
+import { Book as Door, RotateCcw } from "lucide-react"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { calculateCompartmentsFromDividers } from "@/utils/compartment-helpers"
 import type { DividerConfig } from "@/utils/compartment-helpers"
 import type { FrontConfig } from "@/types/front-config"
+
+interface CompartmentNode {
+  id: string
+  x: number
+  y: number
+  width: number
+  height: number
+  dividers: DividerConfig[]
+}
+
+function calculateAllCompartments(
+  dimensions: { width: number; height: number },
+  dividers: DividerConfig[],
+): Record<string, CompartmentNode> {
+  const compartments: Record<string, CompartmentNode> = {
+    root: {
+      id: "root",
+      x: 0,
+      y: 0,
+      width: dimensions.width,
+      height: dimensions.height,
+      dividers: [],
+    },
+  }
+
+  if (!dividers || dividers.length === 0) {
+    return compartments
+  }
+
+  const dividersByCompartment = dividers.reduce<Record<string, DividerConfig[]>>((acc, divider) => {
+    if (!acc[divider.compartmentId]) {
+      acc[divider.compartmentId] = []
+    }
+    acc[divider.compartmentId].push(divider)
+    return acc
+  }, {})
+
+  const rebuildCompartment = (compartmentId: string, compartment: CompartmentNode) => {
+    const compartmentDividers = dividersByCompartment[compartmentId]
+    if (!compartmentDividers || compartmentDividers.length === 0) {
+      compartments[compartmentId] = { ...compartment, dividers: [] }
+      return
+    }
+
+    const [divider] = compartmentDividers
+    const firstChildId = `${compartmentId}-1`
+    const secondChildId = `${compartmentId}-2`
+
+    compartments[compartmentId] = { ...compartment, dividers: compartmentDividers }
+
+    if (divider.type === "horizontal") {
+      const splitY = compartment.y + compartment.height * divider.position
+
+      compartments[firstChildId] = {
+        id: firstChildId,
+        x: compartment.x,
+        y: compartment.y,
+        width: compartment.width,
+        height: compartment.height * divider.position,
+        dividers: [],
+      }
+
+      compartments[secondChildId] = {
+        id: secondChildId,
+        x: compartment.x,
+        y: splitY,
+        width: compartment.width,
+        height: compartment.height * (1 - divider.position),
+        dividers: [],
+      }
+    } else {
+      const splitX = compartment.x + compartment.width * divider.position
+
+      compartments[firstChildId] = {
+        id: firstChildId,
+        x: compartment.x,
+        y: compartment.y,
+        width: compartment.width * divider.position,
+        height: compartment.height,
+        dividers: [],
+      }
+
+      compartments[secondChildId] = {
+        id: secondChildId,
+        x: splitX,
+        y: compartment.y,
+        width: compartment.width * (1 - divider.position),
+        height: compartment.height,
+        dividers: [],
+      }
+    }
+
+    rebuildCompartment(firstChildId, compartments[firstChildId])
+    rebuildCompartment(secondChildId, compartments[secondChildId])
+  }
+
+  rebuildCompartment("root", compartments.root)
+
+  return compartments
+}
 
 interface FrontsTabProps {
   dimensions: { width: number; height: number; depth: number }
@@ -41,11 +141,16 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
     hingeType: "standard",
     hingePosition: "left",
     openingAngle: 110,
-    mountingStyle: "overlay", // Default to overlay mounting
+    mountingStyle: "overlay",
   })
 
   const rawCompartments = useMemo(
     () => calculateCompartmentsFromDividers(dimensions, existingDividers),
+    [dimensions, existingDividers],
+  )
+
+  const allCompartments = useMemo(
+    () => calculateAllCompartments(dimensions, existingDividers),
     [dimensions, existingDividers],
   )
 
@@ -58,9 +163,7 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
     [rawCompartments, safeFrontConfigs],
   )
 
-  const selectedCompartment = selectedCompartmentId 
-    ? compartments.find(c => c.id === selectedCompartmentId)
-    : null
+  const selectedCompartment = selectedCompartmentId ? compartments.find((c) => c.id === selectedCompartmentId) : null
 
   const canUseSingleDoor = (width: number) => width < 60
   const canUseDoubleDoor = (width: number) => width > 40
@@ -91,20 +194,20 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
         console.log("[v0] Fronts tab - Skipping duplicate mounting style update:", updates.mountingStyle)
         return
       }
-      
+
       const hasChanges = Object.entries(updates).some(([key, value]) => {
         return existing[key as keyof FrontConfig] !== value
       })
-      
+
       if (!hasChanges) {
         console.log("[v0] Fronts tab - No changes detected, skipping update")
         return
       }
-      
+
       if (updates.mountingStyle) {
         lastMountingStyleRef.current = updates.mountingStyle
       }
-      
+
       const newConfig = { ...existing, ...updates }
       console.log("[v0] Fronts tab - new config:", newConfig)
       onFrontConfigChange(compartmentId, newConfig)
@@ -122,81 +225,38 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
 
     return (
       <div className="relative w-full h-full" style={{ width: displayWidth, height: displayHeight }}>
-        <svg className="w-full h-full" viewBox={`0 0 ${displayWidth} ${displayHeight}`} preserveAspectRatio="xMidYMid meet">
-          <rect
-            x="0"
-            y="0"
-            width={displayWidth}
-            height={displayHeight}
-            fill="white"
-            stroke="#000"
-            strokeWidth="2"
-          />
-          
+        <svg
+          className="w-full h-full"
+          viewBox={`0 0 ${displayWidth} ${displayHeight}`}
+          preserveAspectRatio="xMidYMid meet"
+        >
+          <rect x="0" y="0" width={displayWidth} height={displayHeight} fill="white" stroke="#000" strokeWidth="2" />
+
           {existingDividers.map((divider) => {
-            const parentCompartment = rawCompartments.find(c => c.id === divider.compartmentId)
-            
+            const parentCompartment = allCompartments[divider.compartmentId]
+
             if (!parentCompartment) {
-              if (divider.type === 'horizontal') {
+              // Fallback: render at root level if parent not found
+              if (divider.type === "horizontal") {
                 const y = displayHeight * divider.position
-                return (
-                  <line
-                    key={divider.id}
-                    x1="0"
-                    y1={y}
-                    x2={displayWidth}
-                    y2={y}
-                    stroke="#000"
-                    strokeWidth="1"
-                  />
-                )
+                return <line key={divider.id} x1="0" y1={y} x2={displayWidth} y2={y} stroke="#000" strokeWidth="2" />
               } else {
                 const x = displayWidth * divider.position
-                return (
-                  <line
-                    key={divider.id}
-                    x1={x}
-                    y1="0"
-                    x2={x}
-                    y2={displayHeight}
-                    stroke="#000"
-                    strokeWidth="1"
-                  />
-                )
+                return <line key={divider.id} x1={x} y1="0" x2={x} y2={displayHeight} stroke="#000" strokeWidth="2" />
               }
             }
-            
-            const scaledX = (parentCompartment.x / dimensions.width) * displayWidth
-            const scaledY = (parentCompartment.y / dimensions.height) * displayHeight
-            const scaledWidth = (parentCompartment.width / dimensions.width) * displayWidth
-            const scaledHeight = (parentCompartment.height / dimensions.height) * displayHeight
-            
-            if (divider.type === 'horizontal') {
-              const y = scaledY + scaledHeight * divider.position
-              return (
-                <line
-                  key={divider.id}
-                  x1={scaledX}
-                  y1={y}
-                  x2={scaledX + scaledWidth}
-                  y2={y}
-                  stroke="#000"
-                  strokeWidth="1"
-                />
-              )
+
+            // Calculate position relative to parent compartment
+            if (divider.type === "horizontal") {
+              const y = (parentCompartment.y + parentCompartment.height * divider.position) * scale
+              const x1 = parentCompartment.x * scale
+              const x2 = (parentCompartment.x + parentCompartment.width) * scale
+              return <line key={divider.id} x1={x1} y1={y} x2={x2} y2={y} stroke="#000" strokeWidth="2" />
             } else {
-              const x = scaledX + scaledWidth * divider.position
-              return (
-                <line
-                  key={divider.id}
-                  x1={x}
-                  y1={scaledY}
-                  x2={x}
-                  y2={scaledY + scaledHeight}
-                  stroke="#000"
-                  strokeWidth="1"
-                />
-              )
+              const x = (parentCompartment.x + parentCompartment.width * divider.position) * scale
+              const y1 = parentCompartment.y * scale
+              const y2 = (parentCompartment.y + parentCompartment.height) * scale
+              return <line key={divider.id} x1={x} y1={y1} x2={x} y2={y2} stroke="#000" strokeWidth="2" />
             }
           })}
 
@@ -316,8 +376,20 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                       className="pointer-events-none"
                     />
                     {/* Hinge indicators */}
-                    <circle cx={scaledX + 5} cy={scaledY + scaledHeight / 4} r="2" fill="#999" className="pointer-events-none" />
-                    <circle cx={scaledX + scaledWidth - 5} cy={scaledY + scaledHeight / 4} r="2" fill="#999" className="pointer-events-none" />
+                    <circle
+                      cx={scaledX + 5}
+                      cy={scaledY + scaledHeight / 4}
+                      r="2"
+                      fill="#999"
+                      className="pointer-events-none"
+                    />
+                    <circle
+                      cx={scaledX + scaledWidth - 5}
+                      cy={scaledY + scaledHeight / 4}
+                      r="2"
+                      fill="#999"
+                      className="pointer-events-none"
+                    />
                   </>
                 )}
 
@@ -407,9 +479,7 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
             </div>
           </div>
 
-          <p className="text-xs text-gray-500 text-center mt-3">
-            Click on a compartment to configure its front
-          </p>
+          <p className="text-xs text-gray-500 text-center mt-3">Click on a compartment to configure its front</p>
         </CardContent>
       </Card>
 
@@ -420,16 +490,14 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
               <h3 className="text-sm font-medium text-blue-800">
                 Compartment {selectedCompartment.id.split("-").slice(1).join(",")}
               </h3>
-              <p className="text-xs text-blue-700">
-                Width: {selectedCompartment.width.toFixed(1)} cm
-              </p>
+              <p className="text-xs text-blue-700">Width: {selectedCompartment.width.toFixed(1)} cm</p>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
               <Label className="text-sm font-medium mb-3 block">Door Type</Label>
-              <RadioGroup 
-                value={selectedCompartment.config.type} 
+              <RadioGroup
+                value={selectedCompartment.config.type}
                 onValueChange={(value) => handleFrontTypeChange(selectedCompartmentId!, value as FrontConfig["type"])}
                 className="flex flex-col space-y-2"
               >
@@ -446,21 +514,21 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                   </Label>
                 </div>
 
-                <div 
+                <div
                   className={`flex items-center space-x-2 p-3 border rounded-lg transition-colors ${
                     canUseSingleDoor(selectedCompartment.width)
-                      ? 'hover:bg-gray-50 cursor-pointer'
-                      : 'opacity-50 cursor-not-allowed bg-gray-50'
+                      ? "hover:bg-gray-50 cursor-pointer"
+                      : "opacity-50 cursor-not-allowed bg-gray-50"
                   }`}
                 >
-                  <RadioGroupItem 
-                    value="single-door" 
-                    id="single-door" 
+                  <RadioGroupItem
+                    value="single-door"
+                    id="single-door"
                     disabled={!canUseSingleDoor(selectedCompartment.width)}
                   />
-                  <Label 
-                    htmlFor="single-door" 
-                    className={`flex-1 ${canUseSingleDoor(selectedCompartment.width) ? 'cursor-pointer' : 'cursor-not-allowed'}`}
+                  <Label
+                    htmlFor="single-door"
+                    className={`flex-1 ${canUseSingleDoor(selectedCompartment.width) ? "cursor-pointer" : "cursor-not-allowed"}`}
                   >
                     <div className="flex items-center gap-2">
                       <Door className="w-6 h-6" />
@@ -468,29 +536,29 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                         <span className="font-medium text-sm">Single Door</span>
                         <p className="text-xs text-gray-500">
                           {canUseSingleDoor(selectedCompartment.width)
-                            ? 'Left or right hinged'
-                            : 'Width must be less than 60 cm'}
+                            ? "Left or right hinged"
+                            : "Width must be less than 60 cm"}
                         </p>
                       </div>
                     </div>
                   </Label>
                 </div>
 
-                <div 
+                <div
                   className={`flex items-center space-x-2 p-3 border rounded-lg transition-colors ${
                     canUseDoubleDoor(selectedCompartment.width)
-                      ? 'hover:bg-gray-50 cursor-pointer'
-                      : 'opacity-50 cursor-not-allowed bg-gray-50'
+                      ? "hover:bg-gray-50 cursor-pointer"
+                      : "opacity-50 cursor-not-allowed bg-gray-50"
                   }`}
                 >
-                  <RadioGroupItem 
-                    value="double-door" 
-                    id="double-door" 
+                  <RadioGroupItem
+                    value="double-door"
+                    id="double-door"
                     disabled={!canUseDoubleDoor(selectedCompartment.width)}
                   />
-                  <Label 
-                    htmlFor="double-door" 
-                    className={`flex-1 ${canUseDoubleDoor(selectedCompartment.width) ? 'cursor-pointer' : 'cursor-not-allowed'}`}
+                  <Label
+                    htmlFor="double-door"
+                    className={`flex-1 ${canUseDoubleDoor(selectedCompartment.width) ? "cursor-pointer" : "cursor-not-allowed"}`}
                   >
                     <div className="flex items-center gap-2">
                       <div className="flex">
@@ -501,8 +569,8 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                         <span className="font-medium text-sm">Double Door</span>
                         <p className="text-xs text-gray-500">
                           {canUseDoubleDoor(selectedCompartment.width)
-                            ? 'Two doors, center opening'
-                            : 'Width must be more than 40 cm'}
+                            ? "Two doors, center opening"
+                            : "Width must be more than 40 cm"}
                         </p>
                       </div>
                     </div>
@@ -511,7 +579,8 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
               </RadioGroup>
             </div>
 
-            {(selectedCompartment.config.type === "single-door" || selectedCompartment.config.type === "double-door") && (
+            {(selectedCompartment.config.type === "single-door" ||
+              selectedCompartment.config.type === "double-door") && (
               <>
                 <Separator />
 
@@ -520,7 +589,12 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                   <RadioGroup
                     value={selectedCompartment.config.mountingStyle}
                     onValueChange={(value) => {
-                      console.log("[v0] Fronts tab - Mounting style clicked:", value, "current:", selectedCompartment.config.mountingStyle)
+                      console.log(
+                        "[v0] Fronts tab - Mounting style clicked:",
+                        value,
+                        "current:",
+                        selectedCompartment.config.mountingStyle,
+                      )
                       if (selectedCompartmentId && value !== selectedCompartment.config.mountingStyle) {
                         console.log("[v0] Fronts tab - Applying mounting style change to:", value)
                         handleFrontConfigUpdate(selectedCompartmentId, { mountingStyle: value as "overlay" | "inset" })
@@ -539,8 +613,16 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                       <RadioGroupItem value="overlay" id="overlay" className="sr-only" />
                       <div className="flex justify-center mb-1">
                         <svg width="32" height="24" viewBox="0 0 32 24" className="border-2 border-current rounded">
-                          <rect x="2" y="2" width="28" height="20" fill="none" stroke="currentColor" strokeWidth="1.5"/>
-                          <rect x="0" y="0" width="32" height="24" fill="none" stroke="currentColor" strokeWidth="2"/>
+                          <rect
+                            x="2"
+                            y="2"
+                            width="28"
+                            height="20"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                          />
+                          <rect x="0" y="0" width="32" height="24" fill="none" stroke="currentColor" strokeWidth="2" />
                         </svg>
                       </div>
                       <span className="text-sm font-medium">Overlay</span>
@@ -558,8 +640,16 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                       <RadioGroupItem value="inset" id="inset" className="sr-only" />
                       <div className="flex justify-center mb-1">
                         <svg width="32" height="24" viewBox="0 0 32 24" className="border-2 border-current rounded">
-                          <rect x="0" y="0" width="32" height="24" fill="none" stroke="currentColor" strokeWidth="2"/>
-                          <rect x="4" y="4" width="24" height="16" fill="none" stroke="currentColor" strokeWidth="1.5"/>
+                          <rect x="0" y="0" width="32" height="24" fill="none" stroke="currentColor" strokeWidth="2" />
+                          <rect
+                            x="4"
+                            y="4"
+                            width="24"
+                            height="16"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                          />
                         </svg>
                       </div>
                       <span className="text-sm font-medium">Inset</span>
@@ -650,7 +740,9 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                       <SelectContent>
                         <SelectItem value="left">Left Side</SelectItem>
                         <SelectItem value="right">Right Side</SelectItem>
-                        {selectedCompartment.config.type === "double-door" && <SelectItem value="both">Both Sides</SelectItem>}
+                        {selectedCompartment.config.type === "double-door" && (
+                          <SelectItem value="both">Both Sides</SelectItem>
+                        )}
                       </SelectContent>
                     </Select>
                   </div>
