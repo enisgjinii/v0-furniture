@@ -37,8 +37,10 @@ import { type SavedConfiguration, getConfigurationById } from "@/utils/supabase-
 import { MaterialTabWithPatterns } from "@/components/furniture-tabs/material-tab-with-patterns"
 import { getPatternById } from "@/utils/pattern-service"
 import type { Pattern } from "@/types/pattern-types"
+import type { BackPanelConfig } from "@/types/furniture-types"
 import * as THREE from "three"
 import { CutListModal } from "@/components/cut-list-modal"
+import { DoorsTab, type DoorConfig } from "./furniture-tabs/doors-tab"
 
 // Furniture types with their default dimensions and icons
 const FURNITURE_TYPES = {
@@ -401,8 +403,21 @@ export function FurnitureBuilder({ initialConfigId = null }) {
   const [doorsOpen, setDoorsOpen] = useState(false)
 
   // State for door configuration
-  const [doorConfig, setDoorConfig] = useState("one")
-  const [doorDirection, setDoorDirection] = useState("left")
+  const [doorConfig, setDoorConfig] = useState<DoorConfig>({
+    hasDoors: false,
+    type: "single-left",
+    material: MATERIAL_CATEGORIES[0].id,
+    color: MATERIAL_CATEGORIES[0].options[0].color,
+    handleType: "bar",
+    handleColor: "#C0C0C0",
+    softClose: true,
+    mountingType: "overlay",
+    hingeType: "soft-close",
+    hingePosition: "both",
+    openingAngle: 145,
+    removeFront: false
+  })
+  // Removed doorDirection state as it is now part of doorConfig.type
 
   // State for door configuration
   const [segmentConfig, setSegmentConfig] = useState([
@@ -421,10 +436,11 @@ export function FurnitureBuilder({ initialConfigId = null }) {
   const [compartmentDoors, setCompartmentDoors] = useState([{ type: "none" }])
 
   // Add new state for back panel configuration
-  const [backPanelConfig, setBackPanelConfig] = useState({
-    inset: false,
+  const [backPanelConfig, setBackPanelConfig] = useState<BackPanelConfig>({
+    mountingType: "inset-in-cutout", // Default or appropriate value
     thickness: 0.018,
-    noOffset: false,
+    // inset: false, // Removed as it might not be in BackPanelConfig or handled differently
+    // noOffset: false
   })
 
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false)
@@ -524,7 +540,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
           mountingStripCost +
           columnDividersCost +
           edgeBandingCost) *
-          100,
+        100,
       ) / 100
     )
   }
@@ -540,8 +556,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
       finish,
       has_doors: hasDoors,
       shelf_count: shelfCount,
-      door_config: doorConfig,
-      door_direction: doorDirection,
+      door_config: doorConfig as any, // Cast to any to avoid type mismatch with SavedConfiguration
       has_mounting_strip: hasMountingStrip,
       column_count: columnCount,
       compartment_doors: compartmentDoors,
@@ -559,12 +574,33 @@ export function FurnitureBuilder({ initialConfigId = null }) {
     setFinish(config.finish)
     setHasDoors(config.has_doors)
     setShelfCount(config.shelf_count)
-    if (config.door_config) setDoorConfig(config.door_config)
-    if (config.door_direction) setDoorDirection(config.door_direction)
+    if (config.door_config) {
+      // Handle legacy string config if necessary, or just set if it matches the object structure
+      if (typeof config.door_config === 'string') {
+        setDoorConfig({
+          hasDoors: config.has_doors,
+          type: config.door_config === 'two' ? 'double' : 'single-left',
+          // Set defaults for other fields
+          material: MATERIAL_CATEGORIES[0].id,
+          color: MATERIAL_CATEGORIES[0].options[0].color,
+          handleType: "bar",
+          handleColor: "#C0C0C0",
+          softClose: true,
+          mountingType: "overlay",
+          hingeType: "soft-close",
+          hingePosition: "both",
+          openingAngle: 145,
+          removeFront: false
+        })
+      } else {
+        setDoorConfig(config.door_config as DoorConfig)
+      }
+    }
+    // if (config.door_direction) setDoorDirection(config.door_direction) // Removed
     setHasMountingStrip(config.has_mounting_strip)
     setColumnCount(config.column_count)
     if (config.compartment_doors) setCompartmentDoors(config.compartment_doors)
-    setBackPanelConfig(config.back_panel_config)
+    if (config.back_panel_config) setBackPanelConfig(config.back_panel_config)
     setShowSavedConfigurations(false)
   }
 
@@ -665,7 +701,18 @@ export function FurnitureBuilder({ initialConfigId = null }) {
       setShelfCount(2)
       setHasMountingStrip(false)
       setColumnCount(0)
+    } else if (furnitureType === "cabinet") {
+      setHasDoors(true)
+      setShelfCount(2)
+      setHasMountingStrip(false)
+      setColumnCount(0)
     }
+
+    // Update doorConfig hasDoors based on furniture type defaults
+    setDoorConfig(prev => ({
+      ...prev,
+      hasDoors: furnitureType === "closet" || furnitureType === "cabinet"
+    }))
   }, [furnitureType])
 
   // Handle reset
@@ -685,8 +732,24 @@ export function FurnitureBuilder({ initialConfigId = null }) {
     setHasDoors(true) // Set to true for closets
     setShelfCount(4)
     setDoorsOpen(false)
-    setDoorConfig("one")
-    setDoorDirection("left")
+    setHasDoors(true) // Set to true for closets
+    setShelfCount(4)
+    setDoorsOpen(false)
+    setDoorConfig({
+      hasDoors: true,
+      type: "single-left",
+      material: MATERIAL_CATEGORIES[0].id,
+      color: MATERIAL_CATEGORIES[0].options[0].color,
+      handleType: "bar",
+      handleColor: "#C0C0C0",
+      softClose: true,
+      mountingType: "overlay",
+      hingeType: "soft-close",
+      hingePosition: "both",
+      openingAngle: 145,
+      removeFront: false
+    })
+    // setDoorDirection("left") // Removed
     setHasMountingStrip(false)
     setColumnCount(0)
     setCompartmentDoors([{ type: "none" }])
@@ -696,9 +759,8 @@ export function FurnitureBuilder({ initialConfigId = null }) {
       { id: 3, doorDirection: "left" },
     ])
     setBackPanelConfig({
-      inset: false,
+      mountingType: "inset-in-cutout",
       thickness: 0.018,
-      noOffset: false,
     })
     setPatternDimensions({
       length: 100,
@@ -735,9 +797,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
 
   // Get segments based on door configuration
   const getSegments = () => {
-    if (doorConfig === "one") {
-      return 1
-    } else if (doorConfig === "two") {
+    if (doorConfig.type === "double") {
       return 2
     }
     return 1
@@ -745,10 +805,13 @@ export function FurnitureBuilder({ initialConfigId = null }) {
 
   // Update door configuration
   useEffect(() => {
-    if (doorConfig === "one") {
-      // Update the first segment with the selected direction
-      setSegmentConfig((prev) => [{ ...prev[0], doorDirection }, ...prev.slice(1)])
-    } else if (doorConfig === "two") {
+    if (doorConfig.type === "single-left") {
+      // Update the first segment with left direction
+      setSegmentConfig((prev) => [{ ...prev[0], doorDirection: "left" }, ...prev.slice(1)])
+    } else if (doorConfig.type === "single-right") {
+      // Update the first segment with right direction
+      setSegmentConfig((prev) => [{ ...prev[0], doorDirection: "right" }, ...prev.slice(1)])
+    } else if (doorConfig.type === "double") {
       // Set two doors, left and right
       setSegmentConfig((prev) => [
         { ...prev[0], doorDirection: "left" },
@@ -756,7 +819,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
         ...prev.slice(2),
       ])
     }
-  }, [doorConfig, doorDirection])
+  }, [doorConfig.type])
 
   // Update the cleanup effect for the current thumbnail URL
   useEffect(() => {
@@ -849,6 +912,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
             thumbnailUrl={currentThumbnailUrl}
             patternDimensions={patternDimensions}
             patternFinishType={currentPattern?.finishType || "solid"} // Make sure this is passed correctly
+            doorConfig={doorConfig}
           />
 
           <OrbitControls enablePan={true} enableZoom={true} enableRotate={true} />
@@ -1021,27 +1085,29 @@ export function FurnitureBuilder({ initialConfigId = null }) {
               <TabsContent value="back" className="space-y-6">
                 <div className="space-y-4">
                   <div>
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="inset">Inset Back Panel</Label>
-                      <Switch
-                        id="inset"
-                        checked={backPanelConfig.inset}
-                        onCheckedChange={(checked) => setBackPanelConfig({ ...backPanelConfig, inset: checked })}
-                      />
-                    </div>
-                    <p className="text-sm text-gray-500">Set back panel inset or outset.</p>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="no-offset">No Offset</Label>
-                      <Switch
-                        id="no-offset"
-                        checked={backPanelConfig.noOffset}
-                        onCheckedChange={(checked) => setBackPanelConfig({ ...backPanelConfig, noOffset: checked })}
-                      />
-                    </div>
-                    <p className="text-sm text-gray-500">Remove offset between back panel and frame.</p>
+                    <Label className="mb-2 block">Mounting Type</Label>
+                    <RadioGroup
+                      value={backPanelConfig.mountingType || "inset-in-cutout"}
+                      onValueChange={(value) => setBackPanelConfig({ ...backPanelConfig, mountingType: value as any })}
+                      className="flex flex-col space-y-2"
+                    >
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="whole-back-covered" id="mounting-whole" />
+                        <Label htmlFor="mounting-whole">Whole Back Covered</Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="inset-in-cutout" id="mounting-inset-cutout" />
+                        <Label htmlFor="mounting-inset-cutout">Inset in Cutout</Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="inset-from-back" id="mounting-inset-back" />
+                        <Label htmlFor="mounting-inset-back">Inset from Back</Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="no-back" id="mounting-no-back" />
+                        <Label htmlFor="mounting-no-back">No Back</Label>
+                      </div>
+                    </RadioGroup>
                   </div>
 
                   <div>
@@ -1070,56 +1136,16 @@ export function FurnitureBuilder({ initialConfigId = null }) {
 
               {/* Doors Tab */}
               <TabsContent value="doors" className="space-y-6">
-                <div className="space-y-4">
-                  {(furnitureType === "cabinet" || furnitureType === "closet") && (
-                    <>
-                      <div>
-                        <Label>Door Configuration</Label>
-                        <RadioGroup value={doorConfig} onValueChange={setDoorConfig} className="grid grid-cols-2 gap-4">
-                          <div className="flex items-start space-x-2">
-                            <RadioGroupItem value="one" id="door-one" className="mt-1" />
-                            <Label htmlFor="door-one" className="cursor-pointer">
-                              <span>One Door</span>
-                            </Label>
-                          </div>
-                          <div className="flex items-start space-x-2">
-                            <RadioGroupItem value="two" id="door-two" className="mt-1" />
-                            <Label htmlFor="door-two" className="cursor-pointer">
-                              <span>Two Doors</span>
-                            </Label>
-                          </div>
-                        </RadioGroup>
-                      </div>
-
-                      {doorConfig === "one" && (
-                        <div>
-                          <Label>Door Direction</Label>
-                          <RadioGroup
-                            value={doorDirection}
-                            onValueChange={setDoorDirection}
-                            className="grid grid-cols-2 gap-4"
-                          >
-                            <div className="flex items-start space-x-2">
-                              <RadioGroupItem value="left" id="door-left" className="mt-1" />
-                              <Label htmlFor="door-left" className="cursor-pointer">
-                                <span>Left</span>
-                              </Label>
-                            </div>
-                            <div className="flex items-start space-x-2">
-                              <RadioGroupItem value="right" id="door-right" className="mt-1" />
-                              <Label htmlFor="door-right" className="cursor-pointer">
-                                <span>Right</span>
-                              </Label>
-                            </div>
-                          </RadioGroup>
-                        </div>
-                      )}
-                    </>
-                  )}
-                  {furnitureType !== "cabinet" && furnitureType !== "closet" && (
-                    <p>Door options are only available for cabinets and closets.</p>
-                  )}
-                </div>
+                <DoorsTab
+                  furnitureType={furnitureType}
+                  doorConfig={doorConfig}
+                  setDoorConfig={(newConfig) => {
+                    setDoorConfig(newConfig)
+                    // Sync hasDoors state
+                    setHasDoors(newConfig.hasDoors)
+                  }}
+                  columnCount={columnCount}
+                />
               </TabsContent>
 
               {/* Drawers Tab */}
@@ -1199,15 +1225,15 @@ export function FurnitureBuilder({ initialConfigId = null }) {
               </Button>
             </div>
 
-            {showSavedConfigurations && <SavedConfigurations loadConfiguration={loadConfiguration} />}
+            {showSavedConfigurations && <SavedConfigurations onLoadConfiguration={loadConfiguration} />}
           </div>
         </div>
       )}
 
       <SaveConfigurationModal
         isOpen={isSaveModalOpen}
-        setIsOpen={setIsSaveModalOpen}
-        configuration={getCurrentConfiguration()}
+        onClose={() => setIsSaveModalOpen(false)}
+        currentConfig={getCurrentConfiguration()}
         onSaveSuccess={handleSaveSuccess}
       />
     </div>
