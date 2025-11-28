@@ -2123,6 +2123,13 @@ export function FurnitureModel({
       return Math.max(minHeight, Math.min(height, meters))
     }
 
+    // Helper function to check if a bevel height differs significantly from full height
+    const hasBevelHeightDifference = (bevelHeight: number | undefined, fullHeight: number): boolean => {
+      if (typeof bevelHeight !== "number") return false
+      // Use a small tolerance for floating point comparison (1mm tolerance)
+      return Math.abs(bevelHeight - fullHeight) > 0.1 // 0.1cm = 1mm
+    }
+
     const normalizedTopHeight = bevelConfig?.topHeight ? clampBevelHeightValue(bevelConfig.topHeight) : height
     const normalizedLeftHeight = bevelConfig?.leftSideHeight
       ? clampBevelHeightValue(bevelConfig.leftSideHeight)
@@ -2330,7 +2337,7 @@ export function FurnitureModel({
           )}
 
         {/* Top panel */}
-        {bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight ? (
+        {bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight && bevelConfig.leftSideHeight !== dimensions.height ? (
           <BevelledTopPanel
             width={width}
             depth={depth}
@@ -2344,7 +2351,7 @@ export function FurnitureModel({
               backRight: normalizedTopHeight,
             }}
           />
-        ) : bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight ? (
+        ) : bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight && bevelConfig.rightSideHeight !== dimensions.height ? (
           <BevelledTopPanel
             width={width}
             depth={depth}
@@ -3196,7 +3203,7 @@ export function FurnitureModel({
           >
             <primitive object={furnitureMaterial} attach="material" />
           </RoundedBox>
-        ) : bevelConfig.bevel === "left" && bevelConfig.leftSideHeight ? (
+        ) : bevelConfig.bevel === "left" && bevelConfig.leftSideHeight && bevelConfig.leftSideHeight !== dimensions.height ? (
           <BevelledTopPanel
             width={topBottomPanelWidth + sideThickness} // Overlay: extend over left side
             depth={topBottomPanelDepth}
@@ -3210,7 +3217,7 @@ export function FurnitureModel({
               backRight: normalizedTopHeight,
             }}
           />
-        ) : bevelConfig.bevel === "right" && bevelConfig.rightSideHeight ? (
+        ) : bevelConfig.bevel === "right" && bevelConfig.rightSideHeight && bevelConfig.rightSideHeight !== dimensions.height ? (
           <BevelledTopPanel
             width={topBottomPanelWidth}
             depth={topBottomPanelDepth}
