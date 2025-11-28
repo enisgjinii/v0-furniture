@@ -1247,7 +1247,16 @@ export function FurnitureModel({
     const glb = getHandleModelUrl(handleType)
     if (glb) {
       // Rotate to face forward; if right side, mirror via rotateY
-      const rotateY = 0
+      let rotateY = 0
+
+      // Fix for bow handle rotation - it seems to be rotated 90 degrees incorrectly
+      // or needs specific orientation. The user said "Rotate little handlers".
+      // If it's a bow handle, we might need to rotate it.
+      // Let's try rotating it 90 degrees (PI/2) if it's a bow handle.
+      if (handleType === "bow") {
+        rotateY = Math.PI / 2
+      }
+
       return renderGLBHandle([position[0], position[1], position[2]], {
         isRightSide,
         size: "medium",
@@ -3010,7 +3019,7 @@ export function FurnitureModel({
               bevelConfig?.bevel === "left" &&
                 bevelConfig.leftSideHeight &&
                 bevelConfig.leftSideHeight !== dimensions.height
-                ? bevelConfig.leftSideHeight / 100
+                ? bevelConfig.leftSideHeight / 100 - sideThickness // Overlay: side panel stops under top panel
                 : height,
               isWholeCovered ? adjustedPanelDepth : depth,
             ]}
@@ -3020,7 +3029,7 @@ export function FurnitureModel({
               bevelConfig?.bevel === "left" &&
                 bevelConfig.leftSideHeight &&
                 bevelConfig.leftSideHeight !== dimensions.height
-                ? bevelConfig.leftSideHeight / 100 / 2
+                ? (bevelConfig.leftSideHeight / 100 - sideThickness) / 2
                 : height / 2,
               sidePanelZPosition, // Use calculated position
             ]}
@@ -3079,7 +3088,7 @@ export function FurnitureModel({
         )}
 
         {/* Left side panel notch fill */}
-        {!(bevelConfig?.bevel === "left") && (
+        {!(bevelConfig?.bevel === "left") && isInsetMount && backPanelSideExtension > 0 && (
           <RoundedBox
             args={[backPanelSideExtension, height, depth - backPanelInset]}
             radius={edgeRadius}
@@ -3091,7 +3100,7 @@ export function FurnitureModel({
         )}
 
         {/* Right side panel notch fill */}
-        {!(bevelConfig?.bevel === "right") && (
+        {!(bevelConfig?.bevel === "right") && isInsetMount && backPanelSideExtension > 0 && (
           <RoundedBox
             args={[backPanelSideExtension, height, depth - backPanelInset]}
             radius={edgeRadius}
@@ -3108,23 +3117,19 @@ export function FurnitureModel({
           bevelConfig.leftSideHeight !== dimensions.height && (
             <mesh
               position={[
-                -width / 2 + sideThickness,
-                bevelConfig.leftSideHeight / 100 + (height - bevelConfig.leftSideHeight / 100) / 2,
-                backPanelInset / 2,
+                -width / 2 + sideThickness / 2,
+                (bevelConfig.leftSideHeight / 100 - sideThickness + height) / 2,
+                0,
               ]}
+              rotation={[0, 0, -Math.atan((height - (bevelConfig.leftSideHeight / 100 - sideThickness)) / depth)]}
             >
-              <extrudeGeometry
+              <boxGeometry
                 args={[
-                  new THREE.Shape([
-                    new THREE.Vector2(-sideThickness / 2, -(height - bevelConfig.leftSideHeight / 100) / 2),
-                    new THREE.Vector2(-sideThickness / 2, (height - bevelConfig.leftSideHeight / 100) / 2),
-                    new THREE.Vector2(sideThickness / 2, (height - bevelConfig.leftSideHeight / 100) / 2),
-                    new THREE.Vector2(sideThickness / 2, -(height - bevelConfig.leftSideHeight / 100) / 2),
-                  ]),
-                  {
-                    depth: depth - backPanelInset,
-                    bevelEnabled: false,
-                  },
+                  sideThickness,
+                  Math.sqrt(
+                    Math.pow(depth, 2) + Math.pow(height - (bevelConfig.leftSideHeight / 100 - sideThickness), 2)
+                  ),
+                  sideThickness,
                 ]}
               />
               <primitive object={furnitureMaterial} attach="material" />
@@ -3136,23 +3141,19 @@ export function FurnitureModel({
           bevelConfig.rightSideHeight !== dimensions.height && (
             <mesh
               position={[
-                width / 2 - sideThickness,
-                bevelConfig.rightSideHeight / 100 + (height - bevelConfig.rightSideHeight / 100) / 2,
-                backPanelInset / 2,
+                width / 2 - sideThickness / 2,
+                (bevelConfig.rightSideHeight / 100 + height) / 2,
+                0,
               ]}
+              rotation={[0, 0, Math.atan((height - bevelConfig.rightSideHeight / 100) / depth)]}
             >
-              <extrudeGeometry
+              <boxGeometry
                 args={[
-                  new THREE.Shape([
-                    new THREE.Vector2(-sideThickness / 2, -(height - bevelConfig.rightSideHeight / 100) / 2),
-                    new THREE.Vector2(-sideThickness / 2, (height - bevelConfig.rightSideHeight / 100) / 2),
-                    new THREE.Vector2(sideThickness / 2, (height - bevelConfig.rightSideHeight / 100) / 2),
-                    new THREE.Vector2(sideThickness / 2, -(height - bevelConfig.rightSideHeight / 100) / 2),
-                  ]),
-                  {
-                    depth: depth - backPanelInset,
-                    bevelEnabled: false,
-                  },
+                  sideThickness,
+                  Math.sqrt(
+                    Math.pow(depth, 2) + Math.pow(height - bevelConfig.rightSideHeight / 100, 2)
+                  ),
+                  sideThickness,
                 ]}
               />
               <primitive object={furnitureMaterial} attach="material" />
@@ -3197,10 +3198,10 @@ export function FurnitureModel({
           </RoundedBox>
         ) : bevelConfig.bevel === "left" && bevelConfig.leftSideHeight ? (
           <BevelledTopPanel
-            width={topBottomPanelWidth}
+            width={topBottomPanelWidth + sideThickness} // Overlay: extend over left side
             depth={topBottomPanelDepth}
             thickness={sideThickness}
-            position={[0, 0, topBottomPanelZPosition]} // Use calculated position
+            position={[-sideThickness / 2, 0, topBottomPanelZPosition]} // Shift left to cover side
             material={furnitureMaterial}
             heights={{
               frontLeft: normalizedLeftHeight,
