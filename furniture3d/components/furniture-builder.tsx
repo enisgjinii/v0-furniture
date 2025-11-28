@@ -30,7 +30,7 @@ import { Separator } from "@/components/ui/separator"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { FurnitureModel } from "@/components/furniture-model"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../components/ui/tooltip"
 import { SaveConfigurationModal } from "@/components/save-configuration-modal"
 import { SavedConfigurations } from "@/components/saved-configurations"
 import { type SavedConfiguration, getConfigurationById } from "@/utils/supabase-client"
@@ -41,6 +41,7 @@ import type { BackPanelConfig } from "@/types/furniture-types"
 import * as THREE from "three"
 import { CutListModal } from "@/components/cut-list-modal"
 import { DoorsTab, type DoorConfig } from "./furniture-tabs/doors-tab"
+import { BevelTab, type BevelConfig } from "./furniture-tabs/bevel-tab"
 
 // Furniture types with their default dimensions and icons
 const FURNITURE_TYPES = {
@@ -416,6 +417,15 @@ export function FurnitureBuilder({ initialConfigId = null }) {
     hingePosition: "both",
     openingAngle: 145,
     removeFront: false
+  })
+
+  const [bevelConfig, setBevelConfig] = useState<BevelConfig>({
+    bevel: "without",
+    leftSideHeight: 180,
+    rightSideHeight: 180,
+    backHeight: 180,
+    backDepthUpper: 30,
+    topHeight: 180
   })
   // Removed doorDirection state as it is now part of doorConfig.type
 
@@ -821,6 +831,11 @@ export function FurnitureBuilder({ initialConfigId = null }) {
     }
   }, [doorConfig.type])
 
+  // Debug log for doorConfig state
+  useEffect(() => {
+    console.log("[FurnitureBuilder] doorConfig state:", doorConfig)
+  }, [doorConfig])
+
   // Update the cleanup effect for the current thumbnail URL
   useEffect(() => {
     return () => {
@@ -840,8 +855,8 @@ export function FurnitureBuilder({ initialConfigId = null }) {
       // Clean up Three.js resources when component unmounts
       if (typeof window !== "undefined") {
         // Force Three.js to release WebGL resources
-        const renderers = Object.values(THREE.WebGLRenderer.pool || {})
-        renderers.forEach((renderer) => {
+        const renderers = Object.values((THREE.WebGLRenderer as any).pool || {})
+        renderers.forEach((renderer: any) => {
           if (renderer && typeof renderer.dispose === "function") {
             renderer.dispose()
           }
@@ -913,6 +928,12 @@ export function FurnitureBuilder({ initialConfigId = null }) {
             patternDimensions={patternDimensions}
             patternFinishType={currentPattern?.finishType || "solid"} // Make sure this is passed correctly
             doorConfig={doorConfig}
+            bevelConfig={{
+              ...bevelConfig,
+              width: dimensions.width,
+              height: dimensions.height,
+              depth: dimensions.depth
+            }}
           />
 
           <OrbitControls enablePan={true} enableZoom={true} enableRotate={true} />
@@ -940,7 +961,10 @@ export function FurnitureBuilder({ initialConfigId = null }) {
               <TabsList className="grid grid-cols-2 sm:grid-cols-3 mb-4 mt-1">
                 <TabsTrigger value="base">Base</TabsTrigger>
                 <TabsTrigger value="doors">Doors</TabsTrigger>
+                <TabsTrigger value="base">Base</TabsTrigger>
+                <TabsTrigger value="doors">Doors</TabsTrigger>
                 <TabsTrigger value="drawers">Drawers</TabsTrigger>
+                <TabsTrigger value="bevel">Bevel</TabsTrigger>
               </TabsList>
 
               {/* Furniture Type Tab */}
@@ -1125,6 +1149,16 @@ export function FurnitureBuilder({ initialConfigId = null }) {
                     />
                   </div>
                 </div>
+              </TabsContent>
+
+              {/* Bevel Tab */}
+              <TabsContent value="bevel" className="space-y-6">
+                <BevelTab
+                  bevelConfig={bevelConfig}
+                  setBevelConfig={setBevelConfig}
+                  height={dimensions.height}
+                  depth={dimensions.depth}
+                />
               </TabsContent>
 
               {/* Base Tab */}

@@ -1074,8 +1074,9 @@ export function FurnitureModel({
         } else {
           // Single door
           if (doorRefs.current[0]) {
-            const config = segmentConfig[0] || { doorDirection: "left" }
-            const direction = config.doorDirection === "left" ? -1 : 1
+            // Determine direction from doorConfig (hingePosition or type)
+            const isLeft = doorConfig?.hingePosition === "left" || doorConfig?.type === "single-left"
+            const direction = isLeft ? -1 : 1
 
             // Single door rotation
             const targetRotation = doorsOpen ? doorOpenAngle * direction : 0
@@ -1166,6 +1167,13 @@ export function FurnitureModel({
 
   // Get door material props once to use in all door renderings
   const doorMaterialProps = getDoorMaterialProps()
+
+  // Debug log for door config
+  useEffect(() => {
+    console.log("[FurnitureModel] doorConfig updated:", doorConfig)
+    console.log("[FurnitureModel] segments:", segments)
+    console.log("[FurnitureModel] segmentConfig:", segmentConfig)
+  }, [doorConfig, segments, segmentConfig])
 
   // --- Handle model mapping (GLB) ---
   type HandleSize = "small" | "medium" | "large"
@@ -3448,9 +3456,10 @@ export function FurnitureModel({
                 </>
               ) : (
                 // Single full-height door
+                // Single full-height door
                 <group
                   position={[
-                    segmentConfig[0].doorDirection === "left" ? -width / 2 : width / 2,
+                    (doorConfig?.hingePosition === "left" || doorConfig?.type === "single-left") ? -width / 2 : width / 2,
                     height / 2,
                     depth / 2 + doorOutset,
                   ]}
@@ -3463,15 +3472,23 @@ export function FurnitureModel({
                         doorThickness
                       ]}
                       radius={edgeRadius}
-                      position={[segmentConfig[0].doorDirection === "left" ? width / 2 : -width / 2, 0, 0]}
+                      position={[
+                        (doorConfig?.hingePosition === "left" || doorConfig?.type === "single-left") ? width / 2 : -width / 2,
+                        0,
+                        0
+                      ]}
                       smoothness={4}
                     >
                       <meshStandardMaterial {...doorMaterialProps} />
                     </RoundedBox>
                     {/* Door handle */}
                     {renderDoorHandle(
-                      [segmentConfig[0].doorDirection === "left" ? width / 2 : -width / 2, 0, doorThickness / 2],
-                      segmentConfig[0].doorDirection === "right",
+                      [
+                        (doorConfig?.hingePosition === "left" || doorConfig?.type === "single-left") ? width / 2 : -width / 2,
+                        0,
+                        doorThickness / 2
+                      ],
+                      (doorConfig?.hingePosition === "right" || doorConfig?.type === "single-right")
                     )}
                   </group>
                 </group>
