@@ -722,9 +722,7 @@ export function FurnitureModel({
   const doorThickness = 0.02
 
   // Door opening angle (default 110 degrees, or from config)
-  const doorOpenAngle = doorConfig?.openingAngle
-    ? (Math.PI * doorConfig.openingAngle) / 180
-    : (Math.PI * 110) / 180
+  const doorOpenAngle = doorConfig?.openingAngle ? (Math.PI * doorConfig.openingAngle) / 180 : (Math.PI * 110) / 180
 
   // Door inset when opened (2cm)
   const doorInset = 0.02
@@ -1227,10 +1225,10 @@ export function FurnitureModel({
         materialOverride={
           doorConfig?.handleColor
             ? {
-              color: doorConfig.handleColor,
-              metalness: 0.7,
-              roughness: 0.3,
-            }
+                color: doorConfig.handleColor,
+                metalness: 0.7,
+                roughness: 0.3,
+              }
             : undefined
         }
       />
@@ -1547,7 +1545,11 @@ export function FurnitureModel({
     return (
       <group>
         {/* Main horizontal rod */}
-        <Cylinder args={[rodRadius, rodRadius, compWidth - mechanismWidth * 2, 16]} rotation={[0, 0, Math.PI / 2]} position={[0, liftY, 0]}>
+        <Cylinder
+          args={[rodRadius, rodRadius, compWidth - mechanismWidth * 2, 16]}
+          rotation={[0, 0, Math.PI / 2]}
+          position={[0, liftY, 0]}
+        >
           <meshStandardMaterial color="#C0C0C0" metalness={0.8} roughness={0.25} />
         </Cylinder>
 
@@ -1563,7 +1565,11 @@ export function FurnitureModel({
         <Cylinder args={[0.008, 0.008, handleDrop, 12]} position={[0, liftY - handleDrop / 2, 0.05]}>
           <meshStandardMaterial color="#C0C0C0" metalness={0.8} roughness={0.25} />
         </Cylinder>
-        <Cylinder args={[0.012, 0.012, 0.15, 12]} rotation={[0, 0, Math.PI / 2]} position={[0, liftY - handleDrop, 0.05]}>
+        <Cylinder
+          args={[0.012, 0.012, 0.15, 12]}
+          rotation={[0, 0, Math.PI / 2]}
+          position={[0, liftY - handleDrop, 0.05]}
+        >
           <meshStandardMaterial color="#333333" roughness={0.8} />
         </Cylinder>
       </group>
@@ -1967,18 +1973,7 @@ export function FurnitureModel({
           </>
         )
 
-      case "plinth":
-        // Render plinth base using body material
-        return (
-          <RoundedBox
-            args={[width - 0.05, baseHeight, depth - 0.05]}
-            radius={edgeRadius}
-            position={[0, -baseHeight / 2, 0]}
-            smoothness={4}
-          >
-            <meshStandardMaterial {...materialProps} />
-          </RoundedBox>
-        )
+      // The plinth base pushes bottom/back panels up and adds a front kickboard panel
 
       case "raised":
         // Render raised base (thicker plinth with recessed area)
@@ -2123,13 +2118,6 @@ export function FurnitureModel({
       return Math.max(minHeight, Math.min(height, meters))
     }
 
-    // Helper function to check if a bevel height differs significantly from full height
-    const hasBevelHeightDifference = (bevelHeight: number | undefined, fullHeight: number): boolean => {
-      if (typeof bevelHeight !== "number") return false
-      // Use a small tolerance for floating point comparison (1mm tolerance)
-      return Math.abs(bevelHeight - fullHeight) > 0.1 // 0.1cm = 1mm
-    }
-
     const normalizedTopHeight = bevelConfig?.topHeight ? clampBevelHeightValue(bevelConfig.topHeight) : height
     const normalizedLeftHeight = bevelConfig?.leftSideHeight
       ? clampBevelHeightValue(bevelConfig.leftSideHeight)
@@ -2196,8 +2184,8 @@ export function FurnitureModel({
             args={[
               panelThickness,
               bevelConfig?.bevel === "left" &&
-                bevelConfig.leftSideHeight &&
-                bevelConfig.leftSideHeight !== dimensions.height
+              bevelConfig.leftSideHeight &&
+              bevelConfig.leftSideHeight !== dimensions.height
                 ? bevelConfig.leftSideHeight / 100
                 : height,
               depth,
@@ -2206,8 +2194,8 @@ export function FurnitureModel({
             position={[
               -width / 2 + panelThickness / 2,
               bevelConfig?.bevel === "left" &&
-                bevelConfig.leftSideHeight &&
-                bevelConfig.leftSideHeight !== dimensions.height
+              bevelConfig.leftSideHeight &&
+              bevelConfig.leftSideHeight !== dimensions.height
                 ? bevelConfig.leftSideHeight / 100 / 2
                 : height / 2,
               0,
@@ -2244,8 +2232,8 @@ export function FurnitureModel({
             args={[
               panelThickness,
               bevelConfig?.bevel === "right" &&
-                bevelConfig.rightSideHeight &&
-                bevelConfig.rightSideHeight !== dimensions.height
+              bevelConfig.rightSideHeight &&
+              bevelConfig.rightSideHeight !== dimensions.height
                 ? bevelConfig.rightSideHeight / 100
                 : height,
               depth,
@@ -2254,8 +2242,8 @@ export function FurnitureModel({
             position={[
               width / 2 - panelThickness / 2,
               bevelConfig?.bevel === "right" &&
-                bevelConfig.rightSideHeight &&
-                bevelConfig.rightSideHeight !== dimensions.height
+              bevelConfig.rightSideHeight &&
+              bevelConfig.rightSideHeight !== dimensions.height
                 ? bevelConfig.rightSideHeight / 100 / 2
                 : height / 2,
               0,
@@ -2337,7 +2325,9 @@ export function FurnitureModel({
           )}
 
         {/* Top panel */}
-        {bevelConfig?.bevel === "left" && bevelConfig.leftSideHeight && bevelConfig.leftSideHeight !== dimensions.height ? (
+        {bevelConfig?.bevel === "left" &&
+        bevelConfig.leftSideHeight &&
+        bevelConfig.leftSideHeight !== dimensions.height ? (
           <BevelledTopPanel
             width={width}
             depth={depth}
@@ -2351,7 +2341,9 @@ export function FurnitureModel({
               backRight: normalizedTopHeight,
             }}
           />
-        ) : bevelConfig?.bevel === "right" && bevelConfig.rightSideHeight && bevelConfig.rightSideHeight !== dimensions.height ? (
+        ) : bevelConfig?.bevel === "right" &&
+          bevelConfig.rightSideHeight &&
+          bevelConfig.rightSideHeight !== dimensions.height ? (
           <BevelledTopPanel
             width={width}
             depth={depth}
@@ -3024,8 +3016,8 @@ export function FurnitureModel({
             args={[
               sideThickness,
               bevelConfig?.bevel === "left" &&
-                bevelConfig.leftSideHeight &&
-                bevelConfig.leftSideHeight !== dimensions.height
+              bevelConfig.leftSideHeight &&
+              bevelConfig.leftSideHeight !== dimensions.height
                 ? bevelConfig.leftSideHeight / 100 - sideThickness // Overlay: side panel stops under top panel
                 : height,
               isWholeCovered ? adjustedPanelDepth : depth,
@@ -3034,8 +3026,8 @@ export function FurnitureModel({
             position={[
               -width / 2 + sideThickness / 2,
               bevelConfig?.bevel === "left" &&
-                bevelConfig.leftSideHeight &&
-                bevelConfig.leftSideHeight !== dimensions.height
+              bevelConfig.leftSideHeight &&
+              bevelConfig.leftSideHeight !== dimensions.height
                 ? (bevelConfig.leftSideHeight / 100 - sideThickness) / 2
                 : height / 2,
               sidePanelZPosition, // Use calculated position
@@ -3072,8 +3064,8 @@ export function FurnitureModel({
             args={[
               sideThickness,
               bevelConfig?.bevel === "right" &&
-                bevelConfig.rightSideHeight &&
-                bevelConfig.rightSideHeight !== dimensions.height
+              bevelConfig.rightSideHeight &&
+              bevelConfig.rightSideHeight !== dimensions.height
                 ? bevelConfig.rightSideHeight / 100
                 : height,
               isWholeCovered ? adjustedPanelDepth : depth,
@@ -3082,8 +3074,8 @@ export function FurnitureModel({
             position={[
               width / 2 - sideThickness / 2,
               bevelConfig?.bevel === "right" &&
-                bevelConfig.rightSideHeight &&
-                bevelConfig.rightSideHeight !== dimensions.height
+              bevelConfig.rightSideHeight &&
+              bevelConfig.rightSideHeight !== dimensions.height
                 ? bevelConfig.rightSideHeight / 100 / 2
                 : height / 2,
               sidePanelZPosition, // Use calculated position
@@ -3134,7 +3126,7 @@ export function FurnitureModel({
                 args={[
                   sideThickness,
                   Math.sqrt(
-                    Math.pow(depth, 2) + Math.pow(height - (bevelConfig.leftSideHeight / 100 - sideThickness), 2)
+                    Math.pow(depth, 2) + Math.pow(height - (bevelConfig.leftSideHeight / 100 - sideThickness), 2),
                   ),
                   sideThickness,
                 ]}
@@ -3147,19 +3139,13 @@ export function FurnitureModel({
           bevelConfig.rightSideHeight &&
           bevelConfig.rightSideHeight !== dimensions.height && (
             <mesh
-              position={[
-                width / 2 - sideThickness / 2,
-                (bevelConfig.rightSideHeight / 100 + height) / 2,
-                0,
-              ]}
+              position={[width / 2 - sideThickness / 2, (bevelConfig.rightSideHeight / 100 + height) / 2, 0]}
               rotation={[0, 0, Math.atan((height - bevelConfig.rightSideHeight / 100) / depth)]}
             >
               <boxGeometry
                 args={[
                   sideThickness,
-                  Math.sqrt(
-                    Math.pow(depth, 2) + Math.pow(height - bevelConfig.rightSideHeight / 100, 2)
-                  ),
+                  Math.sqrt(Math.pow(depth, 2) + Math.pow(height - bevelConfig.rightSideHeight / 100, 2)),
                   sideThickness,
                 ]}
               />
@@ -3203,7 +3189,9 @@ export function FurnitureModel({
           >
             <primitive object={furnitureMaterial} attach="material" />
           </RoundedBox>
-        ) : bevelConfig.bevel === "left" && bevelConfig.leftSideHeight && bevelConfig.leftSideHeight !== dimensions.height ? (
+        ) : bevelConfig.bevel === "left" &&
+          bevelConfig.leftSideHeight &&
+          bevelConfig.leftSideHeight !== dimensions.height ? (
           <BevelledTopPanel
             width={topBottomPanelWidth + sideThickness} // Overlay: extend over left side
             depth={topBottomPanelDepth}
@@ -3217,7 +3205,9 @@ export function FurnitureModel({
               backRight: normalizedTopHeight,
             }}
           />
-        ) : bevelConfig.bevel === "right" && bevelConfig.rightSideHeight && bevelConfig.rightSideHeight !== dimensions.height ? (
+        ) : bevelConfig.bevel === "right" &&
+          bevelConfig.rightSideHeight &&
+          bevelConfig.rightSideHeight !== dimensions.height ? (
           <BevelledTopPanel
             width={topBottomPanelWidth}
             depth={topBottomPanelDepth}
@@ -3430,7 +3420,7 @@ export function FurnitureModel({
                         args={[
                           isInset ? width / 2 - 0.004 : width / 2, // Inset: slightly smaller for gap
                           isInset ? height - 0.004 : height,
-                          doorThickness
+                          doorThickness,
                         ]}
                         radius={edgeRadius}
                         position={[width / 4, 0, 0]}
@@ -3449,7 +3439,7 @@ export function FurnitureModel({
                         args={[
                           isInset ? width / 2 - 0.004 : width / 2,
                           isInset ? height - 0.004 : height,
-                          doorThickness
+                          doorThickness,
                         ]}
                         radius={edgeRadius}
                         position={[-width / 4, 0, 0]}
@@ -3467,23 +3457,21 @@ export function FurnitureModel({
                 // Single full-height door
                 <group
                   position={[
-                    (doorConfig?.hingePosition === "left" || doorConfig?.type === "single-left") ? -width / 2 : width / 2,
+                    doorConfig?.hingePosition === "left" || doorConfig?.type === "single-left" ? -width / 2 : width / 2,
                     height / 2,
                     depth / 2 + doorOutset,
                   ]}
                 >
                   <group ref={(el) => (doorRefs.current[0] = el)} position={[0, 0, 0]}>
                     <RoundedBox
-                      args={[
-                        isInset ? width - 0.004 : width,
-                        isInset ? height - 0.004 : height,
-                        doorThickness
-                      ]}
+                      args={[isInset ? width - 0.004 : width, isInset ? height - 0.004 : height, doorThickness]}
                       radius={edgeRadius}
                       position={[
-                        (doorConfig?.hingePosition === "left" || doorConfig?.type === "single-left") ? width / 2 : -width / 2,
+                        doorConfig?.hingePosition === "left" || doorConfig?.type === "single-left"
+                          ? width / 2
+                          : -width / 2,
                         0,
-                        0
+                        0,
                       ]}
                       smoothness={4}
                     >
@@ -3492,11 +3480,13 @@ export function FurnitureModel({
                     {/* Door handle */}
                     {renderDoorHandle(
                       [
-                        (doorConfig?.hingePosition === "left" || doorConfig?.type === "single-left") ? width / 2 : -width / 2,
+                        doorConfig?.hingePosition === "left" || doorConfig?.type === "single-left"
+                          ? width / 2
+                          : -width / 2,
                         0,
-                        doorThickness / 2
+                        doorThickness / 2,
                       ],
-                      (doorConfig?.hingePosition === "right" || doorConfig?.type === "single-right")
+                      doorConfig?.hingePosition === "right" || doorConfig?.type === "single-right",
                     )}
                   </group>
                 </group>

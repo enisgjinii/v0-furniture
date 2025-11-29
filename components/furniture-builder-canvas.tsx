@@ -1603,10 +1603,10 @@ function SolidBase({
   furnitureHeight,
   materialColor,
 }: Pick<BaseHardwareProps, "baseConfig" | "width" | "depth" | "baseHeight" | "furnitureHeight" | "materialColor">) {
-  if (!baseConfig?.showSolidBase) {
+  if (!baseConfig?.showSolidBase || baseConfig?.type === "plinth") {
     return null
   }
-
+  // </CHANGE>
   const blockHeight = (baseConfig.targetHeightCm ?? baseConfig.height ?? 0) / 100
   if (blockHeight <= 0) {
     return null
@@ -2024,6 +2024,10 @@ function DetailedFurnitureModel({
   const panelThickness = 0.018 // 18mm panels
   const bodyBottomY = -height / 2
 
+  const isPlinthBase = baseConfig?.type === "plinth"
+  const plinthHeight = isPlinthBase ? (baseConfig?.height || 0) / 100 : 0 // Convert cm to meters
+  const edgeThicknessInset = 0.001 // 1mm edge thickness for kickboard inset
+
   const resolveBackPanelThickness = () => {
     const value = backPanelConfig?.thickness
     if (typeof value !== "number") {
@@ -2285,7 +2289,10 @@ function DetailedFurnitureModel({
       const doorBottom =
         mountingType === "inset" ? -height / 2 + panelThickness + bottomClearance : -height / 2 + bottomClearance
 
-      const topEdgeClearance = mountingType === "inset" ? panelThickness + topClearance : topClearance
+      const topEdgeClearance =
+        mountingType === "inset"
+          ? panelThickness + topClearance // Inset: ends below top panel
+          : topClearance // Overlay: can extend to cover top panel edge
 
       const topY = height / 2 - topEdgeClearance
 
@@ -3438,10 +3445,20 @@ function DetailedFurnitureModel({
   // Calculate elevation offset for ground-mounted bases
   const furnitureElevation = useMemo(() => {
     if (!baseConfig) return 0
+
+    // The plinth is handled by adjusting bottom panel, back panel, and adding kickboard
+    if (baseConfig.type === "plinth") return 0
+
+    if (baseConfig.type === "wall-mounted") {
+      const wallHeight = baseConfig.wallMountHeight ?? baseConfig.height ?? 0
+      return wallHeight / 100 // Convert cm to meters
+    }
+    // </CHANGE>
+
     const placement = baseConfig.placement
     const mount = placement?.mount ?? (baseConfig.type === "legs" ? "ground" : "body")
 
-    // Only elevate for ground-mounted bases
+    // Only elevate for ground-mounted bases (legs)
     if (mount === "ground") {
       const baseHeightCm = baseConfig.targetHeightCm ?? baseConfig.height ?? 0
       return baseHeightCm / 100 // Convert cm to meters
@@ -3744,18 +3761,31 @@ function DetailedFurnitureModel({
               ? insetDepth / 2
               : 0
 
+          const bottomPanelY = -height / 2 + panelThickness / 2 + plinthHeight
+
           return (
-            <mesh
-              position={[0, -height / 2 + panelThickness / 2, bottomZOffset]}
-              castShadow
-              receiveShadow
-              onClick={onPanelClick}
-            >
+            <mesh position={[0, bottomPanelY, bottomZOffset]} castShadow receiveShadow onClick={onPanelClick}>
               <boxGeometry args={[innerWidth, panelThickness, bottomDepth]} />
               <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
             </mesh>
           )
         })()}
+
+        {isPlinthBase && plinthHeight > 0 && (
+          <mesh
+            position={[
+              0,
+              -height / 2 + plinthHeight / 2, // Center of the plinth height area
+              depth / 2 - panelThickness / 2 - edgeThicknessInset, // At front, inset by 1mm
+            ]}
+            castShadow
+            receiveShadow
+            onClick={onPanelClick}
+          >
+            <boxGeometry args={[innerWidth, plinthHeight, panelThickness]} />
+            <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+          </mesh>
+        )}
 
         {/* Back Panel */}
         {(() => {
@@ -3774,26 +3804,24 @@ function DetailedFurnitureModel({
           let finalBackPanelZ: number
           let finalBackPanelCenterY: number
 
+          const backPanelPlinthOffset = plinthHeight / 2
+
           if (isWholeBackCovered) {
             finalBackPanelWidth = width
-            finalBackPanelHeight = height
+            finalBackPanelHeight = height - plinthHeight // Reduced by plinth height
             finalBackPanelZ = -depth / 2 + backPanelThickness / 2
-            finalBackPanelCenterY = 0
+            finalBackPanelCenterY = backPanelPlinthOffset // Offset upward
           } else if (isInsetInCutout || isInsetFromBack) {
             const insetDepth = isInsetFromBack ? BACK_PANEL_INSET : CUTOUT_INSET
-            // Panel fits into cutouts - width spans between the cutout grooves
-            finalBackPanelWidth = width - panelThickness // Fits into the cutouts (half thickness on each side)
-            finalBackPanelHeight = height // Full height (fits in top/bottom cutouts too)
-            // Z position: back panel rear face is at the back edge for inset-from-back,
-            // or inset by backSectionDepth for inset-in-cutout
+            finalBackPanelWidth = width - panelThickness
+            finalBackPanelHeight = height - plinthHeight // Reduced by plinth height
             finalBackPanelZ = -depth / 2 + insetDepth - backPanelThickness / 2
-            finalBackPanelCenterY = 0
+            finalBackPanelCenterY = backPanelPlinthOffset // Offset upward
           } else {
-            // Default inset-from-back: fits between side panels
             finalBackPanelWidth = width - 2 * panelThickness
-            finalBackPanelHeight = backPanelHeight
+            finalBackPanelHeight = backPanelHeight - plinthHeight // Reduced by plinth height
             finalBackPanelZ = -depth / 2 + panelThickness / 2
-            finalBackPanelCenterY = backPanelCenterY
+            finalBackPanelCenterY = backPanelCenterY + backPanelPlinthOffset // Offset upward
           }
 
           if (backPanelGeometry && !isWholeBackCovered && !isInsetInCutout) {

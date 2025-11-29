@@ -1,16 +1,16 @@
 "use client"
 
-import { Suspense, useMemo, Component, type ReactNode } from "react"
-import * as THREE from "three"
-import type { Material, Mesh, SkinnedMesh } from "three"
-import { Canvas } from "@react-three/fiber"
-import { Environment, useGLTF } from "@react-three/drei"
+import type React from "react"
+
+import { useState, useEffect } from "react"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
+import Image from "next/image"
+import { getAllHardwareComponents, type HardwareComponent } from "@/utils/hardware-components-service"
 
-export type BaseType = "standard" | "plinth" | "legs" | "floating" | "wall-mounted"
+export type BaseType = "none" | "plinth" | "wall-mounted" | "legs"
 
 export type BasePlacementType = "none" | "corners" | "center" | "front-back" | "left-right" | "wall"
 
@@ -50,35 +50,58 @@ export interface BaseConfig {
   selectedLegId?: string
   furnitureLegId?: string
   legRadiusCm?: number
+  wallMountHeight?: number
 }
 
-interface BaseOption extends BaseConfig {
-  id: string
+interface BaseTypeOption {
+  id: BaseType
   label: string
   description: string
-  category: string
-  heightOptionsMm?: number[]
-  colorOptions?: string[]
+  icon: string
 }
 
-interface BaseOptionGroup {
-  title: string
-  options: BaseOption[]
+const BASE_TYPE_OPTIONS: BaseTypeOption[] = [
+  {
+    id: "none",
+    label: "No Base",
+    description: "Furniture sits directly on the floor",
+    icon: "⬜",
+  },
+  {
+    id: "plinth",
+    label: "Plinth Base",
+    description: "Continuous plinth base for a built-in look",
+    icon: "▬",
+  },
+  {
+    id: "wall-mounted",
+    label: "Wall Mounted",
+    description: "Furniture mounted to the wall",
+    icon: "⬆",
+  },
+  {
+    id: "legs",
+    label: "Legs & Wheels",
+    description: "Various leg and wheel options",
+    icon: "⊥",
+  },
+]
+
+export const DEFAULT_BASE_CONFIG: BaseConfig = {
+  id: "none",
+  label: "No Base",
+  type: "none",
+  description: "Furniture sits directly on the floor",
+  height: 0,
+  placement: { type: "none", mount: "ground" },
+  showSolidBase: false,
 }
 
-const isMesh = (object: THREE.Object3D): object is Mesh => (object as Mesh).isMesh === true
-const isSkinnedMesh = (object: THREE.Object3D): object is SkinnedMesh => (object as SkinnedMesh).isSkinnedMesh === true
-
-const applyMaterialSettings = (materials: Material | Material[] | undefined) => {
-  if (!materials) return
-
-  const materialArray = Array.isArray(materials) ? materials : [materials]
-
-  materialArray.forEach((material) => {
-    if (material && "side" in material) {
-      material.side = THREE.DoubleSide
-    }
-  })
+export function normalizeBaseConfig(config?: Partial<BaseConfig>): BaseConfig {
+  if (!config) {
+    return { ...DEFAULT_BASE_CONFIG }
+  }
+  return { ...DEFAULT_BASE_CONFIG, ...config }
 }
 
 interface BaseTabProps {
@@ -87,551 +110,320 @@ interface BaseTabProps {
   setBaseConfig: (config: BaseConfig) => void
 }
 
-const BASE_OPTION_GROUPS: BaseOptionGroup[] = [
-  {
-    title: "Foundations",
-    options: [
-      {
-        id: "base-none",
-        label: "No Base",
-        type: "standard",
-        description: "Cabinet sits directly on the floor.",
-        height: 0,
-        placement: { type: "none", mount: "ground" },
-        showSolidBase: false,
-        category: "foundations",
-      },
-      {
-        id: "base-plinth",
-        label: "Plinth Base",
-        type: "plinth",
-        description: "Continuous plinth for a built-in look.",
-        height: 10,
-        placement: { type: "center", mount: "ground" },
-        showSolidBase: true,
-        category: "foundations",
-      },
-      {
-        id: "base-wall-mounted",
-        label: "Wall Mounted",
-        type: "wall-mounted",
-        description: "Cabinet mounted to the wall with hidden brackets.",
-        height: 0,
-        placement: { type: "wall", mount: "wall" },
-        showSolidBase: false,
-        category: "foundations",
-      },
-    ],
-  },
-  {
-    title: "Legs & Wheels",
-    options: [
-      {
-        id: "kitchen-leg-60",
-        label: "Kitchen Leg 60 mm",
-        type: "legs",
-        description: "Compact kitchen leg for low toe-kick applications.",
-        height: 6,
-        modelPath: "/models/kitchen leg 60.glb",
-        placement: { type: "corners", insetCm: 4, mount: "ground" },
-        targetHeightCm: 6,
-        category: "foundations",
-      },
-      {
-        id: "kitchen-leg-100",
-        label: "Kitchen Leg 100 mm",
-        type: "legs",
-        description: "Standard kitchen cabinet leg height.",
-        height: 10,
-        modelPath: "/models/kitchen leg 100.glb",
-        placement: { type: "corners", insetCm: 4, mount: "ground" },
-        targetHeightCm: 10,
-        category: "foundations",
-      },
-      {
-        id: "kitchen-leg-120",
-        label: "Kitchen Leg 120 mm",
-        type: "legs",
-        description: "Extra clearance for uneven floors or taller toe kicks.",
-        height: 12,
-        modelPath: "/models/kitchen leg 120.glb",
-        placement: { type: "corners", insetCm: 4, mount: "ground" },
-        targetHeightCm: 12,
-        category: "foundations",
-      },
-      {
-        id: "round-leg-100",
-        label: "Round Leg 100 mm",
-        type: "legs",
-        description: "Round profile leg for modern cabinetry.",
-        height: 10,
-        modelPath: "/models/round leg 100.glb",
-        placement: { type: "corners", insetCm: 3, mount: "ground" },
-        targetHeightCm: 10,
-        category: "foundations",
-        heightOptionsMm: [55, 100, 150, 200, 250],
-        colorOptions: ["white", "black", "silver", "inox", "chrome", "antracit"],
-      },
-      {
-        id: "square-leg-100",
-        label: "Square Leg 100 mm",
-        type: "legs",
-        description: "Square-profile leg with architectural lines.",
-        height: 10,
-        modelPath: "/models/square leg 100.glb",
-        placement: { type: "corners", insetCm: 3, mount: "ground" },
-        targetHeightCm: 10,
-        category: "foundations",
-        heightOptionsMm: [55, 100, 150, 200, 250],
-        colorOptions: ["white", "black", "silver", "inox", "chrome", "antracit"],
-      },
-      {
-        id: "rolling-wheel-48",
-        label: "Rolling Wheel Ø48 mm",
-        type: "legs",
-        description: "Locking caster for mobile cabinetry.",
-        height: 7,
-        modelPath: "/models/rolling wheel diameter 48.glb",
-        placement: { type: "corners", insetCm: 5, mount: "ground" },
-        targetHeightCm: 7,
-        category: "foundations",
-      },
-      {
-        id: "kitchen-leg-150-step",
-        label: "Kitchen Leg 150 mm (STEP)",
-        type: "legs",
-        description: "Convert the STEP file to GLB/GLTF to preview and use inside the builder.",
-        height: 15,
-        modelPath: "/models/kitchen leg 150.glb",
-        placement: { type: "corners", insetCm: 4, mount: "ground" },
-        disabled: true,
-        category: "foundations",
-      },
-    ],
-  },
-  {
-    title: "Closet Accessories",
-    options: [
-      {
-        id: "clothes-rail",
-        label: "Clothes Rail",
-        type: "standard",
-        description: "Horizontal rail spanning the wardrobe interior.",
-        height: 0,
-        modelPath: "/models/clothes rail.glb",
-        placement: { type: "center", mount: "body", heightRatio: 0.85, align: "center" },
-        targetHeightCm: 4,
-        category: "accessories",
-      },
-      {
-        id: "clothes-rail-support",
-        label: "Rail Support",
-        type: "standard",
-        description: "Side-mounted supports for additional rail stability.",
-        height: 0,
-        modelPath: "/models/clothes rail support.glb",
-        placement: { type: "left-right", insetCm: 3, mount: "body", heightRatio: 0.85, align: "center" },
-        targetHeightCm: 8,
-        category: "accessories",
-      },
-      {
-        id: "clothes-lift",
-        label: "Clothes Lift",
-        type: "standard",
-        description: "Lift-assisted rail for tall wardrobes.",
-        height: 0,
-        modelPath: "/models/clothes lift.glb",
-        placement: { type: "center", mount: "body", heightRatio: 0.95, align: "top" },
-        targetHeightCm: 80,
-        category: "accessories",
-      },
-    ],
-  },
-  {
-    title: "Kitchen Supports",
-    options: [
-      {
-        id: "kitchen-cover-support",
-        label: "Cover Support",
-        type: "standard",
-        description: "Support bracket for kitchen countertop runs.",
-        height: 0,
-        modelPath: "/models/kitchen cover support.glb",
-        placement: { type: "front-back", insetCm: 4, mount: "body", heightRatio: 0.05, align: "bottom" },
-        targetHeightCm: 6,
-        category: "supports",
-      },
-    ],
-  },
-]
-
-export const BASE_OPTIONS = BASE_OPTION_GROUPS.flatMap((group) => group.options)
-
-export const DEFAULT_BASE_CONFIG: BaseConfig = BASE_OPTIONS[0]
-
-const AVAILABLE_GLB_FILES = new Set([
-  "kitchen-leg-60.glb",
-  "kitchen-leg-100.glb",
-  "kitchen-leg-120.glb",
-  "round-leg-100.glb",
-  "square-leg-100.glb",
-])
-
-function isGLBAvailable(modelPath?: string): boolean {
-  if (!modelPath) return false
-  const filename = modelPath.split("/").pop()
-  return filename ? AVAILABLE_GLB_FILES.has(filename) : false
-}
-// </CHANGE>
-
-export function normalizeBaseConfig(config?: Partial<BaseConfig>): BaseConfig {
-  if (!config) {
-    return { ...DEFAULT_BASE_CONFIG }
-  }
-
-  const byId = config.id ? BASE_OPTIONS.find((option) => option.id === config.id) : undefined
-  if (byId) {
-    return { ...byId, ...config, category: byId.category }
-  }
-
-  const byTypeHeight = BASE_OPTIONS.find((option) => option.type === config.type && option.height === config.height)
-
-  if (byTypeHeight) {
-    return { ...byTypeHeight, ...config, category: byTypeHeight.category }
-  }
-
-  return { ...DEFAULT_BASE_CONFIG, ...config }
-}
-
-function preparePreviewScene(model: THREE.Object3D, option: BaseOption) {
-  const root = model.clone(true)
-
-  root.traverse((child) => {
-    if (isMesh(child) || isSkinnedMesh(child)) {
-      const mesh = child as Mesh | SkinnedMesh
-      mesh.castShadow = true
-      mesh.receiveShadow = true
-      applyMaterialSettings(mesh.material)
-    }
-  })
-
-  const initialBox = new THREE.Box3().setFromObject(root)
-  const initialCenter = initialBox.getCenter(new THREE.Vector3())
-  root.position.sub(initialCenter)
-
-  let scale = option.previewScale ?? 1
-  const baseSize = initialBox.getSize(new THREE.Vector3())
-  const targetHeightMeters = option.targetHeightCm ? option.targetHeightCm / 100 : undefined
-
-  if (targetHeightMeters && baseSize.y > 0) {
-    scale = (targetHeightMeters / baseSize.y) * (option.scaleMultiplier ?? 1)
-  } else if (!targetHeightMeters && Math.max(baseSize.x, baseSize.y, baseSize.z) > 0) {
-    scale = (option.scaleMultiplier ?? 1) * (0.45 / Math.max(baseSize.x, baseSize.y, baseSize.z))
-  }
-
-  root.scale.setScalar(scale)
-
-  const rotation = option.rotation?.map((deg) => THREE.MathUtils.degToRad(deg)) as [number, number, number] | undefined
-  if (rotation) {
-    root.rotation.set(rotation[0], rotation[1], rotation[2])
-  }
-
-  const finalBox = new THREE.Box3().setFromObject(root)
-  const finalCenter = finalBox.getCenter(new THREE.Vector3())
-  root.position.sub(finalCenter)
-  // Create 4 legs for "legs" type options to show a more logical preview
-  if (option.type === "legs" && option.placement?.type === "corners") {
-    const group = new THREE.Group()
-    
-    // Calculate spacing based on leg size to make it look proportional
-    // Use a fixed reasonable spacing for preview (e.g., 20cm square)
-    const spacing = 0.2 
-    
-    const positions = [
-      [-spacing / 2, 0, -spacing / 2],
-      [spacing / 2, 0, -spacing / 2],
-      [-spacing / 2, 0, spacing / 2],
-      [spacing / 2, 0, spacing / 2],
-    ]
-    
-    positions.forEach((pos) => {
-      const clone = root.clone()
-      // root is centered, so we just add the offset
-      clone.position.add(new THREE.Vector3(pos[0], 0, pos[2]))
-      group.add(clone)
-    })
-    
-    // Re-center the group
-    const groupBox = new THREE.Box3().setFromObject(group)
-    const groupCenter = groupBox.getCenter(new THREE.Vector3())
-    group.position.sub(groupCenter)
-    
-    // Scale down the group to fit the preview view
-    const groupSize = groupBox.getSize(new THREE.Vector3())
-    const maxGroupDim = Math.max(groupSize.x, groupSize.y, groupSize.z)
-    
-    // Target size is around 0.45 (similar to single leg target)
-    if (maxGroupDim > 0.45) {
-       const scaleDown = 0.45 / maxGroupDim
-       group.scale.multiplyScalar(scaleDown)
-    }
-    
-    return group
-  }
-  return root
-}
-
-class GLBErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { hasError: boolean }> {
-  constructor(props: { children: ReactNode; fallback: ReactNode }) {
-    super(props)
-    this.state = { hasError: false }
-  }
-
-  static getDerivedStateFromError() {
-    return { hasError: true }
-  }
-
-  componentDidCatch(error: Error) {
-    console.log("[v0] GLB loading error caught:", error.message)
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return this.props.fallback
-    }
-    return this.props.children
-  }
-}
-
-function FallbackGeometry({ option }: { option: BaseOption }) {
-  const geometry = useMemo(() => {
-    // Different fallback shapes based on hardware type
-    if (option.id.includes("wheel") || option.id.includes("rolling")) {
-      return <cylinderGeometry args={[0.15, 0.15, 0.2, 16]} />
-    }
-    if (option.id.includes("rail")) {
-      return <cylinderGeometry args={[0.05, 0.05, 0.4, 8]} />
-    }
-    if (option.id.includes("leg")) {
-      return <cylinderGeometry args={[0.08, 0.08, 0.3, 8]} />
-    }
-    return <boxGeometry args={[0.3, 0.3, 0.3]} />
-  }, [option.id])
-
-  return (
-    <mesh rotation={[0, 0, 0]}>
-      {geometry}
-      <meshStandardMaterial color="#888888" metalness={0.3} roughness={0.7} />
-    </mesh>
-  )
-}
-
-function BaseOptionPreview({ option }: { option: BaseOption }) {
-  if (!option.modelPath || option.disabled || option.modelPath.endsWith(".step")) {
-    return (
-      <div className="flex h-24 w-full items-center justify-center rounded-md bg-muted text-[10px] text-muted-foreground">
-        {option.disabled ? "STEP preview unavailable" : "No 3D preview"}
-      </div>
-    )
-  }
-
-  const isValidSupabaseUrl = option.modelPath.includes("supabase.co/storage")
-  const glbAvailable = isGLBAvailable(option.modelPath)
-  // </CHANGE>
-
-  return (
-    <div className="relative h-24 w-full overflow-hidden rounded-md bg-slate-900/80">
-      <Canvas shadows camera={{ position: [0.75, 0.8, 0.75], fov: 32 }} dpr={[1, 1.5]} frameloop="demand">
-        <ambientLight intensity={0.75} />
-        <directionalLight position={[2.5, 3, 2.5]} intensity={1.2} castShadow />
-        <Suspense fallback={<FallbackGeometry option={option} />}>
-          <GLBErrorBoundary fallback={<FallbackGeometry option={option} />}>
-            {isValidSupabaseUrl && glbAvailable ? (
-              <PreviewModel option={option} />
-            ) : (
-              <FallbackGeometry option={option} />
-            )}
-            {/* </CHANGE> */}
-          </GLBErrorBoundary>
-        </Suspense>
-        <Environment preset="city" />
-      </Canvas>
-    </div>
-  )
-}
-
-function PreviewModel({ option }: { option: BaseOption }) {
-  const modelPath = option.modelPath
-  const gltf = useGLTF(modelPath)
-  const scene = gltf?.scene
-  const loadError = gltf ? false : true
-
-  const prepared = useMemo(() => {
-    if (!scene || loadError) return null
-    return preparePreviewScene(scene, option)
-  }, [scene, option, loadError])
-
-  if (!prepared || loadError) {
-    return <FallbackGeometry option={option} />
-  }
-
-  return <primitive object={prepared} />
-}
-
-interface BaseOptionCardProps {
-  option: BaseOption
+function BaseTypeCard({
+  option,
+  isSelected,
+  onSelect,
+}: {
+  option: BaseTypeOption
   isSelected: boolean
-  onSelect: (option: BaseOption) => void
-}
-
-function BaseOptionCard({ option, isSelected, onSelect }: BaseOptionCardProps) {
-  const disabled = option.disabled
-
+  onSelect: () => void
+}) {
   return (
     <button
       type="button"
-      onClick={() => !disabled && onSelect(option)}
-      disabled={disabled}
+      onClick={onSelect}
       className={cn(
-        "group flex h-full flex-col gap-1.5 rounded-lg border bg-background p-2 text-left transition",
+        "flex flex-col items-center gap-2 rounded-lg border bg-background p-4 text-center transition",
         "hover:border-primary/60 hover:shadow",
         isSelected ? "border-primary ring-2 ring-primary/30" : "border-border",
-        disabled && "cursor-not-allowed opacity-70",
       )}
     >
-      <BaseOptionPreview option={option} />
+      <span className="text-2xl">{option.icon}</span>
+      <span className="text-sm font-medium">{option.label}</span>
+      <span className="text-[11px] text-muted-foreground">{option.description}</span>
+    </button>
+  )
+}
+
+function HardwareCard({
+  component,
+  isSelected,
+  onSelect,
+}: {
+  component: HardwareComponent
+  isSelected: boolean
+  onSelect: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={cn(
+        "group flex flex-col gap-2 rounded-lg border bg-background p-2 text-left transition",
+        "hover:border-primary/60 hover:shadow",
+        isSelected ? "border-primary ring-2 ring-primary/30" : "border-border",
+      )}
+    >
+      <div className="relative h-24 w-full overflow-hidden rounded-md bg-slate-100">
+        {component.image_url ? (
+          <Image
+            src={component.image_url || "/placeholder.svg"}
+            alt={component.name}
+            fill
+            className="object-contain p-2"
+            sizes="(max-width: 768px) 50vw, 33vw"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-[10px] text-muted-foreground">
+            No image
+          </div>
+        )}
+      </div>
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-1.5">
-          <span className="text-xs font-medium leading-tight">{option.label}</span>
-          {option.height > 0 && (
-            <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-              {option.height} cm
+          <span className="text-xs font-medium leading-tight line-clamp-1">{component.name}</span>
+          {component.dimensions?.height && (
+            <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-[10px]">
+              {component.dimensions.height} mm
             </Badge>
           )}
         </div>
-        <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">{option.description}</p>
+        {component.description && (
+          <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">{component.description}</p>
+        )}
       </div>
-      {disabled && <p className="text-[10px] text-muted-foreground/80">Convert STEP to GLB to enable this option.</p>}
     </button>
   )
 }
 
 export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConfig }: BaseTabProps) => {
   const normalizedConfig = normalizeBaseConfig(baseConfig)
-  const selectedOption = BASE_OPTIONS.find((option) => option.id === normalizedConfig.id)
 
-  const activeHeightMm = Math.round((normalizedConfig.height ?? 0) * 10)
+  const [hardwareComponents, setHardwareComponents] = useState<HardwareComponent[]>([])
+  const [isLoadingHardware, setIsLoadingHardware] = useState(false)
 
-  const handleUpdateConfig = (updates: Partial<BaseConfig>) => {
+  useEffect(() => {
+    const fetchHardware = async () => {
+      setIsLoadingHardware(true)
+      try {
+        const components = await getAllHardwareComponents()
+        // Filter only legs and wheels
+        const legsAndWheels = components.filter(
+          (c) =>
+            c.hardware_category?.toLowerCase().includes("leg") ||
+            c.hardware_category?.toLowerCase().includes("wheel") ||
+            c.name?.toLowerCase().includes("leg") ||
+            c.name?.toLowerCase().includes("wheel"),
+        )
+        setHardwareComponents(legsAndWheels)
+      } catch (error) {
+        console.error("[v0] Failed to fetch hardware components:", error)
+      } finally {
+        setIsLoadingHardware(false)
+      }
+    }
+    fetchHardware()
+  }, [])
+
+  const handleBaseTypeSelect = (type: BaseType) => {
+    const option = BASE_TYPE_OPTIONS.find((o) => o.id === type)
+    if (!option) return
+
+    const newConfig: BaseConfig = {
+      ...DEFAULT_BASE_CONFIG,
+      id: type,
+      type: type,
+      label: option.label,
+      description: option.description,
+      // Set default heights based on type
+      height: type === "plinth" ? 10 : type === "wall-mounted" ? 40 : 0,
+      wallMountHeight: type === "wall-mounted" ? 40 : undefined,
+      placement: {
+        type: type === "none" ? "none" : type === "plinth" ? "center" : type === "wall-mounted" ? "wall" : "corners",
+        mount: type === "wall-mounted" ? "wall" : "ground",
+      },
+      showSolidBase: false,
+      // Reset leg selection when changing type
+      selectedLegId: undefined,
+      furnitureLegId: undefined,
+      modelPath: undefined,
+    }
+    setBaseConfig(newConfig)
+  }
+
+  const handlePlinthHeightChange = (value: string) => {
+    const height = value === "" ? 0 : Number.parseFloat(value)
+    if (!isNaN(height)) {
+      setBaseConfig({
+        ...normalizedConfig,
+        height: height,
+        targetHeightCm: height,
+      })
+    }
+  }
+
+  const handlePlinthHeightBlur = (value: string) => {
+    const height = Number.parseFloat(value) || 6
+    const clampedHeight = Math.min(13, Math.max(6, height))
     setBaseConfig({
       ...normalizedConfig,
-      ...updates,
-      id: normalizedConfig.id,
+      height: clampedHeight,
+      targetHeightCm: clampedHeight,
     })
   }
 
-  const handleSelectOption = (option: BaseOption) => {
-    const merged = normalizeBaseConfig({ ...normalizedConfig, ...option })
-    setBaseConfig(merged)
+  const handleWallMountHeightChange = (value: string) => {
+    const height = value === "" ? 0 : Number.parseFloat(value)
+    if (!isNaN(height)) {
+      setBaseConfig({
+        ...normalizedConfig,
+        height: height,
+        wallMountHeight: height,
+      })
+    }
   }
 
-  const handleHeightSelect = (heightMm: number) => {
-    const heightCm = heightMm / 10
-    handleUpdateConfig({ height: heightCm, targetHeightCm: heightCm })
+  const handleWallMountHeightBlur = (value: string) => {
+    const height = Number.parseFloat(value) || 0
+    const clampedHeight = Math.min(200, Math.max(0, height))
+    setBaseConfig({
+      ...normalizedConfig,
+      height: clampedHeight,
+      wallMountHeight: clampedHeight,
+    })
   }
 
-  const handleColorSelect = (color: string) => {
-    handleUpdateConfig({ legColor: color.toLowerCase() })
+  const handleInputFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+    e.target.select()
   }
 
-  const formatHeight = (heightCm?: number) => {
-    if (!heightCm || heightCm <= 0) return null
-    const mm = Math.round(heightCm * 10)
-    return mm % 10 === 0 ? `${heightCm} cm` : `${mm} mm`
+  const handleHardwareSelect = (component: HardwareComponent) => {
+    // Calculate leg height from component dimensions
+    const legHeightMm = component.dimensions?.height || 100
+    const legHeightCm = legHeightMm / 10
+
+    setBaseConfig({
+      ...normalizedConfig,
+      type: "legs",
+      id: component.id,
+      label: component.name,
+      description: component.description || "",
+      height: legHeightCm,
+      targetHeightCm: legHeightCm,
+      selectedLegId: component.id,
+      furnitureLegId: component.id,
+      modelPath: component.model_url || component.model_3d_url,
+      legStyle: "furniture-leg",
+      placement: { type: "corners", insetCm: 4, mount: "ground" },
+    })
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
+      {/* Header */}
       <div className="space-y-1.5">
         <Label className="text-base font-medium">Base Configuration</Label>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
-          Choose a foundation or accessory to mount under the cabinet. 3D previews reflect the hardware that will appear
-          beneath the model.
+          Choose how the furniture is supported. Select a base type and configure its settings.
         </p>
       </div>
-      <div className="space-y-3">
-        {BASE_OPTION_GROUPS.map((group) => (
-          <div key={group.title} className="space-y-1.5">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</div>
-            <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-3">
-              {group.options.map((option) => (
-                <BaseOptionCard
-                  key={option.id}
-                  option={option}
-                  isSelected={normalizedConfig.id === option.id}
-                  onSelect={handleSelectOption}
+
+      <div className="space-y-2">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Base Type</div>
+        <div className="grid grid-cols-2 gap-2">
+          {BASE_TYPE_OPTIONS.map((option) => (
+            <BaseTypeCard
+              key={option.id}
+              option={option}
+              isSelected={normalizedConfig.type === option.id}
+              onSelect={() => handleBaseTypeSelect(option.id)}
+            />
+          ))}
+        </div>
+      </div>
+
+      {normalizedConfig.type === "plinth" && (
+        <div className="rounded-md border bg-muted/10 p-3 space-y-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Plinth Settings</div>
+          <div className="space-y-2">
+            <Label htmlFor="plinth-height" className="text-xs">
+              Height (6-13 cm)
+            </Label>
+            <div className="flex items-center gap-2">
+              <Input
+                id="plinth-height"
+                type="number"
+                min={6}
+                max={13}
+                step={0.5}
+                value={normalizedConfig.height || ""}
+                onChange={(e) => handlePlinthHeightChange(e.target.value)}
+                onFocus={handleInputFocus}
+                onBlur={(e) => handlePlinthHeightBlur(e.target.value)}
+                className="w-24"
+              />
+              <span className="text-xs text-muted-foreground">cm</span>
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              The plinth extends from the left and right panels with a front panel covering the opening.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {normalizedConfig.type === "wall-mounted" && (
+        <div className="rounded-md border bg-muted/10 p-3 space-y-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Wall Mount Settings
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="wall-height" className="text-xs">
+              Height from floor (0-200 cm)
+            </Label>
+            <div className="flex items-center gap-2">
+              <Input
+                id="wall-height"
+                type="number"
+                min={0}
+                max={200}
+                step={1}
+                value={normalizedConfig.wallMountHeight ?? normalizedConfig.height ?? ""}
+                onChange={(e) => handleWallMountHeightChange(e.target.value)}
+                onFocus={handleInputFocus}
+                onBlur={(e) => handleWallMountHeightBlur(e.target.value)}
+                className="w-24"
+              />
+              <span className="text-xs text-muted-foreground">cm</span>
+            </div>
+            <p className="text-[10px] text-muted-foreground">Distance from the floor to the bottom of the furniture.</p>
+          </div>
+        </div>
+      )}
+
+      {normalizedConfig.type === "legs" && (
+        <div className="space-y-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Select Legs or Wheels
+          </div>
+          {isLoadingHardware ? (
+            <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
+              Loading hardware options...
+            </div>
+          ) : hardwareComponents.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-8 text-sm text-muted-foreground">
+              <p>No legs or wheels found.</p>
+              <p className="text-[10px]">Add hardware components in Admin &gt; Hardware.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+              {hardwareComponents.map((component) => (
+                <HardwareCard
+                  key={component.id}
+                  component={component}
+                  isSelected={normalizedConfig.selectedLegId === component.id}
+                  onSelect={() => handleHardwareSelect(component)}
                 />
               ))}
             </div>
-          </div>
-        ))}
-      </div>
-
-      {selectedOption && (selectedOption.heightOptionsMm?.length || selectedOption.colorOptions?.length) ? (
-        <div className="rounded-md border bg-muted/10 p-3 space-y-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Customize</div>
-
-          {selectedOption.heightOptionsMm?.length ? (
-            <div className="space-y-2">
-              <div className="text-[11px] font-medium text-muted-foreground">Height</div>
-              <div className="flex flex-wrap gap-1.5">
-                {selectedOption.heightOptionsMm.map((mm) => {
-                  const cm = mm / 10
-                  const label = mm % 10 === 0 ? `${cm} cm` : `${mm} mm`
-                  const isActive = activeHeightMm === mm
-                  return (
-                    <Button
-                      key={mm}
-                      size="sm"
-                      variant={isActive ? "default" : "outline"}
-                      className="text-[11px] px-2 py-1"
-                      onClick={() => handleHeightSelect(mm)}
-                    >
-                      {label}
-                    </Button>
-                  )
-                })}
-              </div>
-            </div>
-          ) : null}
-
-          {selectedOption.colorOptions?.length ? (
-            <div className="space-y-2">
-              <div className="text-[11px] font-medium text-muted-foreground">Color</div>
-              <div className="flex flex-wrap gap-1.5">
-                {selectedOption.colorOptions.map((color) => {
-                  const isActive = normalizedConfig.legColor?.toLowerCase() === color.toLowerCase()
-                  return (
-                    <Button
-                      key={color}
-                      size="sm"
-                      variant={isActive ? "default" : "outline"}
-                      className="capitalize text-[11px] px-2 py-1"
-                      onClick={() => handleColorSelect(color)}
-                    >
-                      {color}
-                    </Button>
-                  )
-                })}
-              </div>
-            </div>
-          ) : null}
+          )}
         </div>
-      ) : null}
+      )}
 
+      {/* Summary */}
       <div className="rounded-md border bg-muted/20 p-2.5 text-xs">
         <div className="flex items-center justify-between">
-          <div className="font-medium">Selected</div>
+          <div className="font-medium">Selected Configuration</div>
           <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
             {normalizedConfig.type}
           </Badge>
@@ -639,18 +431,34 @@ export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConf
         <div className="mt-2 space-y-1 text-[11px] text-muted-foreground">
           <div className="flex items-center justify-between">
             <span>Base</span>
-            <span className="font-medium text-foreground">{normalizedConfig.label}</span>
+            <span className="font-medium text-foreground">{normalizedConfig.label || "None"}</span>
           </div>
-          {normalizedConfig.height > 0 && (
+          {normalizedConfig.type === "plinth" && (
             <div className="flex items-center justify-between">
-              <span>Elevation</span>
-              <span className="font-medium text-foreground">{formatHeight(normalizedConfig.height)}</span>
+              <span>Plinth Height</span>
+              <span className="font-medium text-foreground">{normalizedConfig.height} cm</span>
+            </div>
+          )}
+          {normalizedConfig.type === "wall-mounted" && (
+            <div className="flex items-center justify-between">
+              <span>Height from Floor</span>
+              <span className="font-medium text-foreground">
+                {normalizedConfig.wallMountHeight ?? normalizedConfig.height} cm
+              </span>
+            </div>
+          )}
+          {normalizedConfig.type === "legs" && normalizedConfig.height > 0 && (
+            <div className="flex items-center justify-between">
+              <span>Leg Height</span>
+              <span className="font-medium text-foreground">{normalizedConfig.height} cm</span>
             </div>
           )}
           {normalizedConfig.modelPath && (
             <div className="flex items-center justify-between">
-              <span>Asset</span>
-              <span className="max-w-[12rem] truncate text-foreground">{normalizedConfig.modelPath}</span>
+              <span>3D Model</span>
+              <span className="max-w-[12rem] truncate text-foreground">
+                {normalizedConfig.modelPath.split("/").pop()}
+              </span>
             </div>
           )}
         </div>
@@ -658,3 +466,12 @@ export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConf
     </div>
   )
 }
+
+export const BASE_OPTIONS = BASE_TYPE_OPTIONS.map((option) => ({
+  id: option.id,
+  label: option.label,
+  type: option.id as BaseType,
+  description: option.description,
+  height: option.id === "plinth" ? 10 : option.id === "wall-mounted" ? 40 : 0,
+  category: "foundations",
+}))

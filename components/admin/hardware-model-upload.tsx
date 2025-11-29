@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Upload, File, ImageIcon, AlertTriangle, CheckCircle } from "lucide-react"
+import { uploadHardwareComponentImage, uploadHardwareComponentModel } from "@/utils/hardware-components-service"
 
 interface HardwareComponent {
   id: string
@@ -90,26 +91,30 @@ export function HardwareModelUpload({ hardware, onUploadComplete, onUploadError 
     const setUploadState = type === "model" ? setModelUpload : type === "image" ? setImageUpload : setDatasheetUpload
 
     try {
-      setUploadState({ progress: 0, status: "uploading", message: "Starting upload..." })
+      setUploadState({ progress: 0, status: "uploading", message: `Uploading ${file.name}...` })
 
-      // Simulate upload progress (replace with actual upload logic)
-      const formData = new FormData()
-      formData.append("file", file)
-      formData.append("hardware_id", hardware.id)
-      formData.append("type", type)
+      let url: string | null = null
 
-      // Mock upload with progress simulation
-      for (let progress = 0; progress <= 100; progress += 10) {
-        await new Promise((resolve) => setTimeout(resolve, 200))
-        setUploadState({
-          progress,
-          status: "uploading",
-          message: `Uploading ${file.name}... ${progress}%`,
-        })
+      // Upload to appropriate Supabase storage bucket
+      if (type === "image") {
+        // Upload to hardware-images bucket
+        setUploadState({ progress: 50, status: "uploading", message: `Uploading to hardware-images bucket...` })
+        url = await uploadHardwareComponentImage(hardware.id, file)
+      } else if (type === "model") {
+        // Upload to hardware-models bucket
+        setUploadState({ progress: 50, status: "uploading", message: `Uploading to hardware-models bucket...` })
+        url = await uploadHardwareComponentModel(hardware.id, file)
+      } else if (type === "datasheet") {
+        // For datasheets, we can use the hardware-images bucket with a subfolder
+        // or create a dedicated bucket. Using hardware-images for now.
+        setUploadState({ progress: 50, status: "uploading", message: `Uploading datasheet...` })
+        // Datasheets not yet implemented in the service, show error
+        throw new Error("Datasheet upload not yet implemented")
       }
 
-      // Mock successful upload
-      const mockUrl = `https://storage.example.com/hardware/${hardware.id}/${type}/${file.name}`
+      if (!url) {
+        throw new Error(`Failed to upload ${type}. Please check storage bucket permissions.`)
+      }
 
       setUploadState({
         progress: 100,
@@ -117,7 +122,7 @@ export function HardwareModelUpload({ hardware, onUploadComplete, onUploadError 
         message: "Upload completed successfully!",
       })
 
-      onUploadComplete(mockUrl, type)
+      onUploadComplete(url, type)
 
       // Reset after 3 seconds
       setTimeout(() => {

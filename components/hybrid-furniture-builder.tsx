@@ -131,13 +131,15 @@ function deriveDoorStateFromFrontsLocal(
 
   const hasDoors = compartmentDoors.some((entry) => entry.type !== "none")
 
+  // instead of always defaulting to "double" for multiple compartments
   let resolvedDoorType = "none"
   if (hasDoors) {
-    if (compartmentDoors.length > 1) {
-      resolvedDoorType = "double"
+    // Find the first non-none door type to use as the resolved type
+    const firstDoorWithType = compartmentDoors.find((entry) => entry.type !== "none")
+    if (firstDoorWithType) {
+      resolvedDoorType = firstDoorWithType.type
     } else {
-      const [first] = compartmentDoors
-      resolvedDoorType = first.type === "none" ? "single-left" : first.type
+      resolvedDoorType = "single-left"
     }
   }
 
@@ -157,8 +159,10 @@ function deriveDoorStateFromFrontsLocal(
     ...baseDoorConfig,
     hasDoors,
     type: resolvedDoorType,
-    handleType: baseDoorConfig.handleType || globalHandle.type,
-    handleColor: baseDoorConfig.handleColor || globalHandle.color,
+    handleType: globalHandle.type,
+    handleColor: globalHandle.color,
+    handleSize: globalHandle.size,
+    handlePosition: globalHandle.position,
     mountingType: mountingStyle,
   }
 

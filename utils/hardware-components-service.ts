@@ -556,6 +556,19 @@ export async function uploadHardwareComponentImage(componentId: string, file: Fi
       data: { publicUrl },
     } = supabase.storage.from("hardware-images").getPublicUrl(filePath)
 
+    const { error: updateError } = await supabase
+      .from("hardware_components")
+      .update({
+        image_url: publicUrl,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", componentId)
+
+    if (updateError) {
+      console.error("Error saving image URL to database:", updateError)
+      // Still return the URL even if DB update fails - the upload succeeded
+    }
+
     return publicUrl
   } catch (error) {
     console.error("Error uploading hardware component image:", error)
@@ -579,6 +592,19 @@ export async function uploadHardwareComponentModel(componentId: string, file: Fi
     const {
       data: { publicUrl },
     } = supabase.storage.from("hardware-models").getPublicUrl(filePath)
+
+    const { error: updateError } = await supabase
+      .from("hardware_components")
+      .update({
+        model_3d_url: publicUrl,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", componentId)
+
+    if (updateError) {
+      console.error("Error saving model URL to database:", updateError)
+      // Still return the URL even if DB update fails - the upload succeeded
+    }
 
     return publicUrl
   } catch (error) {
