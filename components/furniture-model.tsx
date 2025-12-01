@@ -14,11 +14,13 @@ import { Hardware3DComponent } from "@/components/furniture-parts/Hardware3DComp
 
 interface CompartmentInteriorConfig {
   id: string
-  type: "empty" | "shelves" | "drawers" | "hanging-rod" | "shoe-rack" | "pull-out-basket" | "clothes-lift"
+  type: "empty" | "shelves" | "drawers" | "hanging-rod" | "shoe-rack" | "pull-out-basket" | "clothes-lift" | "flap"
   shelfCount?: number
   drawerCount?: number
   rodHeight?: number
   hasLighting?: boolean
+  clothesLiftHeight?: number
+  flapDirection?: "up" | "down"
 }
 
 interface FurnitureModelProps {
@@ -1236,10 +1238,18 @@ export function FurnitureModel({
   }
 
   // Add a function to render different door handle types
-  const renderDoorHandle = (position: [number, number, number], isRightSide = false) => {
+  // Handle positioning is based on door type and hinge position:
+  // - Single door with left hinge: handle on right side
+  // - Single door with right hinge: handle on left side
+  // - Double door: handles near center (opposite sides of each door)
+  const renderDoorHandle = (position: [number, number, number], isRightSide = false, doorWidth?: number) => {
     // Get handle type and color from doorConfig, with defaults
     const handleType = doorConfig?.handleType || "bar"
     const handleColor = doorConfig?.handleColor || "#888888"
+
+    // Calculate handle offset from door edge (typically 3-5cm from edge)
+    const handleEdgeOffset = 0.04 // 4cm from edge
+    const effectiveDoorWidth = doorWidth || width
 
     // Prefer GLB handle when available
     const glb = getHandleModelUrl(handleType)
@@ -1247,10 +1257,7 @@ export function FurnitureModel({
       // Rotate to face forward; if right side, mirror via rotateY
       let rotateY = 0
 
-      // Fix for bow handle rotation - it seems to be rotated 90 degrees incorrectly
-      // or needs specific orientation. The user said "Rotate little handlers".
-      // If it's a bow handle, we might need to rotate it.
-      // Let's try rotating it 90 degrees (PI/2) if it's a bow handle.
+      // Fix for bow handle rotation
       if (handleType === "bow") {
         rotateY = Math.PI / 2
       }
@@ -1265,6 +1272,15 @@ export function FurnitureModel({
     // Set default position offset for Z
     let [x, y, z] = position
     z = z + doorThickness / 2 // Position handle on the surface of the door
+
+    // Adjust X position based on which side the handle should be on
+    // For single doors: handle is on the opposite side of the hinge
+    // For double doors: handles are near the center opening
+    if (isRightSide) {
+      x = x - effectiveDoorWidth / 2 + handleEdgeOffset
+    } else {
+      x = x + effectiveDoorWidth / 2 - handleEdgeOffset
+    }
 
     switch (handleType) {
       case "knob":
@@ -1284,9 +1300,7 @@ export function FurnitureModel({
         // Edge pull handle (recessed into door edge)
         return (
           <group
-            position={
-              isRightSide ? [x + 0.01, y, z - doorThickness / 2 - 0.005] : [x - 0.01, y, z - doorThickness / 2 - 0.005]
-            }
+            position={[x, y, z - doorThickness / 2 - 0.005]}
             rotation={[0, isRightSide ? Math.PI / 2 : -Math.PI / 2, 0]}
           >
             <Box args={[0.02, 0.08, 0.01]}>
@@ -1299,21 +1313,69 @@ export function FurnitureModel({
         // No visible handle (push-to-open mechanism)
         return null
 
+      case "shell":
+        // Shell/cup handle
+        return (
+          <group position={[x, y, z]}>
+            <mesh rotation={[0, 0, 0]}>
+              <sphereGeometry args={[0.025, 16, 8, 0, Math.PI]} />
+              <meshStandardMaterial color={handleColor} metalness={0.7} roughness={0.3} side={2} />
+            </mesh>
+          </group>
+        )
+
+      case "bow":
+        // Bow/arch handle
+        return (
+          <group position={[x, y, z]}>
+            {/* Mounting points */}
+            <Cylinder args={[0.004, 0.004, 0.015, 8]} position={[-0.04, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+            <Cylinder args={[0.004, 0.004, 0.015, 8]} position={[0.04, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+            {/* Bow arc */}
+            <mesh position={[0, 0, 0.02]}>
+              <torusGeometry args={[0.04, 0.005, 8, 16, Math.PI]} />
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </mesh>
+          </group>
+        )
+
+      case "rail":
+        // Rail handle (long horizontal bar)
+        return (
+          <group position={[x, y, z]}>
+            {/* Rail mounts */}
+            <Cylinder args={[0.006, 0.006, 0.02, 8]} position={[-0.06, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+            <Cylinder args={[0.006, 0.006, 0.02, 8]} position={[0.06, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+            {/* Rail bar */}
+            <Cylinder args={[0.006, 0.006, 0.14, 8]} position={[0, 0, 0.015]} rotation={[0, 0, Math.PI / 2]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+          </group>
+        )
+
       case "bar":
       default:
-        // Standard bar handle
+        // Standard bar handle (vertical orientation for doors)
         return (
           <group position={[x, y, z]}>
             {/* Bar handle mounts */}
-            <Cylinder args={[0.005, 0.005, 0.02, 8]} position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <Cylinder args={[0.005, 0.005, 0.02, 8]} position={[0, 0.04, 0]} rotation={[Math.PI / 2, 0, 0]}>
               <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
             </Cylinder>
-            <Cylinder args={[0.005, 0.005, 0.02, 8]} position={[0, -0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <Cylinder args={[0.005, 0.005, 0.02, 8]} position={[0, -0.04, 0]} rotation={[Math.PI / 2, 0, 0]}>
               <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
             </Cylinder>
 
-            {/* Bar handle */}
-            <Cylinder args={[0.005, 0.005, 0.08, 8]} position={[0, 0, 0.01]} rotation={[0, 0, Math.PI / 2]}>
+            {/* Bar handle (vertical) */}
+            <Cylinder args={[0.005, 0.005, 0.1, 8]} position={[0, 0, 0.015]}>
               <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
             </Cylinder>
           </group>
@@ -1345,7 +1407,8 @@ export function FurnitureModel({
   const drawerMaterialProps = getDrawerMaterialProps()
 
   // Add a function to render different drawer handle types
-  const renderDrawerHandle = (position: [number, number, number]) => {
+  // Drawer handles are typically centered horizontally and positioned near the top of the drawer front
+  const renderDrawerHandle = (position: [number, number, number], drawerWidth?: number) => {
     // Get handle type and color from drawerConfig, with defaults
     const handleType = drawerConfig?.handleType || "bar"
     const handleColor = drawerConfig?.handleColor || "#888888"
@@ -1361,36 +1424,153 @@ export function FurnitureModel({
 
     switch (handleType) {
       case "knob":
-        // Round knob handle
+        // Round knob handle - centered on drawer
         return (
           <group position={[x, y, z]}>
             <Cylinder args={[0.015, 0.015, 0.02, 16]} rotation={[Math.PI / 2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+            <Cylinder args={[0.02, 0.015, 0.005, 16]} position={[0, 0, 0.0125]} rotation={[Math.PI / 2, 0, 0]}>
               <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
             </Cylinder>
           </group>
         )
 
       case "edge":
-        // Edge pull handle (recessed into drawer front)
+        // Edge pull handle (recessed into drawer front top edge)
         return (
-          <group position={[x, y, z - 0.01]}>
-            <Box args={[0.08, 0.02, 0.01]}>
+          <group position={[x, y + 0.02, z - 0.01]}>
+            <Box args={[0.1, 0.015, 0.01]}>
               <meshStandardMaterial color="#333333" />
             </Box>
           </group>
         )
 
       case "push":
+      case "invisible":
         // No visible handle (push-to-open mechanism)
+        return null
+
+      case "shell":
+        // Shell/cup handle - horizontal orientation for drawers
+        return (
+          <group position={[x, y, z]} rotation={[Math.PI / 2, 0, 0]}>
+            <mesh>
+              <sphereGeometry args={[0.025, 16, 8, 0, Math.PI]} />
+              <meshStandardMaterial color={handleColor} metalness={0.7} roughness={0.3} side={2} />
+            </mesh>
+          </group>
+        )
+
+      case "bow":
+        // Bow/arch handle - horizontal for drawers
+        return (
+          <group position={[x, y, z]}>
+            {/* Mounting points */}
+            <Cylinder args={[0.004, 0.004, 0.015, 8]} position={[-0.04, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+            <Cylinder args={[0.004, 0.004, 0.015, 8]} position={[0.04, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+            {/* Bow arc - rotated for horizontal orientation */}
+            <mesh position={[0, 0, 0.02]} rotation={[0, 0, Math.PI / 2]}>
+              <torusGeometry args={[0.04, 0.005, 8, 16, Math.PI]} />
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </mesh>
+          </group>
+        )
+
+      case "rail":
+        // Rail handle - horizontal bar for drawers
+        const railWidth = Math.min(drawerWidth ? drawerWidth * 0.6 : 0.12, 0.2)
+        return (
+          <group position={[x, y, z]}>
+            {/* Rail mounts */}
+            <Cylinder args={[0.006, 0.006, 0.02, 8]} position={[-railWidth / 2, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+            <Cylinder args={[0.006, 0.006, 0.02, 8]} position={[railWidth / 2, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+            {/* Rail bar */}
+            <Cylinder args={[0.006, 0.006, railWidth, 8]} position={[0, 0, 0.015]} rotation={[0, 0, Math.PI / 2]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+          </group>
+        )
+
+      case "bar":
+      default:
+        // Standard bar handle - horizontal for drawers
+        const barWidth = Math.min(drawerWidth ? drawerWidth * 0.5 : 0.1, 0.15)
+        return (
+          <group position={[x, y, z]}>
+            {/* Bar handle mounts */}
+            <Cylinder args={[0.005, 0.005, 0.02, 8]} position={[-barWidth / 2, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+            <Cylinder args={[0.005, 0.005, 0.02, 8]} position={[barWidth / 2, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+
+            {/* Bar handle (horizontal) */}
+            <Cylinder args={[0.005, 0.005, barWidth, 8]} position={[0, 0, 0.015]} rotation={[0, 0, Math.PI / 2]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+          </group>
+        )
+    }
+  }
+
+  // Add a function to render flap handles
+  // Flap handles are typically centered horizontally and positioned based on flap direction
+  const renderFlapHandle = (position: [number, number, number], isUpFlap: boolean, flapWidth?: number) => {
+    // Get handle type and color from doorConfig (flaps use door config), with defaults
+    const handleType = doorConfig?.handleType || "bar"
+    const handleColor = doorConfig?.handleColor || "#888888"
+
+    const [x, y, z] = position
+
+    switch (handleType) {
+      case "knob":
+        return (
+          <group position={[x, y, z]}>
+            <Cylinder args={[0.012, 0.012, 0.018, 16]} rotation={[Math.PI / 2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+          </group>
+        )
+
+      case "edge":
+        // Edge pull - horizontal for flaps
+        return (
+          <group position={[x, y, z - 0.01]}>
+            <Box args={[0.08, 0.012, 0.008]}>
+              <meshStandardMaterial color="#333333" />
+            </Box>
+          </group>
+        )
+
+      case "invisible":
+      case "push":
         return null
 
       case "bar":
       default:
-        // Standard bar handle
+        // Horizontal bar handle for flaps
+        const barWidth = Math.min(flapWidth ? flapWidth * 0.4 : 0.08, 0.12)
         return (
           <group position={[x, y, z]}>
+            {/* Bar handle mounts */}
+            <Cylinder args={[0.004, 0.004, 0.015, 8]} position={[-barWidth / 2, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+            <Cylinder args={[0.004, 0.004, 0.015, 8]} position={[barWidth / 2, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
             {/* Bar handle */}
-            <Cylinder args={[0.005, 0.005, 0.1, 8]} position={[0, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <Cylinder args={[0.004, 0.004, barWidth, 8]} position={[0, 0, 0.012]} rotation={[0, 0, Math.PI / 2]}>
               <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
             </Cylinder>
           </group>
@@ -1522,6 +1702,7 @@ export function FurnitureModel({
               {config.type === "shoe-rack" && renderShoeRack(config, compWidth, compHeight, compDepth)}
               {config.type === "pull-out-basket" && renderPullOutBasket(config, compWidth, compHeight, compDepth)}
               {config.type === "clothes-lift" && renderClothesLift(config, compWidth, compHeight, compDepth)}
+              {config.type === "flap" && renderFlapDoor(config, compWidth, compHeight, compDepth)}
               {config.hasLighting && renderLEDLighting(compWidth, compHeight, compDepth)}
             </group>
           )
@@ -1572,6 +1753,69 @@ export function FurnitureModel({
         >
           <meshStandardMaterial color="#333333" roughness={0.8} />
         </Cylinder>
+      </group>
+    )
+  }
+
+  // Render flap door interior
+  const renderFlapDoor = (
+    config: CompartmentInteriorConfig,
+    compWidth: number,
+    compHeight: number,
+    compDepth: number,
+  ) => {
+    const flapThickness = 0.018
+    const flapHeight = Math.min(compHeight * 0.4, 0.3) // 40% of compartment height, max 30cm
+    const isUpFlap = config.flapDirection === "up"
+    const flapY = isUpFlap ? compHeight / 2 - flapHeight / 2 : -compHeight / 2 + flapHeight / 2
+    const hingeY = isUpFlap ? compHeight / 2 - 0.01 : -compHeight / 2 + 0.01
+    
+    // Handle position: near the edge opposite to the hinge
+    const handleY = isUpFlap ? flapY - flapHeight / 2 + 0.03 : flapY + flapHeight / 2 - 0.03
+
+    return (
+      <group>
+        {/* Flap panel */}
+        <RoundedBox
+          args={[compWidth - 0.01, flapHeight, flapThickness]}
+          radius={0.002}
+          position={[0, flapY, compDepth / 2 - flapThickness / 2]}
+          smoothness={4}
+        >
+          <primitive object={furnitureMaterial} attach="material" />
+        </RoundedBox>
+
+        {/* Hinge mechanism */}
+        <Cylinder
+          args={[0.006, 0.006, compWidth - 0.02, 8]}
+          rotation={[0, 0, Math.PI / 2]}
+          position={[0, hingeY, compDepth / 2 - 0.02]}
+        >
+          <meshStandardMaterial color="#888888" metalness={0.7} roughness={0.3} />
+        </Cylinder>
+
+        {/* Flap handle - using the dedicated flap handle renderer */}
+        {renderFlapHandle([0, handleY, compDepth / 2 + flapThickness / 2], isUpFlap, compWidth)}
+
+        {/* Gas struts for up-opening flaps */}
+        {isUpFlap && (
+          <>
+            <Cylinder
+              args={[0.004, 0.004, flapHeight * 0.6, 8]}
+              rotation={[Math.PI / 6, 0, 0]}
+              position={[-compWidth / 2 + 0.05, flapY - flapHeight * 0.15, compDepth / 2 - 0.05]}
+            >
+              <meshStandardMaterial color="#333333" metalness={0.6} roughness={0.4} />
+            </Cylinder>
+            <Cylinder
+              args={[0.004, 0.004, flapHeight * 0.6, 8]}
+              rotation={[Math.PI / 6, 0, 0]}
+              position={[compWidth / 2 - 0.05, flapY - flapHeight * 0.15, compDepth / 2 - 0.05]}
+            >
+              <meshStandardMaterial color="#333333" metalness={0.6} roughness={0.4} />
+            </Cylinder>
+          </>
+        )}
       </group>
     )
   }
@@ -1897,13 +2141,20 @@ export function FurnitureModel({
 
         if (baseConfig.legStyle === "furniture-leg" && baseConfig.furnitureLegId) {
           console.log("[v0] Rendering hardware legs with ID:", baseConfig.furnitureLegId)
+          // Inset from edges: 5cm from sides, positioned at bottom of furniture
+          const legInset = 0.05 // 5cm inset from edges
+          const legY = -baseHeight / 2 // Center of leg height below furniture bottom
           return (
             <>
               {[
-                [-width / 2 + 0.05, -baseHeight / 2, -depth / 2 + 0.05] as [number, number, number],
-                [width / 2 - 0.05, -baseHeight / 2, -depth / 2 + 0.05] as [number, number, number],
-                [-width / 2 + 0.05, -baseHeight / 2, depth / 2 - 0.05] as [number, number, number],
-                [width / 2 - 0.05, -baseHeight / 2, depth / 2 - 0.05] as [number, number, number],
+                // Front-left leg
+                [-width / 2 + legInset, legY, depth / 2 - legInset] as [number, number, number],
+                // Front-right leg
+                [width / 2 - legInset, legY, depth / 2 - legInset] as [number, number, number],
+                // Back-left leg
+                [-width / 2 + legInset, legY, -depth / 2 + legInset] as [number, number, number],
+                // Back-right leg
+                [width / 2 - legInset, legY, -depth / 2 + legInset] as [number, number, number],
               ].map((position, index) => (
                 <HardwareLegModel
                   key={index}
@@ -1921,11 +2172,18 @@ export function FurnitureModel({
         console.log("[v0] Rendering default legs with style:", baseConfig.legStyle)
 
         // Calculate leg positions including middle legs if width > 80cm
+        // Legs are positioned at corners with proper inset from edges
+        const legInset = Math.max(legThickness, 0.04) // At least 4cm inset
+        const legY = -baseHeight / 2 // Center of leg height below furniture bottom
         const legPositions: [number, number, number][] = [
-          [-width / 2 + legThickness, -baseHeight / 2, -depth / 2 + legThickness],
-          [width / 2 - legThickness, -baseHeight / 2, -depth / 2 + legThickness],
-          [-width / 2 + legThickness, -baseHeight / 2, depth / 2 - legThickness],
-          [width / 2 - legThickness, -baseHeight / 2, depth / 2 - legThickness],
+          // Back-left leg
+          [-width / 2 + legInset, legY, -depth / 2 + legInset],
+          // Back-right leg
+          [width / 2 - legInset, legY, -depth / 2 + legInset],
+          // Front-left leg
+          [-width / 2 + legInset, legY, depth / 2 - legInset],
+          // Front-right leg
+          [width / 2 - legInset, legY, depth / 2 - legInset],
         ]
 
         // Add middle leg(s) if width exceeds 80cm
@@ -1937,10 +2195,10 @@ export function FurnitureModel({
           // Distribute middle legs evenly across the width
           for (let i = 0; i < middleLegCount; i++) {
             const xPosition = -width / 2 + 0.8 * (i + 1)
-            // Front middle leg
-            legPositions.push([xPosition, -baseHeight / 2, -depth / 2 + legThickness])
             // Back middle leg
-            legPositions.push([xPosition, -baseHeight / 2, depth / 2 - legThickness])
+            legPositions.push([xPosition, legY, -depth / 2 + legInset])
+            // Front middle leg
+            legPositions.push([xPosition, legY, depth / 2 - legInset])
           }
         }
 

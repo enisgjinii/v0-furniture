@@ -179,6 +179,12 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
     } else if (type === "sliding-door") {
       baseConfig.hingePosition = undefined
       baseConfig.openingAngle = undefined
+    } else if (type === "flap-up") {
+      baseConfig.hingePosition = "top"
+      baseConfig.openingAngle = 90
+    } else if (type === "flap-down") {
+      baseConfig.hingePosition = "bottom"
+      baseConfig.openingAngle = 90
     }
 
     onFrontConfigChange(compartmentId, baseConfig)
@@ -424,6 +430,74 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                     />
                   </>
                 )}
+
+                {config.type === "flap-up" && (
+                  <>
+                    <rect
+                      x={scaledX + 2}
+                      y={scaledY + 2}
+                      width={scaledWidth - 4}
+                      height={scaledHeight * 0.4}
+                      fill="white"
+                      stroke="#333"
+                      strokeWidth="1"
+                      className="pointer-events-none"
+                    />
+                    {/* Hinge at top */}
+                    <line
+                      x1={scaledX + 4}
+                      y1={scaledY + 4}
+                      x2={scaledX + scaledWidth - 4}
+                      y2={scaledY + 4}
+                      stroke="#999"
+                      strokeWidth="2"
+                      className="pointer-events-none"
+                    />
+                    {/* Handle at bottom */}
+                    <rect
+                      x={scaledX + scaledWidth / 2 - 10}
+                      y={scaledY + scaledHeight * 0.4 - 6}
+                      width="20"
+                      height="3"
+                      fill="#666"
+                      className="pointer-events-none"
+                    />
+                  </>
+                )}
+
+                {config.type === "flap-down" && (
+                  <>
+                    <rect
+                      x={scaledX + 2}
+                      y={scaledY + scaledHeight - scaledHeight * 0.4}
+                      width={scaledWidth - 4}
+                      height={scaledHeight * 0.4 - 2}
+                      fill="white"
+                      stroke="#333"
+                      strokeWidth="1"
+                      className="pointer-events-none"
+                    />
+                    {/* Hinge at bottom */}
+                    <line
+                      x1={scaledX + 4}
+                      y1={scaledY + scaledHeight - 4}
+                      x2={scaledX + scaledWidth - 4}
+                      y2={scaledY + scaledHeight - 4}
+                      stroke="#999"
+                      strokeWidth="2"
+                      className="pointer-events-none"
+                    />
+                    {/* Handle at top */}
+                    <rect
+                      x={scaledX + scaledWidth / 2 - 10}
+                      y={scaledY + scaledHeight - scaledHeight * 0.4 + 3}
+                      width="20"
+                      height="3"
+                      fill="#666"
+                      className="pointer-events-none"
+                    />
+                  </>
+                )}
               </g>
             )
           })}
@@ -576,8 +650,90 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                     </div>
                   </Label>
                 </div>
+
+                <div className="flex items-center space-x-2 p-3 border rounded-lg hover:bg-gray-50 transition-colors">
+                  <RadioGroupItem value="flap-up" id="flap-up" />
+                  <Label htmlFor="flap-up" className="flex-1 cursor-pointer">
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 border-2 border-current rounded-sm flex items-end justify-center pb-0.5">
+                        <div className="w-4 h-0.5 bg-current" />
+                      </div>
+                      <div>
+                        <span className="font-medium text-sm">Flap Up</span>
+                        <p className="text-xs text-gray-500">Opens upward with gas struts</p>
+                      </div>
+                    </div>
+                  </Label>
+                </div>
+
+                <div className="flex items-center space-x-2 p-3 border rounded-lg hover:bg-gray-50 transition-colors">
+                  <RadioGroupItem value="flap-down" id="flap-down" />
+                  <Label htmlFor="flap-down" className="flex-1 cursor-pointer">
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 border-2 border-current rounded-sm flex items-start justify-center pt-0.5">
+                        <div className="w-4 h-0.5 bg-current" />
+                      </div>
+                      <div>
+                        <span className="font-medium text-sm">Flap Down</span>
+                        <p className="text-xs text-gray-500">Opens downward</p>
+                      </div>
+                    </div>
+                  </Label>
+                </div>
               </RadioGroup>
             </div>
+
+            {(selectedCompartment.config.type === "flap-up" ||
+              selectedCompartment.config.type === "flap-down") && (
+              <>
+                <Separator />
+                <div className="bg-blue-50 p-3 rounded-md">
+                  <p className="text-sm text-blue-800">
+                    <strong>Flap Configuration:</strong> This compartment has a {selectedCompartment.config.type === "flap-up" ? "upward" : "downward"} opening flap.
+                    {selectedCompartment.config.type === "flap-up" && " Gas struts will be added for smooth operation."}
+                  </p>
+                </div>
+
+                <div>
+                  <Label className="text-sm font-medium mb-3 block">Mounting Style</Label>
+                  <RadioGroup
+                    value={selectedCompartment.config.mountingStyle}
+                    onValueChange={(value) => {
+                      if (selectedCompartmentId && value !== selectedCompartment.config.mountingStyle) {
+                        handleFrontConfigUpdate(selectedCompartmentId, { mountingStyle: value as "overlay" | "inset" })
+                      }
+                    }}
+                    className="grid grid-cols-2 gap-3"
+                  >
+                    <Label
+                      htmlFor="flap-overlay"
+                      className={`relative p-3 border-2 rounded-lg text-center transition-colors cursor-pointer block ${
+                        selectedCompartment.config.mountingStyle === "overlay"
+                          ? "border-blue-500 bg-blue-50"
+                          : "border-gray-200 hover:border-gray-300"
+                      }`}
+                    >
+                      <RadioGroupItem value="overlay" id="flap-overlay" className="sr-only" />
+                      <span className="text-sm font-medium">Overlay</span>
+                      <p className="text-xs text-gray-500">Covers frame edges</p>
+                    </Label>
+
+                    <Label
+                      htmlFor="flap-inset"
+                      className={`relative p-3 border-2 rounded-lg text-center transition-colors cursor-pointer block ${
+                        selectedCompartment.config.mountingStyle === "inset"
+                          ? "border-blue-500 bg-blue-50"
+                          : "border-gray-200 hover:border-gray-300"
+                      }`}
+                    >
+                      <RadioGroupItem value="inset" id="flap-inset" className="sr-only" />
+                      <span className="text-sm font-medium">Inset</span>
+                      <p className="text-xs text-gray-500">Fits within frame</p>
+                    </Label>
+                  </RadioGroup>
+                </div>
+              </>
+            )}
 
             {(selectedCompartment.config.type === "single-door" ||
               selectedCompartment.config.type === "double-door") && (
@@ -723,54 +879,50 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
                   </Select>
                 </div>
 
-                {selectedCompartment.config.type !== "sliding-door" && (
-                  <div>
-                    <Label className="text-sm font-medium mb-2 block">Hinge Position</Label>
-                    <Select
-                      value={selectedCompartment.config.hingePosition}
-                      onValueChange={(value) =>
-                        handleFrontConfigUpdate(selectedCompartmentId!, {
-                          hingePosition: value as FrontConfig["hingePosition"],
-                        })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="left">Left Side</SelectItem>
-                        <SelectItem value="right">Right Side</SelectItem>
-                        {selectedCompartment.config.type === "double-door" && (
-                          <SelectItem value="both">Both Sides</SelectItem>
-                        )}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
+                <div>
+                  <Label className="text-sm font-medium mb-2 block">Hinge Position</Label>
+                  <Select
+                    value={selectedCompartment.config.hingePosition}
+                    onValueChange={(value) =>
+                      handleFrontConfigUpdate(selectedCompartmentId!, {
+                        hingePosition: value as FrontConfig["hingePosition"],
+                      })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="left">Left Side</SelectItem>
+                      <SelectItem value="right">Right Side</SelectItem>
+                      {selectedCompartment.config.type === "double-door" && (
+                        <SelectItem value="both">Both Sides</SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
 
-                {selectedCompartment.config.type !== "sliding-door" && (
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <Label className="text-sm font-medium">Opening Angle</Label>
-                      <Badge variant="secondary">{selectedCompartment.config.openingAngle || 110}°</Badge>
-                    </div>
-                    <Slider
-                      value={[selectedCompartment.config.openingAngle || 110]}
-                      onValueChange={(value) =>
-                        handleFrontConfigUpdate(selectedCompartmentId!, { openingAngle: value[0] })
-                      }
-                      min={90}
-                      max={180}
-                      step={5}
-                      className="w-full"
-                    />
-                    <div className="flex justify-between text-xs text-gray-500 mt-1">
-                      <span>90°</span>
-                      <span>135°</span>
-                      <span>180°</span>
-                    </div>
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <Label className="text-sm font-medium">Opening Angle</Label>
+                    <Badge variant="secondary">{selectedCompartment.config.openingAngle || 110}°</Badge>
                   </div>
-                )}
+                  <Slider
+                    value={[selectedCompartment.config.openingAngle || 110]}
+                    onValueChange={(value) =>
+                      handleFrontConfigUpdate(selectedCompartmentId!, { openingAngle: value[0] })
+                    }
+                    min={90}
+                    max={180}
+                    step={5}
+                    className="w-full"
+                  />
+                  <div className="flex justify-between text-xs text-gray-500 mt-1">
+                    <span>90°</span>
+                    <span>135°</span>
+                    <span>180°</span>
+                  </div>
+                </div>
 
                 <Separator />
                 <div className="flex gap-2">

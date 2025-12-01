@@ -165,13 +165,23 @@ export function HandlesTab({
     return "bg-blue-100 border-blue-300 text-blue-800"
   }
 
-  const materialColors = {
+  const materialColors: Record<string, string> = {
     "stainless-steel": "#C0C0C0",
     "black-steel": "#2C2C2C",
     brass: "#B5A642",
     chrome: "#E8E8E8",
     wood: "#8B4513",
     leather: "#654321",
+  }
+
+  // Material properties for 3D rendering
+  const materialProperties: Record<string, { metalness: number; roughness: number }> = {
+    "stainless-steel": { metalness: 0.8, roughness: 0.2 },
+    "black-steel": { metalness: 0.7, roughness: 0.3 },
+    brass: { metalness: 0.9, roughness: 0.15 },
+    chrome: { metalness: 0.95, roughness: 0.1 },
+    wood: { metalness: 0.0, roughness: 0.7 },
+    leather: { metalness: 0.0, roughness: 0.8 },
   }
 
   return (
@@ -458,7 +468,7 @@ export function HandlesTab({
                           </div>
 
                           <div>
-                            <Label className="text-sm font-medium mb-2 block">Position</Label>
+                            <Label className="text-sm font-medium mb-2 block">Vertical Position</Label>
                             <Select
                               value={config.position}
                               onValueChange={(value) =>
@@ -476,7 +486,29 @@ export function HandlesTab({
                                 <SelectItem value="bottom">Bottom</SelectItem>
                               </SelectContent>
                             </Select>
+                            <p className="text-xs text-gray-500 mt-1">
+                              Handle is automatically positioned on the opposite side of the hinge
+                            </p>
                           </div>
+
+                          {config.type === "bar" && (
+                            <div>
+                              <div className="flex items-center justify-between mb-2">
+                                <Label className="text-sm font-medium">Handle Length</Label>
+                                <Badge variant="secondary">{config.spacing || 128}mm</Badge>
+                              </div>
+                              <Slider
+                                value={[config.spacing || 128]}
+                                onValueChange={(value) =>
+                                  handleIndividualConfigChange(selectedCompartment, { spacing: value[0] })
+                                }
+                                min={64}
+                                max={320}
+                                step={32}
+                                className="w-full"
+                              />
+                            </div>
+                          )}
                         </>
                       )}
 
@@ -505,6 +537,36 @@ export function HandlesTab({
           )}
         </>
       )}
+
+      {/* Drawer & Flap Handles Info */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Grip className="w-5 h-5" />
+            Drawer & Flap Handles
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            <p className="text-sm text-gray-600">
+              Handles for drawers and flaps are configured in the Interior tab when you select those options.
+            </p>
+            <div className="bg-blue-50 p-3 rounded-md">
+              <p className="text-sm text-blue-800">
+                <strong>Drawer handles:</strong> Automatically centered horizontally, positioned near the top of each drawer front.
+              </p>
+            </div>
+            <div className="bg-green-50 p-3 rounded-md">
+              <p className="text-sm text-green-800">
+                <strong>Flap handles:</strong> Positioned on the edge opposite to the hinge for easy grip.
+              </p>
+            </div>
+            <p className="text-xs text-gray-500">
+              Handle type and material follow the global or individual door handle settings.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Handle Summary */}
       <Card>

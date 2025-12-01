@@ -16,16 +16,20 @@ import { Furniture2DStructureVisualizer } from "@/components/furniture-2d-struct
 
 interface CompartmentConfig {
   id: string
-  type: "empty" | "shelves" | "drawers" | "hanging-rod" | "shoe-rack" | "pull-out-basket"
+  type: "empty" | "shelves" | "drawers" | "hanging-rod" | "shoe-rack" | "pull-out-basket" | "clothes-lift" | "flap"
   shelfCount?: number
   drawerCount?: number
   rodHeight?: number
   hasLighting?: boolean
+  flapDirection?: "up" | "down"
+  clothesLiftHeight?: number
 }
 
 const DEFAULT_SHELF_COUNT = 2
 const DEFAULT_DRAWER_COUNT = 3
 const DEFAULT_ROD_HEIGHT = 170
+const DEFAULT_CLOTHES_LIFT_HEIGHT = 100
+const DEFAULT_FLAP_DIRECTION = "up"
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
 
@@ -42,6 +46,10 @@ const createBaseConfig = (id: string, type: CompartmentConfig["type"]): Compartm
     base.drawerCount = DEFAULT_DRAWER_COUNT
   } else if (type === "hanging-rod") {
     base.rodHeight = DEFAULT_ROD_HEIGHT
+  } else if (type === "clothes-lift") {
+    base.clothesLiftHeight = DEFAULT_CLOTHES_LIFT_HEIGHT
+  } else if (type === "flap") {
+    base.flapDirection = DEFAULT_FLAP_DIRECTION
   }
 
   return base
@@ -63,6 +71,12 @@ const sanitizeConfig = (config: CompartmentConfig): CompartmentConfig => {
       break
     case "hanging-rod":
       sanitized.rodHeight = clamp(Math.round(config.rodHeight ?? DEFAULT_ROD_HEIGHT), 100, 200)
+      break
+    case "clothes-lift":
+      sanitized.clothesLiftHeight = clamp(Math.round(config.clothesLiftHeight ?? DEFAULT_CLOTHES_LIFT_HEIGHT), 50, 150)
+      break
+    case "flap":
+      sanitized.flapDirection = config.flapDirection ?? DEFAULT_FLAP_DIRECTION
       break
   }
 
@@ -225,6 +239,29 @@ export function InteriorTab({
         elements.push(
           <div key="basket" className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
             <ShoppingBasket className="w-6 h-6 text-gray-600" />
+          </div>,
+        )
+        break
+      case "clothes-lift":
+        // Clothes lift visualization - horizontal bar with pull-down mechanism
+        elements.push(
+          <div key="clothes-lift" className="absolute top-3 left-2 right-2 flex flex-col items-center">
+            <div className="w-full h-1 bg-gray-500 rounded-full" />
+            <div className="w-0.5 h-4 bg-gray-400" />
+            <div className="w-3/4 h-0.5 bg-gray-600 rounded-full" />
+            <div className="text-[8px] text-gray-500 mt-1">Lift</div>
+          </div>,
+        )
+        break
+      case "flap":
+        // Flap visualization - hinged panel
+        const isUpFlap = config.flapDirection === "up"
+        elements.push(
+          <div
+            key="flap"
+            className={`absolute ${isUpFlap ? "top-1" : "bottom-1"} left-1 right-1 h-1/3 border-2 border-gray-400 bg-gray-100 rounded-sm flex items-center justify-center`}
+          >
+            <div className={`w-4 h-0.5 bg-gray-500 rounded ${isUpFlap ? "mt-auto mb-1" : "mb-auto mt-1"}`} />
           </div>,
         )
         break
@@ -394,6 +431,8 @@ export function InteriorTab({
                           <SelectItem value="hanging-rod">Hanging Rod</SelectItem>
                           <SelectItem value="shoe-rack">Shoe Rack</SelectItem>
                           <SelectItem value="pull-out-basket">Pull-out Basket</SelectItem>
+                          <SelectItem value="clothes-lift">Clothes Lift</SelectItem>
+                          <SelectItem value="flap">Flap Door</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -446,6 +485,47 @@ export function InteriorTab({
                           step={5}
                           className="w-full"
                         />
+                      </div>
+                    )}
+
+                    {config.type === "clothes-lift" && (
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <Label className="text-sm font-medium">Lift Height</Label>
+                          <Badge variant="secondary">{config.clothesLiftHeight || 100}cm</Badge>
+                        </div>
+                        <Slider
+                          value={[config.clothesLiftHeight || 100]}
+                          onValueChange={(value) => updateConfig({ clothesLiftHeight: value[0] })}
+                          min={50}
+                          max={150}
+                          step={5}
+                          className="w-full"
+                        />
+                        <p className="text-xs text-gray-500 mt-2">
+                          Pull-down clothes lift for easy access to hanging garments
+                        </p>
+                      </div>
+                    )}
+
+                    {config.type === "flap" && (
+                      <div>
+                        <Label className="text-sm font-medium mb-2 block">Flap Direction</Label>
+                        <Select
+                          value={config.flapDirection || "up"}
+                          onValueChange={(value) => updateConfig({ flapDirection: value as "up" | "down" })}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="up">Opens Upward</SelectItem>
+                            <SelectItem value="down">Opens Downward</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <p className="text-xs text-gray-500 mt-2">
+                          Hinged flap door for compartment access
+                        </p>
                       </div>
                     )}
 
