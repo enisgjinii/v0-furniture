@@ -121,6 +121,13 @@ type DetailedFurnitureModelProps = {
     compartmentId: string
   }>
   compartmentConfigs?: CompartmentInteriorConfig[]
+  frontConfigs?: Array<{
+    id: string
+    type: "none" | "single-door" | "double-door" | "sliding-door" | "fold-door" | "flap-up" | "flap-down"
+    hingePosition?: "left" | "right" | "both" | "top" | "bottom"
+    mountingStyle?: "overlay" | "inset"
+    openingAngle?: number
+  }>
   onPanelClick?: (event: any) => void
   onShelfClick?: (event: any) => void
   onDividerClick?: (event: any) => void
@@ -2004,6 +2011,7 @@ function DetailedFurnitureModel({
   columnCount = 0,
   customDividers,
   compartmentConfigs,
+  frontConfigs,
   onPanelClick,
   onShelfClick,
   onDividerClick,
@@ -2341,6 +2349,153 @@ function DetailedFurnitureModel({
     getFrontTopYAtX,
     handlePositionRatio,
     mountingType,
+    doorsOpen,
+  ])
+
+  // Compartment door assemblies - render doors per compartment when frontConfigs are provided
+  const compartmentDoorAssemblies = useMemo<DoorAssembly[]>(() => {
+    // Only render compartment doors if we have dividers and frontConfigs
+    if (!frontConfigs || frontConfigs.length === 0 || !customDividers || customDividers.length === 0) {
+      return []
+    }
+
+    // If global doors are enabled, don't render compartment doors (use global door rendering)
+    if (doorConfig?.hasDoors && showDoors) {
+      return []
+    }
+
+    const assemblies: DoorAssembly[] = []
+    const handleOffsetZ = doorPanelThickness / 2 + 0.01
+
+    frontConfigs.forEach((frontConfig) => {
+      if (frontConfig.type === "none") return
+
+      // Calculate compartment bounds
+      const bounds = calculateCompartmentBounds(
+        frontConfig.id,
+        customDividers || [],
+        dimensions.width,
+        dimensions.height,
+        dimensions.depth,
+        panelThickness,
+        bevelConfig,
+      )
+
+      if (!bounds || bounds.width <= 0.02 || bounds.height <= 0.02) return
+
+      const compMountingType = frontConfig.mountingStyle || "overlay"
+      const bottomClearance = compMountingType === "inset" ? 0.003 : 0.001
+      const topClearance = compMountingType === "inset" ? 0.003 : 0.001
+
+      // Door positioning based on mounting type
+      const frontSurfaceZ =
+        compMountingType === "overlay"
+          ? depth / 2 + doorPanelThickness / 2 + 0.002
+          : depth / 2 - doorPanelThickness / 2 + 0.001
+
+      // Calculate door dimensions
+      const doorWidth =
+        compMountingType === "inset"
+          ? bounds.width - 0.008 // Inset: smaller to fit inside
+          : bounds.width // Overlay: full width
+
+      const doorBottom = bounds.y + bottomClearance
+      const doorTop = bounds.y + bounds.height - topClearance
+      const doorHeight = doorTop - doorBottom
+
+      if (doorHeight <= 0.02) return
+
+      const centerX = bounds.x + bounds.width / 2
+      const centerY = bounds.y + bounds.height / 2
+
+      const openAngle = doorsOpen ? Math.PI / 2.2 : 0
+
+      if (frontConfig.type === "single-door") {
+        const isLeftHinge = frontConfig.hingePosition === "left"
+        const hingeX = isLeftHinge ? bounds.x : bounds.x + bounds.width
+        const rotationY = isLeftHinge ? -openAngle : openAngle
+        const meshX = isLeftHinge ? doorWidth / 2 : -doorWidth / 2
+
+        // Create door geometry
+        const geometry = new THREE.BoxGeometry(doorWidth, doorHeight, doorPanelThickness)
+
+        // Handle position - opposite side of hinge
+        const handleInset = Math.min(doorWidth / 2 - 0.02, 0.08)
+        const handleX = isLeftHinge ? doorWidth / 2 - handleInset : -doorWidth / 2 + handleInset
+
+        assemblies.push({
+          key: `comp-door-${frontConfig.id}`,
+          hingePosition: [hingeX, centerY, frontSurfaceZ],
+          rotation: [0, rotationY, 0],
+          meshPosition: [meshX, 0, 0],
+          geometry,
+          handleKey: `handle-${frontConfig.id}`,
+          handlePosition: [handleX, 0, handleOffsetZ],
+          handleRotationOffsetY: isLeftHinge ? 0 : Math.PI,
+        })
+      } else if (frontConfig.type === "double-door") {
+        const leafWidth = doorWidth / 2 - 0.002
+        const hingeXLeft = bounds.x
+        const hingeXRight = bounds.x + bounds.width
+
+        // Left door
+        const geometryLeft = new THREE.BoxGeometry(leafWidth, doorHeight, doorPanelThickness)
+        assemblies.push({
+          key: `comp-door-${frontConfig.id}-left`,
+          hingePosition: [hingeXLeft, centerY, frontSurfaceZ],
+          rotation: [0, -openAngle, 0],
+          meshPosition: [leafWidth / 2, 0, 0],
+          geometry: geometryLeft,
+          handleKey: `handle-${frontConfig.id}-left`,
+          handlePosition: [leafWidth / 2 - 0.04, 0, handleOffsetZ],
+          handleRotationOffsetY: 0,
+        })
+
+        // Right door
+        const geometryRight = new THREE.BoxGeometry(leafWidth, doorHeight, doorPanelThickness)
+        assemblies.push({
+          key: `comp-door-${frontConfig.id}-right`,
+          hingePosition: [hingeXRight, centerY, frontSurfaceZ],
+          rotation: [0, openAngle, 0],
+          meshPosition: [-leafWidth / 2, 0, 0],
+          geometry: geometryRight,
+          handleKey: `handle-${frontConfig.id}-right`,
+          handlePosition: [-leafWidth / 2 + 0.04, 0, handleOffsetZ],
+          handleRotationOffsetY: Math.PI,
+        })
+      } else if (frontConfig.type === "flap-up" || frontConfig.type === "flap-down") {
+        const isFlapUp = frontConfig.type === "flap-up"
+        const flapHeight = Math.min(doorHeight * 0.4, 0.3)
+        const flapY = isFlapUp ? doorTop - flapHeight / 2 : doorBottom + flapHeight / 2
+        const hingeY = isFlapUp ? doorTop : doorBottom
+        const rotationX = isFlapUp ? -openAngle : openAngle
+
+        const geometry = new THREE.BoxGeometry(doorWidth, flapHeight, doorPanelThickness)
+
+        assemblies.push({
+          key: `comp-flap-${frontConfig.id}`,
+          hingePosition: [centerX, hingeY, frontSurfaceZ],
+          rotation: [rotationX, 0, 0],
+          meshPosition: [0, isFlapUp ? -flapHeight / 2 : flapHeight / 2, 0],
+          geometry,
+          handleKey: `handle-flap-${frontConfig.id}`,
+          handlePosition: [0, isFlapUp ? -flapHeight / 2 + 0.03 : flapHeight / 2 - 0.03, handleOffsetZ],
+          handleRotationOffsetY: Math.PI / 2,
+        })
+      }
+    })
+
+    return assemblies
+  }, [
+    frontConfigs,
+    customDividers,
+    doorConfig?.hasDoors,
+    showDoors,
+    dimensions,
+    panelThickness,
+    bevelConfig,
+    depth,
+    doorPanelThickness,
     doorsOpen,
   ])
 
@@ -3889,8 +4044,25 @@ function DetailedFurnitureModel({
         {/* Compartment interior elements */}
         {compartmentInteriorElements}
 
-        {/* Door assemblies */}
+        {/* Door assemblies - global doors */}
         {doorAssemblies.map((assembly) => (
+          <group key={`${assembly.key}-hinge`} position={assembly.hingePosition}>
+            <group rotation={assembly.rotation}>
+              <group position={assembly.meshPosition}>
+                <mesh geometry={assembly.geometry} castShadow receiveShadow>
+                  <MaterialTexture
+                    materialId={doorConfig?.material || frontMaterialId}
+                    fallbackColor={doorConfig?.color || frontColor}
+                  />
+                </mesh>
+                {renderDoorHandle(assembly.handleKey, assembly.handlePosition, assembly.handleRotationOffsetY)}
+              </group>
+            </group>
+          </group>
+        ))}
+
+        {/* Compartment door assemblies - per-compartment doors based on frontConfigs */}
+        {compartmentDoorAssemblies.map((assembly) => (
           <group key={`${assembly.key}-hinge`} position={assembly.hingePosition}>
             <group rotation={assembly.rotation}>
               <group position={assembly.meshPosition}>
@@ -4355,6 +4527,7 @@ export function FurnitureBuilderCanvas({
                 isSelected={selectedFurnitureId === furniture.id}
                 customDividers={furniture.configuration?.customDividers || []}
                 compartmentConfigs={furniture.configuration?.compartmentConfigs || compartmentConfigs}
+                frontConfigs={furniture.configuration?.frontConfigs || []}
                 onPanelClick={() => selectFurniture(furniture.id)} // Use selectFurniture from store
                 doorConfig={{
                   ...furniture.configuration?.doorConfig,

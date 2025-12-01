@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState, useRef } from "react"
+import { useMemo, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -125,7 +125,6 @@ interface FrontsTabProps {
 
 export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, onFrontConfigChange }: FrontsTabProps) {
   const [selectedCompartmentId, setSelectedCompartmentId] = useState<string | null>(null)
-  const lastMountingStyleRef = useRef<string | undefined>(undefined)
 
   const selectedFurnitureId = useFurnitureStore((state) => state.selectedFurnitureId)
   const roomFurniture = useFurnitureStore((state) => state.roomFurniture || [])
@@ -196,11 +195,7 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
       compartments.find((compartment) => compartment.id === compartmentId)?.config
 
     if (existing) {
-      if (updates.mountingStyle && lastMountingStyleRef.current === updates.mountingStyle) {
-        console.log("[v0] Fronts tab - Skipping duplicate mounting style update:", updates.mountingStyle)
-        return
-      }
-
+      // Check if there are actual changes to apply
       const hasChanges = Object.entries(updates).some(([key, value]) => {
         return existing[key as keyof FrontConfig] !== value
       })
@@ -210,15 +205,26 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
         return
       }
 
+      // Track mounting style changes per compartment to avoid duplicates
       if (updates.mountingStyle) {
-        lastMountingStyleRef.current = updates.mountingStyle
+        const currentMountingStyle = existing.mountingStyle
+        if (currentMountingStyle === updates.mountingStyle) {
+          console.log("[v0] Fronts tab - Mounting style unchanged for compartment:", compartmentId)
+          return
+        }
       }
 
       const newConfig = { ...existing, ...updates }
-      console.log("[v0] Fronts tab - new config:", newConfig)
+      console.log("[v0] Fronts tab - Updating config for compartment:", compartmentId, newConfig)
       onFrontConfigChange(compartmentId, newConfig)
     } else {
-      console.log("[v0] Fronts tab - ERROR: No existing config found for compartment:", compartmentId)
+      // Create a new config if none exists
+      const newConfig: FrontConfig = {
+        ...defaultFrontConfig(compartmentId),
+        ...updates,
+      }
+      console.log("[v0] Fronts tab - Creating new config for compartment:", compartmentId, newConfig)
+      onFrontConfigChange(compartmentId, newConfig)
     }
   }
 
