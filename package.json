@@ -62,7 +62,7 @@
     "input-otp": "latest",
     "jspdf": "latest",
     "lucide-react": "^0.454.0",
-    "next": "15.2.4",
+    "next": "16.0.7",
     "next-themes": "latest",
     "path": "latest",
     "react": "^19",
@@ -94,7 +94,7 @@
     "@types/three": "^0.158.3",
     "@types/uuid": "^9.0.7",
     "eslint": "^8.57.0",
-    "eslint-config-next": "^15.2.4",
+    "eslint-config-next": "^16.0.7",
     "postcss": "^8.5",
     "tailwindcss": "^3.4.17",
     "typescript": "^5"
