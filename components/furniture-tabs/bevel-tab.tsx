@@ -388,12 +388,20 @@ export function BevelTab({
         )
         canvas.add(backFace)
       } else if (currentConfig.bevel === "right") {
-        const bevelHeight = scale * ((currentConfig.rightSideHeight || 120) / 200) * 100
-        const rightBevelFrontPoint = { x: isoX(w, d), y: isoY(w, d, bevelHeight) }
-        const rightBevelBackPoint = { x: isoX(w, 0), y: isoY(w, 0, bevelHeight) }
+        const rightSideHeight = scale * ((currentConfig.rightSideHeight || 120) / 200) * 100
+        const topPanelWidth = scale * ((currentConfig.topWidth || 34) / 200) * 100
 
+        // Key points for the bevel right shape (back-style model)
+        // Right panel is shorter, with chamfer at back-top
+        const backTopLeftPoint = { x: isoX(0, 0), y: isoY(0, 0, rightSideHeight) }
+        const backTopRightPoint = { x: isoX(w, 0), y: isoY(w, 0, rightSideHeight) }
+        // Top panel starts at topPanelWidth from front
+        const topBackLeftPoint = { x: isoX(0, topPanelWidth), y: isoY(0, topPanelWidth, h) }
+        const topBackRightPoint = { x: isoX(w, topPanelWidth), y: isoY(w, topPanelWidth, h) }
+
+        // Top face (partial depth from front)
         const topFace = new Polygon(
-          [corners.backTopLeft, corners.backTopRight, rightBevelBackPoint, rightBevelFrontPoint],
+          [corners.frontTopLeft, corners.frontTopRight, topBackRightPoint, topBackLeftPoint],
           {
             fill: "#f3f4f6",
             stroke: "#4b5563",
@@ -403,6 +411,91 @@ export function BevelTab({
         )
         canvas.add(topFace)
 
+        // Chamfer face (diagonal connecting top panel back edge to back panel top)
+        const chamferFace = new Polygon([topBackLeftPoint, topBackRightPoint, backTopRightPoint, backTopLeftPoint], {
+          fill: "#e5e7eb",
+          stroke: "#4b5563",
+          strokeWidth: lineWidth,
+          selectable: false,
+        })
+        canvas.add(chamferFace)
+
+        // Right side face (full height at front, shorter at back)
+        const rightFace = new Polygon(
+          [
+            corners.backBottomRight,
+            corners.frontBottomRight,
+            corners.frontTopRight,
+            topBackRightPoint,
+            backTopRightPoint,
+          ],
+          {
+            fill: "#d1d5db",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(rightFace)
+
+        // Left side face (full height at front, shorter at back)
+        const leftFace = new Polygon(
+          [corners.backBottomLeft, backTopLeftPoint, topBackLeftPoint, corners.frontTopLeft, corners.frontBottomLeft],
+          {
+            fill: "#e5e7eb",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(leftFace)
+
+        // Front face (full height)
+        const frontFace = new Polygon(
+          [corners.frontBottomLeft, corners.frontBottomRight, corners.frontTopRight, corners.frontTopLeft],
+          {
+            fill: "#f3f4f6",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(frontFace)
+
+        // Back face (shorter height)
+        const backFace = new Polygon(
+          [corners.backBottomLeft, corners.backBottomRight, backTopRightPoint, backTopLeftPoint],
+          {
+            fill: "#d1d5db",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(backFace)
+      } else if (currentConfig.bevel === "back") {
+        const backHeight = scale * ((currentConfig.backHeight || 100) / 200) * 100
+        const backDepthUpper = scale * ((currentConfig.backDepthUpper || 40) / 200) * 100
+
+        // Calculate key points
+        const rightPanelTopFront = { x: isoX(w, d), y: isoY(w, d, backHeight) }
+        const rightPanelTopBack = { x: isoX(w, 0), y: isoY(w, 0, backHeight) }
+        const topPanelRightFront = { x: isoX(w - backDepthUpper, d), y: isoY(w - backDepthUpper, d, h) }
+        const topPanelRightBack = { x: isoX(w - backDepthUpper, 0), y: isoY(w - backDepthUpper, 0, h) }
+
+        // Top face (partial width, from left side)
+        const topFace = new Polygon(
+          [corners.backTopLeft, topPanelRightBack, topPanelRightFront, corners.frontTopLeft],
+          {
+            fill: "#f3f4f6",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(topFace)
+
+        // Left side face (full height)
         const leftFace = new Polygon(
           [corners.backBottomLeft, corners.frontBottomLeft, corners.frontTopLeft, corners.backTopLeft],
           {
@@ -414,58 +507,9 @@ export function BevelTab({
         )
         canvas.add(leftFace)
 
-        const frontFace = new Polygon(
-          [corners.backBottomLeft, corners.backBottomRight, rightBevelBackPoint, corners.backTopLeft],
-          {
-            fill: "#f3f4f6",
-            stroke: "#4b5563",
-            strokeWidth: lineWidth,
-            selectable: false,
-          },
-        )
-        canvas.add(frontFace)
-
-        const rightBevelFace = new Polygon(
-          [corners.backBottomRight, corners.frontBottomRight, rightBevelFrontPoint, rightBevelBackPoint],
-          {
-            fill: "#d1d5db",
-            stroke: "#4b5563",
-            strokeWidth: lineWidth,
-            selectable: false,
-          },
-        )
-        canvas.add(rightBevelFace)
-
-        const backFace = new Polygon(
-          [corners.frontBottomLeft, corners.frontBottomRight, rightBevelFrontPoint, corners.frontTopLeft],
-          {
-            fill: "#d1d5db",
-            stroke: "#4b5563",
-            strokeWidth: lineWidth,
-            selectable: false,
-            opacity: 0.7,
-          },
-        )
-        canvas.add(backFace)
-      } else if (currentConfig.bevel === "back") {
-        const bevelHeight = scale * ((currentConfig.backHeight || 120) / 200) * 100
-        const bevelDepth = scale * ((currentConfig.backDepthUpper || 34) / 200) * 100
-        const backBevelLeftPoint = { x: isoX(0, bevelDepth), y: isoY(0, bevelDepth, bevelHeight) }
-        const backBevelRightPoint = { x: isoX(w, bevelDepth), y: isoY(w, bevelDepth, bevelHeight) }
-
-        const topFace = new Polygon(
-          [corners.backTopLeft, corners.backTopRight, backBevelRightPoint, backBevelLeftPoint],
-          {
-            fill: "#f3f4f6",
-            stroke: "#4b5563",
-            strokeWidth: lineWidth,
-            selectable: false,
-          },
-        )
-        canvas.add(topFace)
-
+        // Right side face (shorter)
         const rightFace = new Polygon(
-          [corners.backBottomRight, corners.frontBottomRight, backBevelRightPoint, corners.backTopRight],
+          [corners.backBottomRight, corners.frontBottomRight, rightPanelTopFront, rightPanelTopBack],
           {
             fill: "#d1d5db",
             stroke: "#4b5563",
@@ -475,30 +519,15 @@ export function BevelTab({
         )
         canvas.add(rightFace)
 
-        const leftFace = new Polygon(
-          [corners.backBottomLeft, corners.frontBottomLeft, backBevelLeftPoint, corners.backTopLeft],
-          {
-            fill: "#e5e7eb",
-            stroke: "#4b5563",
-            strokeWidth: lineWidth,
-            selectable: false,
-          },
-        )
-        canvas.add(leftFace)
-
+        // Front face (shows the bevel cutout)
         const frontFace = new Polygon(
-          [corners.backBottomLeft, corners.backBottomRight, corners.backTopRight, corners.backTopLeft],
-          {
-            fill: "#f3f4f6",
-            stroke: "#4b5563",
-            strokeWidth: lineWidth,
-            selectable: false,
-          },
-        )
-        canvas.add(frontFace)
-
-        const backBevelFace = new Polygon(
-          [corners.frontBottomLeft, corners.frontBottomRight, backBevelRightPoint, backBevelLeftPoint],
+          [
+            corners.frontBottomLeft,
+            corners.frontBottomRight,
+            rightPanelTopFront,
+            topPanelRightFront,
+            corners.frontTopLeft,
+          ],
           {
             fill: "#d1d5db",
             stroke: "#4b5563",
@@ -507,7 +536,31 @@ export function BevelTab({
             opacity: 0.7,
           },
         )
-        canvas.add(backBevelFace)
+        canvas.add(frontFace)
+
+        // Chamfer/diagonal face (connects right panel top to top panel right edge)
+        const chamferFace = new Polygon(
+          [rightPanelTopBack, rightPanelTopFront, topPanelRightFront, topPanelRightBack],
+          {
+            fill: "#e5e7eb",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(chamferFace)
+
+        // Back face
+        const backFace = new Polygon(
+          [corners.backBottomLeft, corners.backBottomRight, rightPanelTopBack, topPanelRightBack, corners.backTopLeft],
+          {
+            fill: "#f3f4f6",
+            stroke: "#4b5563",
+            strokeWidth: lineWidth,
+            selectable: false,
+          },
+        )
+        canvas.add(backFace)
       }
 
       controlObjectsRef.current.forEach((obj) => {
