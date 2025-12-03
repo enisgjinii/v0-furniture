@@ -862,15 +862,17 @@ export function BevelTab({
       canvas.add(widthControl2)
       controlObjectsRef.current.push(widthControl2)
 
-      const topWidthControl = createDraggableControl(
-        corners.topFrontRight.x,
-        corners.topFrontRight.y,
-        "topWidth",
-        "horizontal",
-        widthLine,
-      )
-      canvas.add(topWidthControl)
-      controlObjectsRef.current.push(topWidthControl)
+      if (config.bevel !== "without") {
+        const topWidthControl = createDraggableControl(
+          corners.topFrontRight.x,
+          corners.topFrontRight.y,
+          "topWidth",
+          "horizontal",
+          widthLine,
+        )
+        canvas.add(topWidthControl)
+        controlObjectsRef.current.push(topWidthControl)
+      }
 
       canvas.renderAll()
     }, [config])
@@ -1070,52 +1072,54 @@ export function BevelTab({
           <span className="text-sm font-medium text-gray-500">cm</span>
         </div>
 
-        <div
-          className="absolute flex items-center gap-1 bg-white rounded-lg border border-gray-300 px-2 py-1 shadow-md"
-          style={{
-            left: "15%",
-            top: "40%",
-            transform: "translateX(-50%)",
-          }}
-        >
-          <input
-            type="number"
-            value={inputValues.topWidth}
-            onChange={(e) => {
-              const numValue = Number(e.target.value)
-              if (!isNaN(numValue) || e.target.value === "") {
-                setInputValues((prev) => ({ ...prev, topWidth: numValue || 0 }))
-              }
+        {config.bevel !== "without" && (
+          <div
+            className="absolute flex items-center gap-1 bg-white rounded-lg border border-gray-300 px-2 py-1 shadow-md"
+            style={{
+              left: "15%",
+              top: "40%",
+              transform: "translateX(-50%)",
             }}
-            onFocus={() => {
-              isEditingInputRef.current = true
-            }}
-            onBlur={(e) => {
-              isEditingInputRef.current = false
-              const value = Number(e.target.value)
-              if (isNaN(value) || value < 0) {
-                clampField("topWidth", 0)
-              } else if (value > config.width) {
-                clampField("topWidth", config.width)
-              } else {
-                updateField("topWidth", value)
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.currentTarget.blur()
-              }
-            }}
-            onClick={(e) => {
-              const target = e.target as HTMLInputElement
-              target.select()
-            }}
-            className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-            min={0}
-            max={config.width}
-          />
-          <span className="text-sm font-medium text-gray-500">cm</span>
-        </div>
+          >
+            <input
+              type="number"
+              value={inputValues.topWidth}
+              onChange={(e) => {
+                const numValue = Number(e.target.value)
+                if (!isNaN(numValue) || e.target.value === "") {
+                  setInputValues((prev) => ({ ...prev, topWidth: numValue || 0 }))
+                }
+              }}
+              onFocus={() => {
+                isEditingInputRef.current = true
+              }}
+              onBlur={(e) => {
+                isEditingInputRef.current = false
+                const value = Number(e.target.value)
+                if (isNaN(value) || value < 0) {
+                  clampField("topWidth", 0)
+                } else if (value > config.width) {
+                  clampField("topWidth", config.width)
+                } else {
+                  updateField("topWidth", value)
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.currentTarget.blur()
+                }
+              }}
+              onClick={(e) => {
+                const target = e.target as HTMLInputElement
+                target.select()
+              }}
+              className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              min={0}
+              max={config.width}
+            />
+            <span className="text-sm font-medium text-gray-500">cm</span>
+          </div>
+        )}
       </div>
     )
   }
