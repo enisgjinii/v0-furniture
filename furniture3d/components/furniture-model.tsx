@@ -648,6 +648,65 @@ export function FurnitureModel({
     }
   };
 
+  // Add a function to render drawer handle types
+  const renderDrawerHandle = (position: [number, number, number]) => {
+    // Get handle type and color from drawerConfig, fallback to doorConfig or defaults
+    const handleType = drawerConfig?.handleType || doorConfig?.handleType || "bar";
+    const handleColor = drawerConfig?.handleColor || doorConfig?.handleColor || "#888888";
+    
+    // Set default position offset for Z
+    let [x, y, z] = position;
+    
+    switch (handleType) {
+      case "knob":
+        // Round knob handle
+        return (
+          <group position={[x, y, z]}>
+            <Cylinder args={[0.015, 0.015, 0.02, 16]} rotation={[Math.PI/2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+            <Cylinder args={[0.02, 0.015, 0.005, 16]} position={[0, 0, 0.0125]} rotation={[Math.PI/2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+          </group>
+        );
+        
+      case "edge":
+        // Edge pull handle (on top edge of drawer)
+        return (
+          <group position={[x, y + 0.01, z - 0.005]} rotation={[Math.PI/2, 0, 0]}>
+            <Box args={[0.08, 0.02, 0.01]}>
+              <meshStandardMaterial color="#333333" />
+            </Box>
+          </group>
+        );
+        
+      case "invisible":
+        // No visible handle (push-to-open mechanism)
+        return null;
+        
+      case "bar":
+      default:
+        // Horizontal bar handle
+        return (
+          <group position={[x, y, z]}>
+            {/* Bar handle mounts */}
+            <Cylinder args={[0.005, 0.005, 0.02, 8]} position={[-0.04, 0, 0]} rotation={[Math.PI/2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+            <Cylinder args={[0.005, 0.005, 0.02, 8]} position={[0.04, 0, 0]} rotation={[Math.PI/2, 0, 0]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+            
+            {/* Bar handle */}
+            <Cylinder args={[0.005, 0.005, 0.1, 8]} position={[0, 0, 0.01]} rotation={[0, 0, Math.PI/2]}>
+              <meshStandardMaterial color={handleColor} metalness={0.8} roughness={0.2} />
+            </Cylinder>
+          </group>
+        );
+    }
+  };
+
   // Create material properties for the drawers based on drawerConfig
   const getDrawerMaterialProps = () => {
     // If drawerConfig is provided, use its material and color
@@ -1297,29 +1356,64 @@ export function FurnitureModel({
 
         {/* Drawers */}
         {hasDrawers && (
-          <>
-            {/* TODO: Implement drawer rendering */}
-            {/* This is a placeholder for drawer implementation */}
-            <group position={[0, totalDrawerHeight / 2, depth / 2 + 0.005]}>
-              {/* Drawer fronts */}
-              {Array.from({ length: drawerCount }).map((_, i) => {
-                const drawerHeight = totalDrawerHeight / drawerCount
-                const drawerPosition = i * drawerHeight
-                
-                return (
+          <group position={[0, totalDrawerHeight / 2, depth / 2 + 0.005]}>
+            {Array.from({ length: drawerCount }).map((_, i) => {
+              const drawerHeight = totalDrawerHeight / drawerCount
+              const drawerPosition = i * drawerHeight
+              const drawerFrontThickness = 0.02
+              const drawerBoxThickness = 0.012
+              const drawerBoxDepth = depth - 0.05
+              
+              return (
+                <group key={`drawer-${i}`} position={[0, drawerPosition - totalDrawerHeight / 2 + drawerHeight / 2, 0]}>
+                  {/* Drawer Front */}
                   <RoundedBox
-                    key={`drawer-${i}`}
-                    args={[width - 0.04, drawerHeight - 0.01, 0.02]}
+                    args={[width - 0.04, drawerHeight - 0.01, drawerFrontThickness]}
                     radius={0.005}
-                    position={[0, drawerPosition - totalDrawerHeight / 2 + drawerHeight / 2, 0]}
+                    position={[0, 0, 0]}
                     smoothness={4}
                   >
                     <meshStandardMaterial {...getDrawerMaterialProps()} />
                   </RoundedBox>
-                )
-              })}
-            </group>
-          </>
+                  
+                  {/* Drawer Handle */}
+                  {renderDrawerHandle([0, 0, drawerFrontThickness / 2])}
+
+                  {/* Drawer Box */}
+                  <group position={[0, 0, -drawerBoxDepth / 2 - drawerFrontThickness / 2]}>
+                    {/* Bottom */}
+                    <Box 
+                      args={[width - 0.04 - 0.03, 0.01, drawerBoxDepth]} 
+                      position={[0, -drawerHeight/2 + 0.02, 0]}
+                    >
+                       <meshStandardMaterial color="#DDDDDD" />
+                    </Box>
+                    {/* Left Side */}
+                    <Box 
+                      args={[drawerBoxThickness, drawerHeight - 0.04, drawerBoxDepth]} 
+                      position={[-(width - 0.04)/2 + drawerBoxThickness/2 + 0.01, 0, 0]}
+                    >
+                       <meshStandardMaterial color="#DDDDDD" />
+                    </Box>
+                    {/* Right Side */}
+                    <Box 
+                      args={[drawerBoxThickness, drawerHeight - 0.04, drawerBoxDepth]} 
+                      position={[(width - 0.04)/2 - drawerBoxThickness/2 - 0.01, 0, 0]}
+                    >
+                       <meshStandardMaterial color="#DDDDDD" />
+                    </Box>
+                    {/* Back */}
+                    <Box 
+                      args={[width - 0.04 - 0.03, drawerHeight - 0.04, drawerBoxThickness]} 
+                      position={[0, 0, -drawerBoxDepth/2 + drawerBoxThickness/2]}
+                    >
+                       <meshStandardMaterial color="#DDDDDD" />
+                    </Box>
+                  </group>
+                </group>
+              )
+            })}
+          </group>
         )}
 
         {/* Fasteners */}
