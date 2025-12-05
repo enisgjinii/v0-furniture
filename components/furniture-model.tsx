@@ -176,12 +176,11 @@ function BevelledTopPanel({
     const panelGeometry = new THREE.BoxGeometry(effectiveWidth, thickness, depth, 1, 1, 1)
     const positionAttr = panelGeometry.attributes.position as THREE.BufferAttribute
 
-    // Define isTopVertex as it was intended to be used
-    const isTopVertex = true // Placeholder, needs proper context or definition based on vertex type
-
     for (let i = 0; i < positionAttr.count; i++) {
       const x = positionAttr.getX(i)
       const z = positionAttr.getZ(i)
+      const originalY = positionAttr.getY(i)
+      const isTopVertex = originalY >= 0
 
       const normalizedX = effectiveWidth === 0 ? 0.5 : (x + effectiveWidth / 2) / effectiveWidth
       const normalizedZ = depth === 0 ? 0.5 : (z + depth / 2) / depth
@@ -193,9 +192,7 @@ function BevelledTopPanel({
         frontRight * normalizedX * normalizedZ
 
       const interpolatedBottom = interpolatedTop - thickness
-      const originalY = positionAttr.getY(i)
-      // FIX: Use 'isTopVertex' which is defined, instead of 'isTopTopVertex' which is undeclared
-      const target = isTopVertex ? interpolatedTop : interpolatedBottom // isTopVertex needs proper definition
+      const target = isTopVertex ? interpolatedTop : interpolatedBottom
 
       positionAttr.setY(i, target - centerY)
     }
