@@ -327,6 +327,27 @@ export function Furniture2DStructureVisualizer({
     [],
   )
 
+  const getDividerAbsolutePosition = useCallback((divider: Divider, compartment: Compartment): number => {
+    if (divider.type === "horizontal") {
+      return compartment.y + compartment.height * divider.position
+    } else {
+      return compartment.x + compartment.width * divider.position
+    }
+  }, [])
+
+  const getRelativePositionFromAbsolute = useCallback(
+    (absolutePos: number, dividerType: "horizontal" | "vertical", compartment: Compartment): number => {
+      if (dividerType === "horizontal") {
+        const relative = (absolutePos - compartment.y) / compartment.height
+        return Math.max(0.1, Math.min(0.9, relative))
+      } else {
+        const relative = (absolutePos - compartment.x) / compartment.width
+        return Math.max(0.1, Math.min(0.9, relative))
+      }
+    },
+    [],
+  )
+
   const bevelParams = useMemo(() => {
     if (!bevelConfig || bevelConfig.bevel === "without") {
       return null
@@ -472,9 +493,54 @@ export function Furniture2DStructureVisualizer({
     [getLeafCompartments],
   )
 
+  const collectDividersWithAbsolutePositions = useCallback(
+    (
+      compartments: Record<string, Compartment>,
+      startCompId: string,
+      excludeDividerId?: string,
+    ): Array<{ divider: Divider; absolutePosition: number }> => {
+      const result: Array<{ divider: Divider; absolutePosition: number }> = []
+
+      const collectFromCompartment = (compId: string) => {
+        const comp = compartments[compId]
+        if (!comp) return
+
+        // Collect dividers from this compartment (excluding the one being dragged)
+        for (const divider of comp.dividers) {
+          if (divider.id !== excludeDividerId) {
+            result.push({
+              divider: { ...divider },
+              absolutePosition: getDividerAbsolutePosition(divider, comp),
+            })
+          }
+        }
+
+        // Recursively collect from children
+        for (const childId of comp.children) {
+          collectFromCompartment(childId)
+        }
+      }
+
+      // Start from children of the changed compartment, not the compartment itself
+      const comp = compartments[startCompId]
+      if (comp) {
+        for (const childId of comp.children) {
+          collectFromCompartment(childId)
+        }
+      }
+
+      return result
+    },
+    [getDividerAbsolutePosition],
+  )
+
   // Recursively update all descendant compartments when a divider moves
   const updateAllCompartments = useCallback(
-    (compartments: Record<string, Compartment>, changedCompartmentId: string): Record<string, Compartment> => {
+    (
+      compartments: Record<string, Compartment>,
+      changedCompartmentId: string,
+      preservedDividers?: Array<{ divider: Divider; absolutePosition: number }>,
+    ): Record<string, Compartment> => {
       const updatedCompartments = { ...compartments }
 
       // Function to recursively update a compartment and all its descendants
@@ -539,9 +605,27 @@ export function Furniture2DStructureVisualizer({
       // Start updating from the changed compartment
       updateCompartmentAndChildren(changedCompartmentId)
 
+      if (preservedDividers && preservedDividers.length > 0) {
+        for (const { divider, absolutePosition } of preservedDividers) {
+          const targetComp = updatedCompartments[divider.compartmentId]
+          if (targetComp) {
+            // Calculate new relative position based on updated compartment bounds
+            const newRelativePosition = getRelativePositionFromAbsolute(absolutePosition, divider.type, targetComp)
+
+            // Update the divider's position in the compartment
+            updatedCompartments[divider.compartmentId] = {
+              ...updatedCompartments[divider.compartmentId],
+              dividers: updatedCompartments[divider.compartmentId].dividers.map((d) =>
+                d.id === divider.id ? { ...d, position: newRelativePosition } : d,
+              ),
+            }
+          }
+        }
+      }
+
       return updatedCompartments
     },
-    [],
+    [getRelativePositionFromAbsolute],
   )
 
   // Function to notify parent of divider changes - only called in effects
@@ -891,9 +975,8 @@ export function Furniture2DStructureVisualizer({
   const handleDividerMouseDown = useCallback(
     (dividerId: string, event: React.MouseEvent) => {
       event.stopPropagation()
-      event.preventDefault()
 
-      console.log("🖱️ Starting drag for divider:", dividerId)
+      console.log("[v0] Starting drag for divider:", dividerId)
 
       setSelectedDivider(dividerId)
       setDraggedDivider(dividerId)
@@ -903,13 +986,13 @@ export function Furniture2DStructureVisualizer({
       const compartment = Object.values(compartments).find((comp) => comp.dividers.some((d) => d.id === dividerId))
 
       if (!compartment) {
-        console.log("❌ No compartment found for divider:", dividerId)
+        console.log("[v0] No compartment found for divider:", dividerId)
         return
       }
 
       const divider = compartment.dividers.find((d) => d.id === dividerId)
       if (!divider) {
-        console.log("❌ Divider not found:", dividerId)
+        console.log("[v0] Divider not found:", dividerId)
         return
       }
 
@@ -923,7 +1006,10 @@ export function Furniture2DStructureVisualizer({
 
       let currentCompartments = compartments
 
-      console.log("✅ Found compartment and divider, setting up drag handlers")
+      const preservedDividers = collectDividersWithAbsolutePositions(compartments, compartment.id, dividerId)
+
+      console.log("[v0] Found compartment:", compartment.id, "with divider at position:", divider.position)
+      console.log("[v0] Preserving", preservedDividers.length, "child dividers")
 
       const handleMouseMove = (e: MouseEvent) => {
         if (!containerRef.current || !dragStateRef.current.isDragging) return
@@ -932,20 +1018,23 @@ export function Furniture2DStructureVisualizer({
         const x = (e.clientX - rect.left) / scale
         const y = (e.clientY - rect.top) / scale
 
-        const relativeX = x - compartment.x
-        const relativeY = y - compartment.y
+        const targetCompartment = currentCompartments[compartment.id]
+        if (!targetCompartment) return
+
+        const relativeX = x - targetCompartment.x
+        const relativeY = y - targetCompartment.y
 
         const newPosition =
           divider.type === "horizontal"
-            ? Math.max(0.1, Math.min(0.9, relativeY / compartment.height))
-            : Math.max(0.1, Math.min(0.9, relativeX / compartment.width))
+            ? Math.max(0.1, Math.min(0.9, relativeY / targetCompartment.height))
+            : Math.max(0.1, Math.min(0.9, relativeX / targetCompartment.width))
 
         // Calculate measurements for display
         if (divider.type === "horizontal") {
-          const side1Value = Math.round(compartment.height * newPosition)
-          const side2Value = Math.round(compartment.height * (1 - newPosition))
-          const centerY = (compartment.y + compartment.height * newPosition) * scale
-          const centerX = (compartment.x + compartment.width * 0.5) * scale
+          const side1Value = Math.round(targetCompartment.height * newPosition)
+          const side2Value = Math.round(targetCompartment.height * (1 - newPosition))
+          const centerY = (targetCompartment.y + targetCompartment.height * newPosition) * scale
+          const centerX = (targetCompartment.x + targetCompartment.width * 0.5) * scale
 
           setDragMeasurements({
             side1: {
@@ -961,10 +1050,10 @@ export function Furniture2DStructureVisualizer({
             type: "horizontal",
           })
         } else {
-          const side1Value = Math.round(compartment.width * newPosition)
-          const side2Value = Math.round(compartment.width * (1 - newPosition))
-          const centerX = (compartment.x + compartment.width * newPosition) * scale
-          const centerY = (compartment.y + compartment.height * 0.5) * scale
+          const side1Value = Math.round(targetCompartment.width * newPosition)
+          const side2Value = Math.round(targetCompartment.width * (1 - newPosition))
+          const centerX = (targetCompartment.x + targetCompartment.width * newPosition) * scale
+          const centerY = (targetCompartment.y + targetCompartment.height * 0.5) * scale
 
           setDragMeasurements({
             side1: {
@@ -981,8 +1070,8 @@ export function Furniture2DStructureVisualizer({
           })
         }
 
-        // Update compartments with new position
         setCompartments((prev) => {
+          // Only update the divider in this specific compartment
           const updatedCompartments = {
             ...prev,
             [compartment.id]: {
@@ -993,14 +1082,14 @@ export function Furniture2DStructureVisualizer({
             },
           }
 
-          const finalCompartments = updateAllCompartments(updatedCompartments, compartment.id)
+          const finalCompartments = updateAllCompartments(updatedCompartments, compartment.id, preservedDividers)
           currentCompartments = finalCompartments
           return finalCompartments
         })
       }
 
       const handleMouseUp = () => {
-        console.log("🖱️ Ending drag for divider:", dividerId)
+        console.log("[v0] Ending drag for divider:", dividerId)
 
         // Clear drag state
         dragStateRef.current = {
@@ -1027,15 +1116,14 @@ export function Furniture2DStructureVisualizer({
       document.addEventListener("mousemove", handleMouseMove)
       document.addEventListener("mouseup", handleMouseUp)
     },
-    [compartments, scale, updateAllCompartments, notifyParentOfChanges],
+    [compartments, scale, updateAllCompartments, notifyParentOfChanges, collectDividersWithAbsolutePositions],
   )
 
   const handleDividerTouchStart = useCallback(
     (dividerId: string, event: React.TouchEvent) => {
       event.stopPropagation()
-      // Don't prevent default to allow click events to also fire for selection
 
-      console.log("📱 Starting touch drag for divider:", dividerId)
+      console.log("[v0] Starting touch drag for divider:", dividerId)
 
       setSelectedDivider(dividerId)
       setDraggedDivider(dividerId)
@@ -1045,13 +1133,13 @@ export function Furniture2DStructureVisualizer({
       const compartment = Object.values(compartments).find((comp) => comp.dividers.some((d) => d.id === dividerId))
 
       if (!compartment) {
-        console.log("❌ No compartment found for divider:", dividerId)
+        console.log("[v0] No compartment found for divider:", dividerId)
         return
       }
 
       const divider = compartment.dividers.find((d) => d.id === dividerId)
       if (!divider) {
-        console.log("❌ Divider not found:", dividerId)
+        console.log("[v0] Divider not found:", dividerId)
         return
       }
 
@@ -1065,29 +1153,38 @@ export function Furniture2DStructureVisualizer({
 
       let currentCompartments = compartments
 
+      const preservedDividers = collectDividersWithAbsolutePositions(compartments, compartment.id, dividerId)
+
+      console.log("[v0] Touch: Found compartment:", compartment.id, "with divider at position:", divider.position)
+      console.log("[v0] Touch: Preserving", preservedDividers.length, "child dividers")
+
       const handleTouchMove = (e: TouchEvent) => {
         if (!containerRef.current || !dragStateRef.current.isDragging) return
-        e.preventDefault() // Prevent scrolling while dragging
 
         const touch = e.touches[0]
+        if (!touch) return
+
         const rect = containerRef.current.getBoundingClientRect()
         const x = (touch.clientX - rect.left) / scale
         const y = (touch.clientY - rect.top) / scale
 
-        const relativeX = x - compartment.x
-        const relativeY = y - compartment.y
+        const targetCompartment = currentCompartments[compartment.id]
+        if (!targetCompartment) return
+
+        const relativeX = x - targetCompartment.x
+        const relativeY = y - targetCompartment.y
 
         const newPosition =
           divider.type === "horizontal"
-            ? Math.max(0.1, Math.min(0.9, relativeY / compartment.height))
-            : Math.max(0.1, Math.min(0.9, relativeX / compartment.width))
+            ? Math.max(0.1, Math.min(0.9, relativeY / targetCompartment.height))
+            : Math.max(0.1, Math.min(0.9, relativeX / targetCompartment.width))
 
         // Calculate measurements for display
         if (divider.type === "horizontal") {
-          const side1Value = Math.round(compartment.height * newPosition)
-          const side2Value = Math.round(compartment.height * (1 - newPosition))
-          const centerY = (compartment.y + compartment.height * newPosition) * scale
-          const centerX = (compartment.x + compartment.width * 0.5) * scale
+          const side1Value = Math.round(targetCompartment.height * newPosition)
+          const side2Value = Math.round(targetCompartment.height * (1 - newPosition))
+          const centerY = (targetCompartment.y + targetCompartment.height * newPosition) * scale
+          const centerX = (targetCompartment.x + targetCompartment.width * 0.5) * scale
 
           setDragMeasurements({
             side1: {
@@ -1103,10 +1200,10 @@ export function Furniture2DStructureVisualizer({
             type: "horizontal",
           })
         } else {
-          const side1Value = Math.round(compartment.width * newPosition)
-          const side2Value = Math.round(compartment.width * (1 - newPosition))
-          const centerX = (compartment.x + compartment.width * newPosition) * scale
-          const centerY = (compartment.y + compartment.height * 0.5) * scale
+          const side1Value = Math.round(targetCompartment.width * newPosition)
+          const side2Value = Math.round(targetCompartment.width * (1 - newPosition))
+          const centerX = (targetCompartment.x + targetCompartment.width * newPosition) * scale
+          const centerY = (targetCompartment.y + targetCompartment.height * 0.5) * scale
 
           setDragMeasurements({
             side1: {
@@ -1123,8 +1220,8 @@ export function Furniture2DStructureVisualizer({
           })
         }
 
-        // Update compartments with new position
         setCompartments((prev) => {
+          // Only update the divider in this specific compartment
           const updatedCompartments = {
             ...prev,
             [compartment.id]: {
@@ -1135,14 +1232,14 @@ export function Furniture2DStructureVisualizer({
             },
           }
 
-          const finalCompartments = updateAllCompartments(updatedCompartments, compartment.id)
+          const finalCompartments = updateAllCompartments(updatedCompartments, compartment.id, preservedDividers)
           currentCompartments = finalCompartments
           return finalCompartments
         })
       }
 
       const handleTouchEnd = () => {
-        console.log("📱 Ending touch drag for divider:", dividerId)
+        console.log("[v0] Ending touch drag for divider:", dividerId)
 
         // Clear drag state
         dragStateRef.current = {
@@ -1157,20 +1254,19 @@ export function Furniture2DStructureVisualizer({
 
         notifyParentOfChanges(currentCompartments)
 
+        // Small delay to ensure state is updated before clearing isDragging
         setTimeout(() => {
           setIsDragging(false)
         }, 50)
 
         document.removeEventListener("touchmove", handleTouchMove)
         document.removeEventListener("touchend", handleTouchEnd)
-        document.removeEventListener("touchcancel", handleTouchEnd)
       }
 
-      document.addEventListener("touchmove", handleTouchMove, { passive: false })
+      document.addEventListener("touchmove", handleTouchMove, { passive: true })
       document.addEventListener("touchend", handleTouchEnd)
-      document.addEventListener("touchcancel", handleTouchEnd)
     },
-    [compartments, scale, updateAllCompartments, notifyParentOfChanges],
+    [compartments, scale, updateAllCompartments, notifyParentOfChanges, collectDividersWithAbsolutePositions],
   )
 
   const handleDividerClick = useCallback(
@@ -1193,12 +1289,53 @@ export function Furniture2DStructureVisualizer({
 
         setCompartments((prev) => {
           const newCompartments = { ...prev }
+          const child1 = prev[child1Id]
+          const child2 = prev[child2Id]
 
-          // Remove the divider from the parent compartment
-          newCompartments[compartment.id] = {
-            ...prev[compartment.id],
-            dividers: prev[compartment.id].dividers.filter((d) => d.id !== dividerId),
-            children: [],
+          // This ensures only dividers that were directly dependent on the deleted divider are affected
+          const collectDirectChildDividers = (compId: string): Divider[] => {
+            const comp = newCompartments[compId]
+            if (!comp) return []
+
+            // Get dividers from this compartment and remap their position relative to parent
+            return comp.dividers.map((d) => ({
+              ...d,
+              id: `divider-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`, // New unique ID
+              compartmentId: compartment.id, // Remap to parent compartment
+              // Recalculate position relative to parent compartment
+              position:
+                d.type === "horizontal"
+                  ? (comp.y - compartment.y + comp.height * d.position) / compartment.height
+                  : (comp.x - compartment.x + comp.width * d.position) / compartment.width,
+            }))
+          }
+
+          const collectAllSubtreeDividers = (compId: string): Divider[] => {
+            const comp = newCompartments[compId]
+            if (!comp) return []
+
+            const ownDividers = comp.dividers.map((d) => ({
+              ...d,
+              id: `divider-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+              compartmentId: compartment.id,
+              position:
+                d.type === "horizontal"
+                  ? (comp.y - compartment.y + comp.height * d.position) / compartment.height
+                  : (comp.x - compartment.x + comp.width * d.position) / compartment.width,
+            }))
+
+            const childDividers = comp.children.flatMap((childId) => collectAllSubtreeDividers(childId))
+
+            return [...ownDividers, ...childDividers]
+          }
+
+          // Collect dividers from both children before removing them
+          const preservedDividers: Divider[] = []
+          if (child1) {
+            preservedDividers.push(...collectAllSubtreeDividers(child1Id))
+          }
+          if (child2) {
+            preservedDividers.push(...collectAllSubtreeDividers(child2Id))
           }
 
           // Remove child compartments and their descendants recursively
@@ -1212,6 +1349,152 @@ export function Furniture2DStructureVisualizer({
 
           removeCompartmentAndChildren(child1Id)
           removeCompartmentAndChildren(child2Id)
+
+          newCompartments[compartment.id] = {
+            ...prev[compartment.id],
+            dividers: [],
+            children: [],
+          }
+
+          // Sort dividers by their position to maintain proper order
+          const sortedDividers = preservedDividers.sort((a, b) => a.position - b.position)
+
+          // Helper function to add a divider to the appropriate leaf compartment
+          const addDividerToStructure = (divider: Divider) => {
+            // Find the leaf compartment that contains this divider's position
+            const findLeafCompartmentForDivider = (compId: string): string | null => {
+              const comp = newCompartments[compId]
+              if (!comp) return null
+
+              // Check if this compartment contains the divider position
+              const dividerAbsPos =
+                divider.type === "horizontal"
+                  ? compartment.y + compartment.height * divider.position
+                  : compartment.x + compartment.width * divider.position
+
+              const isInside =
+                divider.type === "horizontal"
+                  ? dividerAbsPos >= comp.y && dividerAbsPos <= comp.y + comp.height
+                  : dividerAbsPos >= comp.x && dividerAbsPos <= comp.x + comp.width
+
+              if (!isInside) return null
+
+              // If this is a leaf (no children), return it
+              if (comp.children.length === 0) {
+                return compId
+              }
+
+              // Otherwise, check children
+              for (const childId of comp.children) {
+                const result = findLeafCompartmentForDivider(childId)
+                if (result) return result
+              }
+
+              return null
+            }
+
+            const targetCompId = findLeafCompartmentForDivider(compartment.id)
+            if (!targetCompId) return
+
+            const targetComp = newCompartments[targetCompId]
+            if (!targetComp) return
+
+            // Calculate the relative position within the target compartment
+            const dividerAbsPos =
+              divider.type === "horizontal"
+                ? compartment.y + compartment.height * divider.position
+                : compartment.x + compartment.width * divider.position
+
+            const relativePosition =
+              divider.type === "horizontal"
+                ? (dividerAbsPos - targetComp.y) / targetComp.height
+                : (dividerAbsPos - targetComp.x) / targetComp.width
+
+            // Clamp position to valid range
+            const clampedPosition = Math.max(0.1, Math.min(0.9, relativePosition))
+
+            const newDividerId = `divider-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+            const newChild1Id = `${targetCompId}-1`
+            const newChild2Id = `${targetCompId}-2`
+
+            let child1: Compartment, child2: Compartment
+
+            if (divider.type === "horizontal") {
+              const splitY = targetComp.y + targetComp.height * clampedPosition
+
+              child1 = {
+                id: newChild1Id,
+                x: targetComp.x,
+                y: targetComp.y,
+                width: targetComp.width,
+                height: targetComp.height * clampedPosition,
+                parentId: targetCompId,
+                children: [],
+                dividers: [],
+                level: targetComp.level + 1,
+              }
+
+              child2 = {
+                id: newChild2Id,
+                x: targetComp.x,
+                y: splitY,
+                width: targetComp.width,
+                height: targetComp.height * (1 - clampedPosition),
+                parentId: targetCompId,
+                children: [],
+                dividers: [],
+                level: targetComp.level + 1,
+              }
+            } else {
+              const splitX = targetComp.x + targetComp.width * clampedPosition
+
+              child1 = {
+                id: newChild1Id,
+                x: targetComp.x,
+                y: targetComp.y,
+                width: targetComp.width * clampedPosition,
+                height: targetComp.height,
+                parentId: targetCompId,
+                children: [],
+                dividers: [],
+                level: targetComp.level + 1,
+              }
+
+              child2 = {
+                id: newChild2Id,
+                x: splitX,
+                y: targetComp.y,
+                width: targetComp.width * (1 - clampedPosition),
+                height: targetComp.height,
+                parentId: targetCompId,
+                children: [],
+                dividers: [],
+                level: targetComp.level + 1,
+              }
+            }
+
+            // Add the new divider to target compartment
+            newCompartments[targetCompId] = {
+              ...targetComp,
+              dividers: [
+                {
+                  id: newDividerId,
+                  type: divider.type,
+                  position: clampedPosition,
+                  compartmentId: targetCompId,
+                },
+              ],
+              children: [newChild1Id, newChild2Id],
+            }
+
+            newCompartments[newChild1Id] = child1
+            newCompartments[newChild2Id] = child2
+          }
+
+          // Re-add each preserved divider
+          for (const divider of sortedDividers) {
+            addDividerToStructure(divider)
+          }
 
           // Mark that we need to notify parent
           pendingNotificationRef.current = true
