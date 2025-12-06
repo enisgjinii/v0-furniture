@@ -203,6 +203,26 @@ export function BevelTab({
     }>({})
     const isEditingInputRef = useRef(false)
 
+    // CHANGE: Initial state changed from 350 to 280
+    const [availableHeight, setAvailableHeight] = useState(280)
+
+    useEffect(() => {
+      if (mobileCompact) {
+        // CHANGE: Increased reserved space to fit between bevel selector and total row
+        // Bevel selector row: ~70px, Total row: ~60px, Bottom nav: ~80px, Container padding: ~40px, Extra margin: ~50px = 300px
+        const calculateHeight = () => {
+          const viewportHeight = window.innerHeight
+          const reservedSpace = 300
+          const maxAvailable = viewportHeight - reservedSpace
+          // CHANGE: Reduced max from 500 to 350 to prevent overflow
+          setAvailableHeight(Math.max(180, Math.min(maxAvailable, 350)))
+        }
+        calculateHeight()
+        window.addEventListener("resize", calculateHeight)
+        return () => window.removeEventListener("resize", calculateHeight)
+      }
+    }, [mobileCompact])
+
     const [inputValues, setInputValues] = useState({
       width: config.width,
       height: config.height,
@@ -1222,7 +1242,7 @@ export function BevelTab({
 
       const containerWidth = containerRef.current.offsetWidth
       const canvasWidth = mobileCompact ? Math.min(containerWidth - 16, 380) : Math.min(containerWidth - 64, 900)
-      const canvasHeight = mobileCompact ? Math.min(canvasWidth * 1.0, 350) : Math.min(canvasWidth * 0.9, 750)
+      const canvasHeight = mobileCompact ? availableHeight : Math.min(canvasWidth * 0.9, 750)
 
       const canvas = new Canvas(canvasRef.current, {
         width: canvasWidth,
@@ -1240,9 +1260,7 @@ export function BevelTab({
 
         const containerWidth = containerRef.current.offsetWidth
         const newCanvasWidth = mobileCompact ? Math.min(containerWidth - 16, 380) : Math.min(containerWidth - 64, 900)
-        const newCanvasHeight = mobileCompact
-          ? Math.min(newCanvasWidth * 1.0, 350)
-          : Math.min(newCanvasWidth * 0.9, 750)
+        const newCanvasHeight = mobileCompact ? availableHeight : Math.min(newCanvasWidth * 0.9, 750)
 
         canvas.setDimensions({
           width: newCanvasWidth,
@@ -1259,7 +1277,7 @@ export function BevelTab({
         window.removeEventListener("resize", handleResize)
         canvas.dispose()
       }
-    }, [])
+    }, [availableHeight]) // Added availableHeight as dependency
 
     useEffect(() => {
       if (fabricCanvasRef.current) {
