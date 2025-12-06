@@ -2115,8 +2115,8 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               isMobileBottomPanelOpen ? "translate-y-0" : "translate-y-full"
             }`}
             style={{
-              height: activeTab === "bevel" ? "50vh" : "40vh",
-              maxHeight: activeTab === "bevel" ? "500px" : "350px",
+              height: activeTab === "bevel" ? "auto" : "40vh",
+              maxHeight: activeTab === "bevel" ? "70vh" : "350px",
             }}
           >
             {/* Drag Handle & Close Button */}
