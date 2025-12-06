@@ -260,9 +260,9 @@ export function BevelTab({
       const canvasHeight = canvas.height || 600
 
       const isMobileCanvas = canvasWidth < 400
-      const scale = (canvasWidth / 900) * 4.0
-      const baseX = isMobileCanvas ? canvasWidth * 0.8 : canvasWidth * 0.6
-      const baseY = isMobileCanvas ? canvasHeight * 0.75 : canvasHeight * 0.82
+      const scale = isMobileCanvas ? (canvasWidth / 900) * 2.5 : (canvasWidth / 900) * 4.0
+      const baseX = isMobileCanvas ? canvasWidth * 0.6 : canvasWidth * 0.6
+      const baseY = isMobileCanvas ? canvasHeight * 0.6 : canvasHeight * 0.82
 
       const w = scale * (currentConfig.depth / 200) * 100
       const h = scale * (currentConfig.height / 200) * 100
@@ -643,9 +643,9 @@ export function BevelTab({
       const canvasHeight = canvas.height || 600
 
       const isMobileCanvas = canvasWidth < 400
-      const scale = (canvasWidth / 900) * 4.0
-      const baseX = isMobileCanvas ? canvasWidth * 0.8 : canvasWidth * 0.6
-      const baseY = isMobileCanvas ? canvasHeight * 0.75 : canvasHeight * 0.82
+      const scale = isMobileCanvas ? (canvasWidth / 900) * 2.5 : (canvasWidth / 900) * 4.0
+      const baseX = isMobileCanvas ? canvasWidth * 0.6 : canvasWidth * 0.6
+      const baseY = isMobileCanvas ? canvasHeight * 0.6 : canvasHeight * 0.82
 
       const w = scale * (currentConfig.depth / 200) * 100
       const h = scale * (currentConfig.height / 200) * 100
