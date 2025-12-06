@@ -181,7 +181,9 @@ function getCompartmentClipPath(compartment: Compartment, bevelParams: any): str
     return Math.abs(a.x - b.x) < epsilon && Math.abs(a.y - b.y) < epsilon
   }
 
-  const isSameAsOriginal = originalCorners.every((corner) => clipped.some((point) => approximatelyEquals(point, corner)))
+  const isSameAsOriginal = originalCorners.every((corner) =>
+    clipped.some((point) => approximatelyEquals(point, corner)),
+  )
 
   if (isSameAsOriginal) {
     return undefined
@@ -1808,7 +1810,7 @@ export function Furniture2DStructureVisualizer({
 
       {/* Add Divider Dialog */}
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-        <DialogContent className="w-auto max-w-xs p-4">
+        <DialogContent className="w-auto max-w-xs p-4 z-[70]">
           <div className="space-y-3">
             <Button
               variant="outline"

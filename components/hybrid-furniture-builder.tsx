@@ -35,6 +35,7 @@ import {
   Hand,
   ChevronDown,
   Menu,
+  RotateCcw,
 } from "lucide-react"
 import { FurnitureBuilderCanvas } from "@/components/furniture-builder-canvas"
 import SaveDesignDialog, { type SaveDesignDialogValues } from "@/components/save-design-dialog"
@@ -703,6 +704,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   // Refs for file inputs
   const floorFileInputRef = useRef<HTMLInputElement>(null)
   const wallFileInputRef = useRef<HTMLInputElement>(null)
+
+  // Added for CorpusTab reset functionality
+  const [corpusResetTrigger, setCorpusResetTrigger] = useState(0)
 
   const shelfPositions = useFurnitureStore((state) => state.shelfPositions || [])
   const columnPositions = useFurnitureStore((state) => state.columnPositions || [])
@@ -2115,8 +2119,8 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               isMobileBottomPanelOpen ? "translate-y-0" : "translate-y-full"
             }`}
             style={{
-              height: activeTab === "bevel" ? "auto" : "40vh",
-              maxHeight: activeTab === "bevel" ? "70vh" : "350px",
+              height: activeTab === "bevel" || activeTab === "corpus" ? "auto" : "40vh",
+              maxHeight: activeTab === "bevel" || activeTab === "corpus" ? "70vh" : "350px",
             }}
           >
             {/* Drag Handle & Close Button */}
@@ -2170,6 +2174,35 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     <ChevronDown className="w-4 h-4 text-gray-600" />
                   </button>
                 </div>
+              ) : activeTab === "corpus" && selectedFurniture ? (
+                <div className="flex-1 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Grid3X3 className="w-4 h-4 text-gray-700" />
+                    <span className="text-sm font-semibold text-gray-900">Structure Layout</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        handleCustomDividersChange([])
+                        // Also trigger re-render
+                        setCorpusResetTrigger((prev) => prev + 1)
+                      }}
+                      className="flex items-center gap-1 bg-transparent h-7 px-2"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span className="text-xs">Reset</span>
+                    </Button>
+                    <button
+                      onClick={() => setIsMobileBottomPanelOpen(false)}
+                      className="p-1.5 rounded-full hover:bg-gray-200 transition-colors"
+                      aria-label="Close panel"
+                    >
+                      <ChevronDown className="w-4 h-4 text-gray-600" />
+                    </button>
+                  </div>
+                </div>
               ) : (
                 <>
                   <div className="flex-1 flex justify-center">
@@ -2187,7 +2220,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             </div>
 
             {/* Panel Header */}
-            {activeTab !== "bevel" && (
+            {activeTab !== "bevel" && activeTab !== "corpus" && (
               <div className="flex-shrink-0 px-4 py-2 border-b border-gray-200 bg-gray-50/50">
                 <h3 className="text-sm font-semibold text-gray-900">
                   {selectedFurniture ? `${selectedFurniture.type}` : "Configuration"}
@@ -2205,7 +2238,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             {selectedFurniture ? (
               <div
                 className={
-                  activeTab === "bevel" ? "flex-1 min-h-0 overflow-y-auto p-3" : "flex-1 min-h-0 overflow-y-auto p-3"
+                  activeTab === "bevel" || activeTab === "corpus"
+                    ? "flex-1 min-h-0 overflow-y-auto p-3"
+                    : "flex-1 min-h-0 overflow-y-auto p-3"
                 }
               >
                 {activeTab === "bevel" && (
@@ -2225,6 +2260,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 )}
                 {activeTab === "corpus" && (
                   <CorpusTab
+                    key={corpusResetTrigger}
                     furnitureType={selectedFurniture.type}
                     baseConfig={baseConfig}
                     onBaseConfigChange={handleBaseConfigChange}
@@ -2237,6 +2273,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     dimensions={selectedFurniture.dimensions}
                     bevelConfig={selectedFurniture.bevelConfig}
                     onCustomDividersChange={handleCustomDividersChange}
+                    mobileCompact={true}
                   />
                 )}
                 {activeTab === "base" && (

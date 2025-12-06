@@ -4,9 +4,16 @@ import { useState, Component, type ReactNode } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Furniture2DStructureVisualizer } from "@/components/furniture-2d-structure-visualizer"
-import { Grid3X3, RotateCcw } from 'lucide-react'
+import { Grid3X3, RotateCcw } from "lucide-react"
 import { useFurnitureStore } from "@/store/furniture-store"
 import type { BevelConfig } from "@/types/furniture-types"
+
+type DividerConfig = {
+  id: string
+  type: "horizontal" | "vertical"
+  position: number
+  compartmentId: string
+}
 
 class CorpusTabErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: Error | null }> {
   constructor(props: { children: ReactNode }) {
@@ -45,13 +52,6 @@ class CorpusTabErrorBoundary extends Component<{ children: ReactNode }, { hasErr
   }
 }
 
-type DividerConfig = {
-  id: string
-  type: "horizontal" | "vertical"
-  position: number
-  compartmentId: string
-}
-
 interface CorpusTabProps {
   furnitureType: string
   shelfCount: number
@@ -74,6 +74,8 @@ interface CorpusTabProps {
       compartmentId: string
     }>,
   ) => void
+  mobileCompact?: boolean
+  onReset?: () => void
 }
 
 export function CorpusTab({
@@ -87,6 +89,8 @@ export function CorpusTab({
   dimensions,
   bevelConfig,
   onCustomDividersChange,
+  mobileCompact = false,
+  onReset,
 }: CorpusTabProps) {
   const selectedFurnitureId = useFurnitureStore((state) => state.selectedFurnitureId)
   const roomFurniture = useFurnitureStore((state) => state.roomFurniture || [])
@@ -117,6 +121,7 @@ export function CorpusTab({
 
   const handleReset = () => {
     setResetTrigger((prev) => prev + 1)
+    onReset?.()
   }
 
   const stats = {
@@ -127,63 +132,89 @@ export function CorpusTab({
 
   return (
     <CorpusTabErrorBoundary>
-      <div className="space-y-6">
-        {/* 2D Structure Visualizer */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Grid3X3 className="w-5 h-5" />
-                Structure Layout
-              </CardTitle>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleReset}
-                className="flex items-center gap-1 bg-transparent"
-              >
-                <RotateCcw className="w-3 h-3" />
-                Reset
-              </Button>
+      {mobileCompact ? (
+        <div className="relative mx-auto max-w-full" style={{ width: "fit-content" }}>
+          <div className="text-center mb-2">
+            <span className="text-sm font-medium text-blue-600">{dimensions.width} cm</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center" style={{ writingMode: "vertical-lr", transform: "rotate(180deg)" }}>
+              <span className="text-sm font-medium text-blue-600">{dimensions.height} cm</span>
             </div>
-          </CardHeader>
-          <CardContent>
-            <div className="relative mx-auto max-w-full" style={{ width: "fit-content" }}>
-              {/* Width label */}
-              <div className="text-center mb-2">
-                <span className="text-sm font-medium text-blue-600">{dimensions.width} cm</span>
+            <Furniture2DStructureVisualizer
+              dimensions={dimensions}
+              shelfCount={shelfCount}
+              columnCount={columnCount}
+              divisions={divisions}
+              onDivisionAdd={handleDivisionAdd}
+              onDivisionMove={handleDivisionMove}
+              onDivisionRemove={handleDivisionRemove}
+              onDividersChange={handleCustomDividersChange}
+              baseConfig={undefined}
+              existingDividers={existingDividers}
+              bevelConfig={bevelConfig}
+              resetTrigger={resetTrigger}
+              showStats={false}
+              showInstructions={false}
+              containerSize={{ width: 260, height: 520 }}
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Grid3X3 className="w-5 h-5" />
+                  Structure Layout
+                </CardTitle>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleReset}
+                  className="flex items-center gap-1 bg-transparent"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset
+                </Button>
               </div>
-
-              {/* Main container with height label */}
-              <div className="flex items-center gap-2">
-                {/* Height label */}
-                <div className="flex items-center" style={{ writingMode: "vertical-lr", transform: "rotate(180deg)" }}>
-                  <span className="text-sm font-medium text-blue-600">{dimensions.height} cm</span>
+            </CardHeader>
+            <CardContent>
+              <div className="relative mx-auto max-w-full" style={{ width: "fit-content" }}>
+                <div className="text-center mb-2">
+                  <span className="text-sm font-medium text-blue-600">{dimensions.width} cm</span>
                 </div>
-
-                {/* 2D Model with border - reduced size to 260px × 520px */}
-                <Furniture2DStructureVisualizer
-                  dimensions={dimensions}
-                  shelfCount={shelfCount}
-                  columnCount={columnCount}
-                  divisions={divisions}
-                  onDivisionAdd={handleDivisionAdd}
-                  onDivisionMove={handleDivisionMove}
-                  onDivisionRemove={handleDivisionRemove}
-                  onDividersChange={handleCustomDividersChange}
-                  baseConfig={undefined}
-                  existingDividers={existingDividers}
-                  bevelConfig={bevelConfig}
-                  resetTrigger={resetTrigger}
-                  showStats={false}
-                  showInstructions={false}
-                  containerSize={{ width: 260, height: 520 }}
-                />
+                <div className="flex items-center gap-2">
+                  <div
+                    className="flex items-center"
+                    style={{ writingMode: "vertical-lr", transform: "rotate(180deg)" }}
+                  >
+                    <span className="text-sm font-medium text-blue-600">{dimensions.height} cm</span>
+                  </div>
+                  <Furniture2DStructureVisualizer
+                    dimensions={dimensions}
+                    shelfCount={shelfCount}
+                    columnCount={columnCount}
+                    divisions={divisions}
+                    onDivisionAdd={handleDivisionAdd}
+                    onDivisionMove={handleDivisionMove}
+                    onDivisionRemove={handleDivisionRemove}
+                    onDividersChange={handleCustomDividersChange}
+                    baseConfig={undefined}
+                    existingDividers={existingDividers}
+                    bevelConfig={bevelConfig}
+                    resetTrigger={resetTrigger}
+                    showStats={false}
+                    showInstructions={false}
+                    containerSize={{ width: 260, height: 520 }}
+                  />
+                </div>
               </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </CorpusTabErrorBoundary>
   )
 }
