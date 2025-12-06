@@ -169,11 +169,14 @@ function getCompartmentClipPath(compartment: Compartment, bevelParams: any): str
     return undefined
   }
 
+  // FIX: Declare rect variable before using it
+  const rect = compartmentRect
+
   const originalCorners = [
     { x: compartmentRect.x, y: compartmentRect.y },
-    { x: compartmentRect.x + compartmentRect.width, y: compartmentRect.y },
-    { x: compartmentRect.x + compartmentRect.width, y: compartmentRect.y + compartmentRect.height },
-    { x: compartmentRect.x, y: compartmentRect.y + compartmentRect.height },
+    { x: compartment.x + compartment.width, y: rect.y },
+    { x: compartment.x + compartment.width, y: rect.y + compartment.height },
+    { x: compartment.x, y: rect.y + compartment.height },
   ]
 
   const approximatelyEquals = (a: { x: number; y: number }, b: { x: number; y: number }) => {
@@ -1027,6 +1030,149 @@ export function Furniture2DStructureVisualizer({
     [compartments, scale, updateAllCompartments, notifyParentOfChanges],
   )
 
+  const handleDividerTouchStart = useCallback(
+    (dividerId: string, event: React.TouchEvent) => {
+      event.stopPropagation()
+      // Don't prevent default to allow click events to also fire for selection
+
+      console.log("📱 Starting touch drag for divider:", dividerId)
+
+      setSelectedDivider(dividerId)
+      setDraggedDivider(dividerId)
+      setIsDragging(true)
+
+      // Find the compartment containing this divider
+      const compartment = Object.values(compartments).find((comp) => comp.dividers.some((d) => d.id === dividerId))
+
+      if (!compartment) {
+        console.log("❌ No compartment found for divider:", dividerId)
+        return
+      }
+
+      const divider = compartment.dividers.find((d) => d.id === dividerId)
+      if (!divider) {
+        console.log("❌ Divider not found:", dividerId)
+        return
+      }
+
+      // Store drag state
+      dragStateRef.current = {
+        isDragging: true,
+        dividerId,
+        compartmentId: compartment.id,
+        startPosition: divider.position,
+      }
+
+      let currentCompartments = compartments
+
+      const handleTouchMove = (e: TouchEvent) => {
+        if (!containerRef.current || !dragStateRef.current.isDragging) return
+        e.preventDefault() // Prevent scrolling while dragging
+
+        const touch = e.touches[0]
+        const rect = containerRef.current.getBoundingClientRect()
+        const x = (touch.clientX - rect.left) / scale
+        const y = (touch.clientY - rect.top) / scale
+
+        const relativeX = x - compartment.x
+        const relativeY = y - compartment.y
+
+        const newPosition =
+          divider.type === "horizontal"
+            ? Math.max(0.1, Math.min(0.9, relativeY / compartment.height))
+            : Math.max(0.1, Math.min(0.9, relativeX / compartment.width))
+
+        // Calculate measurements for display
+        if (divider.type === "horizontal") {
+          const side1Value = Math.round(compartment.height * newPosition)
+          const side2Value = Math.round(compartment.height * (1 - newPosition))
+          const centerY = (compartment.y + compartment.height * newPosition) * scale
+          const centerX = (compartment.x + compartment.width * 0.5) * scale
+
+          setDragMeasurements({
+            side1: {
+              value: side1Value,
+              x: centerX,
+              y: centerY - 30,
+            },
+            side2: {
+              value: side2Value,
+              x: centerX,
+              y: centerY + 20,
+            },
+            type: "horizontal",
+          })
+        } else {
+          const side1Value = Math.round(compartment.width * newPosition)
+          const side2Value = Math.round(compartment.width * (1 - newPosition))
+          const centerX = (compartment.x + compartment.width * newPosition) * scale
+          const centerY = (compartment.y + compartment.height * 0.5) * scale
+
+          setDragMeasurements({
+            side1: {
+              value: side1Value,
+              x: centerX - 40,
+              y: centerY,
+            },
+            side2: {
+              value: side2Value,
+              x: centerX + 40,
+              y: centerY,
+            },
+            type: "vertical",
+          })
+        }
+
+        // Update compartments with new position
+        setCompartments((prev) => {
+          const updatedCompartments = {
+            ...prev,
+            [compartment.id]: {
+              ...prev[compartment.id],
+              dividers: prev[compartment.id].dividers.map((d) =>
+                d.id === dividerId ? { ...d, position: newPosition } : d,
+              ),
+            },
+          }
+
+          const finalCompartments = updateAllCompartments(updatedCompartments, compartment.id)
+          currentCompartments = finalCompartments
+          return finalCompartments
+        })
+      }
+
+      const handleTouchEnd = () => {
+        console.log("📱 Ending touch drag for divider:", dividerId)
+
+        // Clear drag state
+        dragStateRef.current = {
+          isDragging: false,
+          dividerId: null,
+          compartmentId: null,
+          startPosition: 0,
+        }
+
+        setDraggedDivider(null)
+        setDragMeasurements(null)
+
+        notifyParentOfChanges(currentCompartments)
+
+        setTimeout(() => {
+          setIsDragging(false)
+        }, 50)
+
+        document.removeEventListener("touchmove", handleTouchMove)
+        document.removeEventListener("touchend", handleTouchEnd)
+        document.removeEventListener("touchcancel", handleTouchEnd)
+      }
+
+      document.addEventListener("touchmove", handleTouchMove, { passive: false })
+      document.addEventListener("touchend", handleTouchEnd)
+      document.addEventListener("touchcancel", handleTouchEnd)
+    },
+    [compartments, scale, updateAllCompartments, notifyParentOfChanges],
+  )
+
   const handleDividerClick = useCallback(
     (dividerId: string, event: React.MouseEvent) => {
       event.stopPropagation()
@@ -1652,13 +1798,14 @@ export function Furniture2DStructureVisualizer({
                         className="absolute cursor-ns-resize hover:bg-blue-200 hover:bg-opacity-30"
                         style={{
                           left: compartment.x * scale,
-                          top: y - 8,
+                          top: y - 12,
                           width: compartment.width * scale,
-                          height: 16,
+                          height: 24,
                           zIndex: 6,
                         }}
                         onClick={(e) => handleDividerClick(divider.id, e)}
                         onMouseDown={(e) => handleDividerMouseDown(divider.id, e)}
+                        onTouchStart={(e) => handleDividerTouchStart(divider.id, e)}
                         onMouseEnter={() => setHoveredElement(divider.id)}
                         onMouseLeave={() => setHoveredElement(null)}
                       />
@@ -1666,13 +1813,18 @@ export function Furniture2DStructureVisualizer({
                       {/* Remove button when selected */}
                       {isSelected && (
                         <div
-                          className="absolute w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs cursor-pointer border-2 border-white shadow-md hover:bg-red-600"
+                          className="absolute w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center text-sm cursor-pointer border-2 border-white shadow-md hover:bg-red-600 active:bg-red-700"
                           style={{
-                            left: (compartment.x + compartment.width) * scale - 25,
-                            top: y - 10,
-                            zIndex: 7,
+                            left: (compartment.x + compartment.width) * scale - 28,
+                            top: y - 12,
+                            zIndex: 10,
                           }}
                           onClick={(e) => {
+                            e.stopPropagation()
+                            e.preventDefault()
+                            removeDivider(divider.id)
+                          }}
+                          onTouchEnd={(e) => {
                             e.stopPropagation()
                             e.preventDefault()
                             removeDivider(divider.id)
@@ -1704,14 +1856,15 @@ export function Furniture2DStructureVisualizer({
                       <div
                         className="absolute cursor-ew-resize hover:bg-blue-200 hover:bg-opacity-30"
                         style={{
-                          left: x - 8,
+                          left: x - 12,
                           top: compartment.y * scale,
-                          width: 16,
+                          width: 24,
                           height: compartment.height * scale,
                           zIndex: 6,
                         }}
                         onClick={(e) => handleDividerClick(divider.id, e)}
                         onMouseDown={(e) => handleDividerMouseDown(divider.id, e)}
+                        onTouchStart={(e) => handleDividerTouchStart(divider.id, e)}
                         onMouseEnter={() => setHoveredElement(divider.id)}
                         onMouseLeave={() => setHoveredElement(null)}
                       />
@@ -1719,13 +1872,18 @@ export function Furniture2DStructureVisualizer({
                       {/* Remove button when selected */}
                       {isSelected && (
                         <div
-                          className="absolute w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs cursor-pointer border-2 border-white shadow-md hover:bg-red-600"
+                          className="absolute w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center text-sm cursor-pointer border-2 border-white shadow-md hover:bg-red-600 active:bg-red-700"
                           style={{
-                            left: x - 10,
+                            left: x - 12,
                             top: (compartment.y + 20) * scale,
-                            zIndex: 7,
+                            zIndex: 10,
                           }}
                           onClick={(e) => {
+                            e.stopPropagation()
+                            e.preventDefault()
+                            removeDivider(divider.id)
+                          }}
+                          onTouchEnd={(e) => {
                             e.stopPropagation()
                             e.preventDefault()
                             removeDivider(divider.id)
