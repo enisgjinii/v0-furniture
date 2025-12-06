@@ -203,19 +203,21 @@ export function BevelTab({
     }>({})
     const isEditingInputRef = useRef(false)
 
-    // CHANGE: Initial state changed from 350 to 280
-    const [availableHeight, setAvailableHeight] = useState(280)
+    // CHANGE: Initial state changed from 350 to 180 for mobile
+    // CHANGE: Use percentage-based height calculation for truly dynamic sizing
+    const [availableHeight, setAvailableHeight] = useState(180)
 
     useEffect(() => {
       if (mobileCompact) {
-        // CHANGE: Increased reserved space to fit between bevel selector and total row
-        // Bevel selector row: ~70px, Total row: ~60px, Bottom nav: ~80px, Container padding: ~40px, Extra margin: ~50px = 300px
+        // CHANGE: Increased reserved space to 350px and reduced max height to 220px
+        // This ensures the canvas fits between bevel selector and total row on small screens
         const calculateHeight = () => {
           const viewportHeight = window.innerHeight
-          const reservedSpace = 300
-          const maxAvailable = viewportHeight - reservedSpace
-          // CHANGE: Reduced max from 500 to 350 to prevent overflow
-          setAvailableHeight(Math.max(180, Math.min(maxAvailable, 350)))
+          // Use 45% of viewport height as base, with minimum and maximum bounds
+          // This scales proportionally with screen size
+          const percentageBasedHeight = viewportHeight * 0.45
+          // Clamp between 150px (small phones) and 400px (large phones/tablets)
+          setAvailableHeight(Math.max(150, Math.min(percentageBasedHeight, 400)))
         }
         calculateHeight()
         window.addEventListener("resize", calculateHeight)
@@ -982,7 +984,9 @@ export function BevelTab({
               obj !== widthLine &&
               obj !== backLeftHeightLine &&
               obj !== backHeightLine &&
-              obj !== backDepthUpperLine,
+              obj !== backDepthUpperLine &&
+              obj !== rightFrontHeightLine &&
+              obj !== connectingHeightLine,
           ) as Line | undefined
           const depthLineObj = depthLine
           const widthLineObj = widthLine
@@ -1235,7 +1239,7 @@ export function BevelTab({
       }
 
       canvas.renderAll()
-    }, [config])
+    }, [config, renderWardrobe])
 
     useEffect(() => {
       if (!canvasRef.current || !containerRef.current) return
