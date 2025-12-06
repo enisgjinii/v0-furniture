@@ -2206,8 +2206,8 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               <div
                 className={
                   activeTab === "bevel"
-                    ? "h-[calc(100%-60px)] overflow-y-auto p-3"
-                    : "h-[calc(100%-110px)] overflow-y-auto p-3"
+                    ? "h-[calc(100%-60px)] overflow-y-auto p-3 pb-16"
+                    : "h-[calc(100%-110px)] overflow-y-auto p-3 pb-16"
                 }
               >
                 {activeTab === "bevel" && (
@@ -2288,7 +2288,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 )}
               </div>
             ) : (
-              <div className="h-[calc(100%-110px)] flex items-center justify-center text-gray-500 p-3">
+              <div className="h-[calc(100%-110px)] flex items-center justify-center text-gray-500 p-3 pb-16">
                 <div className="text-center">
                   <Package className="w-12 h-12 mx-auto mb-2 opacity-30" />
                   <p className="text-xs">Select furniture to configure</p>
