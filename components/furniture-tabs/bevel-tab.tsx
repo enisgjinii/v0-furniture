@@ -207,23 +207,18 @@ export function BevelTab({
     // CHANGE: Use percentage-based height calculation for truly dynamic sizing
     const [availableHeight, setAvailableHeight] = useState(180)
 
+    // CHANGE: Reduced viewport percentage from 0.45 to 0.38 and max from 400 to 320 for mobile
     useEffect(() => {
-      if (mobileCompact) {
-        // CHANGE: Increased reserved space to 350px and reduced max height to 220px
-        // This ensures the canvas fits between bevel selector and total row on small screens
-        const calculateHeight = () => {
-          const viewportHeight = window.innerHeight
-          // Use 45% of viewport height as base, with minimum and maximum bounds
-          // This scales proportionally with screen size
-          const percentageBasedHeight = viewportHeight * 0.45
-          // Clamp between 150px (small phones) and 400px (large phones/tablets)
-          setAvailableHeight(Math.max(150, Math.min(percentageBasedHeight, 400)))
-        }
-        calculateHeight()
-        window.addEventListener("resize", calculateHeight)
-        return () => window.removeEventListener("resize", calculateHeight)
+      const calculateHeight = () => {
+        const viewportHeight = window.innerHeight
+        const calculatedHeight = Math.min(Math.max(viewportHeight * 0.38, 150), 320)
+        setAvailableHeight(calculatedHeight)
       }
-    }, [mobileCompact])
+
+      calculateHeight()
+      window.addEventListener("resize", calculateHeight)
+      return () => window.removeEventListener("resize", calculateHeight)
+    }, [])
 
     const [inputValues, setInputValues] = useState({
       width: config.width,
@@ -267,7 +262,7 @@ export function BevelTab({
       const isMobileCanvas = canvasWidth < 400
       const scale = (canvasWidth / 900) * 4.0
       const baseX = isMobileCanvas ? canvasWidth * 0.8 : canvasWidth * 0.6
-      const baseY = canvasHeight * 0.82
+      const baseY = isMobileCanvas ? canvasHeight * 0.75 : canvasHeight * 0.82
 
       const w = scale * (currentConfig.depth / 200) * 100
       const h = scale * (currentConfig.height / 200) * 100
@@ -650,7 +645,7 @@ export function BevelTab({
       const isMobileCanvas = canvasWidth < 400
       const scale = (canvasWidth / 900) * 4.0
       const baseX = isMobileCanvas ? canvasWidth * 0.8 : canvasWidth * 0.6
-      const baseY = canvasHeight * 0.82
+      const baseY = isMobileCanvas ? canvasHeight * 0.75 : canvasHeight * 0.82
 
       const w = scale * (currentConfig.depth / 200) * 100
       const h = scale * (currentConfig.height / 200) * 100
