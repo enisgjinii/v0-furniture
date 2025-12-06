@@ -216,7 +216,7 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
 
     // Calculate positions for the isometric box (centered better for larger size)
     const startX = 350
-    const startY = 650
+    const startY = 580
 
     const leftBevelHeight = bevelConfig.leftSideHeight ? bevelConfig.leftSideHeight * scale : 0
     const leftBevelDepth = bevelConfig.topHeight ? (bevelConfig.height - bevelConfig.topHeight) * scale : 0
@@ -295,11 +295,11 @@ export function SizeTab({ furnitureId }: SizeTabProps) {
               ref={svgRef}
               width="100%"
               height="100%"
-              viewBox="0 0 900 850"
+              viewBox="0 0 900 920"
               className="overflow-visible"
               style={{
-                minHeight: "600px",
-                maxHeight: "850px",
+                minHeight: "650px",
+                maxHeight: "920px",
                 cursor: dragging ? "grabbing" : "default",
               }}
               onMouseMove={handleDragMove}
