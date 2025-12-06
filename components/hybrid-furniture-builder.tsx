@@ -61,9 +61,9 @@ const FRONT_GROUPING_TOLERANCE = 0.1
 // Define Bevel Types for UI selection
 const BEVEL_TYPES = [
   { id: "without", name: "Without Bevel" },
-  { id: "left", name: "Left Bevel" },
-  { id: "right", name: "Right Bevel" },
-  { id: "back", name: "Back Bevel" },
+  { id: "left", name: "Left Bevel", comingSoon: true },
+  { id: "right", name: "Right Bevel", comingSoon: true },
+  { id: "back", name: "Back Bevel", comingSoon: true },
 ]
 
 interface CompartmentDoorEntry {
@@ -453,8 +453,10 @@ function FurnitureLibrary({ className }: { className?: string }) {
           type: "double",
           material: "premium-decor",
           color: "#FFFFFF",
-          handleType: "bar",
-          handleColor: "#C0C0C0",
+          handleType: "edge",
+          handleColor: "#8B4513",
+          handleSize: "small",
+          handlePosition: "bottom",
           softClose: true,
         },
         drawerConfig: {
@@ -462,8 +464,10 @@ function FurnitureLibrary({ className }: { className?: string }) {
           count: 2,
           material: "premium-decor",
           color: "#FFFFFF",
-          handleType: "bar",
-          handleColor: "#C0C0C0",
+          handleType: "edge",
+          handleColor: "#8B4513",
+          handleSize: "small",
+          handlePosition: "bottom",
           softClose: true,
           fullExtension: false,
         },
@@ -1393,7 +1397,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       configuration: {
         ...furnitureToClone.configuration,
         customDividers: furnitureToClone.configuration?.customDividers
-          ? JSON.parse(JSON.stringify(furnitureToClone.configuration.customDividers))
+          ? JSON.parse(JSON.JSON.stringify(furnitureToClone.configuration.customDividers))
           : [],
       },
     }
@@ -2107,7 +2111,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         <div className="lg:hidden">
           {/* Bottom Panel Content - Slides up from bottom */}
           <div
-            className={`fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-2xl transition-transform duration-300 ease-in-out ${
+            className={`fixed bottom-0 left-0 right-0 z-[60] bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-2xl transition-transform duration-300 ease-in-out ${
               isMobileBottomPanelOpen ? "translate-y-0" : "translate-y-full"
             }`}
             style={{
@@ -2120,30 +2124,43 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               {activeTab === "bevel" && selectedFurniture ? (
                 <div className="flex-1 flex items-center gap-2">
                   <div className="grid grid-cols-4 gap-1.5 flex-1">
-                    {BEVEL_TYPES.map((bevel) => (
-                      <button
-                        key={bevel.id}
-                        type="button"
-                        className={cn(
-                          "px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
-                          selectedFurniture.bevelConfig?.bevel === bevel.id
-                            ? "bg-blue-500 text-white shadow-sm"
-                            : "bg-white text-gray-600 hover:text-gray-900 border border-gray-200",
-                        )}
-                        onClick={() => {
-                          const newBevelConfig: BevelConfig = {
-                            ...selectedFurniture.bevelConfig,
-                            bevel: bevel.id as "without" | "left" | "right" | "back",
-                            width: selectedFurniture.dimensions.width,
-                            height: selectedFurniture.dimensions.height,
-                            depth: selectedFurniture.dimensions.depth,
-                          }
-                          handleBevelChange(newBevelConfig)
-                        }}
-                      >
-                        {bevel.name.split(" ")[0]}
-                      </button>
-                    ))}
+                    {BEVEL_TYPES.map((bevel) => {
+                      const isDisabled = bevel.comingSoon
+                      return (
+                        <button
+                          key={bevel.id}
+                          type="button"
+                          disabled={isDisabled}
+                          className={cn(
+                            "px-3 py-1.5 text-xs font-medium rounded-md transition-colors relative",
+                            isDisabled
+                              ? "bg-gray-200 text-gray-400 cursor-not-allowed opacity-60"
+                              : selectedFurniture.bevelConfig?.bevel === bevel.id
+                                ? "bg-blue-500 text-white shadow-sm"
+                                : "bg-white text-gray-600 hover:text-gray-900 border border-gray-200",
+                          )}
+                          onClick={() => {
+                            if (isDisabled) return
+                            const newBevelConfig: BevelConfig = {
+                              ...selectedFurniture.bevelConfig,
+                              bevel: bevel.id as "without" | "left" | "right" | "back",
+                              width: selectedFurniture.dimensions.width,
+                              height: selectedFurniture.dimensions.height,
+                              depth: selectedFurniture.dimensions.depth,
+                            }
+                            handleBevelChange(newBevelConfig)
+                          }}
+                          title={isDisabled ? "Coming soon" : bevel.name}
+                        >
+                          <span className={cn(isDisabled && "line-through")}>{bevel.name.split(" ")[0]}</span>
+                          {isDisabled && (
+                            <span className="absolute -top-1 -right-1 text-[6px] bg-amber-100 text-amber-700 px-0.5 rounded-sm font-medium">
+                              Soon
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
                   </div>
                   <button
                     onClick={() => setIsMobileBottomPanelOpen(false)}

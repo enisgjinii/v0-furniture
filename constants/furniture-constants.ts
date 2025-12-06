@@ -243,6 +243,7 @@ export const BEVEL_TYPES = [
     description: "Standard rectangular furniture piece",
     icon: "📦",
     dimensions: { width: 300, height: 200, depth: 60 },
+    comingSoon: false,
   },
   {
     id: "left",
@@ -250,6 +251,7 @@ export const BEVEL_TYPES = [
     description: "Diagonal cut on the left side",
     icon: "📐",
     dimensions: { width: 300, height: 200, depth: 60, bevelWidth: 120 },
+    comingSoon: true,
   },
   {
     id: "right",
@@ -257,6 +259,7 @@ export const BEVEL_TYPES = [
     description: "Diagonal cut on the right side",
     icon: "📐",
     dimensions: { width: 300, height: 200, depth: 60, bevelWidth: 120 },
+    comingSoon: true,
   },
   {
     id: "back",
@@ -264,6 +267,7 @@ export const BEVEL_TYPES = [
     description: "Diagonal cut on the back",
     icon: "📐",
     dimensions: { width: 300, height: 200, depth: 60, bevelDepth: 34, bevelHeight: 120 },
+    comingSoon: true,
   },
 ]
 

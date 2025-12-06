@@ -242,9 +242,10 @@ export function BevelTab({
       const canvasWidth = canvas.width || 900
       const canvasHeight = canvas.height || 600
 
-      const scale = (canvasWidth / 900) * 3.2
-      const baseX = canvasWidth / 2
-      const baseY = canvasHeight * 0.73
+      const isMobileCanvas = canvasWidth < 400
+      const scale = (canvasWidth / 900) * 4.0
+      const baseX = isMobileCanvas ? canvasWidth * 0.8 : canvasWidth * 0.6
+      const baseY = canvasHeight * 0.82
 
       const w = scale * (currentConfig.depth / 200) * 100
       const h = scale * (currentConfig.height / 200) * 100
@@ -614,22 +615,27 @@ export function BevelTab({
       const canvas = fabricCanvasRef.current
       if (!canvas) return
 
-      controlObjectsRef.current.forEach((obj) => canvas.remove(obj))
+      controlObjectsRef.current.forEach((obj) => {
+        canvas.remove(obj)
+      })
       controlObjectsRef.current = []
+
+      const currentConfig = isDraggingRef.current ? { ...config, ...tempConfigRef.current } : config
 
       const canvasWidth = canvas.width || 900
       const canvasHeight = canvas.height || 600
 
-      const scale = (canvasWidth / 900) * 3.2
-      const baseX = canvasWidth / 2
-      const baseY = canvasHeight * 0.73
+      const isMobileCanvas = canvasWidth < 400
+      const scale = (canvasWidth / 900) * 4.0
+      const baseX = isMobileCanvas ? canvasWidth * 0.8 : canvasWidth * 0.6
+      const baseY = canvasHeight * 0.82
 
-      const w = scale * (config.depth / 200) * 100
-      const h = scale * (config.height / 200) * 100
-      const d = scale * (config.width / 200) * 100
-      const tw = scale * ((config.topWidth || 150) / 200) * 100
-      const bh = scale * ((config.backHeight || Math.round(config.height * 0.6)) / 200) * 100
-      const bdu = scale * ((config.backDepthUpper || 40) / 200) * 100
+      const w = scale * (currentConfig.depth / 200) * 100
+      const h = scale * (currentConfig.height / 200) * 100
+      const d = scale * (currentConfig.width / 200) * 100
+      const tw = scale * ((currentConfig.topWidth || 150) / 200) * 100
+      const bh = scale * ((currentConfig.backHeight || Math.round(currentConfig.height * 0.6)) / 200) * 100
+      const bdu = scale * ((currentConfig.backDepthUpper || 40) / 200) * 100
 
       const isoX = (x: number, y: number) => baseX + x * 0.866 - y * 0.866
       const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
@@ -646,7 +652,8 @@ export function BevelTab({
       }
 
       const lineWidth = Math.max(1.5, Math.min(3, canvasWidth / 300))
-      const circleRadius = Math.max(8, Math.min(12, canvasWidth / 75))
+      // CHANGE: Increase circleRadius by 40% (from 8-12 to 11-17)
+      const circleRadius = Math.max(11, Math.min(17, canvasWidth / 53))
       const strokeWidth = Math.max(2, Math.min(3, canvasWidth / 300))
 
       const heightLine = new Line(
@@ -684,7 +691,7 @@ export function BevelTab({
 
       let backLeftHeightLine: Line | null = null
       let connectingHeightLine: Line | null = null
-      if (config.bevel === "back") {
+      if (currentConfig.bevel === "back") {
         const backTopLeft = { x: isoX(0, 0), y: isoY(0, 0, h) }
         backLeftHeightLine = new Line(
           [corners.backBottomLeft.x, corners.backBottomLeft.y, backTopLeft.x, backTopLeft.y],
@@ -710,8 +717,8 @@ export function BevelTab({
       }
 
       let backHeightLine: Line | null = null
-      if (config.bevel === "back") {
-        const bh = scale * ((config.backHeight || Math.round(config.height * 0.6)) / 200) * 100
+      if (currentConfig.bevel === "back") {
+        const bh = scale * ((currentConfig.backHeight || Math.round(currentConfig.height * 0.6)) / 200) * 100
         const backHeightTop = { x: isoX(w, 0), y: isoY(w, 0, bh) }
         backHeightLine = new Line(
           [corners.backBottomRight.x, corners.backBottomRight.y, backHeightTop.x, backHeightTop.y],
@@ -726,8 +733,8 @@ export function BevelTab({
       }
 
       let rightFrontHeightLine: Line | null = null
-      if (config.bevel === "back") {
-        const bh = scale * ((config.backHeight || Math.round(config.height * 0.6)) / 200) * 100
+      if (currentConfig.bevel === "back") {
+        const bh = scale * ((currentConfig.backHeight || Math.round(currentConfig.height * 0.6)) / 200) * 100
         const frontBottomRight = { x: isoX(w, d), y: isoY(w, d, 0) }
         const frontTopRight = { x: isoX(w, d), y: isoY(w, d, bh) }
         rightFrontHeightLine = new Line([frontBottomRight.x, frontBottomRight.y, frontTopRight.x, frontTopRight.y], {
@@ -740,8 +747,8 @@ export function BevelTab({
       }
 
       let backDepthUpperLine: Line | null = null
-      if (config.bevel === "back") {
-        const bdu = scale * ((config.backDepthUpper || 40) / 200) * 100
+      if (currentConfig.bevel === "back") {
+        const bdu = scale * ((currentConfig.backDepthUpper || 40) / 200) * 100
         const backDepthUpperEnd = { x: isoX(bdu, d), y: isoY(bdu, d, h) }
         backDepthUpperLine = new Line(
           [corners.frontTopLeft.x, corners.frontTopLeft.y, backDepthUpperEnd.x, backDepthUpperEnd.y],
@@ -926,13 +933,13 @@ export function BevelTab({
             renderWardrobe()
           }
 
-          const currentConfig = { ...config, ...tempConfigRef.current }
-          const w = scale * (currentConfig.depth / 200) * 100
-          const h = scale * (currentConfig.height / 200) * 100
-          const d = scale * (currentConfig.width / 200) * 100
-          const tw = scale * ((currentConfig.topWidth || 150) / 200) * 100
-          const bh = scale * ((currentConfig.backHeight || Math.round(currentConfig.height * 0.6)) / 200) * 100
-          const bdu = scale * ((currentConfig.backDepthUpper || 40) / 200) * 100
+          const updatedConfig = { ...config, ...tempConfigRef.current }
+          const w = scale * (updatedConfig.depth / 200) * 100
+          const h = scale * (updatedConfig.height / 200) * 100
+          const d = scale * (updatedConfig.width / 200) * 100
+          const tw = scale * ((updatedConfig.topWidth || 150) / 200) * 100
+          const bh = scale * ((updatedConfig.backHeight || Math.round(updatedConfig.height * 0.6)) / 200) * 100
+          const bdu = scale * ((updatedConfig.backDepthUpper || 40) / 200) * 100
 
           const isoX = (x: number, y: number) => baseX + x * 0.866 - y * 0.866
           const isoY = (x: number, y: number, z: number) => baseY - x * 0.5 - y * 0.5 - z
@@ -1003,7 +1010,7 @@ export function BevelTab({
           }
 
           if (backHeightLineObj) {
-            const bh = scale * ((config.backHeight || Math.round(config.height * 0.6)) / 200) * 100
+            const bh = scale * ((currentConfig.backHeight || Math.round(currentConfig.height * 0.6)) / 200) * 100
             const backHeightTop = { x: isoX(w, 0), y: isoY(w, 0, bh) }
             backHeightLineObj.set({
               x1: updatedCorners.backBottomRight.x,
@@ -1014,7 +1021,7 @@ export function BevelTab({
           }
 
           if (backDepthUpperLineObj) {
-            const bdu = scale * ((config.backDepthUpper || 40) / 200) * 100
+            const bdu = scale * ((currentConfig.backDepthUpper || 40) / 200) * 100
             const backDepthUpperEnd = { x: isoX(bdu, d), y: isoY(bdu, d, h) }
             backDepthUpperLineObj.set({
               x1: updatedCorners.frontTopLeft.x,
@@ -1025,7 +1032,7 @@ export function BevelTab({
           }
 
           if (rightFrontHeightLineObj) {
-            const bh = scale * ((config.backHeight || Math.round(config.height * 0.6)) / 200) * 100
+            const bh = scale * ((currentConfig.backHeight || Math.round(currentConfig.height * 0.6)) / 200) * 100
             const frontBottomRight = { x: isoX(w, d), y: isoY(w, d, 0) }
             const frontTopRight = { x: isoX(w, d), y: isoY(w, d, bh) }
             rightFrontHeightLineObj.set({
@@ -1050,37 +1057,70 @@ export function BevelTab({
             if (controlObj instanceof Circle && controlObj !== circle) {
               const dimType = (controlObj as DimensionCircle).dimensionType
               if (dimType === "height") {
-                controlObj.set({
-                  left: updatedCorners.frontTopLeft.x - circleRadius,
-                  top: updatedCorners.frontTopLeft.y - circleRadius,
-                })
+                // Adjust to the top-left corner of the height line
+                const targetHeightLine = controlObjectsRef.current.find(
+                  (line) =>
+                    line instanceof Line &&
+                    line !== depthLine &&
+                    line !== widthLine &&
+                    line !== backLeftHeightLine &&
+                    line !== backHeightLine &&
+                    line !== backDepthUpperLine &&
+                    line !== rightFrontHeightLine &&
+                    line !== connectingHeightLine,
+                ) as Line | undefined
+                if (targetHeightLine) {
+                  controlObj.set({
+                    left: targetHeightLine.x1 - circleRadius,
+                    top: targetHeightLine.y1 - circleRadius,
+                  })
+                }
               } else if (dimType === "width") {
-                controlObj.set({
-                  left: updatedCorners.frontBottomLeft.x - circleRadius,
-                  top: updatedCorners.frontBottomLeft.y - circleRadius,
-                })
+                // Adjust to the front-bottom-left corner of the width line
+                const targetWidthLine = controlObjectsRef.current.find((line) => line === widthLine) as Line | undefined
+                if (targetWidthLine) {
+                  controlObj.set({
+                    left: targetWidthLine.x1 - circleRadius,
+                    top: targetWidthLine.y1 - circleRadius,
+                  })
+                }
               } else if (dimType === "depth") {
-                controlObj.set({
-                  left: updatedCorners.backBottomRight.x - circleRadius,
-                  top: updatedCorners.backBottomRight.y - circleRadius,
-                })
+                // Adjust to the back-bottom-right corner of the depth line
+                const targetDepthLine = controlObjectsRef.current.find((line) => line === depthLine) as Line | undefined
+                if (targetDepthLine) {
+                  controlObj.set({
+                    left: targetDepthLine.x2 - circleRadius,
+                    top: targetDepthLine.y2 - circleRadius,
+                  })
+                }
               } else if (dimType === "topWidth") {
+                // Adjust to the front-top-right corner
                 controlObj.set({
                   left: updatedCorners.topFrontRight.x - circleRadius,
                   top: updatedCorners.topFrontRight.y - circleRadius,
                 })
               } else if (dimType === "backHeight") {
-                controlObj.set({
-                  left: updatedCorners.backHeightTop.x - circleRadius,
-                  top: updatedCorners.backHeightTop.y - circleRadius,
-                })
+                // Adjust to the back-top point of the backHeight line
+                const targetBackHeightLine = controlObjectsRef.current.find((line) => line === backHeightLine) as
+                  | Line
+                  | undefined
+                if (targetBackHeightLine) {
+                  controlObj.set({
+                    left: targetBackHeightLine.x2 - circleRadius,
+                    top: targetBackHeightLine.y2 - circleRadius,
+                  })
+                }
               } else if (dimType === "backDepthUpper") {
-                const bdu = scale * ((currentConfig.backDepthUpper || 40) / 200) * 100
-                const backDepthUpperEnd = { x: isoX(bdu, d), y: isoY(bdu, d, h) }
-                controlObj.set({
-                  left: backDepthUpperEnd.x - circleRadius,
-                  top: backDepthUpperEnd.y - circleRadius,
-                })
+                // Adjust to the back-depth-upper end point
+                const targetBackDepthUpperLine = controlObjectsRef.current.find(
+                  (line) => line === backDepthUpperLine,
+                ) as Line | undefined
+                if (targetBackDepthUpperLine) {
+                  controlObj.set({
+                    left: targetBackDepthUpperLine.x2 - circleRadius,
+                    top: targetBackDepthUpperLine.y2 - circleRadius,
+                  })
+                }
               }
             }
           })
@@ -1098,16 +1138,18 @@ export function BevelTab({
         return circle
       }
 
-      const heightControl1 = createDraggableControl(
+      // Create control for height, linked to the height line's second point
+      const heightControl = createDraggableControl(
         corners.frontTopLeft.x,
         corners.frontTopLeft.y,
         "height",
         "vertical",
         heightLine,
       )
-      canvas.add(heightControl1)
-      controlObjectsRef.current.push(heightControl1)
+      canvas.add(heightControl)
+      controlObjectsRef.current.push(heightControl)
 
+      // Create control for width, linked to the front-bottom-left point of the width line
       const widthControl = createDraggableControl(
         corners.frontBottomLeft.x,
         corners.frontBottomLeft.y,
@@ -1118,30 +1160,34 @@ export function BevelTab({
       canvas.add(widthControl)
       controlObjectsRef.current.push(widthControl)
 
-      const depthControl2 = createDraggableControl(
+      // Create control for depth, linked to the back-bottom-right point of the depth line
+      const depthControl = createDraggableControl(
         corners.backBottomRight.x,
         corners.backBottomRight.y,
         "depth",
         "diagonal-depth",
         depthLine,
       )
-      canvas.add(depthControl2)
-      controlObjectsRef.current.push(depthControl2)
+      canvas.add(depthControl)
+      controlObjectsRef.current.push(depthControl)
 
-      if (config.bevel === "left" || config.bevel === "right") {
+      // Controls for bevel-specific dimensions
+      if (currentConfig.bevel === "left" || currentConfig.bevel === "right") {
         const topWidthControl = createDraggableControl(
           corners.topFrontRight.x,
           corners.topFrontRight.y,
           "topWidth",
           "horizontal",
-          widthLine, // This line is used for width, but conceptually controls top width visually
+          // This line is used for width, but conceptually controls top width visually
+          // Using widthLine here as a placeholder, but a dedicated line might be better if complex adjustments are needed.
+          widthLine,
         )
         canvas.add(topWidthControl)
         controlObjectsRef.current.push(topWidthControl)
       }
 
-      if (config.bevel === "back" && backHeightLine) {
-        const bh = scale * ((config.backHeight || Math.round(config.height * 0.6)) / 200) * 100
+      if (currentConfig.bevel === "back" && backHeightLine) {
+        const bh = scale * ((currentConfig.backHeight || Math.round(currentConfig.height * 0.6)) / 200) * 100
         const backHeightTop = { x: isoX(w, 0), y: isoY(w, 0, bh) }
         const backHeightControl = createDraggableControl(
           backHeightTop.x,
@@ -1154,8 +1200,8 @@ export function BevelTab({
         controlObjectsRef.current.push(backHeightControl)
       }
 
-      if (config.bevel === "back" && backDepthUpperLine) {
-        const bdu = scale * ((config.backDepthUpper || 40) / 200) * 100
+      if (currentConfig.bevel === "back" && backDepthUpperLine) {
+        const bdu = scale * ((currentConfig.backDepthUpper || 40) / 200) * 100
         const backDepthUpperEnd = { x: isoX(bdu, d), y: isoY(bdu, d, h) }
         const backDepthUpperControl = createDraggableControl(
           backDepthUpperEnd.x,
@@ -1175,13 +1221,13 @@ export function BevelTab({
       if (!canvasRef.current || !containerRef.current) return
 
       const containerWidth = containerRef.current.offsetWidth
-      const canvasWidth = Math.min(containerWidth - 64, 900)
-      const canvasHeight = Math.min(canvasWidth * 0.75, 600)
+      const canvasWidth = mobileCompact ? Math.min(containerWidth - 16, 380) : Math.min(containerWidth - 64, 900)
+      const canvasHeight = mobileCompact ? Math.min(canvasWidth * 1.0, 350) : Math.min(canvasWidth * 0.9, 750)
 
       const canvas = new Canvas(canvasRef.current, {
         width: canvasWidth,
         height: canvasHeight,
-        backgroundColor: "#e5e7eb",
+        backgroundColor: "#f7f8fa",
         selection: false,
       })
       fabricCanvasRef.current = canvas
@@ -1193,8 +1239,10 @@ export function BevelTab({
         if (!containerRef.current || !canvas) return
 
         const containerWidth = containerRef.current.offsetWidth
-        const newCanvasWidth = Math.min(containerWidth - 64, 900)
-        const newCanvasHeight = Math.min(newCanvasWidth * 0.75, 600)
+        const newCanvasWidth = mobileCompact ? Math.min(containerWidth - 16, 380) : Math.min(containerWidth - 64, 900)
+        const newCanvasHeight = mobileCompact
+          ? Math.min(newCanvasWidth * 1.0, 350)
+          : Math.min(newCanvasWidth * 0.9, 750)
 
         canvas.setDimensions({
           width: newCanvasWidth,
@@ -1222,12 +1270,20 @@ export function BevelTab({
       }
     }, [config, renderWardrobe, renderControls])
 
+    // CHANGE: Added overflow-hidden to prevent model showing outside box
     return (
-      <div ref={containerRef} className="relative bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-8 border">
+      <div
+        ref={containerRef}
+        className={cn(
+          "relative bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg border overflow-hidden",
+          mobileCompact ? "p-2" : "p-8",
+        )}
+      >
         <canvas ref={canvasRef} className="w-full" />
 
+        {/* CHANGE: Height input - green border */}
         <div
-          className="absolute flex items-center gap-1 bg-white rounded-lg border border-gray-300 px-2 py-1 shadow-md"
+          className="absolute flex items-center gap-1 bg-white rounded-lg border-2 border-green-500 px-2 py-1 shadow-md"
           style={{
             left: "15%",
             top: "8%",
@@ -1273,8 +1329,9 @@ export function BevelTab({
           <span className="text-sm font-medium text-gray-500">cm</span>
         </div>
 
+        {/* CHANGE: Width input - red border */}
         <div
-          className="absolute flex items-center gap-1 bg-white rounded-lg border border-gray-300 px-2 py-1 shadow-md"
+          className="absolute flex items-center gap-1 bg-white rounded-lg border-2 border-red-500 px-2 py-1 shadow-md"
           style={{
             left: "15%",
             bottom: "8%",
@@ -1320,8 +1377,9 @@ export function BevelTab({
           <span className="text-sm font-medium text-gray-500">cm</span>
         </div>
 
+        {/* CHANGE: Depth input - blue border */}
         <div
-          className="absolute flex items-center gap-1 bg-white rounded-lg border border-gray-300 px-2 py-1 shadow-md"
+          className="absolute flex items-center gap-1 bg-white rounded-lg border-2 border-blue-500 px-2 py-1 shadow-md"
           style={{
             right: "15%",
             bottom: "8%",
@@ -1517,21 +1575,38 @@ export function BevelTab({
     )
   }
 
+  // CHANGE: Updated BevelTypeSelector to show "Coming soon" style for disabled bevels
   const BevelTypeSelector = () => (
     <div className={cn("grid gap-2 p-1 bg-gray-100 rounded-lg", mobileCompact ? "grid-cols-4" : "grid-cols-4")}>
-      {BEVEL_TYPES.map((bevel) => (
-        <button
-          key={bevel.id}
-          type="button"
-          className={cn(
-            "px-3 py-2 text-sm font-medium rounded-md transition-colors",
-            config.bevel === bevel.id ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 hover:text-gray-900",
-          )}
-          onClick={() => handleBevelTypeChange(bevel.id as "without" | "left" | "right" | "back")}
-        >
-          {mobileCompact ? bevel.name.split(" ")[0] : bevel.name}
-        </button>
-      ))}
+      {BEVEL_TYPES.map((bevel) => {
+        const isDisabled = bevel.comingSoon
+        return (
+          <button
+            key={bevel.id}
+            type="button"
+            disabled={isDisabled}
+            className={cn(
+              "px-3 py-2 text-sm font-medium rounded-md transition-colors relative",
+              isDisabled
+                ? "bg-gray-200 text-gray-400 cursor-not-allowed opacity-60"
+                : config.bevel === bevel.id
+                  ? "bg-white text-gray-900 shadow-sm"
+                  : "text-gray-600 hover:text-gray-900",
+            )}
+            onClick={() => !isDisabled && handleBevelTypeChange(bevel.id as "without" | "left" | "right" | "back")}
+            title={isDisabled ? "Coming soon" : bevel.name}
+          >
+            <span className={cn(isDisabled && "line-through")}>
+              {mobileCompact ? bevel.name.split(" ")[0] : bevel.name}
+            </span>
+            {isDisabled && (
+              <span className="absolute -top-1 -right-1 text-[8px] bg-amber-100 text-amber-700 px-1 rounded-sm font-medium">
+                Soon
+              </span>
+            )}
+          </button>
+        )
+      })}
     </div>
   )
 
@@ -1549,8 +1624,8 @@ export function BevelTab({
             </>
           )}
 
-          <div className="space-y-3">
-            <Label className="text-sm font-medium">Enter the dimensions</Label>
+          <div className={cn("space-y-3", mobileCompact && "space-y-0")}>
+            {!mobileCompact && <Label className="text-sm font-medium">Enter the dimensions</Label>}
             <IsometricVisualization />
           </div>
 

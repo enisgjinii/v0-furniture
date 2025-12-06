@@ -2025,6 +2025,18 @@ function DetailedFurnitureModel({
   selectedFurnitureId,
   rotation, // ADDED: rotation prop
 }: DetailedFurnitureModelProps) {
+  React.useEffect(() => {
+    console.log("[v0] DetailedFurnitureModel rendered with:", {
+      type,
+      dimensions,
+      position,
+      materialColor,
+      colorConfig: colorConfig ? "present" : "missing",
+      backPanelConfig: backPanelConfig ? "present" : "missing",
+    })
+  }, [type, dimensions, position, materialColor, colorConfig, backPanelConfig])
+  // </CHANGE>
+
   // Convert cm to meters for 3D scene
   const width = dimensions.width / 100
   const height = dimensions.height / 100
@@ -2331,7 +2343,6 @@ function DetailedFurnitureModel({
         handleKey: "handle-flap",
         handlePosition: [0, centerY + handleY, handleOffsetZ],
         handleRotationOffsetY: Math.PI / 2,
-        offset: new THREE.Vector3(0, 0, 0),
       })
     }
     return assemblies
@@ -2754,325 +2765,11 @@ function DetailedFurnitureModel({
     return geometry
   }, [bevelType, topVertices, bottomVertices])
 
-  const leftPanelGeometry = useMemo(() => {
-    if (bevelType !== "left" && bevelType !== "back") {
-      return null
-    }
+  const leftPanelGeometry = null
 
-    const halfThickness = panelThickness / 2
-    const frontLocalTopY = cornerHeights.frontLeft - leftPanelCenterY
-    const backLocalTopY = cornerHeights.backLeft - leftPanelCenterY
-    const backLocalTopZ = usesBackDepthTrim ? backZ : -depth / 2
-    const bottomLocalY = -height / 2 - leftPanelCenterY
+  const rightPanelGeometry = null
 
-    const positions = new Float32Array([
-      -halfThickness,
-      frontLocalTopY,
-      depth / 2,
-      halfThickness,
-      frontLocalTopY,
-      depth / 2,
-      halfThickness,
-      backLocalTopY,
-      backLocalTopZ,
-      -halfThickness,
-      backLocalTopY,
-      backLocalTopZ,
-      -halfThickness,
-      bottomLocalY,
-      depth / 2,
-      halfThickness,
-      bottomLocalY,
-      depth / 2,
-      halfThickness,
-      bottomLocalY,
-      backLocalTopZ,
-      -halfThickness,
-      bottomLocalY,
-      backLocalTopZ,
-    ])
-
-    const indices = [
-      // Front face (at depth/2)
-      0, 4, 5, 0, 5, 1,
-      // Back face (at backLocalTopZ)
-      2, 6, 7, 2, 7, 3,
-      // Left face (at -halfThickness)
-      3, 7, 4, 3, 4, 0,
-      // Right face (at halfThickness)
-      1, 5, 6, 1, 6, 2,
-      // Top face (slanted)
-      0, 1, 2, 0, 2, 3,
-      // Bottom face
-      4, 6, 5, 4, 7, 6,
-    ]
-
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
-    geometry.setIndex(indices)
-    // Generate planar UVs (X,Z or X,Y depending on shape) so textures can show
-    try {
-      const vertexCount = positions.length / 3
-      const uvs = new Float32Array(vertexCount * 2)
-      let minX = Number.POSITIVE_INFINITY
-      let maxX = Number.NEGATIVE_INFINITY
-      let minZ = Number.POSITIVE_INFINITY
-      let maxZ = Number.NEGATIVE_INFINITY
-
-      for (let i = 0; i < vertexCount; i++) {
-        const x = positions[i * 3]
-        const z = positions[i * 3 + 2]
-        if (x < minX) minX = x
-        if (x > maxX) maxX = x
-        if (z < minZ) minZ = z
-        if (z > maxZ) maxZ = z
-      }
-
-      const spanX = Math.max(1e-6, maxX - minX)
-      const spanZ = Math.max(1e-6, maxZ - minZ)
-
-      for (let i = 0; i < vertexCount; i++) {
-        const x = positions[i * 3]
-        const z = positions[i * 3 + 2]
-        const u = (x - minX) / spanX
-        const v = (z - minZ) / spanZ
-        uvs[i * 2] = u
-        uvs[i * 2 + 1] = v
-      }
-
-      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))
-    } catch (e) {
-      // ignore
-    }
-    geometry.computeVertexNormals()
-    return geometry
-  }, [
-    backZ,
-    bevelType,
-    cornerHeights.backLeft,
-    cornerHeights.frontLeft,
-    depth,
-    height,
-    leftPanelCenterY,
-    panelThickness,
-    usesBackDepthTrim,
-  ])
-
-  const rightPanelGeometry = useMemo(() => {
-    if (bevelType !== "right" && bevelType !== "back") {
-      return null
-    }
-
-    const halfThickness = panelThickness / 2
-    const frontLocalTopY = cornerHeights.frontRight - rightPanelCenterY
-    const backLocalTopY = cornerHeights.backRight - rightPanelCenterY
-    const backLocalTopZ = usesBackDepthTrim ? backZ : -depth / 2
-    const bottomLocalY = -height / 2 - rightPanelCenterY
-
-    const positions = new Float32Array([
-      -halfThickness,
-      frontLocalTopY,
-      depth / 2,
-      halfThickness,
-      frontLocalTopY,
-      depth / 2,
-      halfThickness,
-      backLocalTopY,
-      backLocalTopZ,
-      -halfThickness,
-      backLocalTopY,
-      backLocalTopZ,
-      -halfThickness,
-      bottomLocalY,
-      depth / 2,
-      halfThickness,
-      bottomLocalY,
-      depth / 2,
-      halfThickness,
-      bottomLocalY,
-      backLocalTopZ,
-      -halfThickness,
-      bottomLocalY,
-      backLocalTopZ,
-    ])
-
-    const indices = [
-      // Front face (at depth/2)
-      0, 4, 5, 0, 5, 1,
-      // Back face (at backLocalTopZ)
-      2, 6, 7, 2, 7, 3,
-      // Left face (at -halfThickness)
-      3, 7, 4, 3, 4, 0,
-      // Right face (at halfThickness)
-      1, 5, 6, 1, 6, 2,
-      // Top face (slanted)
-      0, 1, 2, 0, 2, 3,
-      // Bottom face
-      4, 6, 5, 4, 7, 6,
-    ]
-
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
-    geometry.setIndex(indices)
-    // Generate planar UVs (X,Z or X,Y depending on shape) so textures can show
-    try {
-      const vertexCount = positions.length / 3
-      const uvs = new Float32Array(vertexCount * 2)
-      let minY = Number.POSITIVE_INFINITY
-      let maxY = Number.NEGATIVE_INFINITY
-      let minZ = Number.POSITIVE_INFINITY
-      let maxZ = Number.NEGATIVE_INFINITY
-
-      for (let i = 0; i < vertexCount; i++) {
-        const y = positions[i * 3 + 1]
-        const z = positions[i * 3 + 2]
-        if (y < minY) minY = y
-        if (y > maxY) maxY = y
-        if (z < minZ) minZ = z
-        if (z > maxZ) maxZ = z
-      }
-
-      const spanY = Math.max(1e-6, maxY - minY)
-      const spanZ = Math.max(1e-6, maxZ - minZ)
-
-      for (let i = 0; i < vertexCount; i++) {
-        const y = positions[i * 3 + 1]
-        const z = positions[i * 3 + 2]
-        const u = (z - minZ) / spanZ // Use Z for U coordinate for side panel UVs
-        const v = (y - minY) / spanY
-        uvs[i * 2] = u
-        uvs[i * 2 + 1] = v
-      }
-
-      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))
-    } catch (e) {
-      // ignore
-    }
-    geometry.computeVertexNormals()
-    return geometry
-  }, [
-    backZ,
-    bevelType,
-    cornerHeights.backRight,
-    cornerHeights.frontRight,
-    depth,
-    height,
-    panelThickness,
-    rightPanelCenterY,
-    usesBackDepthTrim,
-  ])
-
-  const topFillGeometry = useMemo(() => {
-    // Only needed for bevel-left where right side is at full height
-    if (bevelType !== "left") {
-      return null
-    }
-
-    // Check if there's actually a height difference that needs filling
-    const fullTopY = height / 2 - panelThickness / 2
-    const leftTopY = frontLeftTopY + panelThickness / 2
-    const heightDiff = fullTopY - leftTopY
-
-    // If the height difference is minimal, no fill needed
-    if (heightDiff < 0.01) {
-      return null
-    }
-
-    // The fill panel spans from the right edge (halfInnerWidth) to the left edge (-halfInnerWidth)
-    // Top surface at fullTopY, bottom where the sloped panel ends
-    const topY = fullTopY
-    const bottomFrontY = frontLeftTopY + panelThickness / 2
-    const bottomBackY = backLeftTopY + panelThickness / 2
-    const frontZPos = depth / 2
-    const backZPos = usesBackDepthTrim ? backZ : -depth / 2
-
-    // Create a wedge-shaped geometry that fills the gap
-    // Vertices: 8 corners of the fill volume
-    const positions = new Float32Array([
-      // Top face (flat at full height)
-      -halfInnerWidth,
-      topY,
-      frontZPos, // 0 - front left top
-      halfInnerWidth,
-      topY,
-      frontZPos, // 1 - front right top
-      halfInnerWidth,
-      topY,
-      backZPos, // 2 - back right top
-      -halfInnerWidth,
-      topY,
-      backZPos, // 3 - back left top
-      // Bottom face (follows the slope of the beveled top)
-      -halfInnerWidth,
-      bottomFrontY,
-      frontZPos, // 4 - front left bottom (at bevel level)
-      halfInnerWidth,
-      topY - panelThickness,
-      frontZPos, // 5 - front right bottom (at full height - thickness)
-      halfInnerWidth,
-      topY - panelThickness,
-      backZPos, // 6 - back right bottom
-      -halfInnerWidth,
-      bottomBackY,
-      backZPos, // 7 - back left bottom (at bevel level)
-    ])
-
-    const indices = [
-      // Top face
-      0, 1, 2, 0, 2, 3,
-      // Bottom face
-      4, 6, 5, 4, 7, 6,
-      // Front face
-      0, 4, 5, 0, 5, 1,
-      // Back face
-      2, 6, 7, 2, 7, 3,
-      // Right face
-      1, 5, 6, 1, 6, 2,
-      // Left face
-      0, 3, 7, 0, 7, 4,
-    ]
-
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
-    geometry.setIndex(indices)
-
-    try {
-      const vertexCount = positions.length / 3
-      const uvs = new Float32Array(vertexCount * 2)
-      let minX = Number.POSITIVE_INFINITY
-      let maxX = Number.NEGATIVE_INFINITY
-      let minZ = Number.POSITIVE_INFINITY
-      let maxZ = Number.NEGATIVE_INFINITY
-
-      for (let i = 0; i < vertexCount; i++) {
-        const x = positions[i * 3]
-        const z = positions[i * 3 + 2]
-        if (x < minX) minX = x
-        if (x > maxX) maxX = x
-        if (z < minZ) minZ = z
-        if (z > maxZ) maxZ = z
-      }
-
-      const spanX = Math.max(1e-6, maxX - minX)
-      const spanZ = Math.max(1e-6, maxZ - minZ)
-
-      for (let i = 0; i < vertexCount; i++) {
-        const x = positions[i * 3]
-        const z = positions[i * 3 + 2]
-        const u = (x - minX) / spanX
-        const v = (z - minZ) / spanZ
-        uvs[i * 2] = u
-        uvs[i * 2 + 1] = v
-      }
-
-      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))
-    } catch (e) {
-      // ignore
-    }
-
-    geometry.computeVertexNormals()
-    return geometry
-  }, [bevelType, height, panelThickness, frontLeftTopY, backLeftTopY, depth, backZ, usesBackDepthTrim, halfInnerWidth])
+  const topFillGeometry = null
 
   const filteredDividers = filterOverlappingDividers(customDividers)
 
@@ -3182,7 +2879,7 @@ function DetailedFurnitureModel({
                 : usableWidth * 0.98 // Overlay: covers more of the panel edges
 
             // Calculate Z position offset based on mounting type
-            // Inset: flush with front edge, Overlay: protrudes slightly
+            // Inset: flush with front edge, Overlay: slightly forward
             const zOffset =
               mountingType === "inset"
                 ? 0 // Inset: centered in compartment
@@ -4412,8 +4109,6 @@ export function FurnitureBuilderCanvas({
   const isInteractingWithFurniture = useFurnitureStore((state) => state.isInteractingWithFurniture) // Get from store
   const isDraggingFurniture = useFurnitureStore((state) => state.isDraggingFurniture)
 
-  // const roomFurniture = useFurnitureStore((state) => state.roomFurniture) // already declared above
-
   // Merge store config with props, props take priority
   const colorConfig = propsColorConfig
   const backPanelConfig = propsBackPanelConfig
@@ -4422,6 +4117,22 @@ export function FurnitureBuilderCanvas({
   // State for doors open/close
   const [doorsOpen, setDoorsOpen] = React.useState(false) // Changed from true to false so doors default to closed
   const [doorsVisible, setDoorsVisible] = React.useState(true)
+
+  React.useEffect(() => {
+    console.log("[v0] FurnitureBuilderCanvas mounted")
+    console.log("[v0] roomFurniture count:", roomFurniture.length)
+    console.log(
+      "[v0] roomFurniture items:",
+      roomFurniture.map((f) => ({
+        id: f.id,
+        type: f.type,
+        position: f.position,
+        dimensions: f.dimensions,
+      })),
+    )
+  }, [roomFurniture])
+  // </CHANGE>
+
   // </CHANGE>
   return (
     <div className="w-full h-full relative">
