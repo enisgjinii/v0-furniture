@@ -2111,7 +2111,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         <div className="lg:hidden">
           {/* Bottom Panel Content - Slides up from bottom */}
           <div
-            className={`fixed bottom-0 left-0 right-0 z-[60] bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-2xl transition-transform duration-300 ease-in-out ${
+            className={`fixed bottom-0 left-0 right-0 z-[60] bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-2xl transition-transform duration-300 ease-in-out flex flex-col ${
               isMobileBottomPanelOpen ? "translate-y-0" : "translate-y-full"
             }`}
             style={{
@@ -2120,7 +2120,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             }}
           >
             {/* Drag Handle & Close Button */}
-            <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200 bg-gray-50/80">
+            <div className="flex-shrink-0 flex items-center justify-between px-4 py-2 border-b border-gray-200 bg-gray-50/80">
               {activeTab === "bevel" && selectedFurniture ? (
                 <div className="flex-1 flex items-center gap-2">
                   <div className="grid grid-cols-4 gap-1.5 flex-1">
@@ -2188,7 +2188,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
             {/* Panel Header */}
             {activeTab !== "bevel" && (
-              <div className="px-4 py-2 border-b border-gray-200 bg-gray-50/50">
+              <div className="flex-shrink-0 px-4 py-2 border-b border-gray-200 bg-gray-50/50">
                 <h3 className="text-sm font-semibold text-gray-900">
                   {selectedFurniture ? `${selectedFurniture.type}` : "Configuration"}
                 </h3>
