@@ -1296,148 +1296,154 @@ export function BevelTab({
       >
         <canvas ref={canvasRef} className="w-full" />
 
-        {/* CHANGE: Height input - green border */}
         <div
-          className="absolute flex items-center gap-1 bg-white rounded-lg border-2 border-green-500 px-2 py-1 shadow-md"
+          className="absolute flex flex-col items-center bg-white rounded-lg border-2 border-green-500 px-2 py-1 shadow-md"
           style={{
             left: "15%",
             top: "8%",
             transform: "translateX(-50%)",
           }}
         >
-          <input
-            type="number"
-            value={inputValues.height}
-            onChange={(e) => {
-              const numValue = Number(e.target.value)
-              if (!isNaN(numValue) || e.target.value === "") {
-                setInputValues((prev) => ({ ...prev, height: numValue || 0 }))
-              }
-            }}
-            onFocus={() => {
-              isEditingInputRef.current = true
-            }}
-            onBlur={(e) => {
-              isEditingInputRef.current = false
-              const value = Number(e.target.value)
-              if (isNaN(value) || value < constraints.height.min) {
-                clampField("height", constraints.height.min)
-              } else if (value > constraints.height.max) {
-                clampField("height", constraints.height.max)
-              } else {
-                updateField("height", value)
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.currentTarget.blur()
-              }
-            }}
-            onClick={(e) => {
-              const target = e.target as HTMLInputElement
-              target.select()
-            }}
-            className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-            min={constraints.height.min}
-            max={constraints.height.max}
-          />
-          <span className="text-sm font-medium text-gray-500">cm</span>
+          <div className="flex items-center gap-1">
+            <input
+              type="number"
+              value={inputValues.height}
+              onChange={(e) => {
+                const numValue = Number(e.target.value)
+                if (!isNaN(numValue) || e.target.value === "") {
+                  setInputValues((prev) => ({ ...prev, height: numValue || 0 }))
+                }
+              }}
+              onFocus={() => {
+                isEditingInputRef.current = true
+              }}
+              onBlur={(e) => {
+                isEditingInputRef.current = false
+                const value = Number(e.target.value)
+                if (isNaN(value) || value < constraints.height.min) {
+                  clampField("height", constraints.height.min)
+                } else if (value > constraints.height.max) {
+                  clampField("height", constraints.height.max)
+                } else {
+                  updateField("height", value)
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.currentTarget.blur()
+                }
+              }}
+              onClick={(e) => {
+                const target = e.target as HTMLInputElement
+                target.select()
+              }}
+              className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              min={constraints.height.min}
+              max={constraints.height.max}
+            />
+            <span className="text-sm font-medium text-gray-500">cm</span>
+          </div>
+          <span className="text-xs font-medium text-green-600">Height</span>
         </div>
 
-        {/* CHANGE: Width input - red border */}
         <div
-          className="absolute flex items-center gap-1 bg-white rounded-lg border-2 border-red-500 px-2 py-1 shadow-md"
+          className="absolute flex flex-col items-center bg-white rounded-lg border-2 border-red-500 px-2 py-1 shadow-md"
           style={{
             left: "15%",
             bottom: "8%",
             transform: "translateX(-50%)",
           }}
         >
-          <input
-            type="number"
-            value={inputValues.width}
-            onChange={(e) => {
-              const numValue = Number(e.target.value)
-              if (!isNaN(numValue) || e.target.value === "") {
-                setInputValues((prev) => ({ ...prev, width: numValue || 0 }))
-              }
-            }}
-            onFocus={() => {
-              isEditingInputRef.current = true
-            }}
-            onBlur={(e) => {
-              isEditingInputRef.current = false
-              const value = Number(e.target.value)
-              if (isNaN(value) || value < constraints.width.min) {
-                clampField("width", constraints.width.min)
-              } else if (value > constraints.width.max) {
-                clampField("width", constraints.width.max)
-              } else {
-                updateField("width", value)
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.currentTarget.blur()
-              }
-            }}
-            onClick={(e) => {
-              const target = e.target as HTMLInputElement
-              target.select()
-            }}
-            className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-            min={constraints.width.min}
-            max={constraints.width.max}
-          />
-          <span className="text-sm font-medium text-gray-500">cm</span>
+          <div className="flex items-center gap-1">
+            <input
+              type="number"
+              value={inputValues.width}
+              onChange={(e) => {
+                const numValue = Number(e.target.value)
+                if (!isNaN(numValue) || e.target.value === "") {
+                  setInputValues((prev) => ({ ...prev, width: numValue || 0 }))
+                }
+              }}
+              onFocus={() => {
+                isEditingInputRef.current = true
+              }}
+              onBlur={(e) => {
+                isEditingInputRef.current = false
+                const value = Number(e.target.value)
+                if (isNaN(value) || value < constraints.width.min) {
+                  clampField("width", constraints.width.min)
+                } else if (value > constraints.width.max) {
+                  clampField("width", constraints.width.max)
+                } else {
+                  updateField("width", value)
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.currentTarget.blur()
+                }
+              }}
+              onClick={(e) => {
+                const target = e.target as HTMLInputElement
+                target.select()
+              }}
+              className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              min={constraints.width.min}
+              max={constraints.width.max}
+            />
+            <span className="text-sm font-medium text-gray-500">cm</span>
+          </div>
+          <span className="text-xs font-medium text-red-600">Width</span>
         </div>
 
-        {/* CHANGE: Depth input - blue border */}
         <div
-          className="absolute flex items-center gap-1 bg-white rounded-lg border-2 border-blue-500 px-2 py-1 shadow-md"
+          className="absolute flex flex-col items-center bg-white rounded-lg border-2 border-blue-500 px-2 py-1 shadow-md"
           style={{
             right: "15%",
             bottom: "8%",
             transform: "translateX(50%)",
           }}
         >
-          <input
-            type="number"
-            value={inputValues.depth}
-            onChange={(e) => {
-              const numValue = Number(e.target.value)
-              if (!isNaN(numValue) || e.target.value === "") {
-                setInputValues((prev) => ({ ...prev, depth: numValue || 0 }))
-              }
-            }}
-            onFocus={() => {
-              isEditingInputRef.current = true
-            }}
-            onBlur={(e) => {
-              isEditingInputRef.current = false
-              const value = Number(e.target.value)
-              if (isNaN(value) || value < constraints.depth.min) {
-                clampField("depth", constraints.depth.min)
-              } else if (value > constraints.depth.max) {
-                clampField("depth", constraints.depth.max)
-              } else {
-                updateField("depth", value)
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.currentTarget.blur()
-              }
-            }}
-            onClick={(e) => {
-              const target = e.target as HTMLInputElement
-              target.select()
-            }}
-            className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-            min={constraints.depth.min}
-            max={constraints.depth.max}
-          />
-          <span className="text-sm font-medium text-gray-500">cm</span>
+          <div className="flex items-center gap-1">
+            <input
+              type="number"
+              value={inputValues.depth}
+              onChange={(e) => {
+                const numValue = Number(e.target.value)
+                if (!isNaN(numValue) || e.target.value === "") {
+                  setInputValues((prev) => ({ ...prev, depth: numValue || 0 }))
+                }
+              }}
+              onFocus={() => {
+                isEditingInputRef.current = true
+              }}
+              onBlur={(e) => {
+                isEditingInputRef.current = false
+                const value = Number(e.target.value)
+                if (isNaN(value) || value < constraints.depth.min) {
+                  clampField("depth", constraints.depth.min)
+                } else if (value > constraints.depth.max) {
+                  clampField("depth", constraints.depth.max)
+                } else {
+                  updateField("depth", value)
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.currentTarget.blur()
+                }
+              }}
+              onClick={(e) => {
+                const target = e.target as HTMLInputElement
+                target.select()
+              }}
+              className="w-12 text-base font-semibold text-center border-none outline-none bg-transparent text-gray-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              min={constraints.depth.min}
+              max={constraints.depth.max}
+            />
+            <span className="text-sm font-medium text-gray-500">cm</span>
+          </div>
+          <span className="text-xs font-medium text-blue-600">Depth</span>
         </div>
 
         {(config.bevel === "left" || config.bevel === "right") && (
