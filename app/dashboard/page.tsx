@@ -170,8 +170,26 @@ export default function FurnitureDashboard() {
       <p className="text-gray-600 mt-2">Monitor your furniture business operations</p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <MaterialInventoryWidget materials={materials} />
-        <OrderStatusChart orders={orders} />
+        <MaterialInventoryWidget materials={materials as any} />
+        <OrderStatusChart data={(() => {
+          const statusCounts: Record<string, number> = {}
+          orders.forEach(order => {
+            statusCounts[order.status] = (statusCounts[order.status] || 0) + 1
+          })
+          const colors: Record<string, string> = {
+            pending: '#f59e0b',
+            processing: '#3b82f6',
+            completed: '#10b981',
+            shipped: '#8b5cf6',
+            cancelled: '#ef4444',
+            delivered: '#22c55e'
+          }
+          return Object.entries(statusCounts).map(([status, count]) => ({
+            status,
+            count,
+            color: colors[status] || '#6b7280'
+          }))
+        })()} />
       </div>
 
       {/* Stats Cards */}

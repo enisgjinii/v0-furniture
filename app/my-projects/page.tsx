@@ -28,10 +28,11 @@ import { toast } from "@/components/ui/use-toast"
 import { AdminDesignControls } from "@/components/admin-design-controls"
 
 // Extend the SavedConfiguration type to include admin fields
-interface ProjectConfiguration extends SavedConfiguration {
+interface ProjectConfiguration extends Omit<SavedConfiguration, 'furniture_type'> {
   furniture_type?: string
   active?: boolean
   category?: string
+  preview_url?: string
 }
 
 export default function MyProjectsPage() {

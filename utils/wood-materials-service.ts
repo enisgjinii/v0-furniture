@@ -255,6 +255,7 @@ export interface WoodMaterial {
   thickness?: number
   grain_direction?: string
   finish_type?: string // Added field
+  category?: string // Added for admin pages
 }
 
 export interface WoodMaterialInput {
@@ -276,6 +277,10 @@ export interface WoodMaterialInput {
   price_factor?: number
   grain_direction?: string
   finish_type?: string // Added field
+  // Dimension fields used in admin pages
+  width?: number
+  length?: number
+  thickness?: number
 }
 
 // Helper function to check if user has a specific role

@@ -20,6 +20,8 @@ export interface Material extends BaseEntity {
   texture_url?: string
   supplier?: string
   stock_quantity?: number
+  // Additional properties used in dashboard
+  min_stock_level?: number
 }
 
 export interface CreateMaterialData {
@@ -53,6 +55,13 @@ export interface HardwareComponent extends BaseEntity {
   material?: string
   finish?: string
   stock_quantity?: number
+  // Additional properties used in operator pages
+  type?: string
+  inventory_count?: number
+  category?: string
+  manufacturer?: string
+  currency?: string
+  color?: string
 }
 
 export interface CreateHardwareData {
