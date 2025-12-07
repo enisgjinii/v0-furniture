@@ -2034,8 +2034,9 @@ function DetailedFurnitureModel({
       materialColor,
       colorConfig: colorConfig ? "present" : "missing",
       backPanelConfig: backPanelConfig ? "present" : "missing",
+      bevelConfig: bevelConfig,
     })
-  }, [type, dimensions, position, materialColor, colorConfig, backPanelConfig])
+  }, [type, dimensions, position, materialColor, colorConfig, backPanelConfig, bevelConfig])
   // </CHANGE>
 
   // Convert cm to meters for 3D scene
@@ -2088,6 +2089,8 @@ function DetailedFurnitureModel({
   )
 
   const bevelType = normalizedBevelConfig.bevel ?? "without"
+
+
 
   // Extract color and material properties from colorConfig
   const bodyColor = colorConfig?.bodyColor || materialColor || "#D2B48C"
@@ -2575,6 +2578,8 @@ function DetailedFurnitureModel({
   const leftPanelCenterY = -height / 2 + leftPanelHeight / 2
   const rightPanelCenterY = -height / 2 + rightPanelHeight / 2
 
+
+
   const backPanelBottomY = -height / 2 + panelThickness
   const defaultBackPanelTopY = height / 2 - panelThickness
 
@@ -2701,15 +2706,41 @@ function DetailedFurnitureModel({
 
   const leftPanelGeometry = useMemo(() => {
     if (bevelType === "back" && normalizedBevelConfig.backDepthUpper) {
+      const backHeightM = (normalizedBevelConfig.backHeight || height * 100) / 100
+      const bevelDepthM = normalizedBevelConfig.backDepthUpper / 100
+      
+      // Create shape in XY plane where X=depth, Y=height
+      // Shape goes from (0,0) to (depth, height) with bevel cut at back-top
       const shape = createSidePanelShape(
         depth,
-        height, // Full height at front
+        height,
         {
-          height: (normalizedBevelConfig.backHeight || height * 100) / 100,
-          depth: normalizedBevelConfig.backDepthUpper / 100,
+          height: backHeightM,
+          depth: bevelDepthM,
         },
       )
-      return new THREE.ExtrudeGeometry(shape, { depth: panelThickness, bevelEnabled: false })
+      
+      // Extrude along Z (which will become panel thickness)
+      const geometry = new THREE.ExtrudeGeometry(shape, { depth: panelThickness, bevelEnabled: false })
+      
+      // Rotate geometry to match expected orientation:
+      // Original after extrusion: X=depth (0 to depth), Y=height (0 to height), Z=thickness (0 to panelThickness)
+      // Needed: X=thickness (centered), Y=height (centered), Z=depth (centered)
+      // Rotate -90 degrees around Y axis: X->Z, Z->-X
+      geometry.rotateY(-Math.PI / 2)
+      
+      // After rotation:
+      // X: 0 to -panelThickness (was Z)
+      // Y: 0 to height (unchanged)
+      // Z: 0 to depth (was X)
+      
+      // Translate to center the geometry:
+      // X: shift by panelThickness/2 to center (-panelThickness/2 to panelThickness/2)
+      // Y: shift by -height/2 to center (-height/2 to height/2)
+      // Z: shift by -depth/2 to center (-depth/2 to depth/2)
+      geometry.translate(panelThickness / 2, -height / 2, -depth / 2)
+      
+      return geometry
     }
     // For left/right bevel, the side panel is just a shorter rectangular box
     // The bevel panel (slanted board) connects the top of the side panel to the main top panel
@@ -2719,15 +2750,37 @@ function DetailedFurnitureModel({
 
   const rightPanelGeometry = useMemo(() => {
     if (bevelType === "back" && normalizedBevelConfig.backDepthUpper) {
+      const backHeightM = (normalizedBevelConfig.backHeight || height * 100) / 100
+      const bevelDepthM = normalizedBevelConfig.backDepthUpper / 100
+      
+      // Create shape in XY plane where X=depth, Y=height
       const shape = createSidePanelShape(
         depth,
-        height, // Full height at front
+        height,
         {
-          height: (normalizedBevelConfig.backHeight || height * 100) / 100,
-          depth: normalizedBevelConfig.backDepthUpper / 100,
+          height: backHeightM,
+          depth: bevelDepthM,
         },
       )
-      return new THREE.ExtrudeGeometry(shape, { depth: panelThickness, bevelEnabled: false })
+      
+      // Extrude along Z (which will become panel thickness)
+      const geometry = new THREE.ExtrudeGeometry(shape, { depth: panelThickness, bevelEnabled: false })
+      
+      // Rotate geometry to match expected orientation:
+      // Original after extrusion: X=depth (0 to depth), Y=height (0 to height), Z=thickness (0 to panelThickness)
+      // Needed: X=thickness (centered), Y=height (centered), Z=depth (centered)
+      // Rotate -90 degrees around Y axis: X->Z, Z->-X
+      geometry.rotateY(-Math.PI / 2)
+      
+      // After rotation:
+      // X: 0 to -panelThickness (was Z)
+      // Y: 0 to height (unchanged)
+      // Z: 0 to depth (was X)
+      
+      // Translate to center the geometry:
+      geometry.translate(panelThickness / 2, -height / 2, -depth / 2)
+      
+      return geometry
     }
     // For left/right bevel, the side panel is just a shorter rectangular box
     // No special geometry needed
@@ -3611,12 +3664,8 @@ function DetailedFurnitureModel({
           // Adjust for Back Bevel
           const backSlopeDepth = (bevelType === "back" && normalizedBevelConfig.backDepthUpper) ? normalizedBevelConfig.backDepthUpper / 100 : 0
           const finalTopDepth = Math.max(0.01, topDepth - backSlopeDepth)
-          // Also shift position if shortened?
-          // Top Panel is usually centered on depth.
-          // If we shorten it by backSlopeDepth (from the back), the center moves forward by backSlopeDepth/2.
-          // const depthShift = backSlopeDepth / 2 // Unused in final logic
-          // Top Panel is usually centered on depth.
-          // If we shorten it by backSlopeDepth (from the back), the center moves forward by backSlopeDepth/2.
+          // When we shorten the top panel from the back, shift it forward by half the removed depth
+          const backBevelZShift = backSlopeDepth / 2
 
           // BEVEL LOGIC ADJUSTMENT
           // topWidth is the width of the main top panel (in cm), bevelW is the remaining width for the bevel
@@ -3625,6 +3674,7 @@ function DetailedFurnitureModel({
 
           let argsWidth = innerWidth
           let posX = 0
+          const finalZOffset = topZOffset + backBevelZShift
 
           if (bevelType === "left") {
             // Main Top is on right side, bevel is on left
@@ -3644,7 +3694,7 @@ function DetailedFurnitureModel({
 
           return (
             <mesh
-              position={[posX, height / 2 - panelThickness / 2, topZOffset]}
+              position={[posX, height / 2 - panelThickness / 2, finalZOffset]}
               castShadow
               receiveShadow
               onClick={onPanelClick}
@@ -3712,37 +3762,43 @@ function DetailedFurnitureModel({
         })()}
 
         {backSlantGeometry && (() => {
+          // backDepthUpper is the depth of the bevel area (how far from the back the slope starts)
           const bevelDepth = (normalizedBevelConfig.backDepthUpper || 0) / 100
-          const fullHeightM = height
-          const backHeightM = (normalizedBevelConfig.backHeight || height) / 100
+          const backHeightM = (normalizedBevelConfig.backHeight || height * 100) / 100
 
-          const verticalDrop = fullHeightM - backHeightM
+          console.log("[Canvas] Back slant debug:", {
+            bevelDepth,
+            backHeightM,
+            depth,
+            height,
+          })
 
-          // Start of slope (top): z = depth/2 - bevelDepth (from front? no depth/2 is front)
-          // Coordinate system: z axis usually + is Front, - is Back.
+          // Coordinate system: z axis: +Z is front, -Z is back
           // Front Face: z = depth/2
           // Back Face: z = -depth/2
-          // Slope starts at z = -depth/2 + bevelDepth (Top Edge)
-          // Ends at z = -depth/2 (Back Edge)
+          // 
+          // For back bevel, the slope connects:
+          // - Point 1 (front of bevel, full height): z = -depth/2 + bevelDepth, y = height/2 - panelThickness/2
+          // - Point 2 (back, reduced height): z = -depth/2, y = backHeightM - height/2 + panelThickness/2
 
-          // Midpoint Z:
-          // Start of slope (top): z = depth/2 - bevelDepth
-          // End of slope (back): z = -depth/2 (at back)
+          const z1 = -depth / 2 + bevelDepth // Front of bevel (full height)
+          const y1 = height / 2 - panelThickness / 2
+          
+          const z2 = -depth / 2 // Back (reduced height)
+          const y2 = backHeightM - height / 2 + panelThickness / 2
 
-          // Position:
-          // Center of BoxGeometry
-          // Slope angle around X axis
-          // tan(angle) = verticalDrop / horizontalRun
-          const angleX = Math.atan2(verticalDrop, bevelDepth)
+          console.log("[Canvas] Back slant positions:", { z1, y1, z2, y2 })
 
-          // Position:
-          // top point (z1, height/2)
-          // back point (z2, backHeight)
-          // Center
+          // Angle of rotation around X axis (pitch)
+          // The slope goes down as Z decreases (going toward back)
+          const dz = z2 - z1 // negative
+          const dy = y2 - y1 // negative (going down)
+          const angleX = Math.atan2(-dy, -dz) // Rotate to slope down toward back
+
+          // Center position
           const centerX = 0
-          const centerY = (height / 2 + backHeightM) / 2 - panelThickness / 2 // rough check
-          const centerZ = (-depth / 2 + bevelDepth - depth / 2) / 2
-          // = -depth/2 + bevelDepth/2
+          const centerY = (y1 + y2) / 2
+          const centerZ = (z1 + z2) / 2
 
           return (
             <mesh position={[centerX, centerY, centerZ]} rotation={[angleX, 0, 0]} castShadow receiveShadow onClick={onPanelClick}>
@@ -4269,7 +4325,7 @@ export function FurnitureBuilderCanvas({
   doorConfig, // Used for merging with furniture configuration
   // drawerConfig, // Unused
 }: FurnitureBuilderCanvasProps) {
-  const controlsRef = useRef<any>(null)
+  const controlsRef = useRef<unknown>(null)
   // const [isInteractingWithFurniture, setIsInteractingWithFurniture] = useState(false) // Replaced with store state
 
   // controlsRefState unused?
