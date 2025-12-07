@@ -1261,14 +1261,14 @@ function prepareBaseModel(
   const baseColor = colorOverride ? new THREE.Color(colorOverride) : null
   const chromeSelected = legColorHint?.toLowerCase() === "chrome"
 
-  root.traverse((child: any) => {
+  root.traverse((child: unknown) => {
     if (child.isMesh || child.isSkinnedMesh) {
       child.castShadow = true
       child.receiveShadow = true
 
       if (child.material) {
         if (Array.isArray(child.material)) {
-          child.material = child.material.map((mat: any) => (typeof mat?.clone === "function" ? mat.clone() : mat))
+          child.material = child.material.map((mat: unknown) => (typeof mat?.clone === "function" ? mat.clone() : mat))
         } else if (typeof child.material.clone === "function") {
           child.material = child.material.clone()
         }
@@ -1276,7 +1276,7 @@ function prepareBaseModel(
 
       const materials = child.material ? (Array.isArray(child.material) ? child.material : [child.material]) : []
 
-      materials.forEach((material: any) => {
+      materials.forEach((material: unknown) => {
         if (material && "side" in material) {
           material.side = THREE.DoubleSide
         }
@@ -1839,11 +1839,11 @@ class HardwareErrorBoundary extends React.Component<
     this.state = { hasError: false }
   }
 
-  static getDerivedStateFromError(error: any) {
+  static getDerivedStateFromError(error: unknown) {
     return { hasError: true }
   }
 
-  componentDidCatch(error: any, errorInfo: any) {
+  componentDidCatch(error: unknown, errorInfo: unknown) {
     console.error("[v0] Hardware model load failed:", error, errorInfo)
   }
 
@@ -2034,9 +2034,8 @@ function DetailedFurnitureModel({
       materialColor,
       colorConfig: colorConfig ? "present" : "missing",
       backPanelConfig: backPanelConfig ? "present" : "missing",
-      bevelConfig: bevelConfig,
     })
-  }, [type, dimensions, position, materialColor, colorConfig, backPanelConfig, bevelConfig])
+  }, [type, dimensions, position, materialColor, colorConfig, backPanelConfig])
   // </CHANGE>
 
   // Convert cm to meters for 3D scene
@@ -2704,88 +2703,15 @@ function DetailedFurnitureModel({
     usesBackDepthTrim,
   ])
 
-  const leftPanelGeometry = useMemo(() => {
-    if (bevelType === "back" && normalizedBevelConfig.backDepthUpper) {
-      const backHeightM = (normalizedBevelConfig.backHeight || height * 100) / 100
-      const bevelDepthM = normalizedBevelConfig.backDepthUpper / 100
-      
-      // Create shape in XY plane where X=depth, Y=height
-      // Shape goes from (0,0) to (depth, height) with bevel cut at back-top
-      const shape = createSidePanelShape(
-        depth,
-        height,
-        {
-          height: backHeightM,
-          depth: bevelDepthM,
-        },
-      )
-      
-      // Extrude along Z (which will become panel thickness)
-      const geometry = new THREE.ExtrudeGeometry(shape, { depth: panelThickness, bevelEnabled: false })
-      
-      // Rotate geometry to match expected orientation:
-      // Original after extrusion: X=depth (0 to depth), Y=height (0 to height), Z=thickness (0 to panelThickness)
-      // Needed: X=thickness (centered), Y=height (centered), Z=depth (centered)
-      // Rotate -90 degrees around Y axis: X->Z, Z->-X
-      geometry.rotateY(-Math.PI / 2)
-      
-      // After rotation:
-      // X: 0 to -panelThickness (was Z)
-      // Y: 0 to height (unchanged)
-      // Z: 0 to depth (was X)
-      
-      // Translate to center the geometry:
-      // X: shift by panelThickness/2 to center (-panelThickness/2 to panelThickness/2)
-      // Y: shift by -height/2 to center (-height/2 to height/2)
-      // Z: shift by -depth/2 to center (-depth/2 to depth/2)
-      geometry.translate(panelThickness / 2, -height / 2, -depth / 2)
-      
-      return geometry
-    }
-    // For left/right bevel, the side panel is just a shorter rectangular box
-    // The bevel panel (slanted board) connects the top of the side panel to the main top panel
-    // No special geometry needed - just use the shorter height
-    return null
-  }, [bevelType, normalizedBevelConfig, depth, height, panelThickness, width, dimensions.width])
+  // For back bevel, we don't use custom side panel geometry
+  // The side panels remain full-height boxes, and the bevel effect is created by:
+  // 1. The shortened top panel (handled in top panel rendering)
+  // 2. The slanted backSlantGeometry panel
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const leftPanelGeometry = null
 
-  const rightPanelGeometry = useMemo(() => {
-    if (bevelType === "back" && normalizedBevelConfig.backDepthUpper) {
-      const backHeightM = (normalizedBevelConfig.backHeight || height * 100) / 100
-      const bevelDepthM = normalizedBevelConfig.backDepthUpper / 100
-      
-      // Create shape in XY plane where X=depth, Y=height
-      const shape = createSidePanelShape(
-        depth,
-        height,
-        {
-          height: backHeightM,
-          depth: bevelDepthM,
-        },
-      )
-      
-      // Extrude along Z (which will become panel thickness)
-      const geometry = new THREE.ExtrudeGeometry(shape, { depth: panelThickness, bevelEnabled: false })
-      
-      // Rotate geometry to match expected orientation:
-      // Original after extrusion: X=depth (0 to depth), Y=height (0 to height), Z=thickness (0 to panelThickness)
-      // Needed: X=thickness (centered), Y=height (centered), Z=depth (centered)
-      // Rotate -90 degrees around Y axis: X->Z, Z->-X
-      geometry.rotateY(-Math.PI / 2)
-      
-      // After rotation:
-      // X: 0 to -panelThickness (was Z)
-      // Y: 0 to height (unchanged)
-      // Z: 0 to depth (was X)
-      
-      // Translate to center the geometry:
-      geometry.translate(panelThickness / 2, -height / 2, -depth / 2)
-      
-      return geometry
-    }
-    // For left/right bevel, the side panel is just a shorter rectangular box
-    // No special geometry needed
-    return null
-  }, [bevelType, normalizedBevelConfig, depth, height, panelThickness])
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const rightPanelGeometry = null
 
   // Calculate Bevel Panel (Slanted Board) Geometry
   const topFillGeometry = useMemo(() => {
@@ -2822,7 +2748,7 @@ function DetailedFurnitureModel({
     if (bevelType === "back" && normalizedBevelConfig.backDepthUpper) {
       const bevelDepth = normalizedBevelConfig.backDepthUpper / 100
       const fullHeightM = height
-      const backHeightM = (normalizedBevelConfig.backHeight || height) / 100
+      const backHeightM = (normalizedBevelConfig.backHeight || height * 100) / 100
 
       const verticalDrop = fullHeightM - backHeightM
       const horizontalRun = bevelDepth
@@ -2830,11 +2756,9 @@ function DetailedFurnitureModel({
       const slopeLength = Math.sqrt(verticalDrop * verticalDrop + horizontalRun * horizontalRun)
 
       // Create a box for the slanted panel
-      // Width = slopeLength (along depth/slope direction) or innerWidth?
-      // BoxGeometry: width, height, depth
-      // We want a board of width = innerWidth
-      // Length = slopeLength
+      // Width = innerWidth (spans between the two side panels)
       // Thickness = panelThickness
+      // Length = slopeLength (along the slope)
 
       return new THREE.BoxGeometry(innerWidth, panelThickness, slopeLength)
     }
@@ -2903,7 +2827,7 @@ function DetailedFurnitureModel({
     }
     : undefined, [doorHandleModelUrl, doorHandleColor])
 
-  const handleSize = doorConfig ? (doorConfig as any).handleSize || "medium" : "medium"
+  const handleSize = doorConfig ? (doorConfig as unknown).handleSize || "medium" : "medium"
   const handleSizeScales = {
     small: 0.6,
     medium: 0.8,
@@ -3480,11 +3404,7 @@ function DetailedFurnitureModel({
               <group position={[-width / 2 + panelThickness / 2, leftPanelCenterY, 0]}>
                 {/* 1. Main body - full thickness, front section */}
                 <mesh position={[0, 0, insetDepth / 2]} castShadow receiveShadow onClick={onPanelClick}>
-                  {leftPanelGeometry ? (
-                    <primitive object={leftPanelGeometry} attach="geometry" />
-                  ) : (
-                    <boxGeometry args={[panelThickness, leftPanelHeight, mainBodyDepth]} />
-                  )}
+                  <boxGeometry args={[panelThickness, leftPanelHeight, mainBodyDepth]} />
                   <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
                 </mesh>
                 {/* 2. Back section - full thickness at the very back (only for inset-in-cutout) */}
@@ -3524,11 +3444,7 @@ function DetailedFurnitureModel({
                 receiveShadow
                 onClick={onPanelClick}
               >
-                {leftPanelGeometry ? (
-                  <primitive object={leftPanelGeometry} attach="geometry" />
-                ) : (
-                  <boxGeometry args={[panelThickness, leftPanelHeight, reducedDepth]} />
-                )}
+                <boxGeometry args={[panelThickness, leftPanelHeight, reducedDepth]} />
                 <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
               </mesh>
             )
@@ -3542,11 +3458,7 @@ function DetailedFurnitureModel({
               receiveShadow
               onClick={onPanelClick}
             >
-              {leftPanelGeometry ? (
-                <primitive object={leftPanelGeometry} attach="geometry" />
-              ) : (
-                <boxGeometry args={[panelThickness, leftPanelHeight, depth]} />
-              )}
+              <boxGeometry args={[panelThickness, leftPanelHeight, depth]} />
               <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
             </mesh>
           )
@@ -3571,11 +3483,7 @@ function DetailedFurnitureModel({
               <group position={[width / 2 - panelThickness / 2, rightPanelCenterY, 0]}>
                 {/* 1. Main body - full thickness, front section */}
                 <mesh position={[0, 0, insetDepth / 2]} castShadow receiveShadow onClick={onPanelClick}>
-                  {rightPanelGeometry ? (
-                    <primitive object={rightPanelGeometry} attach="geometry" />
-                  ) : (
-                    <boxGeometry args={[panelThickness, rightPanelHeight, mainBodyDepth]} />
-                  )}
+                  <boxGeometry args={[panelThickness, rightPanelHeight, mainBodyDepth]} />
                   <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
                 </mesh>
                 {/* 2. Back section - full thickness at the very back (only for inset-in-cutout) */}
@@ -3615,11 +3523,7 @@ function DetailedFurnitureModel({
                 receiveShadow
                 onClick={onPanelClick}
               >
-                {rightPanelGeometry ? (
-                  <primitive object={rightPanelGeometry} attach="geometry" />
-                ) : (
-                  <boxGeometry args={[panelThickness, rightPanelHeight, reducedDepth]} />
-                )}
+                <boxGeometry args={[panelThickness, rightPanelHeight, reducedDepth]} />
                 <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
               </mesh>
             )
@@ -3633,11 +3537,7 @@ function DetailedFurnitureModel({
               receiveShadow
               onClick={onPanelClick}
             >
-              {rightPanelGeometry ? (
-                <primitive object={rightPanelGeometry} attach="geometry" />
-              ) : (
-                <boxGeometry args={[panelThickness, rightPanelHeight, depth]} />
-              )}
+              <boxGeometry args={[panelThickness, rightPanelHeight, depth]} />
               <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
             </mesh>
           )
@@ -3766,13 +3666,6 @@ function DetailedFurnitureModel({
           const bevelDepth = (normalizedBevelConfig.backDepthUpper || 0) / 100
           const backHeightM = (normalizedBevelConfig.backHeight || height * 100) / 100
 
-          console.log("[Canvas] Back slant debug:", {
-            bevelDepth,
-            backHeightM,
-            depth,
-            height,
-          })
-
           // Coordinate system: z axis: +Z is front, -Z is back
           // Front Face: z = depth/2
           // Back Face: z = -depth/2
@@ -3786,8 +3679,6 @@ function DetailedFurnitureModel({
           
           const z2 = -depth / 2 // Back (reduced height)
           const y2 = backHeightM - height / 2 + panelThickness / 2
-
-          console.log("[Canvas] Back slant positions:", { z1, y1, z2, y2 })
 
           // Angle of rotation around X axis (pitch)
           // The slope goes down as Z decreases (going toward back)
@@ -3871,17 +3762,34 @@ function DetailedFurnitureModel({
 
           const backPanelPlinthOffset = plinthHeight / 2
 
+          // For back bevel, the back panel height is reduced to backHeight
+          const backBevelHeight = bevelType === "back" && normalizedBevelConfig.backHeight
+            ? (normalizedBevelConfig.backHeight / 100) - plinthHeight / 100
+            : null
+          
           if (isWholeBackCovered) {
             finalBackPanelWidth = width
-            finalBackPanelHeight = height - plinthHeight // Reduced by plinth height
+            // For back bevel, use reduced height; otherwise full height minus plinth
+            finalBackPanelHeight = backBevelHeight !== null 
+              ? Math.max(0.01, backBevelHeight)
+              : height - plinthHeight
             finalBackPanelZ = -depth / 2 + backPanelThickness / 2
-            finalBackPanelCenterY = backPanelPlinthOffset // Offset upward
+            // Center Y: for back bevel, center the reduced panel from bottom
+            finalBackPanelCenterY = backBevelHeight !== null
+              ? -height / 2 + plinthHeight + finalBackPanelHeight / 2
+              : backPanelPlinthOffset
           } else if (isInsetInCutout || isInsetFromBack) {
             const insetDepth = isInsetFromBack ? BACK_PANEL_INSET : CUTOUT_INSET
             finalBackPanelWidth = width - panelThickness
-            finalBackPanelHeight = height - plinthHeight // Reduced by plinth height
+            // For back bevel, use reduced height; otherwise full height minus plinth
+            finalBackPanelHeight = backBevelHeight !== null
+              ? Math.max(0.01, backBevelHeight)
+              : height - plinthHeight
             finalBackPanelZ = -depth / 2 + insetDepth - backPanelThickness / 2
-            finalBackPanelCenterY = backPanelPlinthOffset // Offset upward
+            // Center Y: for back bevel, center the reduced panel from bottom
+            finalBackPanelCenterY = backBevelHeight !== null
+              ? -height / 2 + plinthHeight + finalBackPanelHeight / 2
+              : backPanelPlinthOffset
           } else {
             finalBackPanelWidth = width - 2 * panelThickness
             finalBackPanelHeight = backPanelHeight - plinthHeight // Reduced by plinth height
@@ -4127,7 +4035,7 @@ const FloatingControls = () => {
 
 // --- DRAGGABLE FURNITURE GROUP ---
 
-function DraggableFurniture({ furniture, children }: { furniture: any; children: React.ReactNode }) {
+function DraggableFurniture({ furniture, children }: { furniture: unknown; children: React.ReactNode }) {
   const selectFurniture = useFurnitureStore((state) => state.selectFurniture)
   const updateFurniturePosition = useFurnitureStore((state) => state.updateFurniturePosition)
   const setIsDraggingFurniture = useFurnitureStore((state) => state.setIsDraggingFurniture)
