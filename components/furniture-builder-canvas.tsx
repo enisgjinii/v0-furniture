@@ -3143,6 +3143,12 @@ function DetailedFurnitureModel({
     return geometry;
   }, [bevelType, normalizedBevelConfig, height, depth, panelThickness]);
 
+  // For right/left bevel, we don't need custom side panel geometry
+  // The side panels are rectangular boxes with reduced height
+  // The gap is filled by topFillGeometry which now extends to the outer edge of the side panel
+  const rightBevelSidePanelGeometry = null;
+  const leftBevelSidePanelGeometry = null;
+
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const leftPanelGeometry = null;
 
@@ -4146,6 +4152,24 @@ function DetailedFurnitureModel({
             );
           }
 
+          // Use custom geometry for left bevel
+          if (leftBevelSidePanelGeometry) {
+            return (
+              <mesh
+                position={[-width / 2 + panelThickness / 2, 0, 0]}
+                castShadow
+                receiveShadow
+                onClick={onPanelClick}
+              >
+                <primitive object={leftBevelSidePanelGeometry} attach="geometry" />
+                <MaterialTexture
+                  materialId={bodyMaterialId}
+                  fallbackColor={bodyColor}
+                />
+              </mesh>
+            );
+          }
+
           const backMountingType =
             backPanelConfig?.mountingType || "inset-in-cutout";
           const isInsetInCutout = backMountingType === "inset-in-cutout";
@@ -4284,6 +4308,24 @@ function DetailedFurnitureModel({
                 onClick={onPanelClick}
               >
                 <primitive object={backBevelSidePanelGeometry} attach="geometry" />
+                <MaterialTexture
+                  materialId={bodyMaterialId}
+                  fallbackColor={bodyColor}
+                />
+              </mesh>
+            );
+          }
+
+          // Use custom geometry for right bevel
+          if (rightBevelSidePanelGeometry) {
+            return (
+              <mesh
+                position={[width / 2 - panelThickness / 2, 0, 0]}
+                castShadow
+                receiveShadow
+                onClick={onPanelClick}
+              >
+                <primitive object={rightBevelSidePanelGeometry} attach="geometry" />
                 <MaterialTexture
                   materialId={bodyMaterialId}
                   fallbackColor={bodyColor}
@@ -4514,9 +4556,9 @@ function DetailedFurnitureModel({
 
             if (bevelType === "left") {
               // Bevel connects:
-              // Point 1: Top of left side panel (x = -width/2 + panelThickness, y = sideHeight - height/2)
+              // Point 1: Top of left side panel at OUTER edge (x = -width/2, y = sideHeight - height/2)
               // Point 2: Left edge of top panel (x = -width/2 + bevelW, y = height/2 - panelThickness/2)
-              const x1 = -width / 2 + panelThickness;
+              const x1 = -width / 2;
               const y1 = sideHeightM - height / 2;
 
               const x2 = -width / 2 + bevelW;
@@ -4530,9 +4572,9 @@ function DetailedFurnitureModel({
               posY = (y1 + y2) / 2;
             } else if (bevelType === "right") {
               // Bevel connects:
-              // Point 1: Top of right side panel (x = width/2 - panelThickness, y = sideHeight - height/2)
+              // Point 1: Top of right side panel at OUTER edge (x = width/2, y = sideHeight - height/2)
               // Point 2: Right edge of top panel (x = width/2 - bevelW, y = height/2 - panelThickness/2)
-              const x1 = width / 2 - panelThickness;
+              const x1 = width / 2;
               const y1 = sideHeightM - height / 2;
 
               const x2 = width / 2 - bevelW;
