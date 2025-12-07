@@ -2325,6 +2325,50 @@ function DetailedFurnitureModel({
       : 0;
   void _backPanelInset; // Suppress unused warning - used for reference
 
+  // Normalize back mounting handling so every consumer uses the same depth/offset math
+  const getBackMountingParams = useCallback(
+    (mountingType?: BackPanelConfig["mountingType"]) => {
+      const type = mountingType || "inset-in-cutout";
+      const isWholeBackCovered = type === "whole-back-covered";
+      const isInsetInCutout = type === "inset-in-cutout";
+      const isInsetFromBack = type === "inset-from-back";
+      const isNoBack = type === "no-back";
+
+      const insetDepth = isWholeBackCovered
+        ? backPanelThickness
+        : isInsetInCutout
+          ? CUTOUT_INSET
+          : isInsetFromBack
+            ? BACK_PANEL_INSET
+            : 0;
+
+      const zOffset = isWholeBackCovered
+        ? backPanelThickness / 2
+        : isInsetInCutout
+          ? CUTOUT_INSET / 2
+          : isInsetFromBack
+            ? BACK_PANEL_INSET / 2
+            : 0;
+
+      return {
+        type,
+        isWholeBackCovered,
+        isInsetInCutout,
+        isInsetFromBack,
+        isNoBack,
+        insetDepth,
+        zOffset,
+        effectiveDepth: Math.max(0.01, depth - insetDepth),
+      } as const;
+    },
+    [backPanelThickness, depth],
+  );
+
+  const backMount = useMemo(
+    () => getBackMountingParams(backPanelConfig?.mountingType),
+    [getBackMountingParams, backPanelConfig?.mountingType],
+  );
+
   const normalizedBevelConfig = useMemo(
     () =>
       normalizeBevelConfig(
@@ -2849,9 +2893,13 @@ function DetailedFurnitureModel({
   const backZ =
     bevelType === "back" && normalizedBevelConfig.backDepthUpper !== undefined
       ? frontZ - normalizedBevelConfig.backDepthUpper / 100
-      : -depth / 2;
+      : -depth / 2 + (backMount.isWholeBackCovered ? backPanelThickness : 0);
   const usesBackDepthTrim =
     bevelType === "back" && normalizedBevelConfig.backDepthUpper !== undefined;
+  const backBevelDepthM =
+    bevelType === "back" && normalizedBevelConfig.backDepthUpper
+      ? normalizedBevelConfig.backDepthUpper / 100
+      : 0;
 
   // Calculate top and bottom vertices for beveled top panel
   const { bottomVertices } = useMemo(() => {
@@ -3230,24 +3278,7 @@ function DetailedFurnitureModel({
         verticalDrop * verticalDrop + horizontalRun * horizontalRun,
       );
 
-      // Calculate bevel panel depth considering back panel mounting
-      const backMountingType =
-        backPanelConfig?.mountingType || "inset-in-cutout";
-      const isWholeBackCovered = backMountingType === "whole-back-covered";
-      const isInsetInCutout = backMountingType === "inset-in-cutout";
-      const isInsetFromBack = backMountingType === "inset-from-back";
-
-      let bevelPanelDepth = depth;
-      if (isWholeBackCovered) {
-        // Reduce depth to account for back panel
-        bevelPanelDepth = depth - backPanelThickness;
-      } else if (isInsetInCutout) {
-        // Reduce depth to account for cutout inset
-        bevelPanelDepth = depth - CUTOUT_INSET;
-      } else if (isInsetFromBack) {
-        // Reduce depth to account for back panel inset
-        bevelPanelDepth = depth - BACK_PANEL_INSET;
-      }
+      const bevelPanelDepth = backMount.effectiveDepth;
 
       // Create a box for the slanted panel
       // Width = slopeLength (along the slope)
@@ -3263,10 +3294,8 @@ function DetailedFurnitureModel({
     width,
     dimensions.width,
     dimensions.height,
-    depth,
     panelThickness,
-    backPanelConfig,
-    backPanelThickness,
+    backMount.effectiveDepth,
   ]);
 
   // Calculate Back Slant Geometry (for Back Bevel)
@@ -4534,32 +4563,11 @@ function DetailedFurnitureModel({
         })()}
 
         {(() => {
-          const backMountingType =
-            backPanelConfig?.mountingType || "inset-in-cutout";
-          const isInsetInCutout = backMountingType === "inset-in-cutout";
-          const isInsetFromBack = backMountingType === "inset-from-back";
-          const isWholeBackCovered = backMountingType === "whole-back-covered";
-
-          const insetDepth = isInsetFromBack ? BACK_PANEL_INSET : CUTOUT_INSET;
-          const topDepth = isWholeBackCovered
-            ? depth - backPanelThickness
-            : isInsetInCutout || isInsetFromBack
-              ? depth - insetDepth
-              : depth;
-          const topZOffset = isWholeBackCovered
-            ? backPanelThickness / 2
-            : isInsetInCutout || isInsetFromBack
-              ? insetDepth / 2
-              : 0;
-
-          // Adjust for Back Bevel
-          const backSlopeDepth =
-            bevelType === "back" && normalizedBevelConfig.backDepthUpper
-              ? normalizedBevelConfig.backDepthUpper / 100
-              : 0;
-          const finalTopDepth = Math.max(0.01, topDepth - backSlopeDepth);
-          // When we shorten the top panel from the back, shift it forward by half the removed depth
-          const backBevelZShift = backSlopeDepth / 2;
+          const baseTopDepth = backMount.effectiveDepth;
+          const finalTopDepth = Math.max(0.01, baseTopDepth - backBevelDepthM);
+          // Center Z so the front stays aligned while trimming from the back
+          const backBevelZShift = backBevelDepthM / 2;
+          const topZOffset = depth / 2 - finalTopDepth / 2 + backMount.zOffset;
 
           // BEVEL LOGIC ADJUSTMENT
           // topWidth is the width of the main top panel (in cm), bevelW is the remaining width for the bevel
@@ -4618,21 +4626,8 @@ function DetailedFurnitureModel({
                 : (normalizedBevelConfig.rightSideHeight || dimensions.height) /
                   100;
 
-            // Calculate Z offset based on back panel mounting type
-            const backMountingType =
-              backPanelConfig?.mountingType || "inset-in-cutout";
-            const isWholeBackCovered = backMountingType === "whole-back-covered";
-            const isInsetInCutout = backMountingType === "inset-in-cutout";
-            const isInsetFromBack = backMountingType === "inset-from-back";
-
-            let bevelZOffset = 0;
-            if (isWholeBackCovered) {
-              bevelZOffset = backPanelThickness / 2;
-            } else if (isInsetInCutout) {
-              bevelZOffset = CUTOUT_INSET / 2;
-            } else if (isInsetFromBack) {
-              bevelZOffset = BACK_PANEL_INSET / 2;
-            }
+            // Z offset is determined by back mounting type
+            const bevelZOffset = backMount.zOffset;
 
             let posX = 0;
             let posY = 0;
@@ -4742,23 +4737,9 @@ function DetailedFurnitureModel({
           })()}
 
         {(() => {
-          const backMountingType =
-            backPanelConfig?.mountingType || "inset-in-cutout";
-          const isInsetInCutout = backMountingType === "inset-in-cutout";
-          const isInsetFromBack = backMountingType === "inset-from-back";
-          const isWholeBackCovered = backMountingType === "whole-back-covered";
-
-          const insetDepth = isInsetFromBack ? BACK_PANEL_INSET : CUTOUT_INSET;
-          const bottomDepth = isWholeBackCovered
-            ? depth - backPanelThickness
-            : isInsetInCutout || isInsetFromBack
-              ? depth - insetDepth
-              : depth;
-          const bottomZOffset = isWholeBackCovered
-            ? backPanelThickness / 2
-            : isInsetInCutout || isInsetFromBack
-              ? insetDepth / 2
-              : 0;
+          const bottomDepth = Math.max(0.01, backMount.effectiveDepth - backBevelDepthM);
+          // Keep the front aligned; shift center forward by half of the trimmed depth and mounting offset
+          const bottomZOffset = depth / 2 - bottomDepth / 2 + backMount.zOffset;
 
           const bottomPanelY = -height / 2 + panelThickness / 2 + plinthHeight;
 
@@ -4905,26 +4886,15 @@ function DetailedFurnitureModel({
             normalizedBevelConfig,
           );
 
-          const backMountingType =
-            backPanelConfig?.mountingType || "inset-in-cutout";
-          let dividerDepth: number;
+          const dividerDepth = Math.max(
+            0.01,
+            backMount.type === "no-back"
+              ? depth
+              : backMount.effectiveDepth - backBevelDepthM,
+          );
 
-          if (backMountingType === "no-back") {
-            // No back panel - dividers span full depth
-            dividerDepth = depth;
-          } else if (backMountingType === "inset-in-cutout") {
-            // Back panel is inset in cutout - dividers span to cutout position
-            dividerDepth = depth - CUTOUT_INSET;
-          } else if (backMountingType === "inset-from-back") {
-            // Back panel is inset from back - dividers span to inset position
-            dividerDepth = depth - BACK_PANEL_INSET;
-          } else {
-            // whole-back-covered - dividers span to back panel
-            dividerDepth = depth - backPanelThickness;
-          }
-
-          // Position Z so front face of divider aligns with furniture front
-          const dividerZ = depth / 2 - dividerDepth / 2;
+          // Position Z so front face of divider aligns with furniture front, with mounting offset
+          const dividerZ = depth / 2 - dividerDepth / 2 + backMount.zOffset;
 
           const dividerPosition: [number, number, number] =
             divider.type === "horizontal"
