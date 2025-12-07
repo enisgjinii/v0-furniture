@@ -3026,10 +3026,123 @@ function DetailedFurnitureModel({
     usesBackDepthTrim,
   ]);
 
-  // For back bevel, we don't use custom side panel geometry
-  // The side panels remain full-height boxes, and the bevel effect is created by:
-  // 1. The shortened top panel (handled in top panel rendering)
-  // 2. The slanted backSlantGeometry panel
+  // For back bevel, we need custom side panel geometry with the back-top corner cut
+  // to match the sloped top panel
+  const backBevelSidePanelGeometry = useMemo(() => {
+    if (bevelType !== "back" || !normalizedBevelConfig.backDepthUpper) {
+      return null;
+    }
+
+    const bevelDepth = normalizedBevelConfig.backDepthUpper / 100;
+    const backHeightM = (normalizedBevelConfig.backHeight || height * 100) / 100;
+    
+    // Side panel dimensions
+    const panelDepth = depth;
+    const panelHeight = height;
+    const halfDepth = panelDepth / 2;
+    const halfHeight = panelHeight / 2;
+    const halfThickness = panelThickness / 2;
+
+    // Back bevel: the furniture is full height at the front, reduced height at the back
+    // The bevel slope goes from full height (at bevelDepth from back) down to backHeight (at back edge)
+    // 
+    // Side view (looking from +X):
+    //   Front (+Z)                    Back (-Z)
+    //   ┌─────────────────────┬───────┐ <- full height (frontTopY)
+    //   │                     │      /│
+    //   │                     │    /  │ <- bevel slope
+    //   │                     │  /    │
+    //   │                     │/      │ <- backTopY (reduced height)
+    //   │                     ├───────┤
+    //   │                     │       │
+    //   └─────────────────────┴───────┘ <- bottom
+    //                         ^       ^
+    //                    bevelEndZ  bevelStartZ (back edge)
+    
+    const backTopY = backHeightM - halfHeight; // Y coordinate at back edge (reduced height)
+    const frontTopY = halfHeight; // Y coordinate at front (full height)
+    const bevelStartZ = -halfDepth; // Back edge Z (where height is reduced)
+    const bevelEndZ = -halfDepth + bevelDepth; // Where bevel ends (full height)
+
+    // Create vertices for the side panel with beveled back-top corner
+    // The panel is in the YZ plane (thickness in X, depth in Z, height in Y)
+    const vertices = new Float32Array([
+      // Outer face (+X side)
+      halfThickness, -halfHeight, halfDepth,      // 0: bottom-front
+      halfThickness, frontTopY, halfDepth,        // 1: top-front
+      halfThickness, frontTopY, bevelEndZ,        // 2: top at bevel end (full height)
+      halfThickness, backTopY, bevelStartZ,       // 3: top-back (reduced height)
+      halfThickness, -halfHeight, bevelStartZ,    // 4: bottom-back
+      
+      // Inner face (-X side)
+      -halfThickness, -halfHeight, halfDepth,     // 5: bottom-front
+      -halfThickness, frontTopY, halfDepth,       // 6: top-front
+      -halfThickness, frontTopY, bevelEndZ,       // 7: top at bevel end (full height)
+      -halfThickness, backTopY, bevelStartZ,      // 8: top-back (reduced height)
+      -halfThickness, -halfHeight, bevelStartZ,   // 9: bottom-back
+    ]);
+
+    // Define faces using triangles (counter-clockwise winding for front faces when viewed from outside)
+    const indices = [
+      // Outer face (+X) - looking from +X direction, CCW
+      0, 1, 2,
+      0, 2, 3,
+      0, 3, 4,
+      
+      // Inner face (-X) - looking from -X direction, CCW (reversed from outer)
+      5, 7, 6,
+      5, 8, 7,
+      5, 9, 8,
+      
+      // Top face (front section - flat)
+      1, 6, 7,
+      1, 7, 2,
+      
+      // Top face (bevel section - sloped)
+      2, 7, 8,
+      2, 8, 3,
+      
+      // Bottom face
+      0, 4, 9,
+      0, 9, 5,
+      
+      // Front face
+      0, 5, 6,
+      0, 6, 1,
+      
+      // Back face
+      4, 3, 8,
+      4, 8, 9,
+    ];
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+    geometry.setIndex(indices);
+    
+    // Generate UVs
+    try {
+      const vertexCount = vertices.length / 3;
+      const uvs = new Float32Array(vertexCount * 2);
+      
+      for (let i = 0; i < vertexCount; i++) {
+        const y = vertices[i * 3 + 1];
+        const z = vertices[i * 3 + 2];
+        // Map Z to U (depth), Y to V (height)
+        const u = (z + halfDepth) / panelDepth;
+        const v = (y + halfHeight) / panelHeight;
+        uvs[i * 2] = u;
+        uvs[i * 2 + 1] = v;
+      }
+      
+      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    } catch (e) {
+      console.error("Error generating UVs for back bevel side panel:", e);
+    }
+    
+    geometry.computeVertexNormals();
+    return geometry;
+  }, [bevelType, normalizedBevelConfig, height, depth, panelThickness]);
+
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const leftPanelGeometry = null;
 
@@ -4015,6 +4128,24 @@ function DetailedFurnitureModel({
       <group position={[0, furnitureElevation, 0]}>
         {mountingHoles}
         {(() => {
+          // Use custom geometry for back bevel - takes priority over mounting type
+          if (backBevelSidePanelGeometry) {
+            return (
+              <mesh
+                position={[-width / 2 + panelThickness / 2, 0, 0]}
+                castShadow
+                receiveShadow
+                onClick={onPanelClick}
+              >
+                <primitive object={backBevelSidePanelGeometry} attach="geometry" />
+                <MaterialTexture
+                  materialId={bodyMaterialId}
+                  fallbackColor={bodyColor}
+                />
+              </mesh>
+            );
+          }
+
           const backMountingType =
             backPanelConfig?.mountingType || "inset-in-cutout";
           const isInsetInCutout = backMountingType === "inset-in-cutout";
@@ -4143,6 +4274,24 @@ function DetailedFurnitureModel({
         })()}
 
         {(() => {
+          // Use custom geometry for back bevel - takes priority over mounting type
+          if (backBevelSidePanelGeometry) {
+            return (
+              <mesh
+                position={[width / 2 - panelThickness / 2, 0, 0]}
+                castShadow
+                receiveShadow
+                onClick={onPanelClick}
+              >
+                <primitive object={backBevelSidePanelGeometry} attach="geometry" />
+                <MaterialTexture
+                  materialId={bodyMaterialId}
+                  fallbackColor={bodyColor}
+                />
+              </mesh>
+            );
+          }
+
           const backMountingType =
             backPanelConfig?.mountingType || "inset-in-cutout";
           const isInsetInCutout = backMountingType === "inset-in-cutout";
@@ -4437,10 +4586,12 @@ function DetailedFurnitureModel({
             const y2 = backHeightM - height / 2 + panelThickness / 2;
 
             // Angle of rotation around X axis (pitch)
-            // The slope goes down as Z decreases (going toward back)
-            const dz = z2 - z1; // negative
-            const dy = y2 - y1; // negative (going down)
-            const angleX = Math.atan2(-dy, -dz); // Rotate to slope down toward back
+            // The slope goes DOWN as Z decreases (going toward back)
+            // In Three.js, positive X rotation tilts +Z down and -Z up
+            // We want -Z (back) to be lower, so we need negative rotation
+            const dz = z1 - z2; // positive (bevelDepth)
+            const dy = y1 - y2; // positive (height difference)
+            const angleX = -Math.atan2(dy, dz); // Negative to slope down toward back
 
             // Center position
             const centerX = 0;
