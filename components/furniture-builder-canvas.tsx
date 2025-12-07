@@ -2314,7 +2314,10 @@ function DetailedFurnitureModel({
           ? panelThickness + topClearance // Inset: ends below top panel
           : topClearance // Overlay: can extend to cover top panel edge
 
-      const topY = height / 2 - topEdgeClearance
+      const leftTopBound = Math.min(getFrontTopYAtX(-width / 2), height / 2) - topEdgeClearance
+      const rightTopBound = Math.min(getFrontTopYAtX(width / 2), height / 2) - topEdgeClearance
+
+      const topY = Math.min(leftTopBound, rightTopBound)
 
       // Hinge Y position
       const hingeY = isFlapUp ? topY : doorBottom
@@ -2330,7 +2333,7 @@ function DetailedFurnitureModel({
         doorPanelThickness,
         doorBottom,
         topY,
-        topY,
+        topY, // For flap doors, top line is flat
         isFlapUp ? 0.1 : 0.9, // Handle position
       )
 
@@ -2694,76 +2697,6 @@ function DetailedFurnitureModel({
     panelThickness,
     usesBackDepthTrim,
   ])
-
-  const beveledTopGeometry = useMemo(() => {
-    if (bevelType === "without" || !bevelType) {
-      return null
-    }
-
-    if (topVertices.length < 4 || bottomVertices.length < 4) {
-      return null
-    }
-
-    const positions = new Float32Array(24)
-
-    topVertices.forEach((vertex, index) => {
-      positions[index * 3] = vertex.x
-      positions[index * 3 + 1] = vertex.y
-      positions[index * 3 + 2] = vertex.z
-    })
-
-    bottomVertices.forEach((vertex, index) => {
-      const offset = (index + 4) * 3
-      positions[offset] = vertex.x
-      positions[offset + 1] = vertex.y
-      positions[offset + 2] = vertex.z
-    })
-
-    const indices = [
-      0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7, 1, 5, 6, 1, 6, 2, 0, 3, 7, 0, 7, 4,
-    ]
-
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
-    geometry.setIndex(indices)
-
-    try {
-      const vertexCount = positions.length / 3
-      const uvs = new Float32Array(vertexCount * 2)
-      let minY = Number.POSITIVE_INFINITY
-      let maxY = Number.NEGATIVE_INFINITY
-      let minZ = Number.POSITIVE_INFINITY
-      let maxZ = Number.NEGATIVE_INFINITY
-
-      for (let i = 0; i < vertexCount; i++) {
-        const y = positions[i * 3 + 1]
-        const z = positions[i * 3 + 2]
-        if (y < minY) minY = y
-        if (y > maxY) maxY = y
-        if (z < minZ) minZ = z
-        if (z > maxZ) maxZ = z
-      }
-
-      const spanY = Math.max(1e-6, maxY - minY)
-      const spanZ = Math.max(1e-6, maxZ - minZ)
-
-      for (let i = 0; i < vertexCount; i++) {
-        const y = positions[i * 3 + 1]
-        const z = positions[i * 3 + 2]
-        const u = (z - minZ) / spanZ
-        const v = (y - minY) / spanY
-        uvs[i * 2] = u
-        uvs[i * 2 + 1] = v
-      }
-
-      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))
-    } catch (e) {
-      // ignore
-    }
-
-    geometry.computeVertexNormals()
-    return geometry
-  }, [bevelType, topVertices, bottomVertices])
 
   const leftPanelGeometry = null
 
@@ -3710,10 +3643,25 @@ function DetailedFurnitureModel({
             normalizedBevelConfig,
           )
 
-          // Calculate Z position to span from front edge (no panel) to just before back panel
-          const dividerZ = -depth / 2 + innerDepth / 2
-          // Calculate actual depth span - from front opening to back panel interior
-          const dividerDepth = innerDepth - panelThickness
+          const backMountingType = backPanelConfig?.mountingType || "inset-in-cutout"
+          let dividerDepth: number
+
+          if (backMountingType === "no-back") {
+            // No back panel - dividers span full depth
+            dividerDepth = depth
+          } else if (backMountingType === "inset-in-cutout") {
+            // Back panel is inset in cutout - dividers span to cutout position
+            dividerDepth = depth - CUTOUT_INSET
+          } else if (backMountingType === "inset-from-back") {
+            // Back panel is inset from back - dividers span to inset position
+            dividerDepth = depth - BACK_PANEL_INSET
+          } else {
+            // whole-back-covered - dividers span to back panel
+            dividerDepth = depth - backPanelThickness
+          }
+
+          // Position Z so front face of divider aligns with furniture front
+          const dividerZ = depth / 2 - dividerDepth / 2
 
           const dividerPosition: [number, number, number] =
             divider.type === "horizontal"
