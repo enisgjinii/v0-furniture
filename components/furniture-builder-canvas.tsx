@@ -901,7 +901,7 @@ function calculateCompartmentBounds(
   const interiorHeight = height - thickness * 2;
   const interiorDepth = depth - thickness;
 
-  // Calculate bevel constraints
+  // Calculate bevel constraints with advanced logic
   const getBevelConstraints = () => {
     if (!bevelConfig || bevelConfig.bevel === "without") {
       return null;
@@ -910,24 +910,38 @@ function calculateCompartmentBounds(
     const leftHeight = (bevelConfig.leftSideHeight || furnitureHeight) / 100;
     const rightHeight = (bevelConfig.rightSideHeight || furnitureHeight) / 100;
     const backHeight = (bevelConfig.backHeight || furnitureHeight) / 100;
+    
+    // Calculate bevel width based on topWidth if available
+    const topWidthM = bevelConfig.topWidth ? bevelConfig.topWidth / 100 : width;
+    const bevelWidth = width - topWidthM;
 
     if (bevelConfig.bevel === "left") {
+      // For left bevel, the left side panel is reduced in height
+      // The bevel area is on the left side, from the bottom to leftHeight
+      // Above leftHeight on the left side, there's a slanted panel connecting to the top
       return {
         type: "left" as const,
-        bevelStartY: -height / 2 + leftHeight,
-        bevelWidth: width * 0.15,
+        bevelStartY: -height / 2 + leftHeight, // Y position where left side panel ends
+        bevelWidth: bevelWidth > 0 ? bevelWidth : width * 0.15, // Width of bevel area
+        bevelEndX: -width / 2 + bevelWidth, // X position where bevel ends (right edge of bevel)
+        sideHeight: leftHeight, // Actual height of the left side panel
       };
     } else if (bevelConfig.bevel === "right") {
+      // For right bevel, the right side panel is reduced in height
+      // The bevel area is on the right side, from the bottom to rightHeight
+      // Above rightHeight on the right side, there's a slanted panel connecting to the top
       return {
         type: "right" as const,
-        bevelStartY: -height / 2 + rightHeight,
-        bevelStartX: width / 2 - width * 0.15,
+        bevelStartY: -height / 2 + rightHeight, // Y position where right side panel ends
+        bevelWidth: bevelWidth > 0 ? bevelWidth : width * 0.15, // Width of bevel area
+        bevelStartX: width / 2 - bevelWidth, // X position where bevel starts (left edge of bevel)
+        sideHeight: rightHeight, // Actual height of the right side panel
       };
     } else if (bevelConfig.bevel === "back") {
       return {
         type: "back" as const,
         bevelStartY: -height / 2 + backHeight,
-        bevelDepth: width * 0.1,
+        bevelDepth: bevelConfig.backDepthUpper ? bevelConfig.backDepthUpper / 100 : width * 0.1,
       };
     }
 
@@ -1021,45 +1035,69 @@ function calculateCompartmentBounds(
     currentCompartmentId += `-${childIndex}`;
   }
 
-  // Apply bevel constraints to final bounds
+  // Apply advanced bevel constraints to final bounds
+  // This ensures compartments don't overlap with beveled areas
   if (bevelConstraints) {
     if (bevelConstraints.type === "left") {
-      const { bevelStartY, bevelWidth } = bevelConstraints;
-      const bevelLeft = -width / 2 + thickness;
-      const bevelRight = bevelLeft + bevelWidth;
+      const { bevelStartY, bevelEndX } = bevelConstraints;
 
-      // Check if compartment intersects with bevel area
-      if (bounds.x < bevelRight && bounds.y < bevelStartY) {
+      // Check if compartment intersects with left bevel area
+      // Bevel area: from left edge to bevelEndX, from bottom to bevelStartY
+      if (bounds.x < bevelEndX && bounds.y < bevelStartY) {
         // Compartment overlaps with bevel area
-        if (bounds.x + bounds.width <= bevelRight) {
+        const compartmentBottom = bounds.y;
+        const compartmentLeft = bounds.x;
+        const compartmentRight = bounds.x + bounds.width;
+
+        if (compartmentRight <= bevelEndX) {
           // Fully in bevel zone horizontally - adjust vertically
-          const overlapHeight = bevelStartY - bounds.y;
-          bounds.y = bevelStartY;
-          bounds.height = Math.max(0, bounds.height - overlapHeight);
-          bounds.centerY = bounds.y + bounds.height / 2;
-        } else if (bounds.x < bevelRight) {
-          // Partially overlaps - adjust horizontally
-          const overlapWidth = bevelRight - bounds.x;
-          bounds.x = bevelRight;
-          bounds.width = Math.max(0, bounds.width - overlapWidth);
+          // Move compartment bottom to bevelStartY if it's below
+          if (compartmentBottom < bevelStartY) {
+            const overlapHeight = Math.min(
+              bounds.height,
+              bevelStartY - compartmentBottom
+            );
+            bounds.y = bevelStartY;
+            bounds.height = Math.max(0.01, bounds.height - overlapHeight);
+            bounds.centerY = bounds.y + bounds.height / 2;
+          }
+        } else if (compartmentLeft < bevelEndX) {
+          // Partially overlaps horizontally
+          // Calculate slope-aware intersection
+          // For simplicity, cut horizontally at bevelEndX
+          const overlapWidth = bevelEndX - compartmentLeft;
+          bounds.x = bevelEndX;
+          bounds.width = Math.max(0.01, bounds.width - overlapWidth);
           bounds.centerX = bounds.x + bounds.width / 2;
         }
       }
     } else if (bevelConstraints.type === "right") {
       const { bevelStartY, bevelStartX } = bevelConstraints;
 
-      // Check if compartment intersects with bevel area
+      // Check if compartment intersects with right bevel area
+      // Bevel area: from bevelStartX to right edge, from bottom to bevelStartY
       if (bounds.x + bounds.width > bevelStartX && bounds.y < bevelStartY) {
-        if (bounds.x >= bevelStartX) {
-          // Fully in bevel zone - adjust vertically
-          const overlapHeight = bevelStartY - bounds.y;
-          bounds.y = bevelStartY;
-          bounds.height = Math.max(0, bounds.height - overlapHeight);
-          bounds.centerY = bounds.y + bounds.height / 2;
+        const compartmentBottom = bounds.y;
+        const compartmentLeft = bounds.x;
+        const compartmentRight = bounds.x + bounds.width;
+
+        if (compartmentLeft >= bevelStartX) {
+          // Fully in bevel zone horizontally - adjust vertically
+          if (compartmentBottom < bevelStartY) {
+            const overlapHeight = Math.min(
+              bounds.height,
+              bevelStartY - compartmentBottom
+            );
+            bounds.y = bevelStartY;
+            bounds.height = Math.max(0.01, bounds.height - overlapHeight);
+            bounds.centerY = bounds.y + bounds.height / 2;
+          }
         } else {
-          // Partially overlaps - adjust horizontally
-          const overlapWidth = bounds.x + bounds.width - bevelStartX;
-          bounds.width = Math.max(0, bounds.width - overlapWidth);
+          // Partially overlaps horizontally
+          // Calculate slope-aware intersection
+          // For simplicity, cut horizontally at bevelStartX
+          const overlapWidth = compartmentRight - bevelStartX;
+          bounds.width = Math.max(0.01, bounds.width - overlapWidth);
           bounds.centerX = bounds.x + bounds.width / 2;
         }
       }
@@ -1069,16 +1107,25 @@ function calculateCompartmentBounds(
 
       // Check if compartment intersects with back bevel area
       if (bounds.x + bounds.width > bevelStartX && bounds.y < bevelStartY) {
-        if (bounds.x >= bevelStartX) {
+        const compartmentBottom = bounds.y;
+        const compartmentLeft = bounds.x;
+        const compartmentRight = bounds.x + bounds.width;
+
+        if (compartmentLeft >= bevelStartX) {
           // Fully in bevel zone - adjust vertically
-          const overlapHeight = bevelStartY - bounds.y;
-          bounds.y = bevelStartY;
-          bounds.height = Math.max(0, bounds.height - overlapHeight);
-          bounds.centerY = bounds.y + bounds.height / 2;
+          if (compartmentBottom < bevelStartY) {
+            const overlapHeight = Math.min(
+              bounds.height,
+              bevelStartY - compartmentBottom
+            );
+            bounds.y = bevelStartY;
+            bounds.height = Math.max(0.01, bounds.height - overlapHeight);
+            bounds.centerY = bounds.y + bounds.height / 2;
+          }
         } else {
           // Partially overlaps - adjust horizontally
-          const overlapWidth = bounds.x + bounds.width - bevelStartX;
-          bounds.width = Math.max(0, bounds.width - overlapWidth);
+          const overlapWidth = compartmentRight - bevelStartX;
+          bounds.width = Math.max(0.01, bounds.width - overlapWidth);
           bounds.centerX = bounds.x + bounds.width / 2;
         }
       }
@@ -3183,11 +3230,30 @@ function DetailedFurnitureModel({
         verticalDrop * verticalDrop + horizontalRun * horizontalRun,
       );
 
+      // Calculate bevel panel depth considering back panel mounting
+      const backMountingType =
+        backPanelConfig?.mountingType || "inset-in-cutout";
+      const isWholeBackCovered = backMountingType === "whole-back-covered";
+      const isInsetInCutout = backMountingType === "inset-in-cutout";
+      const isInsetFromBack = backMountingType === "inset-from-back";
+
+      let bevelPanelDepth = depth;
+      if (isWholeBackCovered) {
+        // Reduce depth to account for back panel
+        bevelPanelDepth = depth - backPanelThickness;
+      } else if (isInsetInCutout) {
+        // Reduce depth to account for cutout inset
+        bevelPanelDepth = depth - CUTOUT_INSET;
+      } else if (isInsetFromBack) {
+        // Reduce depth to account for back panel inset
+        bevelPanelDepth = depth - BACK_PANEL_INSET;
+      }
+
       // Create a box for the slanted panel
       // Width = slopeLength (along the slope)
       // Thickness = panelThickness
-      // Depth = furniture depth
-      return new THREE.BoxGeometry(slopeLength, panelThickness, depth);
+      // Depth = bevelPanelDepth (considering back panel)
+      return new THREE.BoxGeometry(slopeLength, panelThickness, bevelPanelDepth);
     }
     return null;
   }, [
@@ -3199,6 +3265,8 @@ function DetailedFurnitureModel({
     dimensions.height,
     depth,
     panelThickness,
+    backPanelConfig,
+    backPanelThickness,
   ]);
 
   // Calculate Back Slant Geometry (for Back Bevel)
@@ -4550,6 +4618,22 @@ function DetailedFurnitureModel({
                 : (normalizedBevelConfig.rightSideHeight || dimensions.height) /
                   100;
 
+            // Calculate Z offset based on back panel mounting type
+            const backMountingType =
+              backPanelConfig?.mountingType || "inset-in-cutout";
+            const isWholeBackCovered = backMountingType === "whole-back-covered";
+            const isInsetInCutout = backMountingType === "inset-in-cutout";
+            const isInsetFromBack = backMountingType === "inset-from-back";
+
+            let bevelZOffset = 0;
+            if (isWholeBackCovered) {
+              bevelZOffset = backPanelThickness / 2;
+            } else if (isInsetInCutout) {
+              bevelZOffset = CUTOUT_INSET / 2;
+            } else if (isInsetFromBack) {
+              bevelZOffset = BACK_PANEL_INSET / 2;
+            }
+
             let posX = 0;
             let posY = 0;
             let rotZ = 0;
@@ -4590,7 +4674,7 @@ function DetailedFurnitureModel({
 
             return (
               <mesh
-                position={[posX, posY, 0]}
+                position={[posX, posY, bevelZOffset]}
                 rotation={[0, 0, rotZ]}
                 castShadow
                 receiveShadow
