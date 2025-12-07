@@ -1917,8 +1917,8 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             colorConfig={colorConfig}
             backPanelConfig={backPanelConfig}
             bevelConfig={
-              selectedFurniture?.configuration?.bevelConfig || {
-                bevel: (selectedFurniture?.bevelConfig?.bevel as any) || "without", // Add selectedFurniture.bevelConfig.bevel here
+              selectedFurniture?.bevelConfig || {
+                bevel: "without",
                 width: dimensions.width,
                 height: dimensions.height,
                 depth: dimensions.depth,

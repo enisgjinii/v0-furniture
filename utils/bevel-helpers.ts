@@ -49,8 +49,11 @@ export function normalizeBevelConfig(config: BevelConfig, fallbackDimensions: Di
     case "left": {
       const leftHeight = clampHeight(config.leftSideHeight ?? config.frontLeftTopY, fullHeight)
       const topHeight = clampHeight(config.topHeight ?? config.frontRightTopY, fullHeight)
+      // topWidth is the width of the main top panel (default to 50% of width if not set)
+      const topWidth = config.topWidth ?? Math.round(dimensions.width * 0.5)
       nextConfig.leftSideHeight = leftHeight
       nextConfig.topHeight = topHeight
+      nextConfig.topWidth = topWidth
       nextConfig.frontLeftTopY = leftHeight
       nextConfig.backLeftTopY = leftHeight
       nextConfig.frontRightTopY = topHeight
@@ -60,8 +63,11 @@ export function normalizeBevelConfig(config: BevelConfig, fallbackDimensions: Di
     case "right": {
       const rightHeight = clampHeight(config.rightSideHeight ?? config.frontRightTopY, fullHeight)
       const topHeight = clampHeight(config.topHeight ?? config.frontLeftTopY, fullHeight)
+      // topWidth is the width of the main top panel (default to 50% of width if not set)
+      const topWidth = config.topWidth ?? Math.round(dimensions.width * 0.5)
       nextConfig.rightSideHeight = rightHeight
       nextConfig.topHeight = topHeight
+      nextConfig.topWidth = topWidth
       nextConfig.frontRightTopY = rightHeight
       nextConfig.backRightTopY = rightHeight
       nextConfig.frontLeftTopY = topHeight

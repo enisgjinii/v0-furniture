@@ -2711,18 +2711,9 @@ function DetailedFurnitureModel({
       )
       return new THREE.ExtrudeGeometry(shape, { depth: panelThickness, bevelEnabled: false })
     }
-    // For left bevel, the left side panel has a sloped top edge
-    if (bevelType === "left" && normalizedBevelConfig.leftSideHeight !== undefined) {
-      const leftHeight = normalizedBevelConfig.leftSideHeight / 100
-      const topWidth = (normalizedBevelConfig.topWidth || dimensions.width) / 100
-      const bevelWidth = width - topWidth // Width of the bevel area
-      
-      // Create a shape where front is full height and back slopes to leftHeight
-      // But for left bevel, the slope is along the WIDTH (X axis), not depth
-      // So the side panel itself remains rectangular, just shorter
-      // The bevel panel connects the top
-      return null // Side panel is just a shorter box for left bevel
-    }
+    // For left/right bevel, the side panel is just a shorter rectangular box
+    // The bevel panel (slanted board) connects the top of the side panel to the main top panel
+    // No special geometry needed - just use the shorter height
     return null
   }, [bevelType, normalizedBevelConfig, depth, height, panelThickness, width, dimensions.width])
 
@@ -2738,42 +2729,19 @@ function DetailedFurnitureModel({
       )
       return new THREE.ExtrudeGeometry(shape, { depth: panelThickness, bevelEnabled: false })
     }
-    // For right bevel, the right side panel has a sloped top edge
-    if (bevelType === "right" && normalizedBevelConfig.rightSideHeight !== undefined) {
-      // Similar to left bevel, the side panel is just shorter
-      // The bevel panel connects the top
-      return null // Side panel is just a shorter box for right bevel
-    }
+    // For left/right bevel, the side panel is just a shorter rectangular box
+    // No special geometry needed
     return null
   }, [bevelType, normalizedBevelConfig, depth, height, panelThickness])
 
   // Calculate Bevel Panel (Slanted Board) Geometry
   const topFillGeometry = useMemo(() => {
-    if ((bevelType === "left" || bevelType === "right") && normalizedBevelConfig.topHeight) {
-      // Bevel Width (horizontal cut)
-      const bevelWidth = (normalizedBevelConfig.width || dimensions.width) * 0.15 / 100
+    if ((bevelType === "left" || bevelType === "right") && normalizedBevelConfig.topWidth) {
+      // Bevel Width = total width - topWidth (the horizontal distance of the bevel cut)
+      const topWidthM = (normalizedBevelConfig.topWidth || dimensions.width) / 100
+      const bevelWidth = width - topWidthM
 
-      // Bevel Height (vertical drop)
-      // topHeight is the Y coordinate of the "Top" of the bevel (the lower part connecting to side)
-      // Actually in the config:
-      // "Top Height" is the height of the SIDE panel? 
-      // Let's check visualizer logic: 
-      // "Left Bevel": leftHeight is side panel height. topHeight is side panel height?
-      // Wait.
-      // normalizeBevelConfig says:
-      // case "left": topHeight = clampHeight(config.topHeight ?? config.frontRightTopY, fullHeight)
-      //             leftSideHeight = ...
-
-      // Visualizer:
-      // Line start: x=0, y=height-leftHeight
-      // Line end: x=width, y=height-topHeight (This seems to be the RIGHT side height?)
-
-      // Actually, the bevel is a CUTOUT.
-      // "Left Bevel: Top-left corner cutout".
-      // Bevel Panel connects:
-      // Point A (Left Edge): x=0, y=leftSideHeight
-      // Point B (Inner Start): x=bevelWidth, y=height (Full height)
-
+      // Bevel Height (vertical drop) = full height - side panel height
       const fullHeightM = height
       const sideHeightM = bevelType === "left"
         ? (normalizedBevelConfig.leftSideHeight || dimensions.height) / 100
@@ -2782,22 +2750,19 @@ function DetailedFurnitureModel({
       const verticalDrop = fullHeightM - sideHeightM
       const horizontalRun = bevelWidth
 
+      // Skip if no actual bevel (no height difference or no width)
+      if (verticalDrop <= 0 || horizontalRun <= 0) return null
+
       const slopeLength = Math.sqrt(verticalDrop * verticalDrop + horizontalRun * horizontalRun)
 
       // Create a box for the slanted panel
-      // Width = slopeLength
+      // Width = slopeLength (along the slope)
       // Thickness = panelThickness
-      // Depth = depth (or topDepth)
-
-      // Since we are in the "left" or "right" block, topDepth is just depth.
-      const topDepth = depth
-
-      // We create a box of size [slopeLength, panelThickness, topDepth]
-      // Position and rotation will be handled in render
-      return new THREE.BoxGeometry(slopeLength, panelThickness, topDepth)
+      // Depth = furniture depth
+      return new THREE.BoxGeometry(slopeLength, panelThickness, depth)
     }
     return null
-  }, [bevelType, normalizedBevelConfig, height, dimensions.width, dimensions.height, depth, panelThickness])
+  }, [bevelType, normalizedBevelConfig, height, width, dimensions.width, dimensions.height, depth, panelThickness])
 
   // Calculate Back Slant Geometry (for Back Bevel)
   const backSlantGeometry = useMemo(() => {
@@ -3654,19 +3619,25 @@ function DetailedFurnitureModel({
           // If we shorten it by backSlopeDepth (from the back), the center moves forward by backSlopeDepth/2.
 
           // BEVEL LOGIC ADJUSTMENT
-          const bevelW = (normalizedBevelConfig.width || dimensions.width) * 0.15 / 100
+          // topWidth is the width of the main top panel (in cm), bevelW is the remaining width for the bevel
+          const topWidthM = (normalizedBevelConfig.topWidth || dimensions.width) / 100
+          const bevelW = width - topWidthM // Width of the bevel area
 
           let argsWidth = innerWidth
           let posX = 0
 
           if (bevelType === "left") {
-            // Main Top is on right side
-            posX = -width / 2 + bevelW + (width - bevelW - panelThickness) / 2
-            argsWidth = width - bevelW - panelThickness
+            // Main Top is on right side, bevel is on left
+            // Top panel width = topWidth - panelThickness (accounting for right side panel)
+            argsWidth = topWidthM - panelThickness
+            // Position: center of the top panel area (from bevelW to width - panelThickness)
+            posX = -width / 2 + bevelW + argsWidth / 2
           } else if (bevelType === "right") {
-            // Main Top is on left side
-            posX = -width / 2 + panelThickness + (width - bevelW - panelThickness) / 2
-            argsWidth = width - bevelW - panelThickness
+            // Main Top is on left side, bevel is on right
+            // Top panel width = topWidth - panelThickness (accounting for left side panel)
+            argsWidth = topWidthM - panelThickness
+            // Position: center of the top panel area (from panelThickness to panelThickness + argsWidth)
+            posX = -width / 2 + panelThickness + argsWidth / 2
           }
 
           if (argsWidth <= 0) return null
@@ -3686,41 +3657,27 @@ function DetailedFurnitureModel({
 
         {topFillGeometry && (() => {
           // Position the slanted bevel board
-          const bevelW = (normalizedBevelConfig.width || dimensions.width) * 0.15 / 100
-          const fullHeightM = height
+          // Bevel width = total width - topWidth
+          const topWidthM = (normalizedBevelConfig.topWidth || dimensions.width) / 100
+          const bevelW = width - topWidthM
+          
           const sideHeightM = bevelType === "left"
             ? (normalizedBevelConfig.leftSideHeight || dimensions.height) / 100
             : (normalizedBevelConfig.rightSideHeight || dimensions.height) / 100
 
-          const verticalDrop = fullHeightM - sideHeightM
-          // Use actual bevel width from edge? 
-          // The bevel connects the Top Edge of Side Panel (x=0+thick, y=sideHeight)
-          // To the Left Edge of Top Panel (x=bevelW, y=topHeight)
-
-          // Position: Midpoint between (0+thick, sideHeight) and (bevelW, topHeight)
-          // Actually, let's just place it carefully.
-
           let posX = 0
-          let posY = height / 2 - verticalDrop / 2 // Rough
+          let posY = 0
           let rotZ = 0
 
           if (bevelType === "left") {
-            // Connects x=-width/2+thickness (at y=sideHeight - height/2)
-            // To x=-width/2+bevelW
+            // Bevel connects:
+            // Point 1: Top of left side panel (x = -width/2 + panelThickness, y = sideHeight - height/2)
+            // Point 2: Left edge of top panel (x = -width/2 + bevelW, y = height/2 - panelThickness/2)
             const x1 = -width / 2 + panelThickness
             const y1 = sideHeightM - height / 2
 
             const x2 = -width / 2 + bevelW
-            const y2 = height / 2 - panelThickness // Underside of top panel? Or aligned with top?
-            // Aligned with top surface probably?
-            // The Top Panel Mesh is at y = height/2 - thickness/2
-            // Its top surface is y = height/2.
-
-            // Let's assume the Bevel Panel is flush with the Top Panel.
-            // So y2 = height/2 - panelThickness/2
-
-            // Let's assume the Bevel Panel is flush with the Top Panel.
-            // So y2 = height/2 - panelThickness/2
+            const y2 = height / 2 - panelThickness / 2
 
             const dx = x2 - x1
             const dy = y2 - y1
@@ -3728,8 +3685,10 @@ function DetailedFurnitureModel({
 
             posX = (x1 + x2) / 2
             posY = (y1 + y2) / 2
-          } else {
-            // Right Bevel
+          } else if (bevelType === "right") {
+            // Bevel connects:
+            // Point 1: Top of right side panel (x = width/2 - panelThickness, y = sideHeight - height/2)
+            // Point 2: Right edge of top panel (x = width/2 - bevelW, y = height/2 - panelThickness/2)
             const x1 = width / 2 - panelThickness
             const y1 = sideHeightM - height / 2
 
@@ -4325,7 +4284,7 @@ export function FurnitureBuilderCanvas({
   // Merge store config with props, props take priority
   const colorConfig = propsColorConfig
   const backPanelConfig = propsBackPanelConfig
-  const compartmentConfigs: any[] = []
+  const compartmentConfigs: unknown[] = []
 
   // State for doors open/close
   const [doorsOpen, setDoorsOpen] = React.useState(false) // Changed from true to false so doors default to closed
