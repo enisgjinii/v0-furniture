@@ -12,33 +12,17 @@ import AvatarUpload from "./avatar-upload"
 import type { User } from "@supabase/supabase-js"
 import type { Profile } from "@/types/supabase"
 
-export interface ProfileFormProps {
-  user?: User | null
+interface ProfileFormProps {
+  user: User | null
 }
 
-export function ProfileForm({ user: propUser }: ProfileFormProps) {
-  const [user, setUser] = useState<User | null>(propUser || null)
+export function ProfileForm({ user }: ProfileFormProps) {
   const [fullName, setFullName] = useState("")
   const [website, setWebsite] = useState("")
   const [bio, setBio] = useState("")
   const [loading, setLoading] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(null)
   const { toast } = useToast()
-
-  // Fetch user if not provided as prop
-  useEffect(() => {
-    if (propUser) {
-      setUser(propUser)
-      return
-    }
-    
-    const fetchUser = async () => {
-      const supabase = getSupabaseClient()
-      const { data: { user: currentUser } } = await supabase.auth.getUser()
-      setUser(currentUser)
-    }
-    fetchUser()
-  }, [propUser])
 
   useEffect(() => {
     if (!user) return

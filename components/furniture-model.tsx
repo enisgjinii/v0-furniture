@@ -2806,90 +2806,47 @@ export function FurnitureModel({
         bevelConfig.leftSideHeight &&
         bevelConfig.leftSideHeight !== dimensions.height ? (
           (() => {
-            const rawTopWidthCm = bevelConfig.topWidth ?? dimensions.width
-            const effectiveTopWidth = Math.min(width, Math.max(panelThickness, rawTopWidthCm / 100))
-            const horizontalOffset = (width - effectiveTopWidth) / 2
+            const topPanelWidth = bevelConfig.topWidth ? bevelConfig.topWidth / 100 : width
+            const topPanelOffsetX = (width - topPanelWidth) / 2 // Offset to position from right side
 
             return (
-              <BevelledTopPanel
-                width={effectiveTopWidth}
-                depth={topBottomPanelDepth}
-                thickness={panelThickness}
-                position={[horizontalOffset, 0, topBottomPanelZPosition]}
-                material={furnitureMaterial}
-                heights={{
-                  frontLeft: normalizedLeftHeight,
-                  backLeft: normalizedLeftHeight,
-                  frontRight: normalizedTopHeight,
-                  backRight: normalizedTopHeight,
-                }}
-              />
+              <RoundedBox
+                args={[topPanelWidth, panelThickness, topBottomPanelDepth]}
+                radius={edgeRadius}
+                position={[topPanelOffsetX, height - panelThickness / 2, topBottomPanelZPosition]}
+                smoothness={4}
+              >
+                <primitive object={furnitureMaterial} attach="material" />
+              </RoundedBox>
             )
           })()
         ) : bevelConfig?.bevel === "right" &&
           bevelConfig.rightSideHeight &&
           bevelConfig.rightSideHeight !== dimensions.height ? (
-          (() => {
-            const rawTopWidthCm = bevelConfig.topWidth ?? dimensions.width
-            const effectiveTopWidth = Math.min(width, Math.max(panelThickness, rawTopWidthCm / 100))
-            const horizontalOffset = (width - effectiveTopWidth) / 2
-
-            return (
-              <BevelledTopPanel
-                width={effectiveTopWidth}
-                depth={topBottomPanelDepth}
-                thickness={panelThickness}
-                position={[-horizontalOffset, 0, topBottomPanelZPosition]}
-                material={furnitureMaterial}
-                heights={{
-                  frontLeft: normalizedTopHeight,
-                  backLeft: normalizedTopHeight,
-                  frontRight: normalizedRightHeight,
-                  backRight: normalizedRightHeight,
-                }}
-              />
-            )
-          })()
+          <BevelledTopPanel
+            width={width} // Use full width for the top panel that spans across
+            depth={topBottomPanelDepth}
+            thickness={panelThickness}
+            position={[0, 0, topBottomPanelZPosition]} // Use calculated position
+            material={furnitureMaterial}
+            heights={{
+              frontLeft: normalizedLeftHeight,
+              backLeft: normalizedLeftHeight,
+              frontRight: normalizedTopHeight,
+              backRight: normalizedTopHeight,
+            }}
+            topWidth={width - panelThickness} // Adjust width to fit within side panels
+            offsetX={-panelThickness / 2} // Offset to align with the left side panel edge
+          />
         ) : hasBackBevel ? (
-          <>
-            {(() => {
-              const flatDepth = Math.max(0, Math.min(topBottomPanelDepth, backBevelFlatDepth))
-              if (flatDepth <= 0) return null
-
-              return (
-                <RoundedBox
-                  args={[topBottomPanelWidth, panelThickness, flatDepth]}
-                  radius={edgeRadius}
-                  position={[0, height - panelThickness / 2, depth / 2 - flatDepth / 2]}
-                  smoothness={4}
-                >
-                  <primitive object={furnitureMaterial} attach="material" />
-                </RoundedBox>
-              )
-            })()}
-
-            {(() => {
-              const flatDepth = Math.max(0, Math.min(topBottomPanelDepth, backBevelFlatDepth))
-              const slopedDepth = Math.max(0, topBottomPanelDepth - flatDepth)
-              if (slopedDepth <= 0) return null
-
-              return (
-                <BevelledTopPanel
-                  width={topBottomPanelWidth}
-                  depth={slopedDepth}
-                  thickness={panelThickness}
-                  position={[0, 0, depth / 2 - flatDepth - slopedDepth / 2]}
-                  material={furnitureMaterial}
-                  heights={{
-                    frontLeft: height,
-                    backLeft: normalizedCabinetBackHeight,
-                    frontRight: height,
-                    backRight: normalizedCabinetBackHeight,
-                  }}
-                />
-              )
-            })()}
-          </>
+          <RoundedBox
+            args={[topBottomPanelWidth, panelThickness, backBevelFlatDepth]}
+            radius={edgeRadius}
+            position={[0, height - panelThickness / 2, depth / 2 - backBevelFlatDepth / 2]}
+            smoothness={4}
+          >
+            <primitive object={furnitureMaterial} attach="material" />
+          </RoundedBox>
         ) : (
           // Default top panel
           <RoundedBox

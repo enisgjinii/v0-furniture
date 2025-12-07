@@ -653,7 +653,7 @@ const calculatePlatePrice = (plate: PlateOrder, materialData?: WoodMaterial, edg
 
   // Base price calculation
   const areaM2 = (Number(plate.length) * Number(plate.width)) / 1000000 // Convert mm² to m²
-  const basePricePerM2 = materialData.price_per_sqm || 50 // Default price if not set
+  const basePricePerM2 = materialData.price_per_m2 || 50 // Default price if not set
   const basePrice = areaM2 * basePricePerM2
 
   // Edge pricing
@@ -992,9 +992,9 @@ export default function OrderPlatesPage() {
             setSelectedMaterial(itemToEdit.material.id)
           }, 100)
         }
-        if (itemToEdit.thickness) {
-          console.log("[v0] Setting thickness:", itemToEdit.thickness)
-          setSelectedThickness(itemToEdit.thickness)
+        if (itemToItem.thickness) {
+          console.log("[v0] Setting thickness:", itemToItem.thickness)
+          setSelectedThickness(itemToItem.thickness)
         }
         if (itemToEdit.edgeOption) {
           console.log("[v0] Setting edge option:", itemToEdit.edgeOption.id)

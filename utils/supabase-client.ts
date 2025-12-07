@@ -24,10 +24,6 @@ export type SavedConfiguration = {
   column_count?: number
   compartment_doors?: CompartmentDoor[]
   back_panel_config?: BackPanelConfig
-  // Additional properties used in builder and my-projects pages
-  materials?: Record<string, unknown>
-  active?: boolean
-  category?: string
 }
 
 let supabaseClient: ReturnType<typeof createBrowserClient> | null = null

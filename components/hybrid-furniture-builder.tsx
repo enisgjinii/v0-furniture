@@ -62,9 +62,9 @@ const FRONT_GROUPING_TOLERANCE = 0.1
 // Define Bevel Types for UI selection
 const BEVEL_TYPES = [
   { id: "without", name: "Without Bevel" },
-  { id: "left", name: "Left Bevel" },
-  { id: "right", name: "Right Bevel" },
-  { id: "back", name: "Back Bevel" },
+  { id: "left", name: "Left Bevel", comingSoon: true },
+  { id: "right", name: "Right Bevel", comingSoon: true },
+  { id: "back", name: "Back Bevel", comingSoon: true },
 ]
 
 interface CompartmentDoorEntry {
@@ -1277,13 +1277,13 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     router.push("/")
   }
 
-  const toggleMagnetization = () => { }
+  const toggleMagnetization = () => {}
   const toggleWalls = () => setShowWalls(!showWalls)
-  const handleReset = () => { }
+  const handleReset = () => {}
   const handleCutList = () => {
     setShowCutListModal(true)
   }
-  const handleAddToCart = () => { }
+  const handleAddToCart = () => {}
 
   // Handle floor texture upload
   const handleFloorUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1330,7 +1330,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
     return BASE_PRICES[resolvedKey]
   }
-  const handleOrderNow = () => { }
+  const handleOrderNow = () => {}
 
   const handleCloneFurniture = (furnitureId: string) => {
     const furnitureToClone = roomFurniture.find((item) => item.id === furnitureId)
@@ -1651,10 +1651,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 roomFurniture.map((item) => (
                   <div
                     key={item.id}
-                    className={`p-3 rounded-md cursor-pointer transition-colors ${selectedFurnitureId === item.id
+                    className={`p-3 rounded-md cursor-pointer transition-colors ${
+                      selectedFurnitureId === item.id
                         ? "bg-blue-50 border border-blue-200"
                         : "hover:bg-gray-50 border border-transparent"
-                      }`}
+                    }`}
                     onClick={() => handleFurnitureSelectionChange(item.id)}
                   >
                     <div className="flex items-center justify-between">
@@ -1738,10 +1739,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                         roomFurniture.map((item) => (
                           <div
                             key={item.id}
-                            className={`p-3 rounded-md cursor-pointer transition-colors ${selectedFurnitureId === item.id
+                            className={`p-3 rounded-md cursor-pointer transition-colors ${
+                              selectedFurnitureId === item.id
                                 ? "bg-blue-50 border border-blue-200"
                                 : "hover:bg-gray-50 border border-transparent"
-                              }`}
+                            }`}
                             onClick={() => {
                               handleFurnitureSelectionChange(item.id)
                               setIsLibraryOpen(false)
@@ -1917,8 +1919,8 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             colorConfig={colorConfig}
             backPanelConfig={backPanelConfig}
             bevelConfig={
-              selectedFurniture?.bevelConfig || {
-                bevel: "without",
+              selectedFurniture?.configuration?.bevelConfig || {
+                bevel: (selectedFurniture?.bevelConfig?.bevel as any) || "without", // Add selectedFurniture.bevelConfig.bevel here
                 width: dimensions.width,
                 height: dimensions.height,
                 depth: dimensions.depth,
@@ -1973,8 +1975,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         {/* Mobile/Tablet Floating Icon Tabs - Left Side */}
         {selectedFurniture && (
           <div
-            className={`lg:hidden fixed left-3 z-50 transition-all duration-300 ${isMobileBottomPanelOpen ? "top-1/3 -translate-y-1/2" : "top-1/2 -translate-y-1/2"
-              }`}
+            className={`lg:hidden fixed left-3 z-50 transition-all duration-300 ${
+              isMobileBottomPanelOpen ? "top-1/3 -translate-y-1/2" : "top-1/2 -translate-y-1/2"
+            }`}
           >
             <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-xl border border-gray-200/50 overflow-hidden">
               <button
@@ -1982,10 +1985,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   setActiveTab("bevel")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === "bevel" && isMobileBottomPanelOpen
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "bevel" && isMobileBottomPanelOpen
                     ? "bg-blue-500 text-white"
                     : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
-                  }`}
+                }`}
                 title="Size"
               >
                 <Ruler className="w-4 h-4" />
@@ -1997,10 +2001,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   setActiveTab("corpus")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === "corpus" && isMobileBottomPanelOpen
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "corpus" && isMobileBottomPanelOpen
                     ? "bg-blue-500 text-white"
                     : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
-                  }`}
+                }`}
                 title="Corpus"
               >
                 <Box className="w-4 h-4" />
@@ -2012,10 +2017,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   setActiveTab("base")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === "base" && isMobileBottomPanelOpen
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "base" && isMobileBottomPanelOpen
                     ? "bg-blue-500 text-white"
                     : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
-                  }`}
+                }`}
                 title="Base"
               >
                 <Box className="w-4 h-4" />
@@ -2027,10 +2033,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   setActiveTab("interior")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === "interior" && isMobileBottomPanelOpen
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "interior" && isMobileBottomPanelOpen
                     ? "bg-blue-500 text-white"
                     : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
-                  }`}
+                }`}
                 title="Interior"
               >
                 <Grid3X3 className="w-4 h-4" />
@@ -2042,10 +2049,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   setActiveTab("fronts")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === "fronts" && isMobileBottomPanelOpen
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "fronts" && isMobileBottomPanelOpen
                     ? "bg-blue-500 text-white"
                     : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
-                  }`}
+                }`}
                 title="Fronts"
               >
                 <DoorOpen className="w-4 h-4" />
@@ -2057,10 +2065,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   setActiveTab("colors")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === "colors" && isMobileBottomPanelOpen
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "colors" && isMobileBottomPanelOpen
                     ? "bg-blue-500 text-white"
                     : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
-                  }`}
+                }`}
                 title="Colors"
               >
                 <Palette className="w-4 h-4" />
@@ -2072,10 +2081,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   setActiveTab("back")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === "back" && isMobileBottomPanelOpen
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "back" && isMobileBottomPanelOpen
                     ? "bg-blue-500 text-white"
                     : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
-                  }`}
+                }`}
                 title="Back Panel"
               >
                 <PanelTop className="w-4 h-4" />
@@ -2087,10 +2097,11 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   setActiveTab("handles")
                   setIsMobileBottomPanelOpen(true)
                 }}
-                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${activeTab === "handles" && isMobileBottomPanelOpen
+                className={`flex flex-col items-center justify-center w-14 h-14 transition-all ${
+                  activeTab === "handles" && isMobileBottomPanelOpen
                     ? "bg-blue-500 text-white"
                     : "text-gray-600 hover:bg-gray-50 active:bg-gray-100"
-                  }`}
+                }`}
                 title="Handles"
               >
                 <Hand className="w-4 h-4" />
@@ -2104,8 +2115,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
         <div className="lg:hidden">
           {/* Bottom Panel Content - Slides up from bottom */}
           <div
-            className={`fixed bottom-0 left-0 right-0 z-[60] bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-2xl transition-transform duration-300 ease-in-out flex flex-col ${isMobileBottomPanelOpen ? "translate-y-0" : "translate-y-full"
-              }`}
+            className={`fixed bottom-0 left-0 right-0 z-[60] bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-2xl transition-transform duration-300 ease-in-out flex flex-col ${
+              isMobileBottomPanelOpen ? "translate-y-0" : "translate-y-full"
+            }`}
             style={{
               height: activeTab === "bevel" || activeTab === "corpus" ? "auto" : "40vh",
               maxHeight: activeTab === "bevel" || activeTab === "corpus" ? "70vh" : "350px",
