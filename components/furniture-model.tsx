@@ -964,29 +964,6 @@ export function FurnitureModel({
     return new THREE.MeshStandardMaterial(materialConfig)
   }, [materialColor, patternFinishType, textureRef.current, thumbnailUrl])
 
-  // Create material properties for the doors based on doorConfig
-  const getDoorMaterialProps = () => {
-    // If doorConfig is provided, use its material and color
-    if (doorConfig?.material && doorConfig?.color) {
-      // Start with the standard material props
-      const baseMaterialProps = { ...materialProps }
-
-      // Override with door-specific color
-      console.log("Using door material:", doorConfig.material, "with color:", doorConfig.color)
-      return {
-        ...baseMaterialProps,
-        color: doorConfig.color,
-      }
-    }
-
-    // Fall back to the furniture material if door material not specified
-    console.log("Using default material for doors:", materialProps.color)
-    return materialProps
-  }
-
-  // Get door material props once to use in all door renderings
-  const doorMaterialProps = getDoorMaterialProps()
-
   // Create material properties based on finish and category
   const materialProps = useMemo(() => {
     // Use pattern finishType directly
@@ -1028,6 +1005,29 @@ export function FurnitureModel({
 
     return baseProps
   }, [materialColor, patternFinishType, textureRef.current, thumbnailUrl])
+
+  // Create material properties for the doors based on doorConfig
+  const getDoorMaterialProps = () => {
+    // If doorConfig is provided, use its material and color
+    if (doorConfig?.material && doorConfig?.color) {
+      // Start with the standard material props
+      const baseMaterialProps = { ...materialProps }
+
+      // Override with door-specific color
+      console.log("Using door material:", doorConfig.material, "with color:", doorConfig.color)
+      return {
+        ...baseMaterialProps,
+        color: doorConfig.color,
+      }
+    }
+
+    // Fall back to the furniture material if door material not specified
+    console.log("Using default material for doors:", materialProps.color)
+    return materialProps
+  }
+
+  // Get door material props once to use in all door renderings
+  const doorMaterialProps = getDoorMaterialProps()
 
   // Create a group ref for the entire furniture piece
   const groupRef = useRef<THREE.Group>(null)
@@ -3040,7 +3040,20 @@ export function FurnitureModel({
         )}
 
         {/* Doors - only render if explicitly enabled and not removed */}
-        {hasDoors && doorConfig?.hasDoors && !doorConfig?.removeFront && (
+        {(() => {
+          const shouldRender = (hasDoors || doorConfig?.hasDoors) && !doorConfig?.removeFront;
+          console.log("[FurnitureModel] Door render check:", {
+            hasDoors,
+            doorConfigHasDoors: doorConfig?.hasDoors,
+            removeFront: doorConfig?.removeFront,
+            shouldRender,
+            doorConfigType: doorConfig?.type,
+            segments,
+            columnCount,
+            compartmentDoorsLength: compartmentDoors.length
+          });
+          return shouldRender;
+        })() && (
           <>
             {columnCount === 0 ? (
               // Original door logic for no columns
@@ -3195,6 +3208,16 @@ export function FurnitureModel({
               </>
             )}
           </>
+        )}
+
+        {/* Debug visualization when doors should render but aren't visible */}
+        {(hasDoors || doorConfig?.hasDoors) && !doorConfig?.removeFront && (
+          <Box
+            args={[width * 0.95, height * 0.95, 0.01]}
+            position={[0, 0, depth / 2 + 0.05]}
+          >
+            <meshBasicMaterial color="#ff0000" opacity={0.3} transparent wireframe />
+          </Box>
         )}
 
         {/* Render base based on baseConfig - only if we should apply a base offset */}

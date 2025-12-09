@@ -805,6 +805,26 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     [selectedFurnitureId, selectedFurniture, updateFurnitureConfiguration],
   )
 
+  // Initialize default fronts (double doors) when none exist so doors render by default
+  useEffect(() => {
+    if (!selectedFurnitureId) return
+    if (frontConfigs.length > 0) return
+
+    const compartments = calculateCompartmentsFromDividers(dimensions, customDividers)
+    if (!compartments || compartments.length === 0) return
+
+    const defaults: FrontConfig[] = compartments.map((compartment) => ({
+      id: compartment.id,
+      type: "double-door",
+      hingeType: "standard",
+      hingePosition: "both",
+      openingAngle: 110,
+      mountingStyle: "overlay",
+    }))
+
+    setFrontConfigs(defaults)
+  }, [selectedFurnitureId, frontConfigs.length, dimensions, customDividers])
+
   const isSameCompartmentConfig = useCallback(
     (a: CompartmentConfig, b: CompartmentConfig) =>
       a.type === b.type &&
