@@ -50,7 +50,7 @@ import { DimensionsTab } from "@/components/furniture-tabs/dimensions-tab"
 import { CorpusTab } from "@/components/furniture-tabs/corpus-tab"
 import { InteriorTab } from "@/components/furniture-tabs/interior-tab"
 import { FrontsTab } from "@/components/furniture-tabs/fronts-tab"
-import { ColorsTab } from "@/components/furniture-tabs/colors-tab"
+import { ColorsTab, type ActiveSection as ColorActiveSection } from "@/components/furniture-tabs/colors-tab"
 import { BackTab } from "@/components/furniture-tabs/back-tab"
 import { BevelTab } from "@/components/furniture-tabs/bevel-tab"
 import { HandlesTab } from "@/components/furniture-tabs/handles-tab"
@@ -748,6 +748,8 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   // Get custom dividers from selected furniture (avoid state duplication)
   const rawCustomDividers = selectedFurniture?.configuration?.customDividers
   const customDividers: DividerConfig[] = Array.isArray(rawCustomDividers) ? (rawCustomDividers as DividerConfig[]) : []
+
+  const [colorActiveSection, setColorActiveSection] = useState<ColorActiveSection>("body")
 
   useEffect(() => {
     const loadDefaultMaterials = async () => {
@@ -2158,8 +2160,14 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               isMobileBottomPanelOpen ? "translate-y-0" : "translate-y-full"
             }`}
             style={{
-              height: activeTab === "bevel" || activeTab === "corpus" ? "auto" : "40vh",
-              maxHeight: activeTab === "bevel" || activeTab === "corpus" ? "70vh" : "350px",
+              height:
+                activeTab === "bevel" || activeTab === "corpus" || activeTab === "colors" || activeTab === "back"
+                  ? "auto"
+                  : "40vh",
+              maxHeight:
+                activeTab === "bevel" || activeTab === "corpus" || activeTab === "colors" || activeTab === "back"
+                  ? "70vh"
+                  : "350px",
             }}
           >
             {/* Drag Handle & Close Button */}
@@ -2242,6 +2250,47 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     </button>
                   </div>
                 </div>
+              ) : activeTab === "colors" && selectedFurniture ? (
+                <div className="flex-1 flex items-center gap-2">
+                  <div className="grid grid-cols-3 gap-1.5 flex-1">
+                    {(["body", "fronts", "back"] as ColorActiveSection[]).map((section) => {
+                      const isActive = colorActiveSection === section
+                      const label = section === "body" ? "Body" : section === "fronts" ? "Fronts" : "Back"
+                      return (
+                        <button
+                          key={section}
+                          type="button"
+                          className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                            isActive
+                              ? "bg-blue-500 text-white shadow-sm"
+                              : "bg-white text-gray-600 hover:text-gray-900 border border-gray-200"
+                          }`}
+                          onClick={() => setColorActiveSection(section)}
+                        >
+                          {label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <button
+                    onClick={() => setIsMobileBottomPanelOpen(false)}
+                    className="p-1.5 rounded-full hover:bg-gray-200 transition-colors"
+                    aria-label="Close panel"
+                  >
+                    <ChevronDown className="w-4 h-4 text-gray-600" />
+                  </button>
+                </div>
+              ) : activeTab === "back" && selectedFurniture ? (
+                <div className="flex-1 flex items-center justify-between">
+                  <span className="text-sm font-semibold text-gray-900">Back Panel Type</span>
+                  <button
+                    onClick={() => setIsMobileBottomPanelOpen(false)}
+                    className="p-1.5 rounded-full hover:bg-gray-200 transition-colors"
+                    aria-label="Close panel"
+                  >
+                    <ChevronDown className="w-4 h-4 text-gray-600" />
+                  </button>
+                </div>
               ) : (
                 <>
                   <div className="flex-1 flex justify-center">
@@ -2259,7 +2308,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             </div>
 
             {/* Panel Header */}
-            {activeTab !== "bevel" && activeTab !== "corpus" && (
+            {activeTab !== "bevel" && activeTab !== "corpus" && activeTab !== "colors" && activeTab !== "back" && (
               <div className="flex-shrink-0 px-4 py-2 border-b border-gray-200 bg-gray-50/50">
                 <h3 className="text-sm font-semibold text-gray-900">
                   {selectedFurniture ? `${selectedFurniture.type}` : "Configuration"}
@@ -2277,7 +2326,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             {selectedFurniture ? (
               <div
                 className={
-                  activeTab === "bevel" || activeTab === "corpus"
+                  activeTab === "bevel" || activeTab === "corpus" || activeTab === "colors" || activeTab === "back"
                     ? "flex-1 min-h-0 overflow-y-auto p-3"
                     : "flex-1 min-h-0 overflow-y-auto p-3"
                 }
@@ -2343,9 +2392,21 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     dimensions={selectedFurniture.dimensions}
                   />
                 )}
-                {activeTab === "colors" && <ColorsTab colorConfig={colorConfig} onColorConfigChange={setColorConfig} />}
+                {activeTab === "colors" && (
+                  <ColorsTab
+                    colorConfig={colorConfig}
+                    onColorConfigChange={setColorConfig}
+                    mobileCompact={true}
+                    activeSection={colorActiveSection}
+                    onActiveSectionChange={setColorActiveSection}
+                  />
+                )}
                 {activeTab === "back" && (
-                  <BackTab backPanelConfig={backPanelConfig} setBackPanelConfig={handleBackPanelConfigChange} />
+                  <BackTab
+                    backPanelConfig={backPanelConfig}
+                    setBackPanelConfig={handleBackPanelConfigChange}
+                    mobileCompact={true}
+                  />
                 )}
                 {activeTab === "handles" && (
                   <HandlesTab
@@ -2488,7 +2549,12 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 </TabsContent>
 
                 <TabsContent value="colors" className="mt-0">
-                  <ColorsTab colorConfig={colorConfig} onColorConfigChange={setColorConfig} />
+                  <ColorsTab
+                    colorConfig={colorConfig}
+                    onColorConfigChange={setColorConfig}
+                    activeSection={colorActiveSection}
+                    onActiveSectionChange={setColorActiveSection}
+                  />
                 </TabsContent>
 
                 <TabsContent value="back" className="mt-0">

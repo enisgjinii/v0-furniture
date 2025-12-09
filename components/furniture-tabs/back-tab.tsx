@@ -7,9 +7,10 @@ import type { BackPanelConfig } from "@/types/furniture-types"
 interface BackTabProps {
   backPanelConfig: BackPanelConfig
   setBackPanelConfig: (config: BackPanelConfig) => void
+  mobileCompact?: boolean
 }
 
-export const BackTab = ({ backPanelConfig, setBackPanelConfig }: BackTabProps) => {
+export const BackTab = ({ backPanelConfig, setBackPanelConfig, mobileCompact = false }: BackTabProps) => {
   // Back panel type options
   const backPanelOptions = [
     {
@@ -47,7 +48,7 @@ export const BackTab = ({ backPanelConfig, setBackPanelConfig }: BackTabProps) =
   return (
     <div className="space-y-6">
       <div>
-        <Label className="text-lg font-semibold mb-4">Back Panel Type</Label>
+        {!mobileCompact && <Label className="text-lg font-semibold mb-4">Back Panel Type</Label>}
 
         {/* 2x2 Grid of selectable images */}
         <div className="grid grid-cols-2 gap-4">

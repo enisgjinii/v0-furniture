@@ -101,6 +101,14 @@ type DoorAssembly = {
   offset?: THREE.Vector3 // ADDED FOR THE MERGE
 }
 
+// --- HARDWARE URLS TYPE ---
+type HardwareUrls = {
+  clipper: string | null
+  mountingPlate: string | null
+  clothesRailSupport: string | null
+  clothesLift: string | null
+}
+
 // Props for the main furniture component
 type DetailedFurnitureModelProps = {
   type: string
@@ -164,80 +172,8 @@ type DetailedFurnitureModelProps = {
   showDoors?: boolean
   selectedFurnitureId?: string | null
   rotation?: [number, number, number] // ADDED: rotation prop
+  hardwareUrls: HardwareUrls // ADDED: hardwareUrls prop
 }
-
-type HardwareUrls = {
-  clipper: string | null
-  mountingPlate: string | null
-  clothesRailSupport: string | null
-  clothesLift: string | null
-}
-
-// Removed duplicate type definition for DetailedFurnitureModelProps
-// type DetailedFurnitureModelProps = {
-//   type: string
-//   dimensions: { width: number; height: number; depth: number }
-//   position: [number, number, number]
-//   materialColor?: string
-//   colorConfig?: ColorConfig
-//   backPanelConfig?: BackPanelConfig
-//   baseConfig?: BaseConfig
-//   bevelConfig?: BevelConfig
-//   hasMountingStrip?: boolean
-//   isSelected?: boolean
-//   shelfCount?: number
-//   columnCount?: number
-//   customDividers?: Array<{
-//     id: string
-//     type: "horizontal" | "vertical"
-//     position: number
-//     compartmentId: string
-//   }>
-//   compartmentConfigs?: CompartmentInteriorConfig[]
-//   frontConfigs?: Array<{
-//     id: string
-//     type: "none" | "single-door" | "double-door" | "sliding-door" | "fold-door" | "flap-up" | "flap-down"
-//     hingePosition?: "left" | "right" | "both" | "top" | "bottom"
-//     mountingStyle?: "overlay" | "inset"
-//     openingAngle?: number
-//   }>
-//   onPanelClick?: (event: any) => void
-//   onShelfClick?: (event: any) => void
-//   onDividerClick?: (event: any) => void
-//   onPanelMouseDown?: (event: any) => void
-//   onShelfMouseDown?: (event: any) => void
-//   onDividerMouseDown?: (event: any) => void
-//   doorConfig?: {
-//     hasDoors: boolean
-//     type: string
-//     material?: string
-//     color?: string
-//     handleType?: string
-//     handleColor?: string
-//     handleRotation?: [number, number, number]
-//     softClose?: boolean
-//     handlePosition?: string // Added for door handle positioning
-//     handleSize?: string // Added for door handle sizing
-//     handlePositionRatio?: number // Added for door handle positioning ratio
-//     mountingType?: "inset" | "overlay" // ADDED FOR THE MERGE
-//   }
-//   drawerConfig?: {
-//     hasDrawers: boolean
-//     count: number
-//     material?: string
-//     color?: string
-//     handleType?: string
-//     handleColor?: string
-//     handleRotation?: [number, number, number]
-//     softClose?: boolean
-//     fullExtension?: boolean
-//   }
-//   doorsOpen?: boolean
-//   showDoors?: boolean
-//   selectedFurnitureId?: string | null
-//   rotation?: [number, number, number] // ADDED: rotation prop
-//   hardwareUrls: HardwareUrls
-// }
 
 // Props for the main furniture builder canvas component
 type FurnitureBuilderCanvasProps = {
@@ -3838,7 +3774,8 @@ function DetailedFurnitureModel({
                       }
                       doorHeight = Math.max(maxY - minY, 0.5)
                     }
-                    const clipperUrl = hardwareUrls.clipper || "/models/Clipper%20(1).glb"
+                    const clipperUrl = hardwareUrls.clipper
+                    if (!clipperUrl) return null
                     return (
                       <>
                         <Hardware3DComponent
@@ -3863,22 +3800,26 @@ function DetailedFurnitureModel({
               </group>
             </group>
             {/* Mounting plates - on corpus side panel */}
-            <Hardware3DComponent
-              hardwareId={`mount-plate-${assembly.key}-top`}
-              name="Mounting Plate Top"
-              modelUrl={hardwareUrls.mountingPlate || "/models/Mounting%20Plate%20Option.glb"}
-              position={[0, height * 0.3, -depth / 2 + panelThickness / 2]}
-              rotation={[0, Math.PI / 2, 0]}
-              scale={0.01}
-            />
-            <Hardware3DComponent
-              hardwareId={`mount-plate-${assembly.key}-bottom`}
-              name="Mounting Plate Bottom"
-              modelUrl={hardwareUrls.mountingPlate || "/models/Mounting%20Plate%20Option.glb"}
-              position={[0, -height * 0.3, -depth / 2 + panelThickness / 2]}
-              rotation={[0, Math.PI / 2, 0]}
-              scale={0.01}
-            />
+            {hardwareUrls.mountingPlate && (
+              <>
+                <Hardware3DComponent
+                  hardwareId={`mount-plate-${assembly.key}-top`}
+                  name="Mounting Plate Top"
+                  modelUrl={hardwareUrls.mountingPlate}
+                  position={[0, height * 0.3, -depth / 2 + panelThickness / 2]}
+                  rotation={[0, Math.PI / 2, 0]}
+                  scale={0.01}
+                />
+                <Hardware3DComponent
+                  hardwareId={`mount-plate-${assembly.key}-bottom`}
+                  name="Mounting Plate Bottom"
+                  modelUrl={hardwareUrls.mountingPlate}
+                  position={[0, -height * 0.3, -depth / 2 + panelThickness / 2]}
+                  rotation={[0, Math.PI / 2, 0]}
+                  scale={0.01}
+                />
+              </>
+            )}
           </group>
         ))}
 
@@ -3914,7 +3855,8 @@ function DetailedFurnitureModel({
                       }
                       doorHeight = Math.max(maxY - minY, 0.5)
                     }
-                    const clipperUrl = hardwareUrls.clipper || "/models/Clipper%20(1).glb"
+                    const clipperUrl = hardwareUrls.clipper
+                    if (!clipperUrl) return null
                     return (
                       <>
                         <Hardware3DComponent
@@ -3939,22 +3881,26 @@ function DetailedFurnitureModel({
               </group>
             </group>
             {/* Mounting plates - on corpus side panel */}
-            <Hardware3DComponent
-              hardwareId={`mount-plate-${assembly.key}-top`}
-              name="Mounting Plate Top"
-              modelUrl={hardwareUrls.mountingPlate || "/models/Mounting%20Plate%20Option.glb"}
-              position={[0, 0.15, -depth / 2 + panelThickness / 2]}
-              rotation={[0, Math.PI / 2, 0]}
-              scale={0.01}
-            />
-            <Hardware3DComponent
-              hardwareId={`mount-plate-${assembly.key}-bottom`}
-              name="Mounting Plate Bottom"
-              modelUrl={hardwareUrls.mountingPlate || "/models/Mounting%20Plate%20Option.glb"}
-              position={[0, -0.15, -depth / 2 + panelThickness / 2]}
-              rotation={[0, Math.PI / 2, 0]}
-              scale={0.01}
-            />
+            {hardwareUrls.mountingPlate && (
+              <>
+                <Hardware3DComponent
+                  hardwareId={`mount-plate-${assembly.key}-top`}
+                  name="Mounting Plate Top"
+                  modelUrl={hardwareUrls.mountingPlate}
+                  position={[0, height * 0.3, -depth / 2 + panelThickness / 2]}
+                  rotation={[0, Math.PI / 2, 0]}
+                  scale={0.01}
+                />
+                <Hardware3DComponent
+                  hardwareId={`mount-plate-${assembly.key}-bottom`}
+                  name="Mounting Plate Bottom"
+                  modelUrl={hardwareUrls.mountingPlate}
+                  position={[0, -height * 0.3, -depth / 2 + panelThickness / 2]}
+                  rotation={[0, Math.PI / 2, 0]}
+                  scale={0.01}
+                />
+              </>
+            )}
           </group>
         ))}
       </group>
