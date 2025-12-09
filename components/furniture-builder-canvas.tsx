@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils"
 import { useFurnitureStore } from "@/store/furniture-store"
 import type { ThreeEvent } from "@react-three/fiber"
 import { Line } from "@react-three/drei" // ADDED FOR THE MERGE
+import { getAllHardwareComponents } from "@/utils/hardware-components-service"
 
 // --- HELPER TYPES AND CONSTANTS ---
 
@@ -165,7 +166,80 @@ type DetailedFurnitureModelProps = {
   rotation?: [number, number, number] // ADDED: rotation prop
 }
 
-// Props for the main canvas component
+type HardwareUrls = {
+  clipper: string | null
+  mountingPlate: string | null
+  clothesRailSupport: string | null
+  clothesLift: string | null
+}
+
+// Removed duplicate type definition for DetailedFurnitureModelProps
+// type DetailedFurnitureModelProps = {
+//   type: string
+//   dimensions: { width: number; height: number; depth: number }
+//   position: [number, number, number]
+//   materialColor?: string
+//   colorConfig?: ColorConfig
+//   backPanelConfig?: BackPanelConfig
+//   baseConfig?: BaseConfig
+//   bevelConfig?: BevelConfig
+//   hasMountingStrip?: boolean
+//   isSelected?: boolean
+//   shelfCount?: number
+//   columnCount?: number
+//   customDividers?: Array<{
+//     id: string
+//     type: "horizontal" | "vertical"
+//     position: number
+//     compartmentId: string
+//   }>
+//   compartmentConfigs?: CompartmentInteriorConfig[]
+//   frontConfigs?: Array<{
+//     id: string
+//     type: "none" | "single-door" | "double-door" | "sliding-door" | "fold-door" | "flap-up" | "flap-down"
+//     hingePosition?: "left" | "right" | "both" | "top" | "bottom"
+//     mountingStyle?: "overlay" | "inset"
+//     openingAngle?: number
+//   }>
+//   onPanelClick?: (event: any) => void
+//   onShelfClick?: (event: any) => void
+//   onDividerClick?: (event: any) => void
+//   onPanelMouseDown?: (event: any) => void
+//   onShelfMouseDown?: (event: any) => void
+//   onDividerMouseDown?: (event: any) => void
+//   doorConfig?: {
+//     hasDoors: boolean
+//     type: string
+//     material?: string
+//     color?: string
+//     handleType?: string
+//     handleColor?: string
+//     handleRotation?: [number, number, number]
+//     softClose?: boolean
+//     handlePosition?: string // Added for door handle positioning
+//     handleSize?: string // Added for door handle sizing
+//     handlePositionRatio?: number // Added for door handle positioning ratio
+//     mountingType?: "inset" | "overlay" // ADDED FOR THE MERGE
+//   }
+//   drawerConfig?: {
+//     hasDrawers: boolean
+//     count: number
+//     material?: string
+//     color?: string
+//     handleType?: string
+//     handleColor?: string
+//     handleRotation?: [number, number, number]
+//     softClose?: boolean
+//     fullExtension?: boolean
+//   }
+//   doorsOpen?: boolean
+//   showDoors?: boolean
+//   selectedFurnitureId?: string | null
+//   rotation?: [number, number, number] // ADDED: rotation prop
+//   hardwareUrls: HardwareUrls
+// }
+
+// Props for the main furniture builder canvas component
 type FurnitureBuilderCanvasProps = {
   showWalls?: boolean
   wallColor?: string
@@ -1697,7 +1771,7 @@ function BaseHardwareModel({
   const { scene, scale } = preparedBaseModel
 
   if (baseConfig.type === "legs" && legInstances) {
-    const inset = (baseConfig.placement?.insetCm ?? 4) / 100  // Default 4cm inset
+    const inset = (baseConfig.placement?.insetCm ?? 4) / 100 // Default 4cm inset
     // Ensure inset doesn't make legs cross center
     const safeInsetX = Math.min(inset, width / 2 - 0.05)
     const safeInsetZ = Math.min(inset, depth / 2 - 0.05)
@@ -1711,10 +1785,34 @@ function BaseHardwareModel({
 
     // Corner legs
     allLegs.push(
-      <primitive key="leg-fl" object={legInstances[0]} scale={scale} position={[-xOffset, 0, zOffset]} rotation={[0, 0, 0]} />,
-      <primitive key="leg-fr" object={legInstances[1]} scale={scale} position={[xOffset, 0, zOffset]} rotation={[0, -Math.PI / 2, 0]} />,
-      <primitive key="leg-bl" object={legInstances[2]} scale={scale} position={[-xOffset, 0, -zOffset]} rotation={[0, Math.PI / 2, 0]} />,
-      <primitive key="leg-br" object={legInstances[3]} scale={scale} position={[xOffset, 0, -zOffset]} rotation={[0, Math.PI, 0]} />
+      <primitive
+        key="leg-fl"
+        object={legInstances[0]}
+        scale={scale}
+        position={[-xOffset, 0, zOffset]}
+        rotation={[0, 0, 0]}
+      />,
+      <primitive
+        key="leg-fr"
+        object={legInstances[1]}
+        scale={scale}
+        position={[xOffset, 0, zOffset]}
+        rotation={[0, -Math.PI / 2, 0]}
+      />,
+      <primitive
+        key="leg-bl"
+        object={legInstances[2]}
+        scale={scale}
+        position={[-xOffset, 0, -zOffset]}
+        rotation={[0, Math.PI / 2, 0]}
+      />,
+      <primitive
+        key="leg-br"
+        object={legInstances[3]}
+        scale={scale}
+        position={[xOffset, 0, -zOffset]}
+        rotation={[0, Math.PI, 0]}
+      />,
     )
 
     // Add middle legs for wide furniture
@@ -1724,17 +1822,25 @@ function BaseHardwareModel({
         const frontLeg = preparedBaseModel.scene.clone()
         const backLeg = preparedBaseModel.scene.clone()
         allLegs.push(
-          <primitive key={`leg-mf-${i}`} object={frontLeg} scale={scale} position={[xPosition, 0, zOffset]} rotation={[0, 0, 0]} />,
-          <primitive key={`leg-mb-${i}`} object={backLeg} scale={scale} position={[xPosition, 0, -zOffset]} rotation={[0, Math.PI, 0]} />
+          <primitive
+            key={`leg-mf-${i}`}
+            object={frontLeg}
+            scale={scale}
+            position={[xPosition, 0, zOffset]}
+            rotation={[0, 0, 0]}
+          />,
+          <primitive
+            key={`leg-mb-${i}`}
+            object={backLeg}
+            scale={scale}
+            position={[xPosition, 0, -zOffset]}
+            rotation={[0, Math.PI, 0]}
+          />,
         )
       }
     }
 
-    return (
-      <group position={[0, baseY, 0]}>
-        {allLegs}
-      </group>
-    )
+    return <group position={[0, baseY, 0]}>{allLegs}</group>
   }
 
   return (
@@ -2027,6 +2133,7 @@ function DetailedFurnitureModel({
   showDoors, // This prop is now expected and will be managed by parent
   selectedFurnitureId,
   rotation, // ADDED: rotation prop
+  hardwareUrls,
 }: DetailedFurnitureModelProps) {
   React.useEffect(() => {
     console.log("[v0] DetailedFurnitureModel rendered with:", {
@@ -2036,8 +2143,9 @@ function DetailedFurnitureModel({
       materialColor,
       colorConfig: colorConfig ? "present" : "missing",
       backPanelConfig: backPanelConfig ? "present" : "missing",
+      hardwareUrls,
     })
-  }, [type, dimensions, position, materialColor, colorConfig, backPanelConfig])
+  }, [type, dimensions, position, materialColor, colorConfig, backPanelConfig, hardwareUrls])
   // </CHANGE>
 
   // Convert cm to meters for 3D scene
@@ -2098,6 +2206,9 @@ function DetailedFurnitureModel({
   const bodyMaterialId = colorConfig?.bodyMaterial || ""
   const frontMaterialId = colorConfig?.frontMaterial || ""
   const backMaterialId = colorConfig?.backMaterial || ""
+
+  // Fetch hardware URLs from the database
+  // The state and fetch effect that was here has been moved to FurnitureBuilderCanvas
 
   const convertCmToMeters = (value: number | undefined, fallbackCm: number) => {
     const source = typeof value === "number" ? value : fallbackCm
@@ -2190,12 +2301,10 @@ function DetailedFurnitureModel({
 
     const addDoor = (params: {
       key: string
-      hingeX: number
-      rotationY: number
-      meshX: number
+      hingePosition: [number, number, number]
+      rotation: [number, number, number]
+      meshPosition: [number, number, number]
       leafWidth: number
-      leftEdgeX: number
-      rightEdgeX: number
       handleKey: string
       handleDirection: 1 | -1
       offset?: THREE.Vector3 // ADDED FOR THE MERGE
@@ -2216,8 +2325,10 @@ function DetailedFurnitureModel({
           ? panelThickness + topClearance // Inset: ends below top panel
           : topClearance // Overlay: can extend to cover top panel edge
       // </CHANGE>
-      const leftTopBound = Math.min(getFrontTopYAtX(params.leftEdgeX), height / 2) - topEdgeClearance
-      const rightTopBound = Math.min(getFrontTopYAtX(params.rightEdgeX), height / 2) - topEdgeClearance
+      const leftTopBound =
+        Math.min(getFrontTopYAtX(params.hingePosition[0] - params.leafWidth), height / 2) - topEdgeClearance
+      const rightTopBound =
+        Math.min(getFrontTopYAtX(params.hingePosition[0] + params.leafWidth), height / 2) - topEdgeClearance
 
       // Ensure door has minimum height
       const leftTop = Math.max(leftTopBound, doorBottom + 0.05)
@@ -2239,9 +2350,9 @@ function DetailedFurnitureModel({
 
       assemblies.push({
         key: params.key,
-        hingePosition: [params.hingeX, 0, frontSurfaceZ],
-        rotation: [0, params.rotationY, 0],
-        meshPosition: [params.meshX, 0, 0],
+        hingePosition: params.hingePosition,
+        rotation: params.rotation,
+        meshPosition: params.meshPosition,
         geometry,
         handleKey: params.handleKey,
         handlePosition: [handleX, centerY + handleY, handleOffsetZ],
@@ -2259,12 +2370,10 @@ function DetailedFurnitureModel({
 
       addDoor({
         key: "door-left",
-        hingeX: hingeXLeft,
-        rotationY: -openAngle,
-        meshX: leafWidth / 2,
+        hingePosition: [hingeXLeft, 0, frontSurfaceZ],
+        rotation: [0, -openAngle, 0],
+        meshPosition: [leafWidth / 2, 0, 0],
         leafWidth,
-        leftEdgeX: hingeXLeft,
-        rightEdgeX: hingeXLeft + leafWidth,
         handleKey: "handle-left",
         handleDirection: 1,
         offset: new THREE.Vector3(0, 0, 0), // ADDED FOR THE MERGE
@@ -2272,12 +2381,10 @@ function DetailedFurnitureModel({
 
       addDoor({
         key: "door-right",
-        hingeX: hingeXRight,
-        rotationY: openAngle,
-        meshX: -leafWidth / 2,
+        hingePosition: [hingeXRight, 0, frontSurfaceZ],
+        rotation: [0, openAngle, 0],
+        meshPosition: [-leafWidth / 2, 0, 0],
         leafWidth,
-        leftEdgeX: hingeXRight - leafWidth,
-        rightEdgeX: hingeXRight,
         handleKey: "handle-right",
         handleDirection: -1,
         offset: new THREE.Vector3(0, 0, 0), // ADDED FOR THE MERGE
@@ -2295,12 +2402,10 @@ function DetailedFurnitureModel({
 
       addDoor({
         key: "door-single",
-        hingeX,
-        rotationY: openAngle,
-        meshX: -leafWidth / 2,
+        hingePosition: [hingeX, 0, frontSurfaceZ],
+        rotation: [0, openAngle, 0],
+        meshPosition: [-leafWidth / 2, 0, 0],
         leafWidth,
-        leftEdgeX: hingeX - leafWidth,
-        rightEdgeX: hingeX,
         handleKey: "handle-single",
         handleDirection: -1,
         offset: new THREE.Vector3(0, 0, 0), // ADDED FOR THE MERGE
@@ -2442,7 +2547,7 @@ function DetailedFurnitureModel({
         const handleInset = Math.min(doorWidth / 2 - 0.03, 0.06)
         const handleX = isLeftHinge ? doorWidth / 2 - handleInset : -doorWidth / 2 + handleInset
         // Vertical positioning based on handle config or default to center
-        const handleY = 0  // Can be adjusted based on handlePositionRatio if needed
+        const handleY = 0 // Can be adjusted based on handlePositionRatio if needed
 
         assemblies.push({
           key: `comp-door-${frontConfig.id}`,
@@ -2461,7 +2566,7 @@ function DetailedFurnitureModel({
 
         // Left door - handle on right edge (center of door)
         const geometryLeft = new THREE.BoxGeometry(leafWidth, doorHeight, doorPanelThickness)
-        const leftHandleX = leafWidth / 2 - 0.03  // 3cm from edge
+        const leftHandleX = leafWidth / 2 - 0.03 // 3cm from edge
         assemblies.push({
           key: `comp-door-${frontConfig.id}-left`,
           hingePosition: [hingeXLeft, centerY, frontSurfaceZ],
@@ -2475,7 +2580,7 @@ function DetailedFurnitureModel({
 
         // Right door - handle on left edge (center of door)
         const geometryRight = new THREE.BoxGeometry(leafWidth, doorHeight, doorPanelThickness)
-        const rightHandleX = -leafWidth / 2 + 0.03  // 3cm from edge
+        const rightHandleX = -leafWidth / 2 + 0.03 // 3cm from edge
         assemblies.push({
           key: `comp-door-${frontConfig.id}-right`,
           hingePosition: [hingeXRight, centerY, frontSurfaceZ],
@@ -2823,7 +2928,8 @@ function DetailedFurnitureModel({
                 : usableWidth * 0.98 // Overlay: covers more of the panel edges
 
             // Calculate Z position offset based on mounting type
-            // Inset: flush with front edge, Overlay: slightly forward
+            // Inset: centered in compartment
+            // Overlay: slightly forward
             const zOffset =
               mountingType === "inset"
                 ? 0 // Inset: centered in compartment
@@ -3713,52 +3819,54 @@ function DetailedFurnitureModel({
                 </mesh>
                 {renderDoorHandle(assembly.handleKey, assembly.handlePosition, assembly.handleRotationOffsetY)}
                 {/* Clipper hardware - mounted on door front */}
-                {assembly.geometry && (() => {
-                  // Handle both BoxGeometry and BufferGeometry
-                  let doorHeight = 0.5
-                  if ((assembly.geometry as THREE.BoxGeometry).parameters?.height) {
-                    doorHeight = (assembly.geometry as THREE.BoxGeometry).parameters.height
-                  } else if (assembly.geometry.attributes?.position) {
-                    // For custom geometries, calculate height from position data
-                    const positions = assembly.geometry.attributes.position as THREE.BufferAttribute
-                    const posArray = positions.array as Float32Array
-                    let minY = Number.POSITIVE_INFINITY
-                    let maxY = Number.NEGATIVE_INFINITY
-                    for (let i = 1; i < posArray.length; i += 3) {
-                      const y = posArray[i]
-                      minY = Math.min(minY, y)
-                      maxY = Math.max(maxY, y)
+                {assembly.geometry &&
+                  (() => {
+                    // Handle both BoxGeometry and BufferGeometry
+                    let doorHeight = 0.5
+                    if ((assembly.geometry as THREE.BoxGeometry).parameters?.height) {
+                      doorHeight = (assembly.geometry as THREE.BoxGeometry).parameters.height
+                    } else if (assembly.geometry.attributes?.position) {
+                      // For custom geometries, calculate height from position data
+                      const positions = assembly.geometry.attributes.position as THREE.BufferAttribute
+                      const posArray = positions.array as Float32Array
+                      let minY = Number.POSITIVE_INFINITY
+                      let maxY = Number.NEGATIVE_INFINITY
+                      for (let i = 1; i < posArray.length; i += 3) {
+                        const y = posArray[i]
+                        minY = Math.min(minY, y)
+                        maxY = Math.max(maxY, y)
+                      }
+                      doorHeight = Math.max(maxY - minY, 0.5)
                     }
-                    doorHeight = Math.max(maxY - minY, 0.5)
-                  }
-                  return (
-                    <>
-                      <Hardware3DComponent
-                        hardwareId={`clipper-${assembly.key}-top`}
-                        name="Door Clipper Top"
-                        modelUrl="/models/Clipper (1).glb"
-                        position={[0, (doorHeight / 2) * 0.7, doorPanelThickness / 2 + 0.002]}
-                        rotation={[0, 0, 0]}
-                        scale={0.01}
-                      />
-                      <Hardware3DComponent
-                        hardwareId={`clipper-${assembly.key}-bottom`}
-                        name="Door Clipper Bottom"
-                        modelUrl="/models/Clipper (1).glb"
-                        position={[0, -(doorHeight / 2) * 0.7, doorPanelThickness / 2 + 0.002]}
-                        rotation={[0, 0, 0]}
-                        scale={0.01}
-                      />
-                    </>
-                  )
-                })()}
+                    const clipperUrl = hardwareUrls.clipper || "/models/Clipper%20(1).glb"
+                    return (
+                      <>
+                        <Hardware3DComponent
+                          hardwareId={`clipper-${assembly.key}-top`}
+                          name="Door Clipper Top"
+                          modelUrl={clipperUrl}
+                          position={[0, (doorHeight / 2) * 0.7, doorPanelThickness / 2 + 0.002]}
+                          rotation={[0, 0, 0]}
+                          scale={0.01}
+                        />
+                        <Hardware3DComponent
+                          hardwareId={`clipper-${assembly.key}-bottom`}
+                          name="Door Clipper Bottom"
+                          modelUrl={clipperUrl}
+                          position={[0, -(doorHeight / 2) * 0.7, doorPanelThickness / 2 + 0.002]}
+                          rotation={[0, 0, 0]}
+                          scale={0.01}
+                        />
+                      </>
+                    )
+                  })()}
               </group>
             </group>
             {/* Mounting plates - on corpus side panel */}
             <Hardware3DComponent
               hardwareId={`mount-plate-${assembly.key}-top`}
               name="Mounting Plate Top"
-              modelUrl="/models/Mounting Plate Option.glb"
+              modelUrl={hardwareUrls.mountingPlate || "/models/Mounting%20Plate%20Option.glb"}
               position={[0, height * 0.3, -depth / 2 + panelThickness / 2]}
               rotation={[0, Math.PI / 2, 0]}
               scale={0.01}
@@ -3766,7 +3874,7 @@ function DetailedFurnitureModel({
             <Hardware3DComponent
               hardwareId={`mount-plate-${assembly.key}-bottom`}
               name="Mounting Plate Bottom"
-              modelUrl="/models/Mounting Plate Option.glb"
+              modelUrl={hardwareUrls.mountingPlate || "/models/Mounting%20Plate%20Option.glb"}
               position={[0, -height * 0.3, -depth / 2 + panelThickness / 2]}
               rotation={[0, Math.PI / 2, 0]}
               scale={0.01}
@@ -3787,52 +3895,54 @@ function DetailedFurnitureModel({
                 </mesh>
                 {renderDoorHandle(assembly.handleKey, assembly.handlePosition, assembly.handleRotationOffsetY)}
                 {/* Clipper hardware - mounted on door front */}
-                {assembly.geometry && (() => {
-                  // Handle both BoxGeometry and BufferGeometry
-                  let doorHeight = 0.5
-                  if ((assembly.geometry as THREE.BoxGeometry).parameters?.height) {
-                    doorHeight = (assembly.geometry as THREE.BoxGeometry).parameters.height
-                  } else if (assembly.geometry.attributes?.position) {
-                    // For custom geometries, calculate height from position data
-                    const positions = assembly.geometry.attributes.position as THREE.BufferAttribute
-                    const posArray = positions.array as Float32Array
-                    let minY = Number.POSITIVE_INFINITY
-                    let maxY = Number.NEGATIVE_INFINITY
-                    for (let i = 1; i < posArray.length; i += 3) {
-                      const y = posArray[i]
-                      minY = Math.min(minY, y)
-                      maxY = Math.max(maxY, y)
+                {assembly.geometry &&
+                  (() => {
+                    // Handle both BoxGeometry and BufferGeometry
+                    let doorHeight = 0.5
+                    if ((assembly.geometry as THREE.BoxGeometry).parameters?.height) {
+                      doorHeight = (assembly.geometry as THREE.BoxGeometry).parameters.height
+                    } else if (assembly.geometry.attributes?.position) {
+                      // For custom geometries, calculate height from position data
+                      const positions = assembly.geometry.attributes.position as THREE.BufferAttribute
+                      const posArray = positions.array as Float32Array
+                      let minY = Number.POSITIVE_INFINITY
+                      let maxY = Number.NEGATIVE_INFINITY
+                      for (let i = 1; i < posArray.length; i += 3) {
+                        const y = posArray[i]
+                        minY = Math.min(minY, y)
+                        maxY = Math.max(maxY, y)
+                      }
+                      doorHeight = Math.max(maxY - minY, 0.5)
                     }
-                    doorHeight = Math.max(maxY - minY, 0.5)
-                  }
-                  return (
-                    <>
-                      <Hardware3DComponent
-                        hardwareId={`clipper-${assembly.key}-top`}
-                        name="Door Clipper Top"
-                        modelUrl="/models/Clipper (1).glb"
-                        position={[0, (doorHeight / 2) * 0.7, doorPanelThickness / 2 + 0.002]}
-                        rotation={[0, 0, 0]}
-                        scale={0.01}
-                      />
-                      <Hardware3DComponent
-                        hardwareId={`clipper-${assembly.key}-bottom`}
-                        name="Door Clipper Bottom"
-                        modelUrl="/models/Clipper (1).glb"
-                        position={[0, -(doorHeight / 2) * 0.7, doorPanelThickness / 2 + 0.002]}
-                        rotation={[0, 0, 0]}
-                        scale={0.01}
-                      />
-                    </>
-                  )
-                })()}
+                    const clipperUrl = hardwareUrls.clipper || "/models/Clipper%20(1).glb"
+                    return (
+                      <>
+                        <Hardware3DComponent
+                          hardwareId={`clipper-${assembly.key}-top`}
+                          name="Door Clipper Top"
+                          modelUrl={clipperUrl}
+                          position={[0, (doorHeight / 2) * 0.7, doorPanelThickness / 2 + 0.002]}
+                          rotation={[0, 0, 0]}
+                          scale={0.01}
+                        />
+                        <Hardware3DComponent
+                          hardwareId={`clipper-${assembly.key}-bottom`}
+                          name="Door Clipper Bottom"
+                          modelUrl={clipperUrl}
+                          position={[0, -(doorHeight / 2) * 0.7, doorPanelThickness / 2 + 0.002]}
+                          rotation={[0, 0, 0]}
+                          scale={0.01}
+                        />
+                      </>
+                    )
+                  })()}
               </group>
             </group>
             {/* Mounting plates - on corpus side panel */}
             <Hardware3DComponent
               hardwareId={`mount-plate-${assembly.key}-top`}
               name="Mounting Plate Top"
-              modelUrl="/models/Mounting Plate Option.glb"
+              modelUrl={hardwareUrls.mountingPlate || "/models/Mounting%20Plate%20Option.glb"}
               position={[0, 0.15, -depth / 2 + panelThickness / 2]}
               rotation={[0, Math.PI / 2, 0]}
               scale={0.01}
@@ -3840,7 +3950,7 @@ function DetailedFurnitureModel({
             <Hardware3DComponent
               hardwareId={`mount-plate-${assembly.key}-bottom`}
               name="Mounting Plate Bottom"
-              modelUrl="/models/Mounting Plate Option.glb"
+              modelUrl={hardwareUrls.mountingPlate || "/models/Mounting%20Plate%20Option.glb"}
               position={[0, -0.15, -depth / 2 + panelThickness / 2]}
               rotation={[0, Math.PI / 2, 0]}
               scale={0.01}
@@ -4207,6 +4317,70 @@ export function FurnitureBuilderCanvas({
   }, [roomFurniture])
   // </CHANGE>
 
+  const [hardwareUrls, setHardwareUrls] = React.useState<HardwareUrls>({
+    clipper: null,
+    mountingPlate: null,
+    clothesRailSupport: null,
+    clothesLift: null,
+  })
+
+  React.useEffect(() => {
+    console.log("[v0] FurnitureBuilderCanvas: Starting hardware URL fetch")
+
+    const fetchHardwareUrls = async () => {
+      try {
+        const allHardware = await getAllHardwareComponents(true)
+        console.log("[v0] FurnitureBuilderCanvas: Got", allHardware.length, "hardware items")
+
+        if (allHardware.length > 0) {
+          console.log(
+            "[v0] Hardware items:",
+            allHardware.map((h) => ({
+              name: h.name,
+              category: h.hardware_category,
+              model_3d_url: h.model_3d_url,
+              model_url: h.model_url,
+            })),
+          )
+        }
+
+        const findHardware = (keywords: string[]) => {
+          return allHardware.find((h) => {
+            const name = (h.name || "").toLowerCase()
+            const category = (h.hardware_category || "").toLowerCase()
+            return keywords.some((kw) => name.includes(kw.toLowerCase()) || category.includes(kw.toLowerCase()))
+          })
+        }
+
+        const clipper = findHardware(["clipper"])
+        const mountingPlate = findHardware(["mounting plate", "mounting-plate", "mountingplate", "plate"])
+        const railSupport = findHardware([
+          "clothes rail support",
+          "clothes-rail-support",
+          "rail support",
+          "rail-support",
+        ])
+        const clothesLift = findHardware(["clothes lift", "clothes-lift", "clotheslift", "lift"])
+
+        const urls: HardwareUrls = {
+          clipper: clipper?.model_3d_url || clipper?.model_url || null,
+          mountingPlate: mountingPlate?.model_3d_url || mountingPlate?.model_url || null,
+          clothesRailSupport: railSupport?.model_3d_url || railSupport?.model_url || null,
+          clothesLift: clothesLift?.model_3d_url || clothesLift?.model_url || null,
+        }
+
+        console.log("[v0] FurnitureBuilderCanvas: Setting hardware URLs:", urls)
+        setHardwareUrls(urls)
+      } catch (error) {
+        console.error("[v0] FurnitureBuilderCanvas: Error fetching hardware URLs:", error)
+      }
+    }
+
+    fetchHardwareUrls()
+  }, [])
+
+  // </CHANGE>
+
   // </CHANGE>
 
   function FlyThroughZoom() {
@@ -4389,6 +4563,7 @@ export function FurnitureBuilderCanvas({
                 // </CHANGE>
                 selectedFurnitureId={selectedFurnitureId}
                 rotation={furniture.rotation}
+                hardwareUrls={hardwareUrls}
               />
             </group>
           </DraggableFurniture>
