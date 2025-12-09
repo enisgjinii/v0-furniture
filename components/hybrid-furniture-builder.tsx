@@ -545,11 +545,13 @@ interface BackPanelConfig {
 
 interface CompartmentConfig {
   id: string
-  type: "empty" | "shelves" | "drawers" | "hanging-rod" | "shoe-rack" | "pull-out-basket"
+  type: "empty" | "shelves" | "drawers" | "hanging-rod" | "shoe-rack" | "pull-out-basket" | "flap" | "clothes-lift"
   shelfCount?: number
   drawerCount?: number
   rodHeight?: number
   hasLighting?: boolean
+  flapDirection?: "up" | "down"
+  clothesLiftHeight?: number
 }
 
 interface ColorConfig {
@@ -872,28 +874,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     setDoorConfig(derivedDoorConfig)
   }, [frontConfigs, selectedFurnitureId, customDividers, globalHandleConfig, updateFurnitureConfiguration])
 
-  const handleFrontConfigChange = useCallback(
-    (compartmentId: string, config: FrontConfig) => {
-      updateFrontConfigsState((prev) => {
-        const normalized: FrontConfig = { ...config, id: compartmentId }
-        const index = prev.findIndex((entry) => entry.id === compartmentId)
-
-        if (index !== -1) {
-          if (isSameFrontConfig(prev[index], normalized)) {
-            return prev
-          }
-
-          const next = [...prev]
-          next[index] = normalized
-          return next
-        }
-
-        return [...prev, normalized]
-      })
-    },
-    [updateFrontConfigsState, isSameFrontConfig],
-  )
-
   const handleCompartmentConfigChange = useCallback(
     (compartmentId: string, config: CompartmentConfig) => {
       updateCompartmentConfigsState((prev) => {
@@ -914,6 +894,45 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       })
     },
     [isSameCompartmentConfig, updateCompartmentConfigsState],
+  )
+
+  const handleFrontConfigChange = useCallback(
+    (compartmentId: string, config: FrontConfig) => {
+      updateFrontConfigsState((prev) => {
+        const normalized: FrontConfig = { ...config, id: compartmentId }
+        const index = prev.findIndex((entry) => entry.id === compartmentId)
+
+        if (index !== -1) {
+          if (isSameFrontConfig(prev[index], normalized)) {
+            return prev
+          }
+
+          const next = [...prev]
+          next[index] = normalized
+          return next
+        }
+
+        return [...prev, normalized]
+      })
+
+      // Auto-update interior config for flap doors
+      if (config.type === "flap-up" || config.type === "flap-down") {
+        handleCompartmentConfigChange(compartmentId, {
+          type: "flap",
+          flapDirection: config.type === "flap-up" ? "up" : "down",
+        } as CompartmentConfig)
+      } else if (config.type === "none") {
+        // If front is removed, also clear the interior flap config
+        const existingInteriorConfig = compartmentConfigs.find((c) => c.id === compartmentId)
+        if (existingInteriorConfig?.type === "flap") {
+          handleCompartmentConfigChange(compartmentId, {
+            ...existingInteriorConfig,
+            type: "empty",
+          })
+        }
+      }
+    },
+    [updateFrontConfigsState, isSameFrontConfig, compartmentConfigs, handleCompartmentConfigChange],
   )
 
   useEffect(() => {

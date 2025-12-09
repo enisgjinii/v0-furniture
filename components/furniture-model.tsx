@@ -1724,6 +1724,30 @@ export function FurnitureModel({
     )
   }
 
+  // Component to load and render clothes lift model
+  const ClothesLiftModel = ({ 
+    position, 
+    width 
+  }: { 
+    position: [number, number, number]
+    width: number 
+  }) => {
+    const { scene } = useGLTF("/models/clothes lift.glb")
+    const clonedScene = scene.clone()
+    
+    // Scale the model to fit the compartment width
+    const scale = width / 0.6  // Assuming the model is about 60cm wide
+    
+    return (
+      <primitive 
+        object={clonedScene} 
+        position={position}
+        scale={scale * 0.01}
+        rotation={[0, 0, 0]}
+      />
+    )
+  }
+
   // Render clothes lift interior
   const renderClothesLift = (
     config: CompartmentInteriorConfig,
@@ -1731,41 +1755,16 @@ export function FurnitureModel({
     compHeight: number,
     compDepth: number,
   ) => {
-    const rodRadius = Math.max(0.008, Math.min(0.015, compWidth / 40))
-    const mechanismWidth = Math.min(0.05, compWidth / 6)
-    const liftY = compHeight / 2 - 0.15
-    const handleDrop = Math.min(0.8, compHeight - 0.2)
+    const liftHeight = (config.clothesLiftHeight || 100) / 100 // Convert cm to meters
+    const liftY = compHeight / 2 - liftHeight
 
     return (
       <group>
-        {/* Main horizontal rod */}
-        <Cylinder
-          args={[rodRadius, rodRadius, compWidth - mechanismWidth * 2, 16]}
-          rotation={[0, 0, Math.PI / 2]}
-          position={[0, liftY, 0]}
-        >
-          <meshStandardMaterial color="#C0C0C0" metalness={0.8} roughness={0.25} />
-        </Cylinder>
-
-        {/* Side mechanisms */}
-        <Box args={[mechanismWidth, 0.25, 0.05]} position={[-compWidth / 2 + mechanismWidth / 2, liftY - 0.05, 0]}>
-          <meshStandardMaterial color="#888888" metalness={0.6} roughness={0.35} />
-        </Box>
-        <Box args={[mechanismWidth, 0.25, 0.05]} position={[compWidth / 2 - mechanismWidth / 2, liftY - 0.05, 0]}>
-          <meshStandardMaterial color="#888888" metalness={0.6} roughness={0.35} />
-        </Box>
-
-        {/* Pull-down handle */}
-        <Cylinder args={[0.008, 0.008, handleDrop, 12]} position={[0, liftY - handleDrop / 2, 0.05]}>
-          <meshStandardMaterial color="#C0C0C0" metalness={0.8} roughness={0.25} />
-        </Cylinder>
-        <Cylinder
-          args={[0.012, 0.012, 0.15, 12]}
-          rotation={[0, 0, Math.PI / 2]}
-          position={[0, liftY - handleDrop, 0.05]}
-        >
-          <meshStandardMaterial color="#333333" roughness={0.8} />
-        </Cylinder>
+        {/* Use actual clothes lift 3D model */}
+        <ClothesLiftModel 
+          position={[0, liftY, 0]} 
+          width={compWidth}
+        />
       </group>
     )
   }
@@ -1941,7 +1940,7 @@ export function FurnitureModel({
 
     return (
       <group>
-        {/* Hanging rod */}
+        {/* Hanging rod - using actual clothes rail model */}
         <Cylinder
           args={[rodRadius, rodRadius, compWidth - 0.05, 16]}
           rotation={[0, 0, Math.PI / 2]}
@@ -1950,22 +1949,27 @@ export function FurnitureModel({
           <meshStandardMaterial color="#C0C0C0" metalness={0.8} roughness={0.2} />
         </Cylinder>
 
-        {/* Rod supports */}
-        <Cylinder
-          args={[0.015, 0.015, 0.03, 8]}
-          rotation={[Math.PI / 2, 0, 0]}
-          position={[-compWidth / 2 + 0.03, rodY, 0]}
-        >
-          <meshStandardMaterial color="#888888" metalness={0.6} roughness={0.3} />
-        </Cylinder>
-        <Cylinder
-          args={[0.015, 0.015, 0.03, 8]}
-          rotation={[Math.PI / 2, 0, 0]}
-          position={[compWidth / 2 - 0.03, rodY, 0]}
-        >
-          <meshStandardMaterial color="#888888" metalness={0.6} roughness={0.3} />
-        </Cylinder>
+        {/* Rod supports - using actual clothes rail support models */}
+        {/* Left support */}
+        <RodSupportModel position={[-compWidth / 2 + 0.03, rodY, 0]} />
+        {/* Right support */}
+        <RodSupportModel position={[compWidth / 2 - 0.03, rodY, 0]} />
       </group>
+    )
+  }
+
+  // Component to load and render clothes rail support model
+  const RodSupportModel = ({ position }: { position: [number, number, number] }) => {
+    const { scene } = useGLTF("/models/clothes rail support.glb")
+    const clonedScene = scene.clone()
+    
+    return (
+      <primitive 
+        object={clonedScene} 
+        position={position}
+        scale={0.01}
+        rotation={[Math.PI / 2, 0, 0]}
+      />
     )
   }
 
