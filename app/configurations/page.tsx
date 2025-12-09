@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import Link from "next/link"
 import { Loader2, Trash2 } from "lucide-react"
+import { SaveConfigurationModal } from "@/components/save-configuration-modal"
+
 export default function ConfigurationsPage() {
   const [configurations, setConfigurations] = useState<FurnitureConfig[]>([])
   const [loading, setLoading] = useState(true)
@@ -55,6 +57,7 @@ export default function ConfigurationsPage() {
           <Button>Create New</Button>
         </Link>
       </div>
+      <SaveConfigurationModal />
       {configurations.length === 0 ? (
         <div className="text-center py-12">
           <p className="text-xl text-gray-500 mb-4">You don't have any saved configurations yet.</p>

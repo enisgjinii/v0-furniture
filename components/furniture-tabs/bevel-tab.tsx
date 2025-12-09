@@ -157,8 +157,7 @@ export function BevelTab({
       newConfig.topHeight = fullHeight
       newConfig.topWidth = Math.round(fullWidth * 0.5)
     } else if (bevel === "back") {
-      // backDepthUpper is how far from the back the bevel starts (default to 30% of depth)
-      newConfig.backDepthUpper = Math.round(fullDepth * 0.3)
+      newConfig.backDepthUpper = fullDepth
       newConfig.backHeight = Math.round(fullHeight * 0.7)
     }
 

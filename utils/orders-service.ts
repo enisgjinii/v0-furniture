@@ -90,11 +90,6 @@ export interface OrderWithDetails {
     email: string
     phone?: string
   }
-  // Additional properties used in operator pages
-  cutting_list_generated?: boolean
-  cutting_list_generated_at?: string
-  estimated_completion_date?: string
-  production_file_url?: string
 }
 
 /**

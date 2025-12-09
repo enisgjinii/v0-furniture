@@ -102,8 +102,8 @@ export default function AnalyticsPage() {
 
       const ordersByStatus = Object.entries(statusCounts).map(([status, count]) => ({
         status,
-        count: count as number,
-        percentage: currentOrderCount > 0 ? ((count as number) / currentOrderCount) * 100 : 0,
+        count,
+        percentage: currentOrderCount > 0 ? (count / currentOrderCount) * 100 : 0,
       }))
 
       // Monthly revenue (simplified - using weekly data for demo)
