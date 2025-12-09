@@ -545,16 +545,29 @@ export async function uploadHardwareComponentImage(componentId: string, file: Fi
     const fileName = `${componentId}-${Date.now()}.${fileExt}`
     const filePath = `hardware-components/${fileName}`
 
-    const { data, error } = await supabase.storage.from("hardware-images").upload(filePath, file)
+    console.log("[v0] Uploading image to hardware-images bucket:", filePath)
+
+    const { data, error } = await supabase.storage.from("hardware-images").upload(filePath, file, {
+      cacheControl: "3600",
+      upsert: true, // Allow overwriting existing files
+    })
 
     if (error) {
-      console.error("Error uploading hardware component image:", error)
-      return null
+      console.error("[v0] Error uploading hardware component image:", error)
+      if (error.message.includes("Bucket not found") || error.message.includes("not found")) {
+        throw new Error("Storage bucket 'hardware-images' not found. Please create it in Supabase dashboard.")
+      }
+      if (error.message.includes("Policy") || error.message.includes("permission")) {
+        throw new Error("Storage permission denied. Please check bucket RLS policies in Supabase dashboard.")
+      }
+      throw new Error(`Upload failed: ${error.message}`)
     }
 
     const {
       data: { publicUrl },
     } = supabase.storage.from("hardware-images").getPublicUrl(filePath)
+
+    console.log("[v0] Image uploaded successfully:", publicUrl)
 
     const { error: updateError } = await supabase
       .from("hardware_components")
@@ -565,14 +578,13 @@ export async function uploadHardwareComponentImage(componentId: string, file: Fi
       .eq("id", componentId)
 
     if (updateError) {
-      console.error("Error saving image URL to database:", updateError)
-      // Still return the URL even if DB update fails - the upload succeeded
+      console.error("[v0] Error saving image URL to database:", updateError)
     }
 
     return publicUrl
   } catch (error) {
-    console.error("Error uploading hardware component image:", error)
-    return null
+    console.error("[v0] Error uploading hardware component image:", error)
+    throw error // Re-throw to let caller handle it
   }
 }
 
@@ -582,16 +594,29 @@ export async function uploadHardwareComponentModel(componentId: string, file: Fi
     const fileName = `${componentId}-model-${Date.now()}.${fileExt}`
     const filePath = `hardware-models/${fileName}`
 
-    const { data, error } = await supabase.storage.from("hardware-models").upload(filePath, file)
+    console.log("[v0] Uploading model to hardware-models bucket:", filePath)
+
+    const { data, error } = await supabase.storage.from("hardware-models").upload(filePath, file, {
+      cacheControl: "3600",
+      upsert: true, // Allow overwriting existing files
+    })
 
     if (error) {
-      console.error("Error uploading hardware component model:", error)
-      return null
+      console.error("[v0] Error uploading hardware component model:", error)
+      if (error.message.includes("Bucket not found") || error.message.includes("not found")) {
+        throw new Error("Storage bucket 'hardware-models' not found. Please create it in Supabase dashboard.")
+      }
+      if (error.message.includes("Policy") || error.message.includes("permission")) {
+        throw new Error("Storage permission denied. Please check bucket RLS policies in Supabase dashboard.")
+      }
+      throw new Error(`Upload failed: ${error.message}`)
     }
 
     const {
       data: { publicUrl },
     } = supabase.storage.from("hardware-models").getPublicUrl(filePath)
+
+    console.log("[v0] Model uploaded successfully:", publicUrl)
 
     const { error: updateError } = await supabase
       .from("hardware_components")
@@ -602,13 +627,12 @@ export async function uploadHardwareComponentModel(componentId: string, file: Fi
       .eq("id", componentId)
 
     if (updateError) {
-      console.error("Error saving model URL to database:", updateError)
-      // Still return the URL even if DB update fails - the upload succeeded
+      console.error("[v0] Error saving model URL to database:", updateError)
     }
 
     return publicUrl
   } catch (error) {
-    console.error("Error uploading hardware component model:", error)
-    return null
+    console.error("[v0] Error uploading hardware component model:", error)
+    throw error // Re-throw to let caller handle it
   }
 }

@@ -1,5 +1,7 @@
 "use client"
 
+import type React from "react"
+
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -19,7 +21,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Loader2, Plus, Edit, Trash2, AlertTriangle, CheckCircle, XCircle, Eye } from "lucide-react"
+import { Loader2, Plus, Edit, Trash2, AlertTriangle, CheckCircle, XCircle, Eye, Upload } from "lucide-react"
 import { HardwareModelUpload } from "@/components/admin/hardware-model-upload"
 import { Hardware3DViewer } from "@/components/hardware-3d-viewer"
 import {
@@ -1130,6 +1132,12 @@ function HardwareForm({
   isEditing = false,
   editingComponent,
 }: HardwareFormProps) {
+  const [modelFile, setModelFile] = useState<File | null>(null)
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [uploadingModel, setUploadingModel] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+
   const updateFormData = (field: keyof HardwareFormData, value: any) => {
     setFormData({ ...formData, [field]: value })
   }
@@ -1141,12 +1149,55 @@ function HardwareForm({
     })
   }
 
+  const handleModelFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      const validExtensions = [".glb", ".gltf", ".obj", ".stl", ".fbx"]
+      const fileExt = "." + file.name.split(".").pop()?.toLowerCase()
+      if (!validExtensions.includes(fileExt)) {
+        setUploadError(`Invalid file type. Supported: ${validExtensions.join(", ")}`)
+        return
+      }
+      if (file.size > 50 * 1024 * 1024) {
+        setUploadError("File too large. Maximum size: 50MB")
+        return
+      }
+      setModelFile(file)
+      setUploadError(null)
+    }
+  }
+
+  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      const validExtensions = [".jpg", ".jpeg", ".png", ".webp"]
+      const fileExt = "." + file.name.split(".").pop()?.toLowerCase()
+      if (!validExtensions.includes(fileExt)) {
+        setUploadError(`Invalid file type. Supported: ${validExtensions.join(", ")}`)
+        return
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        setUploadError("File too large. Maximum size: 10MB")
+        return
+      }
+      setImageFile(file)
+      setUploadError(null)
+    }
+  }
+
   return (
     <div className="space-y-6">
       {error && (
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      {uploadError && (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>{uploadError}</AlertDescription>
         </Alert>
       )}
 
@@ -1453,6 +1504,62 @@ function HardwareForm({
         </div>
       </div>
 
+      {!isEditing && (
+        <div className="space-y-4 border rounded-lg p-4 bg-muted/30">
+          <Label className="text-base font-semibold flex items-center gap-2">
+            <Upload className="h-4 w-4" />
+            File Uploads (Optional)
+          </Label>
+          <p className="text-sm text-muted-foreground">
+            You can upload files after creating the component, or provide URLs above.
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="model_file">3D Model File</Label>
+              <Input
+                id="model_file"
+                type="file"
+                accept=".glb,.gltf,.obj,.stl,.fbx"
+                onChange={handleModelFileChange}
+                className="cursor-pointer"
+              />
+              <p className="text-xs text-muted-foreground">Supported: .glb, .gltf, .obj, .stl, .fbx (Max: 50MB)</p>
+              {modelFile && (
+                <p className="text-xs text-green-600">
+                  Selected: {modelFile.name} ({(modelFile.size / 1024 / 1024).toFixed(2)}MB)
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="image_file">Product Image</Label>
+              <Input
+                id="image_file"
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp"
+                onChange={handleImageFileChange}
+                className="cursor-pointer"
+              />
+              <p className="text-xs text-muted-foreground">Supported: .jpg, .jpeg, .png, .webp (Max: 10MB)</p>
+              {imageFile && (
+                <p className="text-xs text-green-600">
+                  Selected: {imageFile.name} ({(imageFile.size / 1024 / 1024).toFixed(2)}MB)
+                </p>
+              )}
+            </div>
+          </div>
+
+          <Alert>
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription>
+              Files will be uploaded after the component is created. You can also upload files later from the edit
+              dialog.
+            </AlertDescription>
+          </Alert>
+        </div>
+      )}
+
       {/* File Upload Section - only show for existing components */}
       {isEditing && editingComponent && (
         <div className="space-y-4">
@@ -1468,6 +1575,7 @@ function HardwareForm({
             }}
             onUploadError={(err) => {
               console.error("Upload error:", err)
+              setUploadError(err)
             }}
           />
         </div>
