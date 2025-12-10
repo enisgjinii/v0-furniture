@@ -4332,6 +4332,8 @@ export function FurnitureBuilderCanvas({
   function FlyThroughZoom() {
     const { camera, gl } = useThree()
     const controlsRef = useRef<any>(null)
+    const touchStartDistanceRef = useRef<number>(0)
+    const lastTouchDistanceRef = useRef<number>(0)
 
     useEffect(() => {
       // Find the OrbitControls instance
@@ -4349,17 +4351,17 @@ export function FurnitureBuilderCanvas({
         return controls || (window as any).__orbitControls
       }
 
-      const handleWheel = (event: WheelEvent) => {
-        event.preventDefault()
+      const getTouchDistance = (touches: TouchList) => {
+        if (touches.length < 2) return 0
+        const dx = touches[0].clientX - touches[1].clientX
+        const dy = touches[0].clientY - touches[1].clientY
+        return Math.sqrt(dx * dx + dy * dy)
+      }
 
+      const performZoom = (delta: number) => {
         // Get camera direction (normalized)
         const direction = new THREE.Vector3()
         camera.getWorldDirection(direction)
-
-        // Calculate zoom speed based on wheel delta
-        // Negative delta = scroll up = zoom in, positive = scroll down = zoom out
-        const zoomSpeed = 0.002
-        const delta = -event.deltaY * zoomSpeed
 
         // Move camera position along the look direction
         camera.position.addScaledVector(direction, delta)
@@ -4369,6 +4371,49 @@ export function FurnitureBuilderCanvas({
         if (currentControls) {
           currentControls.target.addScaledVector(direction, delta)
           currentControls.update()
+        }
+      }
+
+      const handleWheel = (event: WheelEvent) => {
+        event.preventDefault()
+
+        // Calculate zoom speed based on wheel delta
+        // Negative delta = scroll up = zoom in, positive = scroll down = zoom out
+        const zoomSpeed = 0.002
+        const delta = -event.deltaY * zoomSpeed
+
+        performZoom(delta)
+      }
+
+      const handleTouchStart = (event: TouchEvent) => {
+        if (event.touches.length === 2) {
+          event.preventDefault()
+          const distance = getTouchDistance(event.touches)
+          touchStartDistanceRef.current = distance
+          lastTouchDistanceRef.current = distance
+        }
+      }
+
+      const handleTouchMove = (event: TouchEvent) => {
+        if (event.touches.length === 2) {
+          event.preventDefault()
+          const currentDistance = getTouchDistance(event.touches)
+          const lastDistance = lastTouchDistanceRef.current
+
+          if (lastDistance > 0) {
+            // Calculate pinch delta - positive when pinching out (zoom in), negative when pinching in (zoom out)
+            const pinchDelta = (currentDistance - lastDistance) * 0.01
+            performZoom(pinchDelta)
+          }
+
+          lastTouchDistanceRef.current = currentDistance
+        }
+      }
+
+      const handleTouchEnd = (event: TouchEvent) => {
+        if (event.touches.length < 2) {
+          touchStartDistanceRef.current = 0
+          lastTouchDistanceRef.current = 0
         }
       }
 
@@ -4382,9 +4427,15 @@ export function FurnitureBuilderCanvas({
       }, 100)
 
       gl.domElement.addEventListener("wheel", handleWheel, { passive: false })
+      gl.domElement.addEventListener("touchstart", handleTouchStart, { passive: false })
+      gl.domElement.addEventListener("touchmove", handleTouchMove, { passive: false })
+      gl.domElement.addEventListener("touchend", handleTouchEnd, { passive: false })
 
       return () => {
         gl.domElement.removeEventListener("wheel", handleWheel)
+        gl.domElement.removeEventListener("touchstart", handleTouchStart)
+        gl.domElement.removeEventListener("touchmove", handleTouchMove)
+        gl.domElement.removeEventListener("touchend", handleTouchEnd)
         clearInterval(checkControls)
       }
     }, [camera, gl])
