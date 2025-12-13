@@ -2158,8 +2158,8 @@ export function FurnitureModel({
 
         if (baseConfig.legStyle === "furniture-leg" && baseConfig.furnitureLegId) {
           console.log("[v0] Rendering hardware legs with ID:", baseConfig.furnitureLegId)
-          // Inset from edges: 5cm from sides, positioned at bottom of furniture
-          const legInset = 0.05 // 5cm inset from edges
+          // Inset from edges: driven by Base tab placement.insetCm
+          const legInset = (baseConfig.placement?.insetCm ?? 4) / 100
           const legY = -baseHeight / 2 // Center of leg height below furniture bottom
           return (
             <>
@@ -2190,7 +2190,7 @@ export function FurnitureModel({
 
         // Calculate leg positions including middle legs if width > 80cm
         // Legs are positioned at corners with proper inset from edges
-        const legInset = Math.max(legThickness, 0.04) // At least 4cm inset
+        const legInset = Math.max((baseConfig.placement?.insetCm ?? 4) / 100, legThickness / 2) // At least half the leg thickness
         const legY = -baseHeight / 2 // Center of leg height below furniture bottom
         const legPositions: [number, number, number][] = [
           // Back-left leg

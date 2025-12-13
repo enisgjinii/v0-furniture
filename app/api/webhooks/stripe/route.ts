@@ -4,9 +4,22 @@ import { generateCuttingListExcel } from "@/lib/excel-handler"
 import type { CuttingListInput } from "@/lib/excel-handler"
 import Stripe from "stripe"
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2024-11-20.acacia',
-})
+let stripeClient: Stripe | null = null
+
+function getStripeClient(): Stripe {
+  const apiKey = process.env.STRIPE_SECRET_KEY
+  if (!apiKey) {
+    throw new Error("STRIPE_SECRET_KEY is not configured")
+  }
+
+  if (!stripeClient) {
+    stripeClient = new Stripe(apiKey, {
+      apiVersion: "2024-11-20.acacia",
+    })
+  }
+
+  return stripeClient
+}
 
 /**
  * Build a Supabase admin client (service role) for secure DB writes.
@@ -23,6 +36,14 @@ function getAdminClient() {
 // POST /api/webhooks/stripe - Handle Stripe webhook events
 export async function POST(req: Request) {
   try {
+    let stripe: Stripe
+    try {
+      stripe = getStripeClient()
+    } catch (err: unknown) {
+      console.error("[v0] Stripe client configuration error:", err)
+      return NextResponse.json({ error: "Stripe is not configured" }, { status: 500 })
+    }
+
     const body = await req.text()
     const signature = req.headers.get("stripe-signature")
 

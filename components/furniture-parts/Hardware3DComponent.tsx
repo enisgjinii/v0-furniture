@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, Suspense } from "react"
+import { useMemo, useRef, Suspense } from "react"
 import { useFrame } from "@react-three/fiber"
 import { useGLTF } from "@react-three/drei"
 import * as THREE from "three"
@@ -35,25 +35,40 @@ function Hardware3DModel({
   // Load GLTF/GLB model using drei's useGLTF hook
   const { scene } = useGLTF(modelUrl)
 
-  // Apply material overrides
-  if (materialOverride && scene) {
-    scene.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        if (child.material instanceof THREE.Material) {
-          const material = child.material as THREE.MeshStandardMaterial
-          if (materialOverride.color) {
-            material.color.setStyle(materialOverride.color)
-          }
-          if (materialOverride.metalness !== undefined) {
-            material.metalness = materialOverride.metalness
-          }
-          if (materialOverride.roughness !== undefined) {
-            material.roughness = materialOverride.roughness
-          }
+  // Clone the scene per instance so material overrides don't mutate the cached GLTF.
+  const instanceScene = useMemo(() => {
+    const cloned = scene.clone(true)
+
+    if (materialOverride) {
+      cloned.traverse((child) => {
+        if (!(child instanceof THREE.Mesh)) return
+
+        const mesh = child as THREE.Mesh
+        const baseMaterial = mesh.material
+
+        if (Array.isArray(baseMaterial)) {
+          mesh.material = baseMaterial.map((m) => {
+            const material = (m as THREE.MeshStandardMaterial).clone()
+            if (materialOverride.color) material.color.setStyle(materialOverride.color)
+            if (materialOverride.metalness !== undefined) material.metalness = materialOverride.metalness
+            if (materialOverride.roughness !== undefined) material.roughness = materialOverride.roughness
+            return material
+          })
+          return
         }
-      }
-    })
-  }
+
+        if (baseMaterial instanceof THREE.Material) {
+          const material = (baseMaterial as THREE.MeshStandardMaterial).clone()
+          if (materialOverride.color) material.color.setStyle(materialOverride.color)
+          if (materialOverride.metalness !== undefined) material.metalness = materialOverride.metalness
+          if (materialOverride.roughness !== undefined) material.roughness = materialOverride.roughness
+          mesh.material = material
+        }
+      })
+    }
+
+    return cloned
+  }, [scene, materialOverride])
 
   // Animate selection indicator
   useFrame((state) => {
@@ -64,7 +79,7 @@ function Hardware3DModel({
 
   return (
     <group ref={groupRef}>
-      <primitive object={scene.clone()} />
+      <primitive object={instanceScene} />
       {isSelected && (
         <mesh>
           <sphereGeometry args={[0.03, 16, 16]} />
@@ -87,6 +102,10 @@ export function Hardware3DComponent({
   isSelected = false,
 }: Hardware3DComponentProps) {
   const groupRef = useRef<THREE.Group>(null)
+
+  // Keep props referenced for linting without affecting runtime.
+  void hardwareId
+  void name
 
   // Render fallback if no model URL
   if (!modelUrl) {

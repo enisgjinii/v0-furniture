@@ -57,8 +57,6 @@ import { HandlesTab } from "@/components/furniture-tabs/handles-tab"
 import { BaseTab } from "@/components/furniture-tabs/base-tab"
 import { getAllWoodMaterials } from "@/utils/wood-materials-service"
 
-const FRONT_GROUPING_TOLERANCE = 0.1
-
 // Define Bevel Types for UI selection
 const BEVEL_TYPES = [
   { id: "without", name: "Without Bevel" },
@@ -84,19 +82,6 @@ function deriveDoorStateFromFrontsLocal(
   const compartments = calculateCompartmentsFromDividers(dimensions, dividers)
   const frontMap = new Map(frontList.map((config) => [config.id, config]))
 
-  const columns: Array<{ x: number; ids: string[] }> = []
-
-  compartments.forEach((compartment) => {
-    let column = columns.find((col) => Math.abs(col.x - compartment.x) <= FRONT_GROUPING_TOLERANCE)
-    if (!column) {
-      column = { x: compartment.x, ids: [] }
-      columns.push(column)
-    }
-    column.ids.push(compartment.id)
-  })
-
-  columns.sort((a, b) => a.x - b.x)
-
   const mapFrontToDoorType = (front?: FrontConfig): string => {
     if (!front || front.type === "none") return "none"
     if (front.type === "single-door") {
@@ -108,21 +93,26 @@ function deriveDoorStateFromFrontsLocal(
     if (front.type === "sliding-door") {
       return "double"
     }
+    if (front.type === "flap-up") {
+      return "flap-up"
+    }
+    if (front.type === "flap-down") {
+      return "flap-down"
+    }
     return "none"
   }
 
-  const compartmentDoors: CompartmentDoorEntry[] = columns.map((column) => {
-    const configs = column.ids.map((id) => frontMap.get(id)).filter(Boolean) as FrontConfig[]
-    const selectedFront = configs.find((cfg) => cfg.type !== "none") || configs[0] || null
-
+  // One door entry per compartment (no column grouping)
+  const compartmentDoors: CompartmentDoorEntry[] = compartments.map((compartment) => {
+    const selectedFront = frontMap.get(compartment.id) || null
     const frontType = selectedFront?.type ?? "none"
-    const doorType = mapFrontToDoorType(selectedFront)
+    const doorType = mapFrontToDoorType(selectedFront || undefined)
 
     return {
       type: doorType,
       frontType,
       frontId: selectedFront?.id ?? null,
-      compartmentIds: column.ids,
+      compartmentIds: [compartment.id],
     }
   })
 
