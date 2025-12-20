@@ -1280,11 +1280,11 @@ export function FurnitureModel({
     const glb = getHandleModelUrl(handleType)
     if (glb) {
       // Rotate to face forward; if right side, mirror via rotateY
-      let rotateY = 0
+      let rotateY = Math.PI / 2
 
       // Fix for bow handle rotation
       if (handleType === "bow") {
-        rotateY = Math.PI / 2
+        rotateY += Math.PI / 2
       }
 
       return renderGLBHandle([position[0], position[1], position[2]], {

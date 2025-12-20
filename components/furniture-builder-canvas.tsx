@@ -1444,9 +1444,10 @@ function computeBaseCenterY(
 
   const groundRatio = placement?.heightRatio ?? 0
   const contactY = baseHeight + groundRatio
-  // For ground-mounted: position so TOP of base is at ground level (baseHeight), not bottom
-  const result = contactY + modelHeight / 2 + offsetY
-  console.log("[v0] computeBaseCenterY result (ground):", { contactY, result, modelHeight })
+  // For ground-mounted legs: position so they connect to the bottom of furniture
+  // The leg center should be at: baseHeight (floor level) - modelHeight/2 (to align bottom with floor)
+  const result = baseHeight - modelHeight / 2 + offsetY
+  console.log("[v0] computeBaseCenterY result (ground):", { contactY, result, modelHeight, baseHeight })
   return result
 }
 
