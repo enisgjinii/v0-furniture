@@ -2268,8 +2268,25 @@ export function FurnitureModel({
         )
 
       // The plinth base pushes bottom/back panels up and adds a front kickboard panel
+      case "plinth":
+        // Plinth base: front kickboard panel covering the opening at the bottom
+        const plinthHeightVal = baseConfig.height / 100 // Convert cm to meters
+        const kickboardWidth = width - 2 * panelThickness // Inner width between side panels
+        const kickboardZ = depth / 2 - panelThickness / 2 // At front, inset by panel thickness
+
+        return (
+          <RoundedBox
+            args={[kickboardWidth, plinthHeightVal, panelThickness]}
+            radius={edgeRadius}
+            position={[0, -height / 2 + plinthHeightVal / 2, kickboardZ]}
+            smoothness={4}
+          >
+            <meshStandardMaterial {...materialProps} />
+          </RoundedBox>
+        )
 
       case "raised":
+
         // Render raised base (thicker plinth with recessed area)
         return (
           <>

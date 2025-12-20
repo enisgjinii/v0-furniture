@@ -1444,12 +1444,13 @@ function computeBaseCenterY(
 
   const groundRatio = placement?.heightRatio ?? 0
   const contactY = baseHeight + groundRatio
-  // For ground-mounted legs: position so they connect to the bottom of furniture
-  // The leg center should be at: baseHeight (floor level) - modelHeight/2 (to align bottom with floor)
-  const result = baseHeight - modelHeight / 2 + offsetY
+  // For ground-mounted legs: position so leg bottom is at floor (Y=0)
+  // Leg center Y = legHeight/2 so that leg bottom is at 0 and leg top is at legHeight
+  const result = modelHeight / 2 + offsetY
   console.log("[v0] computeBaseCenterY result (ground):", { contactY, result, modelHeight, baseHeight })
   return result
 }
+
 
 interface AccessoryHelperProps {
   baseConfig: BaseConfig
@@ -1829,9 +1830,10 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
     }
   }, [normalizedModelPath, modelPath, isValidPath])
 
-  if (!baseConfig || baseConfig.disabled) {
+  if (!baseConfig || baseConfig.disabled || baseConfig.type === "none") {
     return null
   }
+
 
   const fallback = (
     <SimpleLegFallback
@@ -3290,28 +3292,45 @@ function DetailedFurnitureModel({
   }
 
   // Calculate elevation offset for ground-mounted bases
+  // Base formula: height/2 puts centered furniture on floor (bottom at Y=0)
+  // Add leg height or wall mount height on top when applicable
   const furnitureElevation = useMemo(() => {
-    if (!baseConfig) return 0
+    // Base elevation to put furniture bottom on floor (since furniture is centered at origin)
+    const baseElevation = height / 2
 
-    // The plinth is handled by adjusting bottom panel, back panel, and adding kickboard
-    if (baseConfig.type === "plinth") return 0
+    if (!baseConfig) return baseElevation
+
+    // Plinth: furniture sits on floor, the plinth kickboard is added separately
+    if (baseConfig.type === "plinth") {
+      return baseElevation // Bottom on floor
+    }
+
+    // No base: furniture sits directly on floor
+    if (baseConfig.type === "none") {
+      return baseElevation
+    }
 
     if (baseConfig.type === "wall-mounted") {
       const wallHeight = baseConfig.wallMountHeight ?? baseConfig.height ?? 0
-      return wallHeight / 100 // Convert cm to meters
+      // Furniture bottom at wallHeight above floor
+      return wallHeight / 100 + baseElevation
     }
-    // </CHANGE>
 
     const placement = baseConfig.placement
     const mount = placement?.mount ?? (baseConfig.type === "legs" ? "ground" : "body")
 
-    // Only elevate for ground-mounted bases (legs)
-    if (mount === "ground") {
+    // Ground-mounted bases (legs): furniture bottom at leg top
+    if (mount === "ground" && baseConfig.type === "legs") {
       const baseHeightCm = baseConfig.targetHeightCm ?? baseConfig.height ?? 0
-      return baseHeightCm / 100 // Convert cm to meters
+      const legHeightM = baseHeightCm / 100
+      return legHeightM + baseElevation
     }
-    return 0
-  }, [baseConfig])
+
+    // Default: furniture on floor
+    return baseElevation
+  }, [baseConfig, height])
+
+
 
   console.log("[v0] Furniture elevation offset:", furnitureElevation)
   const mountingHoles = useMemo(() => {
@@ -3359,13 +3378,14 @@ function DetailedFurnitureModel({
           width={width}
           depth={depth}
           furnitureHeight={height}
-          baseHeight={bodyBottomY}
+          baseHeight={bodyBottomY + furnitureElevation}
           materialColor={materialColor}
           panelThickness={panelThickness}
           innerWidth={innerWidth}
           innerDepth={innerDepth}
         />
       )}
+
 
       {/* Furniture body - elevated if there's a ground-mounted base */}
       <group position={[0, furnitureElevation, 0]}>
@@ -4547,7 +4567,7 @@ export function FurnitureBuilderCanvas({
               <DetailedFurnitureModel
                 type={furniture.type}
                 dimensions={furniture.dimensions}
-                position={[0, furniture.dimensions.height / 200, 0]}
+                position={[0, 0, 0]}
                 materialColor={furniture.configuration?.materialColor}
                 colorConfig={furniture.configuration?.colorConfig || colorConfig}
                 backPanelConfig={furniture.configuration?.backPanelConfig || backPanelConfig}
