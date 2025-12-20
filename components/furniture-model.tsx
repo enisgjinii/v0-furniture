@@ -239,7 +239,6 @@ function HardwareLegModel({
   useEffect(() => {
     const fetchLegComponent = async () => {
       try {
-        // Import the hardware service to get the specific leg component
         const { getHardwareComponentById } = await import("@/utils/hardware-components-service")
         const component = await getHardwareComponentById(legId)
         setLegComponent(component)
@@ -247,14 +246,10 @@ function HardwareLegModel({
         if (component?.model_3d_url && component.model_3d_url.endsWith(".glb")) {
           setModelUrl(component.model_3d_url)
         } else {
-          const legModelPaths = [
-            "/models/round leg 100.glb", // Use the working fallback first
-          ]
-          setModelUrl(legModelPaths[0])
+          setModelUrl("/models/round leg 100.glb")
         }
       } catch (error) {
         console.error("[v0] Failed to fetch leg component:", error)
-        // Fallback to default model
         setModelUrl("/models/round leg 100.glb")
       }
     }
@@ -271,19 +266,31 @@ function HardwareLegModel({
     chrome: "#C0C0C0",
   }
 
-  const heightScale = height / 100
-  const finalScale: [number, number, number] = [scale, scale * heightScale, scale]
+  const targetHeightMeters = useMemo(() => {
+    if (legComponent?.dimensions?.height) return legComponent.dimensions.height / 1000
+    if (legComponent?.bounding_box?.height) return legComponent.bounding_box.height / 1000
+    return height / 100
+  }, [height, legComponent])
+
+  const fallbackRadius = useMemo(() => {
+    const diameterMm = legComponent?.dimensions?.diameter || legComponent?.dimensions?.width || 40
+    return Math.max(0.01, (diameterMm / 1000) / 2)
+  }, [legComponent])
+
+  const materialColor = colorMap[color as keyof typeof colorMap] || colorMap.gray
+  const materialProps = {
+    color: materialColor,
+    metalness: color === "chrome" ? 0.8 : 0.2,
+    roughness: color === "chrome" ? 0.1 : 0.8,
+  }
+
+  const baseScale = legComponent?.default_scale ?? scale
 
   if (!modelUrl) {
-    // Render a fallback cylinder while loading
     return (
-      <group position={position} scale={finalScale}>
-        <Cylinder args={[0.02, 0.02, height / 1000, 8]} rotation={[Math.PI / 2, 0, 0]}>
-          <meshStandardMaterial
-            color={colorMap[color as keyof typeof colorMap] || colorMap.gray}
-            metalness={color === "chrome" ? 0.8 : 0.2}
-            roughness={color === "chrome" ? 0.1 : 0.8}
-          />
+      <group position={position} scale={[baseScale, baseScale, baseScale]}>
+        <Cylinder args={[fallbackRadius, fallbackRadius, targetHeightMeters, 16]}>
+          <meshStandardMaterial {...materialProps} />
         </Cylinder>
       </group>
     )
@@ -292,14 +299,20 @@ function HardwareLegModel({
   return (
     <Suspense
       fallback={
-        <group position={position} scale={finalScale}>
-          <Cylinder args={[0.02, 0.02, height / 1000, 8]} rotation={[Math.PI / 2, 0, 0]}>
+        <group position={position} scale={[baseScale, baseScale, baseScale]}>
+          <Cylinder args={[fallbackRadius, fallbackRadius, targetHeightMeters, 16]}>
             <meshStandardMaterial color="#888888" />
           </Cylinder>
         </group>
       }
     >
-      <LegModel url={modelUrl} position={position} scale={finalScale} color={color} />
+      <LegModel
+        url={modelUrl}
+        position={position}
+        targetHeightMeters={targetHeightMeters}
+        color={color}
+        baseScale={baseScale}
+      />
     </Suspense>
   )
 }
@@ -307,13 +320,15 @@ function HardwareLegModel({
 function LegModel({
   url,
   position,
-  scale,
+  targetHeightMeters,
   color = "gray",
+  baseScale = 1,
 }: {
   url: string
   position: [number, number, number]
-  scale: [number, number, number]
+  targetHeightMeters: number
   color?: string
+  baseScale?: number
 }) {
   const colorMap = {
     gray: "#8B8B8B",
@@ -322,56 +337,55 @@ function LegModel({
     chrome: "#C0C0C0",
   }
 
-  const [loadError, setLoadError] = useState(false)
-  const [gltf, setGltf] = useState<any>(null)
+  const { scene } = useGLTF(url)
 
-  useEffect(() => {
-    let isMounted = true
+  const processedScene = useMemo(() => {
+    const clone = scene.clone(true)
+    const materialColor = colorMap[color as keyof typeof colorMap] || colorMap.gray
 
-    const loadModel = async () => {
-      try {
-        const loadedGltf = await useGLTF.preload(url)
-        if (isMounted) {
-          setGltf(loadedGltf)
-        }
-      } catch (error) {
-        console.error("[v0] Failed to load GLB model:", url, error)
-        setLoadError(true)
+    clone.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return
+      const mesh = child as THREE.Mesh
+      const baseMaterial = mesh.material
+
+      if (Array.isArray(baseMaterial)) {
+        mesh.material = baseMaterial.map((m) => {
+          const material = (m as THREE.MeshStandardMaterial).clone()
+          material.color.setStyle(materialColor)
+          material.metalness = color === "chrome" ? 0.8 : 0.2
+          material.roughness = color === "chrome" ? 0.1 : 0.8
+          return material
+        })
+        return
       }
-    }
 
-    loadModel()
+      if (baseMaterial instanceof THREE.Material) {
+        const material = (baseMaterial as THREE.MeshStandardMaterial).clone()
+        material.color.setStyle(materialColor)
+        material.metalness = color === "chrome" ? 0.8 : 0.2
+        material.roughness = color === "chrome" ? 0.1 : 0.8
+        mesh.material = material
+      }
+    })
 
-    return () => {
-      isMounted = false
-    }
-  }, [url])
+    return clone
+  }, [color, scene])
 
-  const scene = gltf?.scene
+  const { centeredScene, sourceSize } = useMemo(() => {
+    const clone = processedScene.clone(true)
+    const box = new THREE.Box3().setFromObject(clone)
+    const size = box.getSize(new THREE.Vector3(1, 1, 1))
+    const center = box.getCenter(new THREE.Vector3())
+    clone.position.set(-center.x, -center.y, -center.z)
+    return { centeredScene: clone, sourceSize: size }
+  }, [processedScene])
 
-  if (loadError || !scene) {
-    return (
-      <group position={position} scale={scale}>
-        <Cylinder args={[0.02, 0.02, 0.1, 8]} rotation={[Math.PI / 2, 0, 0]}>
-          <meshStandardMaterial
-            color={colorMap[color as keyof typeof colorMap] || colorMap.gray}
-            metalness={color === "chrome" ? 0.8 : 0.2}
-            roughness={color === "chrome" ? 0.1 : 0.8}
-          />
-        </Cylinder>
-      </group>
-    )
-  }
+  const safeTargetHeight = targetHeightMeters > 0 ? targetHeightMeters : sourceSize.y || 0.1
+  const uniformScale = sourceSize.y ? (safeTargetHeight / sourceSize.y) * baseScale : baseScale
 
   return (
-    <group position={position} scale={scale}>
-      <primitive object={scene.clone()}>
-        <meshStandardMaterial
-          color={colorMap[color as keyof typeof colorMap] || colorMap.gray}
-          metalness={color === "chrome" ? 0.8 : 0.2}
-          roughness={color === "chrome" ? 0.1 : 0.8}
-        />
-      </primitive>
+    <group position={position} scale={[uniformScale, uniformScale, uniformScale]}>
+      <primitive object={centeredScene} />
     </group>
   )
 }

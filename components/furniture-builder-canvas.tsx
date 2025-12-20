@@ -1354,7 +1354,15 @@ function prepareBaseModel(
 
   const finalBox = new THREE.Box3().setFromObject(root)
   const finalCenter = finalBox.getCenter(new THREE.Vector3())
-  root.position.sub(finalCenter)
+
+  // Center X and Z directly on the object (these might persist or be relative)
+  root.position.x -= finalCenter.x
+  root.position.z -= finalCenter.z
+
+  // Calculate Y offset to center the model vertically
+  // We will pass this to the primitive component position
+  const yOffset = -finalCenter.y
+
   const normalizedBox = new THREE.Box3().setFromObject(root)
   const size = normalizedBox.getSize(new THREE.Vector3())
 
@@ -1365,6 +1373,7 @@ function prepareBaseModel(
     size,
     scene: root,
     scale: scaleMultiplier,
+    yOffset, // Return the offset
   }
 }
 
@@ -1444,8 +1453,8 @@ function computeBaseCenterY(
 
   const groundRatio = placement?.heightRatio ?? 0
   const contactY = baseHeight + groundRatio
-  // For ground-mounted legs: position so leg bottom is at floor (Y=0)
-  // Leg center Y = legHeight/2 so that leg bottom is at 0 and leg top is at legHeight
+  // For ground-mounted legs: position so leg center is at modelHeight/2
+  // This ensures the bottom of the bounding box is at 0 (floor).
   const result = modelHeight / 2 + offsetY
   console.log("[v0] computeBaseCenterY result (ground):", { contactY, result, modelHeight, baseHeight })
   return result
@@ -1738,33 +1747,34 @@ function BaseHardwareModel({
     const allLegs = []
 
     // Corner legs
+    const yOffset = preparedBaseModel.yOffset || 0
     allLegs.push(
       <primitive
         key="leg-fl"
         object={legInstances[0]}
         scale={scale}
-        position={[-xOffset, 0, zOffset]}
+        position={[-xOffset, yOffset, zOffset]}
         rotation={[0, 0, 0]}
       />,
       <primitive
         key="leg-fr"
         object={legInstances[1]}
         scale={scale}
-        position={[xOffset, 0, zOffset]}
+        position={[xOffset, yOffset, zOffset]}
         rotation={[0, -Math.PI / 2, 0]}
       />,
       <primitive
         key="leg-bl"
         object={legInstances[2]}
         scale={scale}
-        position={[-xOffset, 0, -zOffset]}
+        position={[-xOffset, yOffset, -zOffset]}
         rotation={[0, Math.PI / 2, 0]}
       />,
       <primitive
         key="leg-br"
         object={legInstances[3]}
         scale={scale}
-        position={[xOffset, 0, -zOffset]}
+        position={[xOffset, yOffset, -zOffset]}
         rotation={[0, Math.PI, 0]}
       />,
     )
@@ -1775,19 +1785,20 @@ function BaseHardwareModel({
         const xPosition = -width / 2 + 0.8 * (i + 1)
         const frontLeg = preparedBaseModel.scene.clone()
         const backLeg = preparedBaseModel.scene.clone()
+        const yOffset = preparedBaseModel.yOffset || 0
         allLegs.push(
           <primitive
             key={`leg-mf-${i}`}
             object={frontLeg}
             scale={scale}
-            position={[xPosition, 0, zOffset]}
+            position={[xPosition, yOffset, zOffset]}
             rotation={[0, 0, 0]}
           />,
           <primitive
             key={`leg-mb-${i}`}
             object={backLeg}
             scale={scale}
-            position={[xPosition, 0, -zOffset]}
+            position={[xPosition, yOffset, -zOffset]}
             rotation={[0, Math.PI, 0]}
           />,
         )
@@ -3321,9 +3332,9 @@ function DetailedFurnitureModel({
 
     // Ground-mounted bases (legs): furniture bottom at leg top
     if (mount === "ground" && baseConfig.type === "legs") {
-      const baseHeightCm = baseConfig.targetHeightCm ?? baseConfig.height ?? 0
-      const legHeightM = baseHeightCm / 100
-      return legHeightM + baseElevation
+      const legHeightCm = baseConfig.targetHeightCm ?? baseConfig.height ?? 10
+      const legHeight = legHeightCm / 100
+      return legHeight + baseElevation
     }
 
     // Default: furniture on floor

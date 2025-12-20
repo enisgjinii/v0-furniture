@@ -24,8 +24,11 @@ export function HardwareLegModel({ position, legId, scale = 1, rotation = [0, 0,
           const modelPath = component.model_3d_url
           if (modelPath.includes(" ") || !modelPath.startsWith("/models/")) {
             console.log(`[v0] Invalid model path: ${modelPath}, using fallback`)
+            setLoadError(true)
+          } else {
+            console.log(`[v0] Loading leg model from: ${modelPath}`)
+            setLoadError(false)
           }
-          setLoadError(true) // Always use fallback for now
         } else {
           setLoadError(true)
         }
