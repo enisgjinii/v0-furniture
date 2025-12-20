@@ -17,7 +17,7 @@ interface HardwareComponent {
   id: string
   name: string
   description?: string
-  category: string
+  hardware_category: string
   manufacturer?: string
   model_number?: string
   image_url?: string

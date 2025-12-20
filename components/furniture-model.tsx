@@ -248,14 +248,14 @@ function HardwareLegModel({
           setModelUrl(component.model_3d_url)
         } else {
           const legModelPaths = [
-            "/models/hardware/leg.glb", // Use the working fallback first
+            "/models/round leg 100.glb", // Use the working fallback first
           ]
           setModelUrl(legModelPaths[0])
         }
       } catch (error) {
         console.error("[v0] Failed to fetch leg component:", error)
         // Fallback to default model
-        setModelUrl("/models/hardware/leg.glb")
+        setModelUrl("/models/round leg 100.glb")
       }
     }
 
@@ -2168,40 +2168,38 @@ export function FurnitureModel({
           !!baseConfig.furnitureLegId,
         )
 
-        if (baseConfig.legStyle === "furniture-leg" && baseConfig.furnitureLegId) {
+        if (
+          baseConfig.legStyle === "furniture-leg" &&
+          baseConfig.furnitureLegId &&
+          baseConfig.furnitureLegId !== "default-leg"
+        ) {
           console.log("[v0] Rendering hardware legs with ID:", baseConfig.furnitureLegId)
           // Inset from edges: driven by Base tab placement.insetCm
           // Account for panel thickness to align legs with inner edge of base panels
           const configuredInset = (baseConfig.placement?.insetCm ?? 4) / 100
           const legInset = Math.max(configuredInset, panelThickness)
-          // Position leg so its top aligns with furniture bottom (Y=0)
+          // Position leg so its bottom aligns with base bottom
+          // Group is at -height/2 - baseHeight/2. Leg origin (bottom) should be at -baseHeight/2 relative to group.
           const legY = -baseHeight / 2
 
-          // Calculate leg positions aligned with the base panel corners
-          const legPositions: [number, number, number][] = [
-            // Front-left leg
-            [-width / 2 + legInset, legY, depth / 2 - legInset],
-            // Front-right leg
-            [width / 2 - legInset, legY, depth / 2 - legInset],
-            // Back-left leg
-            [-width / 2 + legInset, legY, -depth / 2 + legInset],
-            // Back-right leg
-            [width / 2 - legInset, legY, -depth / 2 + legInset],
-          ]
-
           return (
-            <>
-              {legPositions.map((position, index) => (
+            <group position={[0, -height / 2 - baseHeight / 2, 0]}>
+              {[
+                [-width / 2 + legInset, legY, depth / 2 - legInset],
+                [width / 2 - legInset, legY, depth / 2 - legInset],
+                [-width / 2 + legInset, legY, -depth / 2 + legInset],
+                [width / 2 - legInset, legY, -depth / 2 + legInset],
+              ].map((pos, index) => (
                 <HardwareLegModel
                   key={index}
-                  position={position}
                   legId={baseConfig.furnitureLegId!}
+                  position={[pos[0], pos[1], pos[2]] as [number, number, number]}
                   scale={1}
-                  color={baseConfig.legColor || "gray"}
-                  height={baseConfig.height || 100}
+                  color={legColor}
+                  height={baseConfig.height}
                 />
               ))}
-            </>
+            </group>
           )
         }
 

@@ -81,7 +81,7 @@ const BASE_TYPE_OPTIONS: BaseTypeOption[] = [
   },
   {
     id: "legs",
-    label: "Legs & Wheels",
+    label: "Legs",
     description: "Various leg and wheel options",
     icon: "⊥",
   },
@@ -192,6 +192,14 @@ export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConf
 
   const [hardwareComponents, setHardwareComponents] = useState<HardwareComponent[]>([])
   const [isLoadingHardware, setIsLoadingHardware] = useState(false)
+  const [isWheelsSelected, setIsWheelsSelected] = useState(false)
+
+  // Filter hardware based on selection
+  const filteredHardware = hardwareComponents.filter((component) => {
+    const isWheel =
+      component.hardware_category?.toLowerCase().includes("wheel") || component.name?.toLowerCase().includes("wheel")
+    return isWheelsSelected ? isWheel : !isWheel
+  })
 
   useEffect(() => {
     const fetchHardware = async () => {
@@ -392,31 +400,58 @@ export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConf
       )}
 
       {normalizedConfig.type === "legs" && (
-        <div className="space-y-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Select Legs or Wheels
+        <div className="space-y-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Select Hardware
+              </div>
+              <div className="flex rounded-md bg-muted p-1">
+                <button
+                  type="button"
+                  onClick={() => setIsWheelsSelected(false)}
+                  className={cn(
+                    "flex-1 rounded-sm px-3 py-1 text-xs font-medium transition-all",
+                    !isWheelsSelected ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:bg-background/50",
+                  )}
+                >
+                  Legs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsWheelsSelected(true)}
+                  className={cn(
+                    "flex-1 rounded-sm px-3 py-1 text-xs font-medium transition-all",
+                    isWheelsSelected ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:bg-background/50",
+                  )}
+                >
+                  Wheels
+                </button>
+              </div>
+            </div>
+
+            {isLoadingHardware ? (
+              <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
+                Loading hardware options...
+              </div>
+            ) : filteredHardware.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-8 text-sm text-muted-foreground">
+                <p>No {isWheelsSelected ? "wheels" : "legs"} found.</p>
+                <p className="text-[10px]">Add hardware components in Admin &gt; Hardware.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+                {filteredHardware.map((component) => (
+                  <HardwareCard
+                    key={component.id}
+                    component={component}
+                    isSelected={normalizedConfig.selectedLegId === component.id}
+                    onSelect={() => handleHardwareSelect(component)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-          {isLoadingHardware ? (
-            <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
-              Loading hardware options...
-            </div>
-          ) : hardwareComponents.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-8 text-sm text-muted-foreground">
-              <p>No legs or wheels found.</p>
-              <p className="text-[10px]">Add hardware components in Admin &gt; Hardware.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
-              {hardwareComponents.map((component) => (
-                <HardwareCard
-                  key={component.id}
-                  component={component}
-                  isSelected={normalizedConfig.selectedLegId === component.id}
-                  onSelect={() => handleHardwareSelect(component)}
-                />
-              ))}
-            </div>
-          )}
         </div>
       )}
 

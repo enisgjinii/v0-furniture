@@ -28,61 +28,11 @@ import {
   getAllHardwareComponents,
   createHardwareComponent,
   deleteHardwareComponent,
+  type HardwareComponent,
 } from "@/utils/hardware-components-service" // Declare the variables here
 
 // Types for hardware components
-interface HardwareComponent {
-  id: string
-  name: string
-  description: string
-  hardware_category: string
-  manufacturer: string
-  model_number: string
-  price: number
-  currency: string
-  dimensions: {
-    width?: number
-    height?: number
-    depth?: number
-    diameter?: number
-    flange_size?: number
-    thread_pitch?: number
-    adjustment_range?: number
-  }
-  weight?: number
-  material: string
-  finish: string
-  color: string
-  adjustment_range?: number
-  available_colors?: string[]
-  height_variants?: number[] // Added height variants
-  technical_specs?: {
-    flange_dimensions?: string
-    flange_thickness?: string
-    corner_holes?: string
-    central_hole?: string
-    body_diameter?: string
-    body_height?: string
-    adjuster_ring?: string
-    tolerances?: {
-      hole_diameter?: string
-      central_hole?: string
-      plate_size?: string
-      overall_height?: string
-    }
-    foot_design?: string
-    surface_finish?: string
-  }
-  installation_notes?: string
-  compatibility_notes?: string
-  image_url?: string
-  model_3d_url?: string
-  product_url?: string
-  stock_quantity: number
-  is_active: boolean
-  created_at: string
-  updated_at: string
-}
+
 
 interface HardwareFormData {
   name: string
@@ -598,14 +548,17 @@ export default function HardwarePage() {
           name: component.name,
           description: component.description,
           hardware_category: component.hardware_category,
+          manufacturer: component.brand,
           brand: component.brand,
           model_number: component.model_number,
           price: component.price,
+          currency: "EUR",
           stock_quantity: component.stock_quantity,
           dimensions: component.dimensions,
           weight: component.weight,
           material: component.material,
           finish: component.finish,
+          color: "Silver", // Default color
           model_format: "glb",
           is_active: true,
         })
@@ -668,13 +621,16 @@ export default function HardwarePage() {
         description: formData.description,
         hardware_category: formData.hardware_category,
         brand: formData.manufacturer,
+        manufacturer: formData.manufacturer,
         model_number: formData.model_number,
         price: formData.price,
+        currency: formData.currency,
         stock_quantity: formData.stock_quantity,
         dimensions: formData.dimensions,
         weight: formData.weight,
         material: formData.material,
         finish: formData.finish,
+        color: formData.color,
         installation_notes: formData.installation_notes,
         compatibility_notes: formData.compatibility_notes,
         model_url: formData.model_3d_url,
@@ -826,18 +782,20 @@ export default function HardwarePage() {
 
       const blazicLegComponent = {
         name: "Blazic Leg",
-        type: "leg",
-        category: "structural",
+        hardware_category: "leg",
         description: "Adjustable steel leg with powder-coated finish",
+        manufacturer: "Blazic",
         brand: "Blazic",
         model_number: "NO40-100SSTR",
         price: 12.5,
+        currency: "EUR",
         stock_quantity: 100,
-        dimensions: "60×60×100mm (L×W×H)",
+        dimensions: { width: 60, depth: 60, height: 100 },
         weight: 0.25,
         material: "Steel",
         finish: "Powder-coated grey structure (RAL 9006)",
-        model_url: "/models/hardware/leg.glb",
+        color: "Grey",
+        model_url: "/models/round leg 100.glb",
         model_format: "glb",
         is_active: true,
       }
@@ -970,13 +928,12 @@ export default function HardwarePage() {
                         <TableCell>
                           <div className="flex items-center space-x-2">
                             <StockIcon
-                              className={`h-4 w-4 ${
-                                stockStatus.status === "good"
-                                  ? "text-green-500"
-                                  : stockStatus.status === "low"
-                                    ? "text-yellow-500"
-                                    : "text-red-500"
-                              }`}
+                              className={`h-4 w-4 ${stockStatus.status === "good"
+                                ? "text-green-500"
+                                : stockStatus.status === "low"
+                                  ? "text-yellow-500"
+                                  : "text-red-500"
+                                }`}
                             />
                             <span>{component.stock_quantity || 0}</span>
                           </div>
@@ -1601,7 +1558,7 @@ function HardwareForm({
       {isEditing && editingComponent && editingComponent.hardware_category === "leg" && (
         <div className="space-y-4">
           <Label>Available Colors</Label>
-          <Select value={formData.color} onValueChange={(value) => updateFormData("color", value)} multiple>
+          <Select value={formData.color} onValueChange={(value) => updateFormData("color", value)}>
             <SelectTrigger>
               <SelectValue placeholder="Select colors" />
             </SelectTrigger>
@@ -1622,7 +1579,6 @@ function HardwareForm({
           <Select
             value={formData.dimensions.height?.toString()}
             onValueChange={(value) => updateDimensions("height", Number.parseInt(value))}
-            multiple
           >
             <SelectTrigger>
               <SelectValue placeholder="Select height variants" />
