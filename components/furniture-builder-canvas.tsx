@@ -514,7 +514,7 @@ function FloorPlane({ textureUrl }: { textureUrl?: string }) {
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         const anisotropyTarget = Math.max(1, Math.min(maxSupportedAnisotropy ?? 16, 16))
@@ -652,7 +652,7 @@ function RoomWalls({
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         loadedTexture.anisotropy = 16
@@ -714,7 +714,7 @@ function RoomWalls({
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         loadedTexture.anisotropy = 16
@@ -1123,7 +1123,7 @@ const MaterialTexture = React.memo(
             loadedTexture.repeat.set(repeatX, repeatY)
 
             if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-              ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+              ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
             }
 
             loadedTexture.flipY = false
@@ -2802,10 +2802,10 @@ function DetailedFurnitureModel({
   const drawerHandleColor = drawerConfig?.handleColor || "#C0C0C0"
   const drawerHandleMaterialOverride = drawerHandleModelUrl
     ? {
-        color: drawerHandleColor,
-        metalness: 0.7,
-        roughness: 0.3,
-      }
+      color: drawerHandleColor,
+      metalness: 0.7,
+      roughness: 0.3,
+    }
     : undefined
 
   const drawerHandleRotation = drawerConfig?.handleRotation ?? DEFAULT_DRAWER_HANDLE_ROTATION
@@ -3156,10 +3156,10 @@ function DetailedFurnitureModel({
   const doorHandleColor = doorConfig?.handleColor || "#C0C0C0"
   const handleMaterialOverride = doorHandleModelUrl
     ? {
-        color: doorHandleColor,
-        metalness: 0.7,
-        roughness: 0.3,
-      }
+      color: doorHandleColor,
+      metalness: 0.7,
+      roughness: 0.3,
+    }
     : undefined
 
   const handleSize = doorConfig ? (doorConfig as any).handleSize || "medium" : "medium"
@@ -3727,11 +3727,11 @@ function DetailedFurnitureModel({
           const dividerPosition: [number, number, number] =
             divider.type === "horizontal"
               ? [
-                  compartmentBounds.centerX,
-                  // FIX: Corrected Y position for horizontal dividers to match 2D view (inverted Y axis)
-                  compartmentBounds.y + compartmentBounds.height * (1 - divider.position),
-                  dividerZ,
-                ]
+                compartmentBounds.centerX,
+                // FIX: Corrected Y position for horizontal dividers to match 2D view (inverted Y axis)
+                compartmentBounds.y + compartmentBounds.height * (1 - divider.position),
+                dividerZ,
+              ]
               : [compartmentBounds.x + compartmentBounds.width * divider.position, compartmentBounds.centerY, dividerZ]
 
           const dividerDimensions: [number, number, number] =
@@ -3792,7 +3792,7 @@ function DetailedFurnitureModel({
                           modelUrl={clipperUrl}
                           position={[0, (doorHeight / 2) * 0.7, doorPanelThickness / 2 + 0.002]}
                           rotation={[0, 0, 0]}
-                          scale={0.01}
+                          scale={0.0005}
                         />
                         <Hardware3DComponent
                           hardwareId={`clipper-${assembly.key}-bottom`}
@@ -3800,7 +3800,7 @@ function DetailedFurnitureModel({
                           modelUrl={clipperUrl}
                           position={[0, -(doorHeight / 2) * 0.7, doorPanelThickness / 2 + 0.002]}
                           rotation={[0, 0, 0]}
-                          scale={0.01}
+                          scale={0.0005}
                         />
                       </>
                     )
@@ -3816,7 +3816,7 @@ function DetailedFurnitureModel({
                   modelUrl={hardwareUrls.mountingPlate}
                   position={[0, height * 0.3, -depth / 2 + panelThickness / 2]}
                   rotation={[0, Math.PI / 2, 0]}
-                  scale={0.01}
+                  scale={0.0005}
                 />
                 <Hardware3DComponent
                   hardwareId={`mount-plate-${assembly.key}-bottom`}
@@ -3824,7 +3824,7 @@ function DetailedFurnitureModel({
                   modelUrl={hardwareUrls.mountingPlate}
                   position={[0, -height * 0.3, -depth / 2 + panelThickness / 2]}
                   rotation={[0, Math.PI / 2, 0]}
-                  scale={0.01}
+                  scale={0.0005}
                 />
               </>
             )}
@@ -3873,7 +3873,7 @@ function DetailedFurnitureModel({
                           modelUrl={clipperUrl}
                           position={[0, (doorHeight / 2) * 0.7, doorPanelThickness / 2 + 0.002]}
                           rotation={[0, 0, 0]}
-                          scale={0.01}
+                          scale={0.0005}
                         />
                         <Hardware3DComponent
                           hardwareId={`clipper-${assembly.key}-bottom`}
@@ -3881,7 +3881,7 @@ function DetailedFurnitureModel({
                           modelUrl={clipperUrl}
                           position={[0, -(doorHeight / 2) * 0.7, doorPanelThickness / 2 + 0.002]}
                           rotation={[0, 0, 0]}
-                          scale={0.01}
+                          scale={0.0005}
                         />
                       </>
                     )
@@ -3897,7 +3897,7 @@ function DetailedFurnitureModel({
                   modelUrl={hardwareUrls.mountingPlate}
                   position={[0, height * 0.3, -depth / 2 + panelThickness / 2]}
                   rotation={[0, Math.PI / 2, 0]}
-                  scale={0.01}
+                  scale={0.0005}
                 />
                 <Hardware3DComponent
                   hardwareId={`mount-plate-${assembly.key}-bottom`}
@@ -3905,7 +3905,7 @@ function DetailedFurnitureModel({
                   modelUrl={hardwareUrls.mountingPlate}
                   position={[0, -height * 0.3, -depth / 2 + panelThickness / 2]}
                   rotation={[0, Math.PI / 2, 0]}
-                  scale={0.01}
+                  scale={0.0005}
                 />
               </>
             )}
@@ -4597,7 +4597,7 @@ export function FurnitureBuilderCanvas({
           ref={(controls) => {
             if (controls) {
               controlsRefState.current = controls
-              ;(controls as any).__flyThroughRef = true
+                ; (controls as any).__flyThroughRef = true
             }
           }}
           enabled={!isInteractingWithFurniture}
@@ -4608,7 +4608,7 @@ export function FurnitureBuilderCanvas({
           onUpdate={(self) => {
             // Store reference for FlyThroughZoom component
             if (self && !(window as any).__orbitControls) {
-              ;(window as any).__orbitControls = self
+              ; (window as any).__orbitControls = self
             }
           }}
         />
