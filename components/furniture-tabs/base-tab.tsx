@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 import Image from "next/image"
 import { getAllHardwareComponents, type HardwareComponent } from "@/utils/hardware-components-service"
 
-export type BaseType = "none" | "plinth" | "wall-mounted" | "legs"
+export type BaseType = "none" | "plinth" | "wall-mounted" | "legs" | "standard" | "floating"
 
 export type BasePlacementType = "none" | "corners" | "center" | "front-back" | "left-right" | "wall"
 

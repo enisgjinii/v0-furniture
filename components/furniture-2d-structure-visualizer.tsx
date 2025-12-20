@@ -3,7 +3,7 @@
 import type React from "react"
 import { useState, useRef, useCallback, useEffect, useMemo } from "react"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { RotateCcw } from "lucide-react"
 import type { BaseConfig } from "@/components/furniture-tabs/base-tab"
 
@@ -1964,9 +1964,8 @@ export function Furniture2DStructureVisualizer({
                   {/* Compartment background - only for leaf compartments */}
                   {isLeaf && (
                     <div
-                      className={`absolute transition-all cursor-pointer ${
-                        isSelected ? "bg-blue-50" : isHovered ? "bg-gray-50" : "bg-white"
-                      }`}
+                      className={`absolute transition-all cursor-pointer ${isSelected ? "bg-blue-50" : isHovered ? "bg-gray-50" : "bg-white"
+                        }`}
                       style={{
                         left: effectiveBounds.x * scale,
                         top: effectiveBounds.y * scale,
@@ -2252,6 +2251,7 @@ export function Furniture2DStructureVisualizer({
       {/* Add Divider Dialog */}
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
         <DialogContent className="w-auto max-w-xs p-4 z-[70]">
+          <DialogTitle className="sr-only">Add Divider</DialogTitle>
           <div className="space-y-3">
             <Button
               variant="outline"
