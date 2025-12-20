@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server"
 // TEMPORARY - Set to true to bypass auth checks for testing
 const BYPASS_AUTH = true
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   // TEMPORARY - Skip all checks when testing (put this first)
   if (BYPASS_AUTH) {
     console.log("[Middleware] BYPASSING ALL AUTH CHECKS FOR TESTING")
