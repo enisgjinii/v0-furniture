@@ -371,13 +371,19 @@ function LegModel({
     return clone
   }, [color, scene])
 
-  const { centeredScene, sourceSize } = useMemo(() => {
+  const { alignedScene, sourceSize } = useMemo(() => {
     const clone = processedScene.clone(true)
     const box = new THREE.Box3().setFromObject(clone)
     const size = box.getSize(new THREE.Vector3(1, 1, 1))
+
+    // Align model so it sits on the ground:
+    // - X/Z centered
+    // - bottom (minY) at 0
     const center = box.getCenter(new THREE.Vector3())
-    clone.position.set(-center.x, -center.y, -center.z)
-    return { centeredScene: clone, sourceSize: size }
+    const min = box.min
+    clone.position.set(-center.x, -min.y, -center.z)
+
+    return { alignedScene: clone, sourceSize: size }
   }, [processedScene])
 
   const safeTargetHeight = targetHeightMeters > 0 ? targetHeightMeters : sourceSize.y || 0.1
@@ -385,7 +391,7 @@ function LegModel({
 
   return (
     <group position={position} scale={[uniformScale, uniformScale, uniformScale]}>
-      <primitive object={centeredScene} />
+      <primitive object={alignedScene} />
     </group>
   )
 }
