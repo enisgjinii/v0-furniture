@@ -251,7 +251,7 @@ export const BEVEL_TYPES = [
     description: "Diagonal cut on the left side",
     icon: "📐",
     dimensions: { width: 300, height: 200, depth: 60, bevelWidth: 120 },
-    comingSoon: true,
+    comingSoon: false,
   },
   {
     id: "right",
@@ -259,7 +259,7 @@ export const BEVEL_TYPES = [
     description: "Diagonal cut on the right side",
     icon: "📐",
     dimensions: { width: 300, height: 200, depth: 60, bevelWidth: 120 },
-    comingSoon: true,
+    comingSoon: false,
   },
   {
     id: "back",
@@ -267,7 +267,7 @@ export const BEVEL_TYPES = [
     description: "Diagonal cut on the back",
     icon: "📐",
     dimensions: { width: 300, height: 200, depth: 60, bevelDepth: 34, bevelHeight: 120 },
-    comingSoon: true,
+    comingSoon: false,
   },
 ]
 
