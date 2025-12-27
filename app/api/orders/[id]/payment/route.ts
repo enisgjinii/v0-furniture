@@ -31,7 +31,8 @@ async function getUserIdFromAuthHeader(req: Request): Promise<string | null> {
 }
 
 // POST /api/orders/[id]/payment - Create payment session for order
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   try {
     const userId = await getUserIdFromAuthHeader(req)
     if (!userId) {
@@ -41,7 +42,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const supabase = getAdminClient()
 
     // Get the order details
-    const { data: order, error: orderError } = await supabase.from("orders").select("*").eq("id", params.id).single()
+    const { data: order, error: orderError } = await supabase.from("orders").select("*").eq("id", id).single()
 
     if (orderError || !order) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 })
@@ -83,12 +84,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         status: "pending_payment",
         updated_at: new Date().toISOString(),
       })
-      .eq("id", params.id)
+      .eq("id", id)
 
     // Add timeline event
     await supabase.from("order_timeline").insert([
       {
-        order_id: params.id,
+        order_id: id,
         status: "pending_payment",
         details: `Payment session created: ${session.id}`,
         created_by: userId,

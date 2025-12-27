@@ -29,7 +29,8 @@ async function getUserIdFromAuthHeader(req: Request): Promise<string | null> {
 }
 
 // GET /api/orders/[id] - Get order details
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   try {
     const userId = await getUserIdFromAuthHeader(req)
     if (!userId) {
@@ -76,7 +77,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
         customer_approval,
         cutting_list_generated
       `)
-      .eq("id", params.id)
+      .eq("id", id)
       .single()
 
     if (error) {
@@ -95,7 +96,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const { data: items, error: itemsError } = await supabase
       .from("order_items")
       .select("id, order_id, description, price, quantity, created_at")
-      .eq("order_id", params.id)
+      .eq("order_id", id)
 
     if (itemsError) {
       console.warn("Error fetching order items:", itemsError)
@@ -105,7 +106,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const { data: timeline, error: timelineError } = await supabase
       .from("order_timeline")
       .select("id, order_id, status, details, created_by, created_at")
-      .eq("order_id", params.id)
+      .eq("order_id", id)
       .order("created_at", { ascending: false })
 
     if (timelineError) {
@@ -131,7 +132,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
 }
 
 // PATCH /api/orders/[id] - Update order
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   try {
     const userId = await getUserIdFromAuthHeader(req)
     if (!userId) {
@@ -152,7 +154,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     if (production_status) updateData.production_status = production_status
     if (customer_approval !== undefined) updateData.customer_approval = customer_approval
 
-    const { error } = await supabase.from("orders").update(updateData).eq("id", params.id)
+    const { error } = await supabase.from("orders").update(updateData).eq("id", id)
 
     if (error) {
       console.error("Error updating order:", error)
@@ -163,7 +165,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     if (status) {
       await supabase.from("order_timeline").insert([
         {
-          order_id: params.id,
+          order_id: id,
           status,
           details: `Order status updated to ${status}`,
           created_by: userId,
@@ -179,7 +181,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 }
 
 // DELETE /api/orders/[id] - Delete order
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   try {
     const userId = await getUserIdFromAuthHeader(req)
     if (!userId) {
@@ -188,7 +191,7 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
 
     const supabase = getAdminClient()
 
-    const { error } = await supabase.from("orders").delete().eq("id", params.id)
+    const { error } = await supabase.from("orders").delete().eq("id", id)
 
     if (error) {
       console.error("Error deleting order:", error)

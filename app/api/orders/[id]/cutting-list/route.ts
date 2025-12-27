@@ -31,7 +31,8 @@ async function getUserIdFromAuthHeader(req: Request): Promise<string | null> {
 }
 
 // POST /api/orders/[id]/cutting-list - Generate cutting list for order
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   try {
     const userId = await getUserIdFromAuthHeader(req)
     if (!userId) {
@@ -41,7 +42,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const supabase = getAdminClient()
 
     // Get the order details
-    const { data: order, error: orderError } = await supabase.from("orders").select("*").eq("id", params.id).single()
+    const { data: order, error: orderError } = await supabase.from("orders").select("*").eq("id", id).single()
 
     if (orderError || !order) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 })
@@ -94,7 +95,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
     // Store cutting list items in database
     const cuttingListItems = validatedInput.line_items.map((item) => ({
-      order_id: params.id,
+      order_id: id,
       material_name: item.material_name,
       plate_number: item.plate_number.toString(),
       plate_notes: item.plate_notes || null,
@@ -130,7 +131,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         status: "processing",
         updated_at: new Date().toISOString(),
       })
-      .eq("id", params.id)
+      .eq("id", id)
 
     if (updateError) {
       console.error("Error updating order:", updateError)
@@ -140,7 +141,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     // Add timeline event
     await supabase.from("order_timeline").insert([
       {
-        order_id: params.id,
+        order_id: id,
         status: "cutting_list_generated",
         details: `Cutting list generated: ${fileName}`,
         created_by: userId,
@@ -174,7 +175,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 }
 
 // GET /api/orders/[id]/cutting-list - Get cutting list items for order
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   try {
     const userId = await getUserIdFromAuthHeader(req)
     if (!userId) {
@@ -187,7 +189,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const { data: items, error } = await supabase
       .from("cutting_list_items")
       .select("*")
-      .eq("order_id", params.id)
+      .eq("order_id", id)
       .order("created_at", { ascending: true })
 
     if (error) {

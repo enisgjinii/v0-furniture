@@ -2,21 +2,20 @@ import { type NextRequest, NextResponse } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 import { generateCuttingListExcel } from "@/lib/excel-handler"
 
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id: orderId } = await params
   try {
     const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
       cookies: {
         get() {
           return undefined
         },
-        set() {},
-        remove() {},
+        set() { },
+        remove() { },
       },
     })
 
-    console.log("[v0] Download API - Order ID:", params.id)
-
-    const orderId = params.id
+    console.log("[v0] Download API - Order ID:", orderId)
 
     // Get order with cutting list items
     const { data: order, error: orderError } = await supabase
@@ -60,17 +59,19 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     console.log("[v0] Download API - Generating cutting list Excel for order:", orderId)
     const excelBuffer = await generateCuttingListExcel(order)
 
-    // Convert buffer to array buffer for response
-    const arrayBuffer = excelBuffer instanceof ArrayBuffer ? excelBuffer : excelBuffer.buffer
+    // Convert to proper format for response
+    const responseBody = Buffer.isBuffer(excelBuffer)
+      ? excelBuffer
+      : Buffer.from(excelBuffer as ArrayBuffer)
 
-    console.log("[v0] Download API - Excel file generated successfully, size:", arrayBuffer.byteLength)
+    console.log("[v0] Download API - Excel file generated successfully, size:", responseBody.length)
 
     // Return file as download
-    return new NextResponse(arrayBuffer, {
+    return new NextResponse(responseBody as unknown as BodyInit, {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "Content-Disposition": `attachment; filename="CuttingList_Order_${orderId.slice(0, 8)}.xlsx"`,
-        "Content-Length": arrayBuffer.byteLength.toString(),
+        "Content-Length": responseBody.length.toString(),
       },
     })
   } catch (error) {
