@@ -635,7 +635,7 @@ export function FurnitureBuilder({ initialConfigId = null }) {
           mountingStripCost +
           columnDividersCost +
           edgeBandingCost) *
-        100,
+          100,
       ) / 100
     )
   }

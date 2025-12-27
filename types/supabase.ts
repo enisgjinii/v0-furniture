@@ -96,4 +96,4 @@ export type Database = {
 }
 
 // Profile type for easier usage in components
-export type Profile = Database['public']['Tables']['profiles']['Row']
+export type Profile = Database["public"]["Tables"]["profiles"]["Row"]

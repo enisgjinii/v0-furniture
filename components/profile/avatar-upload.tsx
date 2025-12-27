@@ -33,13 +33,11 @@ export default function AvatarUpload({ userId, avatarUrl }: AvatarUploadProps) {
     const fetchUserData = async () => {
       try {
         const supabase = getSupabaseClient()
-        
+
         // Get user data for initials
         const { data: userData } = await supabase.auth.getUser()
         if (userData?.user) {
-          const name = userData.user.user_metadata?.full_name || 
-                      userData.user.email?.split('@')[0] || 
-                      'User'
+          const name = userData.user.user_metadata?.full_name || userData.user.email?.split("@")[0] || "User"
           setUserName(name)
         }
       } catch (error) {
@@ -61,7 +59,7 @@ export default function AvatarUpload({ userId, avatarUrl }: AvatarUploadProps) {
 
       const file = event.target.files[0]
       console.log("Selected file:", file.name, "Size:", Math.round(file.size / 1024), "KB")
-      
+
       // Check file size (max 1MB)
       if (file.size > 1024 * 1024) {
         throw new Error("File size must be less than 1MB")
@@ -79,13 +77,13 @@ export default function AvatarUpload({ userId, avatarUrl }: AvatarUploadProps) {
       // Check if the avatars bucket exists
       console.log("Checking avatars bucket...")
       try {
-        const { data: bucketData, error: bucketError } = await supabase.storage.getBucket('avatars')
-        
-        if (bucketError && bucketError.message.includes('not found')) {
+        const { data: bucketData, error: bucketError } = await supabase.storage.getBucket("avatars")
+
+        if (bucketError && bucketError.message.includes("not found")) {
           console.log("Creating avatars bucket...")
-          await supabase.storage.createBucket('avatars', {
+          await supabase.storage.createBucket("avatars", {
             public: true,
-            fileSizeLimit: 1024 * 1024 // 1MB
+            fileSizeLimit: 1024 * 1024, // 1MB
           })
         }
       } catch (bucketError) {
@@ -94,12 +92,10 @@ export default function AvatarUpload({ userId, avatarUrl }: AvatarUploadProps) {
 
       // Upload the file to Supabase Storage
       console.log("Uploading to path:", filePath)
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from("avatars")
-        .upload(filePath, file, {
-          upsert: true,
-          cacheControl: '3600'
-        })
+      const { data: uploadData, error: uploadError } = await supabase.storage.from("avatars").upload(filePath, file, {
+        upsert: true,
+        cacheControl: "3600",
+      })
 
       if (uploadError) {
         console.error("Upload error:", uploadError)
@@ -115,21 +111,19 @@ export default function AvatarUpload({ userId, avatarUrl }: AvatarUploadProps) {
 
       // Update profile in auth metadata
       const { error: metadataError } = await supabase.auth.updateUser({
-        data: { avatar_url: publicUrl }
+        data: { avatar_url: publicUrl },
       })
-      
+
       if (metadataError) {
         console.warn("Metadata update error:", metadataError)
       }
 
       // Update the profile with the new avatar URL
-      const { error: updateError } = await supabase
-        .from("profiles")
-        .upsert({
-          id: userId,
-          avatar_url: publicUrl,
-          updated_at: new Date().toISOString()
-        })
+      const { error: updateError } = await supabase.from("profiles").upsert({
+        id: userId,
+        avatar_url: publicUrl,
+        updated_at: new Date().toISOString(),
+      })
 
       if (updateError) {
         console.error("Profile update error:", updateError)
@@ -138,17 +132,17 @@ export default function AvatarUpload({ userId, avatarUrl }: AvatarUploadProps) {
 
       // Update state
       setCurrentAvatarUrl(publicUrl)
-      
+
       toast({
         title: "Avatar updated",
-        description: "Your profile picture has been updated successfully."
+        description: "Your profile picture has been updated successfully.",
       })
     } catch (error: any) {
       console.error("Error uploading avatar:", error)
       toast({
         title: "Upload failed",
         description: error.message || "There was a problem uploading your avatar.",
-        variant: "destructive"
+        variant: "destructive",
       })
       // Revert preview to current avatar
       setPreviewUrl(currentAvatarUrl)
@@ -166,37 +160,33 @@ export default function AvatarUpload({ userId, avatarUrl }: AvatarUploadProps) {
       const supabase = getSupabaseClient()
 
       // Extract the file path from the URL
-      const urlParts = currentAvatarUrl.split('/')
+      const urlParts = currentAvatarUrl.split("/")
       const fileName = urlParts[urlParts.length - 1]
-      
+
       console.log("Removing file:", fileName)
 
       // Remove from storage
-      const { error: removeError } = await supabase.storage
-        .from("avatars")
-        .remove([fileName])
-        
+      const { error: removeError } = await supabase.storage.from("avatars").remove([fileName])
+
       if (removeError) {
         console.warn("Storage removal error:", removeError)
       }
 
       // Update auth metadata
       const { error: metadataError } = await supabase.auth.updateUser({
-        data: { avatar_url: null }
+        data: { avatar_url: null },
       })
-      
+
       if (metadataError) {
         console.warn("Metadata update error:", metadataError)
       }
 
       // Update profile
-      const { error: updateError } = await supabase
-        .from("profiles")
-        .upsert({
-          id: userId,
-          avatar_url: null,
-          updated_at: new Date().toISOString()
-        })
+      const { error: updateError } = await supabase.from("profiles").upsert({
+        id: userId,
+        avatar_url: null,
+        updated_at: new Date().toISOString(),
+      })
 
       if (updateError) {
         console.error("Profile update error:", updateError)
@@ -206,17 +196,17 @@ export default function AvatarUpload({ userId, avatarUrl }: AvatarUploadProps) {
       // Update state
       setCurrentAvatarUrl(null)
       setPreviewUrl(null)
-      
+
       toast({
         title: "Avatar removed",
-        description: "Your profile picture has been removed."
+        description: "Your profile picture has been removed.",
       })
     } catch (error: any) {
       console.error("Error removing avatar:", error)
       toast({
         title: "Removal failed",
         description: error.message || "There was a problem removing your avatar.",
-        variant: "destructive"
+        variant: "destructive",
       })
     } finally {
       setUploading(false)
@@ -225,13 +215,13 @@ export default function AvatarUpload({ userId, avatarUrl }: AvatarUploadProps) {
 
   const getInitials = () => {
     // Get user initials for avatar fallback
-    if (!userName || userName === 'User') return 'U'
-    
+    if (!userName || userName === "User") return "U"
+
     return userName
-      .split(' ')
+      .split(" ")
       .map((part: string) => part[0])
       .slice(0, 2)
-      .join('')
+      .join("")
       .toUpperCase()
   }
 
@@ -244,7 +234,7 @@ export default function AvatarUpload({ userId, avatarUrl }: AvatarUploadProps) {
           <AvatarFallback className="text-2xl">{getInitials()}</AvatarFallback>
         )}
       </Avatar>
-      
+
       <div className="flex flex-col gap-2">
         <Label htmlFor="avatar" className="cursor-pointer">
           <div className="flex items-center gap-2">
@@ -262,23 +252,15 @@ export default function AvatarUpload({ userId, avatarUrl }: AvatarUploadProps) {
             className="sr-only"
           />
         </Label>
-        
+
         {currentAvatarUrl && (
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={removeAvatar}
-            disabled={uploading}
-            className="text-destructive"
-          >
+          <Button variant="outline" size="sm" onClick={removeAvatar} disabled={uploading} className="text-destructive">
             <X className="h-4 w-4 mr-2" />
             Remove Avatar
           </Button>
         )}
-        
-        <p className="text-sm text-muted-foreground">
-          JPG, GIF or PNG. Max size 1MB.
-        </p>
+
+        <p className="text-sm text-muted-foreground">JPG, GIF or PNG. Max size 1MB.</p>
       </div>
     </div>
   )

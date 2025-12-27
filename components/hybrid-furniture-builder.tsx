@@ -318,7 +318,7 @@ function FurnitureLibrary({ className }: { className?: string }) {
       height: model.height,
       depth: model.depth,
     }
-    e.dataTransfer.setData("application/json", JSON.JSON.stringify(dragData))
+    e.dataTransfer.setData("application/json", JSON.stringify(dragData))
   }
 
   const handleAddFurniture = (model: any) => {
@@ -525,7 +525,7 @@ function FurnitureLibrary({ className }: { className?: string }) {
 
 // Define interfaces for new configuration system
 interface BackPanelConfig {
-  inset: boolean
+  inset?: boolean
   thickness: number
   noOffset?: boolean
   material?: string
@@ -776,26 +776,34 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     loadDefaultMaterials()
   }, [])
 
-  const updateCompartmentConfigsState = useCallback(
-    (updater: (prev: CompartmentConfig[]) => CompartmentConfig[]) => {
-      setCompartmentConfigs((prev) => {
-        const next = updater(prev)
-        if (next === prev) {
-          return prev
-        }
+  const updateCompartmentConfigsState = useCallback((updater: (prev: CompartmentConfig[]) => CompartmentConfig[]) => {
+    setCompartmentConfigs((prev) => {
+      const next = updater(prev)
+      if (next === prev) {
+        return prev
+      }
+      // Only update local state here - store update is handled by useEffect below
+      return next
+    })
+  }, [])
 
-        if (selectedFurnitureId && selectedFurniture) {
-          updateFurnitureConfiguration(selectedFurnitureId, {
-            ...selectedFurniture.configuration,
-            compartmentConfigs: next,
-          })
-        }
+  // Persist compartmentConfigs to the furniture store in an effect to avoid
+  // updating other components while rendering this one.
+  useEffect(() => {
+    if (!selectedFurnitureId) return
 
-        return next
-      })
-    },
-    [selectedFurnitureId, selectedFurniture, updateFurnitureConfiguration],
-  )
+    const latestFurniture = useFurnitureStore.getState().roomFurniture?.find((f) => f.id === selectedFurnitureId)
+    if (!latestFurniture) return
+
+    // Compare to avoid unnecessary updates
+    const currentConfigs = latestFurniture.configuration?.compartmentConfigs
+    if (JSON.stringify(currentConfigs) === JSON.stringify(compartmentConfigs)) return
+
+    updateFurnitureConfiguration(selectedFurnitureId, {
+      ...latestFurniture.configuration,
+      compartmentConfigs,
+    })
+  }, [compartmentConfigs, selectedFurnitureId, updateFurnitureConfiguration])
 
   // Initialize default fronts (double doors) when none exist so doors render by default
   useEffect(() => {
@@ -1432,7 +1440,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       configuration: {
         ...furnitureToClone.configuration,
         customDividers: furnitureToClone.configuration?.customDividers
-          ? JSON.parse(JSON.JSON.stringify(furnitureToClone.configuration.customDividers))
+          ? JSON.parse(JSON.stringify(furnitureToClone.configuration.customDividers))
           : [],
       },
     }
@@ -1520,7 +1528,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.JSON.stringify(payload),
+        body: JSON.stringify(payload),
       })
 
       const json = await res.json()
@@ -2340,8 +2348,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                   <CorpusTab
                     key={corpusResetTrigger}
                     furnitureType={selectedFurniture.type}
-                    baseConfig={baseConfig}
-                    onBaseConfigChange={handleBaseConfigChange}
                     shelfCount={shelfCount}
                     onShelfCountChange={handleShelfCountChange}
                     columnCount={columnCount}
@@ -2493,8 +2499,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                 <TabsContent value="corpus" className="mt-0">
                   <CorpusTab
                     furnitureType={selectedFurniture.type}
-                    baseConfig={baseConfig}
-                    onBaseConfigChange={handleBaseConfigChange}
                     shelfCount={shelfCount}
                     onShelfCountChange={handleShelfCountChange}
                     columnCount={columnCount}

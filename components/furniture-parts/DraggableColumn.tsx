@@ -22,7 +22,15 @@ interface DraggableColumnProps {
   }
 }
 
-export function DraggableColumn({ index, minX, maxX, dimensions, materialProps, onRemove, topProfile }: DraggableColumnProps) {
+export function DraggableColumn({
+  index,
+  minX,
+  maxX,
+  dimensions,
+  materialProps,
+  onRemove,
+  topProfile,
+}: DraggableColumnProps) {
   const columnPosition = useFurnitureStore(
     (state) => state.columnPositions.find((p) => p.index === index)?.position || 0,
   )

@@ -109,13 +109,17 @@ export function HandlesTab({
           handleConfig,
         }
       })
-      .filter((entry): entry is {
-        id: string
-        row: number
-        col: number
-        frontType: FrontConfig["type"]
-        handleConfig: HandleConfig
-      } => entry !== null)
+      .filter(
+        (
+          entry,
+        ): entry is {
+          id: string
+          row: number
+          col: number
+          frontType: FrontConfig["type"]
+          handleConfig: HandleConfig
+        } => entry !== null,
+      )
 
     return results.sort((a, b) => (a.row === b.row ? a.col - b.col : a.row - b.row))
   }, [
@@ -553,7 +557,8 @@ export function HandlesTab({
             </p>
             <div className="bg-blue-50 p-3 rounded-md">
               <p className="text-sm text-blue-800">
-                <strong>Drawer handles:</strong> Automatically centered horizontally, positioned near the top of each drawer front.
+                <strong>Drawer handles:</strong> Automatically centered horizontally, positioned near the top of each
+                drawer front.
               </p>
             </div>
             <div className="bg-green-50 p-3 rounded-md">
@@ -582,21 +587,29 @@ export function HandlesTab({
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600">With Handles:</span>
-                <Badge variant="outline">{compartmentsWithFronts.filter((c) => c.handleConfig.type !== "none").length}</Badge>
+                <Badge variant="outline">
+                  {compartmentsWithFronts.filter((c) => c.handleConfig.type !== "none").length}
+                </Badge>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600">No Handles:</span>
-                <Badge variant="outline">{compartmentsWithFronts.filter((c) => c.handleConfig.type === "none").length}</Badge>
+                <Badge variant="outline">
+                  {compartmentsWithFronts.filter((c) => c.handleConfig.type === "none").length}
+                </Badge>
               </div>
             </div>
             <div className="space-y-2">
               <div className="flex justify-between">
                 <span className="text-gray-600">Bar Handles:</span>
-                <Badge variant="outline">{compartmentsWithFronts.filter((c) => c.handleConfig.type === "bar").length}</Badge>
+                <Badge variant="outline">
+                  {compartmentsWithFronts.filter((c) => c.handleConfig.type === "bar").length}
+                </Badge>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600">Knobs:</span>
-                <Badge variant="outline">{compartmentsWithFronts.filter((c) => c.handleConfig.type === "knob").length}</Badge>
+                <Badge variant="outline">
+                  {compartmentsWithFronts.filter((c) => c.handleConfig.type === "knob").length}
+                </Badge>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600">Configuration:</span>

@@ -9,53 +9,53 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CreditCard, AlertCircle, CheckCircle, Lock, DollarSign } from "lucide-react"
 
 // This component will be replaced with Stripe Elements in the next step
-export default function PaymentForm({ 
-  amount, 
-  onSuccess, 
-  onCancel 
-}: { 
-  amount: number; 
-  onSuccess: () => void; 
-  onCancel: () => void; 
+export default function PaymentForm({
+  amount,
+  onSuccess,
+  onCancel,
+}: {
+  amount: number
+  onSuccess: () => void
+  onCancel: () => void
 }) {
   const [paymentMethod, setPaymentMethod] = useState("card")
   const [isProcessing, setIsProcessing] = useState(false)
   const [error, setError] = useState("")
-  
+
   // Mock form data - this will be replaced with Stripe Elements
   const [cardData, setCardData] = useState({
     cardNumber: "",
     cardholderName: "",
     expiryDate: "",
-    cvv: ""
+    cvv: "",
   })
-  
+
   const handleChange = (field: string, value: string) => {
     setCardData({
       ...cardData,
-      [field]: value
+      [field]: value,
     })
-    
+
     // Clear any previous errors
     if (error) setError("")
   }
-  
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     // Basic validation
     if (!cardData.cardNumber || !cardData.cardholderName || !cardData.expiryDate || !cardData.cvv) {
       setError("Please fill in all required fields")
       return
     }
-    
+
     // Simulate payment processing
     setIsProcessing(true)
-    
+
     try {
       // This is where we would integrate with Stripe
-      await new Promise(resolve => setTimeout(resolve, 2000))
-      
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+
       // Simulate success
       setIsProcessing(false)
       onSuccess()
@@ -65,7 +65,7 @@ export default function PaymentForm({
       console.error("Payment error:", err)
     }
   }
-  
+
   return (
     <Card className="w-full max-w-lg mx-auto">
       <CardHeader>
@@ -73,9 +73,7 @@ export default function PaymentForm({
           <Lock className="h-5 w-5 mr-2" />
           Secure Payment
         </CardTitle>
-        <CardDescription>
-          Your payment information is secure with our payment provider
-        </CardDescription>
+        <CardDescription>Your payment information is secure with our payment provider</CardDescription>
       </CardHeader>
       <CardContent>
         <Tabs value={paymentMethod} onValueChange={setPaymentMethod}>
@@ -103,7 +101,7 @@ export default function PaymentForm({
                     autoComplete="cc-number"
                   />
                 </div>
-                
+
                 <div className="space-y-2">
                   <Label htmlFor="cardholderName">Cardholder Name</Label>
                   <Input
@@ -114,7 +112,7 @@ export default function PaymentForm({
                     autoComplete="cc-name"
                   />
                 </div>
-                
+
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="expiryDate">Expiry Date</Label>
@@ -140,14 +138,14 @@ export default function PaymentForm({
                     />
                   </div>
                 </div>
-                
+
                 {error && (
                   <div className="bg-red-50 p-3 rounded-md flex items-start">
                     <AlertCircle className="h-5 w-5 text-red-500 mr-2 mt-0.5" />
                     <p className="text-red-700 text-sm">{error}</p>
                   </div>
                 )}
-                
+
                 <div className="mt-2 p-3 bg-gray-50 rounded-md flex items-center justify-between">
                   <span className="text-sm font-medium">Total Amount:</span>
                   <span className="text-lg font-bold">${amount.toFixed(2)}</span>

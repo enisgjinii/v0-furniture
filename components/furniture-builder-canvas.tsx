@@ -514,7 +514,7 @@ function FloorPlane({ textureUrl }: { textureUrl?: string }) {
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         const anisotropyTarget = Math.max(1, Math.min(maxSupportedAnisotropy ?? 16, 16))
@@ -556,7 +556,12 @@ function RoomWalls({
   floorTextureUrl,
   wallColor,
   wallTextureUrl,
-}: { showWalls: boolean; floorTextureUrl?: string; wallColor?: string; wallTextureUrl?: string }) {
+}: {
+  showWalls: boolean
+  floorTextureUrl?: string
+  wallColor?: string
+  wallTextureUrl?: string
+}) {
   const wallHeight = 3
   const roomSize = 5
 
@@ -652,7 +657,7 @@ function RoomWalls({
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         loadedTexture.anisotropy = 16
@@ -714,7 +719,7 @@ function RoomWalls({
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-          ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+          ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
         }
 
         loadedTexture.anisotropy = 16
@@ -1049,13 +1054,7 @@ function calculateCompartmentBounds(
 // --- MATERIAL TEXTURE COMPONENT ---
 
 const MaterialTexture = React.memo(
-  ({
-    materialId,
-    fallbackColor = "#D2B48C",
-  }: {
-    materialId?: string
-    fallbackColor?: string
-  }) => {
+  ({ materialId, fallbackColor = "#D2B48C" }: { materialId?: string; fallbackColor?: string }) => {
     const materialRef = React.useRef<THREE.MeshStandardMaterial | null>(null)
     const { gl } = useThree()
 
@@ -1123,7 +1122,7 @@ const MaterialTexture = React.memo(
             loadedTexture.repeat.set(repeatX, repeatY)
 
             if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
-              ; (loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
+              ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
             }
 
             loadedTexture.flipY = false
@@ -1459,7 +1458,6 @@ function computeBaseCenterY(
   console.log("[v0] computeBaseCenterY result (ground):", { contactY, result, modelHeight, baseHeight })
   return result
 }
-
 
 interface AccessoryHelperProps {
   baseConfig: BaseConfig
@@ -1844,7 +1842,6 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
   if (!baseConfig || baseConfig.disabled || baseConfig.type === "none") {
     return null
   }
-
 
   const fallback = (
     <SimpleLegFallback
@@ -2816,10 +2813,10 @@ function DetailedFurnitureModel({
   const drawerHandleColor = drawerConfig?.handleColor || "#C0C0C0"
   const drawerHandleMaterialOverride = drawerHandleModelUrl
     ? {
-      color: drawerHandleColor,
-      metalness: 0.7,
-      roughness: 0.3,
-    }
+        color: drawerHandleColor,
+        metalness: 0.7,
+        roughness: 0.3,
+      }
     : undefined
 
   const drawerHandleRotation = drawerConfig?.handleRotation ?? DEFAULT_DRAWER_HANDLE_ROTATION
@@ -3096,10 +3093,7 @@ function DetailedFurnitureModel({
           <group key={`${config.id}-flap`}>
             <mesh position={[centerX, flapCenterY, flapZ]} castShadow receiveShadow>
               <boxGeometry args={[usableWidth * 0.98, flapHeight, flapThickness]} />
-              <MaterialTexture
-                materialId={frontMaterialId || bodyMaterialId}
-                fallbackColor={frontColor || bodyColor}
-              />
+              <MaterialTexture materialId={frontMaterialId || bodyMaterialId} fallbackColor={frontColor || bodyColor} />
             </mesh>
             <mesh
               position={[centerX, hingeY, Math.max(flapZ - flapThickness / 2 - 0.01, -depth / 2 + panelThickness)]}
@@ -3170,10 +3164,10 @@ function DetailedFurnitureModel({
   const doorHandleColor = doorConfig?.handleColor || "#C0C0C0"
   const handleMaterialOverride = doorHandleModelUrl
     ? {
-      color: doorHandleColor,
-      metalness: 0.7,
-      roughness: 0.3,
-    }
+        color: doorHandleColor,
+        metalness: 0.7,
+        roughness: 0.3,
+      }
     : undefined
 
   const handleSize = doorConfig ? (doorConfig as any).handleSize || "medium" : "medium"
@@ -3341,8 +3335,6 @@ function DetailedFurnitureModel({
     return baseElevation
   }, [baseConfig, height])
 
-
-
   console.log("[v0] Furniture elevation offset:", furnitureElevation)
   const mountingHoles = useMemo(() => {
     if (!hasMountingStrip) return null
@@ -3396,7 +3388,6 @@ function DetailedFurnitureModel({
           innerDepth={innerDepth}
         />
       )}
-
 
       {/* Furniture body - elevated if there's a ground-mounted base */}
       <group position={[0, furnitureElevation, 0]}>
@@ -3759,11 +3750,11 @@ function DetailedFurnitureModel({
           const dividerPosition: [number, number, number] =
             divider.type === "horizontal"
               ? [
-                compartmentBounds.centerX,
-                // FIX: Corrected Y position for horizontal dividers to match 2D view (inverted Y axis)
-                compartmentBounds.y + compartmentBounds.height * (1 - divider.position),
-                dividerZ,
-              ]
+                  compartmentBounds.centerX,
+                  // FIX: Corrected Y position for horizontal dividers to match 2D view (inverted Y axis)
+                  compartmentBounds.y + compartmentBounds.height * (1 - divider.position),
+                  dividerZ,
+                ]
               : [compartmentBounds.x + compartmentBounds.width * divider.position, compartmentBounds.centerY, dividerZ]
 
           const dividerDimensions: [number, number, number] =
@@ -4629,7 +4620,7 @@ export function FurnitureBuilderCanvas({
           ref={(controls) => {
             if (controls) {
               controlsRefState.current = controls
-                ; (controls as any).__flyThroughRef = true
+              ;(controls as any).__flyThroughRef = true
             }
           }}
           enabled={!isInteractingWithFurniture}
@@ -4640,7 +4631,7 @@ export function FurnitureBuilderCanvas({
           onUpdate={(self) => {
             // Store reference for FlyThroughZoom component
             if (self && !(window as any).__orbitControls) {
-              ; (window as any).__orbitControls = self
+              ;(window as any).__orbitControls = self
             }
           }}
         />

@@ -6,12 +6,12 @@ import { X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { 
-  saveConfiguration, 
-  isAuthenticated, 
-  getSupabaseClient, 
+import {
+  saveConfiguration,
+  isAuthenticated,
+  getSupabaseClient,
   type SavedConfiguration,
-  getConfigurationById
+  getConfigurationById,
 } from "@/utils/supabase-client"
 import { useToast } from "@/hooks/use-toast"
 
@@ -23,12 +23,12 @@ interface SaveConfigurationModalProps {
   existingConfigId?: string // Added this param to support editing
 }
 
-export function SaveConfigurationModal({ 
-  isOpen, 
-  onClose, 
-  currentConfig, 
+export function SaveConfigurationModal({
+  isOpen,
+  onClose,
+  currentConfig,
   onSaveSuccess,
-  existingConfigId 
+  existingConfigId,
 }: SaveConfigurationModalProps) {
   const [configName, setConfigName] = useState("")
   const [isSaving, setIsSaving] = useState(false)
@@ -55,7 +55,7 @@ export function SaveConfigurationModal({
 
     if (isOpen) {
       checkAuthentication()
-      
+
       // Load existing configuration if we're in edit mode
       if (existingConfigId) {
         setIsEditMode(true)
@@ -66,12 +66,12 @@ export function SaveConfigurationModal({
       }
     }
   }, [isOpen, existingConfigId])
-  
+
   const loadExistingConfig = async (configId: string) => {
     try {
       setIsLoading(true)
       const config = await getConfigurationById(configId)
-      
+
       if (config) {
         setConfigName(config.name)
       } else {
@@ -149,30 +149,30 @@ export function SaveConfigurationModal({
       const configToSave: SavedConfiguration = {
         ...currentConfig,
         name: configName,
-      };
-      
+      }
+
       // If editing, include the ID
       if (isEditMode && existingConfigId) {
-        configToSave.id = existingConfigId;
+        configToSave.id = existingConfigId
       }
 
       console.log(`${isEditMode ? "Updating" : "Saving"} configuration:`, {
         id: configToSave.id,
         name: configToSave.name,
         furniture_type: configToSave.furniture_type,
-      });
+      })
 
       try {
         const savedConfig = await saveConfiguration(configToSave)
         console.log("Configuration saved successfully:", {
           id: savedConfig.id,
-          name: savedConfig.name
-        });
+          name: savedConfig.name,
+        })
 
         toast({
           title: isEditMode ? "Configuration updated" : "Configuration saved",
-          description: isEditMode 
-            ? "Your furniture design has been updated successfully" 
+          description: isEditMode
+            ? "Your furniture design has been updated successfully"
             : "Your furniture design has been saved successfully",
         })
 
@@ -180,8 +180,8 @@ export function SaveConfigurationModal({
         onClose()
       } catch (error: any) {
         // More specific error handling
-        console.error("Supabase error saving configuration:", error);
-        throw new Error(error?.message || "Failed to save to database");
+        console.error("Supabase error saving configuration:", error)
+        throw new Error(error?.message || "Failed to save to database")
       }
     } catch (error) {
       console.error("Error saving configuration:", error)
@@ -248,9 +248,7 @@ export function SaveConfigurationModal({
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 w-full max-w-md">
         <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold">
-            {isEditMode ? "Update Design" : "Save Design"}
-          </h2>
+          <h2 className="text-xl font-bold">{isEditMode ? "Update Design" : "Save Design"}</h2>
           <Button variant="ghost" size="icon" onClick={onClose}>
             <X className="h-4 w-4" />
           </Button>

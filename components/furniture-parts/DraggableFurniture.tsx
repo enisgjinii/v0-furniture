@@ -8,7 +8,7 @@ import { useDrag } from "@use-gesture/react"
 import * as THREE from "three"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { Html } from "@react-three/drei"
-import { RotateCw } from 'lucide-react'
+import { RotateCw } from "lucide-react"
 
 interface DraggableFurnitureProps {
   id: string
@@ -38,13 +38,13 @@ export function DraggableFurniture({
   const meshRef = useRef<THREE.Group>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
-  
+
   const targetPositionRef = useRef<THREE.Vector3>(new THREE.Vector3(...position))
   const dragOffsetRef = useRef<THREE.Vector3>(new THREE.Vector3())
   const isDraggingRef = useRef(false)
   const raycasterRef = useRef(new THREE.Raycaster())
   const pointerRef = useRef(new THREE.Vector2())
-  
+
   const { camera, gl } = useThree()
 
   const updateFurniturePosition = useFurnitureStore((state) => state.updateFurniturePosition)
@@ -87,7 +87,7 @@ export function DraggableFurniture({
   const getBackEdgeZ = (
     pos: [number, number, number],
     dims: { width: number; height: number; depth: number },
-    rot: [number, number, number]
+    rot: [number, number, number],
   ): number => {
     const halfDepth = dims.depth / 100 / 2
     const rotY = rot[1]
@@ -99,7 +99,7 @@ export function DraggableFurniture({
     pos: [number, number, number],
     dims: { width: number; height: number; depth: number },
     rot: [number, number, number],
-    excludeId: string
+    excludeId: string,
   ): boolean => {
     const halfWidth = dims.width / 100 / 2
     const halfDepth = dims.depth / 100 / 2
@@ -140,24 +140,24 @@ export function DraggableFurniture({
     let snappedPos: [number, number, number] = [...pos]
     let bestSnapDistance = SNAP_THRESHOLD
     let foundSnap = false
-    
+
     const currentHalfWidth = dimensions.width / 100 / 2
     const currentHalfDepth = dimensions.depth / 100 / 2
-    
+
     for (const other of roomFurniture) {
       if (other.id === id) continue
-      
+
       const otherHalfWidth = other.dimensions.width / 100 / 2
       const otherHalfDepth = other.dimensions.depth / 100 / 2
-      
+
       // Check for side-by-side snapping on X-axis (left-right)
       const currentX = pos[0]
       const otherX = other.position[0]
-      
+
       // Try snapping to right side of other furniture
       const snapToRightX = otherX + otherHalfWidth + currentHalfWidth
       const distanceToRight = Math.abs(currentX - snapToRightX)
-      
+
       if (distanceToRight < bestSnapDistance) {
         const testPos: [number, number, number] = [snapToRightX, pos[1], pos[2]]
         if (!checkCollision(testPos, dimensions, rotation, id)) {
@@ -166,11 +166,11 @@ export function DraggableFurniture({
           bestSnapDistance = distanceToRight
         }
       }
-      
+
       // Try snapping to left side of other furniture
       const snapToLeftX = otherX - otherHalfWidth - currentHalfWidth
       const distanceToLeft = Math.abs(currentX - snapToLeftX)
-      
+
       if (distanceToLeft < bestSnapDistance) {
         const testPos: [number, number, number] = [snapToLeftX, pos[1], pos[2]]
         if (!checkCollision(testPos, dimensions, rotation, id)) {
@@ -179,7 +179,7 @@ export function DraggableFurniture({
           bestSnapDistance = distanceToLeft
         }
       }
-      
+
       // If snapped on X-axis, also try to align Z-axis (depth)
       if (foundSnap) {
         const zDistance = Math.abs(pos[2] - other.position[2])
@@ -188,7 +188,7 @@ export function DraggableFurniture({
         }
       }
     }
-    
+
     return snappedPos
   }
 
@@ -227,11 +227,7 @@ export function DraggableFurniture({
         raycaster.ray.intersectPlane(floorPlane, intersectionPoint)
 
         if (intersectionPoint) {
-          dragOffsetRef.current.set(
-            position[0] - intersectionPoint.x,
-            0,
-            position[2] - intersectionPoint.z
-          )
+          dragOffsetRef.current.set(position[0] - intersectionPoint.x, 0, position[2] - intersectionPoint.z)
         }
       }
 
@@ -257,13 +253,13 @@ export function DraggableFurniture({
           ]
 
           let constrainedPosition = constrainToRoom(newPosition)
-          
+
           // Check for collision and adjust if needed
           if (checkCollision(constrainedPosition, dimensions, rotation, id)) {
             // If there's a collision, keep the current position (don't allow movement)
             constrainedPosition = [meshRef.current.position.x, position[1], meshRef.current.position.z]
           }
-          
+
           const snappedPosition = snapToNearbyFurniture(constrainedPosition)
           const finalPosition = magnetizePosition(snappedPosition)
 

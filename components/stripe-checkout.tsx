@@ -1,25 +1,16 @@
-'use client'
+"use client"
 
-import { useEffect, useState } from 'react'
-import {
-  EmbeddedCheckoutProvider,
-  EmbeddedCheckout,
-} from '@stripe/react-stripe-js'
-import { loadStripe } from '@stripe/stripe-js'
+import { useEffect, useState } from "react"
+import { EmbeddedCheckoutProvider, EmbeddedCheckout } from "@stripe/react-stripe-js"
+import { loadStripe } from "@stripe/stripe-js"
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!)
 
-export function StripeCheckout({
-  clientSecret,
-  onComplete,
-}: {
-  clientSecret: string
-  onComplete?: () => void
-}) {
+export function StripeCheckout({ clientSecret, onComplete }: { clientSecret: string; onComplete?: () => void }) {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    console.log('[v0] StripeCheckout mounted with clientSecret:', clientSecret ? 'present' : 'missing')
+    console.log("[v0] StripeCheckout mounted with clientSecret:", clientSecret ? "present" : "missing")
   }, [clientSecret])
 
   if (!clientSecret) {
@@ -31,11 +22,7 @@ export function StripeCheckout({
   }
 
   if (error) {
-    return (
-      <div className="p-4 bg-red-50 text-red-600 rounded-lg">
-        {error}
-      </div>
-    )
+    return <div className="p-4 bg-red-50 text-red-600 rounded-lg">{error}</div>
   }
 
   return (
@@ -45,7 +32,7 @@ export function StripeCheckout({
         options={{
           clientSecret,
           onComplete: () => {
-            console.log('[v0] Stripe checkout completed')
+            console.log("[v0] Stripe checkout completed")
             onComplete?.()
           },
         }}

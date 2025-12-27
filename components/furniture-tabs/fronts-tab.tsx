@@ -689,13 +689,13 @@ export function FrontsTab({ dimensions, shelfCount, columnCount, frontConfigs, o
               </RadioGroup>
             </div>
 
-            {(selectedCompartment.config.type === "flap-up" ||
-              selectedCompartment.config.type === "flap-down") && (
+            {(selectedCompartment.config.type === "flap-up" || selectedCompartment.config.type === "flap-down") && (
               <>
                 <Separator />
                 <div className="bg-blue-50 p-3 rounded-md">
                   <p className="text-sm text-blue-800">
-                    <strong>Flap Configuration:</strong> This compartment has a {selectedCompartment.config.type === "flap-up" ? "upward" : "downward"} opening flap.
+                    <strong>Flap Configuration:</strong> This compartment has a{" "}
+                    {selectedCompartment.config.type === "flap-up" ? "upward" : "downward"} opening flap.
                     {selectedCompartment.config.type === "flap-up" && " Gas struts will be added for smooth operation."}
                   </p>
                 </div>

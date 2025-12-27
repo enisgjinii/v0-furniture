@@ -412,7 +412,9 @@ export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConf
                   onClick={() => setIsWheelsSelected(false)}
                   className={cn(
                     "flex-1 rounded-sm px-3 py-1 text-xs font-medium transition-all",
-                    !isWheelsSelected ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:bg-background/50",
+                    !isWheelsSelected
+                      ? "bg-background shadow-sm text-foreground"
+                      : "text-muted-foreground hover:bg-background/50",
                   )}
                 >
                   Legs
@@ -422,7 +424,9 @@ export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConf
                   onClick={() => setIsWheelsSelected(true)}
                   className={cn(
                     "flex-1 rounded-sm px-3 py-1 text-xs font-medium transition-all",
-                    isWheelsSelected ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:bg-background/50",
+                    isWheelsSelected
+                      ? "bg-background shadow-sm text-foreground"
+                      : "text-muted-foreground hover:bg-background/50",
                   )}
                 >
                   Wheels

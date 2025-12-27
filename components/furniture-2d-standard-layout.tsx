@@ -131,26 +131,17 @@ export function Furniture2DStandardLayout({
                 >
                   {(() => {
                     if (!bevelConfig || bevelConfig.bevel === "without") {
-                      return (
-                        <rect
-                          x="0"
-                          y="0"
-                          width="160"
-                          height="400"
-                          fill="none"
-                          stroke="#000000"
-                          strokeWidth="2"
-                        />
-                      )
+                      return <rect x="0" y="0" width="160" height="400" fill="none" stroke="#000000" strokeWidth="2" />
                     }
 
                     const clampHeight = (value: number | undefined) =>
                       Math.max(0, Math.min(dimensions.height, typeof value === "number" ? value : dimensions.height))
 
                     if (bevelConfig.bevel === "left" || bevelConfig.bevel === "right") {
-                      const edgeHeight = bevelConfig.bevel === "left"
-                        ? clampHeight(bevelConfig.leftSideHeight)
-                        : clampHeight(bevelConfig.rightSideHeight)
+                      const edgeHeight =
+                        bevelConfig.bevel === "left"
+                          ? clampHeight(bevelConfig.leftSideHeight)
+                          : clampHeight(bevelConfig.rightSideHeight)
                       const topHeight = clampHeight(bevelConfig.topHeight)
 
                       const startYDisplay = 400 - (edgeHeight / dimensions.height) * 400
@@ -175,7 +166,10 @@ export function Furniture2DStandardLayout({
 
                     if (bevelConfig.bevel === "back") {
                       const backHeight = clampHeight(bevelConfig.backHeight)
-                      const backDepth = Math.max(0, Math.min(dimensions.depth, bevelConfig.backDepthUpper ?? dimensions.depth))
+                      const backDepth = Math.max(
+                        0,
+                        Math.min(dimensions.depth, bevelConfig.backDepthUpper ?? dimensions.depth),
+                      )
                       const bevelStartY = 400 - (backHeight / dimensions.height) * 400
                       const bevelDepthDisplay = (backDepth / dimensions.width) * 160
 
@@ -196,20 +190,10 @@ export function Furniture2DStandardLayout({
                       )
                     }
 
-                    return (
-                      <rect
-                        x="0"
-                        y="0"
-                        width="160"
-                        height="400"
-                        fill="none"
-                        stroke="#000000"
-                        strokeWidth="2"
-                      />
-                    )
+                    return <rect x="0" y="0" width="160" height="400" fill="none" stroke="#000000" strokeWidth="2" />
                   })()}
                 </svg>
-                
+
                 {/* Plinth base if present */}
                 {baseHeightDisplay > 0 && (
                   <div

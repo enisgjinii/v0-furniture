@@ -1964,8 +1964,9 @@ export function Furniture2DStructureVisualizer({
                   {/* Compartment background - only for leaf compartments */}
                   {isLeaf && (
                     <div
-                      className={`absolute transition-all cursor-pointer ${isSelected ? "bg-blue-50" : isHovered ? "bg-gray-50" : "bg-white"
-                        }`}
+                      className={`absolute transition-all cursor-pointer ${
+                        isSelected ? "bg-blue-50" : isHovered ? "bg-gray-50" : "bg-white"
+                      }`}
                       style={{
                         left: effectiveBounds.x * scale,
                         top: effectiveBounds.y * scale,

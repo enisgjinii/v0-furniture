@@ -523,9 +523,7 @@ export function InteriorTab({
                             <SelectItem value="down">Opens Downward</SelectItem>
                           </SelectContent>
                         </Select>
-                        <p className="text-xs text-gray-500 mt-2">
-                          Hinged flap door for compartment access
-                        </p>
+                        <p className="text-xs text-gray-500 mt-2">Hinged flap door for compartment access</p>
                       </div>
                     )}
 
