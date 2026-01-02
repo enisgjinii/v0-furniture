@@ -2214,22 +2214,29 @@ export function FurnitureModel({
           // Our GLB leg model is aligned so its bottom is at local y=0.
           const legY = 0
 
+          const legConfigs = [
+            { pos: [-width / 2 + legInsetX, legY, depth / 2 - legInsetZ], rotation: [0, 0, 0] }, // Front-left
+            { pos: [width / 2 - legInsetX, legY, depth / 2 - legInsetZ], rotation: [0, -Math.PI / 2, 0] }, // Front-right
+            { pos: [-width / 2 + legInsetX, legY, -depth / 2 + legInsetZ], rotation: [0, Math.PI / 2, 0] }, // Back-left
+            { pos: [width / 2 - legInsetX, legY, -depth / 2 + legInsetZ], rotation: [0, Math.PI, 0] }, // Back-right
+          ]
+
           return (
             <group>
-              {[
-                [-width / 2 + legInsetX, legY, depth / 2 - legInsetZ],
-                [width / 2 - legInsetX, legY, depth / 2 - legInsetZ],
-                [-width / 2 + legInsetX, legY, -depth / 2 + legInsetZ],
-                [width / 2 - legInsetX, legY, -depth / 2 + legInsetZ],
-              ].map((pos, index) => (
-                <HardwareLegModel
+              {legConfigs.map((config, index) => (
+                <group
                   key={index}
-                  legId={baseConfig.furnitureLegId!}
-                  position={[pos[0], pos[1], pos[2]] as [number, number, number]}
-                  scale={1}
-                  color={legColor}
-                  height={baseConfig.height}
-                />
+                  position={config.pos as [number, number, number]}
+                  rotation={config.rotation as [number, number, number]}
+                >
+                  <HardwareLegModel
+                    legId={baseConfig.furnitureLegId!}
+                    position={[0, 0, 0]}
+                    scale={1}
+                    color={legColor}
+                    height={baseConfig.height}
+                  />
+                </group>
               ))}
             </group>
           )

@@ -9,6 +9,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@babel/core": "latest",
     "@eslint/js": "9.39.2",
     "@expo/dom-webview": "latest",
     "@expo/metro-runtime": "latest",
