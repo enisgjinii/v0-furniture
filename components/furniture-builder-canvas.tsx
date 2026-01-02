@@ -1475,14 +1475,15 @@ function computeBaseCenterY(
   const offsetY = (placement?.offsetYCm ?? 0) / 100
   const mount = placement?.mount ?? (baseConfig.type === "legs" ? "ground" : "body")
 
-  // console.log("[v0] computeBaseCenterY:", {
-  //   modelHeight,
-  //   baseConfigType: baseConfig.type,
-  //   baseHeight,
-  //   furnitureHeight,
-  //   mount,
-  //   placement: placement?.type,
-  // })
+  console.log("[v0] computeBaseCenterY:", {
+    modelHeight,
+    baseConfigType: baseConfig.type,
+    baseHeight,
+    furnitureHeight,
+    mount,
+    placement: placement?.type,
+    legName: baseConfig.name,
+  })
 
   if (mount === "body" || mount === "wall") {
     const ratio = clampValue(placement?.heightRatio ?? 0.5, 0, 1)
@@ -1502,16 +1503,26 @@ function computeBaseCenterY(
     }
 
     const result = center + offsetY
-    // console.log("[v0] computeBaseCenterY result (body/wall):", result)
+    console.log("[v0] computeBaseCenterY result (body/wall):", result)
     return result
   }
 
+  // This accounts for models with pivot at bottom vs center
   const groundRatio = placement?.heightRatio ?? 0
   const contactY = baseHeight + groundRatio
-  // For ground-mounted legs: position so leg center is at modelHeight/2
-  // This ensures the bottom of the bounding box is at 0 (floor).
-  const result = modelHeight / 2 + offsetY
-  // console.log("[v0] computeBaseCenterY result (ground):", { contactY, result, modelHeight, baseHeight })
+
+  // Position the leg so its bottom is at floor level
+  // If the model's pivot is at the bottom, use modelHeight
+  // If the model's pivot is at the center, use modelHeight/2
+  const result = modelHeight + offsetY
+
+  console.log("[v0] computeBaseCenterY result (ground):", {
+    contactY,
+    result,
+    modelHeight,
+    baseHeight,
+    legName: baseConfig.name,
+  })
   return result
 }
 
@@ -1757,6 +1768,12 @@ function BaseHardwareModel({
         : baseConfig.height > 0
           ? baseConfig.height / 100
           : 0.1
+      console.log("[v0] BaseHardwareModel legHeight:", {
+        legName: baseConfig.name,
+        targetHeightMeters,
+        targetHeightCm: baseConfig.targetHeightCm,
+        height: baseConfig.height,
+      })
       return targetHeightMeters
     }
     return 0
@@ -1781,11 +1798,20 @@ function BaseHardwareModel({
     return null
   }, [preparedBaseModel, baseConfig.type])
 
+  const { scene, scale, yOffset } = preparedBaseModel
+
+  console.log("[v0] BaseHardwareModel rendering:", {
+    legName: baseConfig.name,
+    baseY,
+    yOffset,
+    scale,
+    legHeight,
+    modelUrl,
+  })
+
   if (!preparedBaseModel) {
     return null
   }
-
-  const { scene, scale } = preparedBaseModel
 
   if (baseConfig.type === "legs" && legInstances) {
     const inset = (baseConfig.placement?.insetCm ?? 4) / 100 // Default 4cm inset
@@ -1800,35 +1826,43 @@ function BaseHardwareModel({
     const middleLegCount = width > 0.8 ? Math.floor((width - 0.8) / 0.8) + 1 : 0
     const allLegs = []
 
+    const finalYOffset = yOffset || 0
+
+    console.log("[v0] Rendering legs at positions:", {
+      legName: baseConfig.name,
+      finalYOffset,
+      baseY,
+      totalY: baseY + finalYOffset,
+    })
+
     // Corner legs
-    const yOffset = preparedBaseModel.yOffset || 0
     allLegs.push(
       <primitive
         key="leg-fl"
         object={legInstances[0]}
         scale={scale}
-        position={[-xOffset, yOffset, zOffset]}
+        position={[-xOffset, finalYOffset, zOffset]}
         rotation={[0, 0, 0]}
       />,
       <primitive
         key="leg-fr"
         object={legInstances[1]}
         scale={scale}
-        position={[xOffset, yOffset, zOffset]}
+        position={[xOffset, finalYOffset, zOffset]}
         rotation={[0, -Math.PI / 2, 0]}
       />,
       <primitive
         key="leg-bl"
         object={legInstances[2]}
         scale={scale}
-        position={[-xOffset, yOffset, -zOffset]}
+        position={[-xOffset, finalYOffset, -zOffset]}
         rotation={[0, Math.PI / 2, 0]}
       />,
       <primitive
         key="leg-br"
         object={legInstances[3]}
         scale={scale}
-        position={[xOffset, yOffset, -zOffset]}
+        position={[xOffset, finalYOffset, -zOffset]}
         rotation={[0, Math.PI, 0]}
       />,
     )
@@ -1839,20 +1873,19 @@ function BaseHardwareModel({
         const xPosition = -width / 2 + 0.8 * (i + 1)
         const frontLeg = preparedBaseModel.scene.clone()
         const backLeg = preparedBaseModel.scene.clone()
-        const yOffset = preparedBaseModel.yOffset || 0
         allLegs.push(
           <primitive
             key={`leg-mf-${i}`}
             object={frontLeg}
             scale={scale}
-            position={[xPosition, yOffset, zOffset]}
+            position={[xPosition, finalYOffset, zOffset]}
             rotation={[0, 0, 0]}
           />,
           <primitive
             key={`leg-mb-${i}`}
             object={backLeg}
             scale={scale}
-            position={[xPosition, yOffset, -zOffset]}
+            position={[xPosition, finalYOffset, -zOffset]}
             rotation={[0, Math.PI, 0]}
           />,
         )
@@ -3437,7 +3470,7 @@ function DetailedFurnitureModel({
           width={width}
           depth={depth}
           furnitureHeight={height}
-          baseHeight={bodyBottomY + furnitureElevation}
+          baseHeight={0}
           materialColor={materialColor}
           panelThickness={panelThickness}
           innerWidth={innerWidth}
@@ -3511,8 +3544,8 @@ function DetailedFurnitureModel({
                 receiveShadow
                 onClick={onPanelClick}
               >
-                {leftPanelGeometry ? (
-                  <primitive object={leftPanelGeometry} attach="geometry" />
+                {rightPanelGeometry ? (
+                  <primitive object={rightPanelGeometry} attach="geometry" />
                 ) : (
                   <boxGeometry args={[panelThickness, leftPanelHeight, reducedDepth]} />
                 )}
