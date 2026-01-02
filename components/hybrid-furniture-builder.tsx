@@ -56,6 +56,7 @@ import { BevelTab } from "@/components/furniture-tabs/bevel-tab"
 import { HandlesTab } from "@/components/furniture-tabs/handles-tab"
 import { BaseTab } from "@/components/furniture-tabs/base-tab"
 import { getAllWoodMaterials } from "@/utils/wood-materials-service"
+import { getFloorOptions, type FloorOption } from "@/utils/floor-options-service"
 
 // Define Bevel Types for UI selection
 const BEVEL_TYPES = [
@@ -492,7 +493,7 @@ function FurnitureLibrary({ className }: { className?: string }) {
   }
 
   return (
-    <div className={className}>
+    <div>
       <div className="p-4 border-b border-gray-200">
         <h3 className="text-lg font-medium">Furniture Library</h3>
         <p className="text-sm text-gray-500 mt-1">Drag items to the canvas or click to add</p>
@@ -693,9 +694,16 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const [wallColor, setWallColor] = useState<string>("#e8e8e8")
   const [wallTexture, setWallTexture] = useState<string>("")
 
+  const [floorOptions, setFloorOptions] = useState<FloorOption[]>([])
+  const [isLoadingFloorOptions, setIsLoadingFloorOptions] = useState(true)
+  const [selectedFloorDimensions, setSelectedFloorDimensions] = useState<{
+    width?: number
+    height?: number
+  }>({})
+
   // Refs for file inputs
-  const floorFileInputRef = useRef<HTMLInputElement>(null)
-  const wallFileInputRef = useRef<HTMLInputElement>(null)
+  // const floorFileInputRef = useRef<HTMLInputElement>(null) // REMOVED
+  // const wallFileInputRef = useRef<HTMLInputElement>(null) // REMOVED
 
   // Added for CorpusTab reset functionality
   const [corpusResetTrigger, setCorpusResetTrigger] = useState(0)
@@ -774,6 +782,25 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
     }
 
     loadDefaultMaterials()
+  }, [])
+
+  useEffect(() => {
+    const loadFloorOptions = async () => {
+      setIsLoadingFloorOptions(true)
+      const options = await getFloorOptions()
+      setFloorOptions(options)
+      if (options.length > 0) {
+        const defaultFloor = options[0]
+        setFloorTexture(defaultFloor.url)
+        setSelectedFloorDimensions({
+          width: defaultFloor.width,
+          height: defaultFloor.height,
+        })
+      }
+      setIsLoadingFloorOptions(false)
+    }
+
+    loadFloorOptions()
   }, [])
 
   const updateCompartmentConfigsState = useCallback((updater: (prev: CompartmentConfig[]) => CompartmentConfig[]) => {
@@ -1325,30 +1352,30 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
   const handleAddToCart = () => {}
 
   // Handle floor texture upload
-  const handleFloorUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (file && file.type.startsWith("image/")) {
-      const reader = new FileReader()
-      reader.onload = (e) => {
-        const result = e.target?.result as string
-        setFloorTexture(result)
-      }
-      reader.readAsDataURL(file)
-    }
-  }
+  // const handleFloorUpload = (event: React.ChangeEvent<HTMLInputElement>) => { // REMOVED
+  //   const file = event.target.files?.[0]
+  //   if (file && file.type.startsWith("image/")) {
+  //     const reader = new FileReader()
+  //     reader.onload = (e) => {
+  //       const result = e.target?.result as string
+  //       setFloorTexture(result)
+  //     }
+  //     reader.readAsDataURL(file)
+  //   }
+  // }
 
   // Handle wall texture upload
-  const handleWallUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (file && file.type.startsWith("image/")) {
-      const reader = new FileReader()
-      reader.onload = (e) => {
-        const result = e.target?.result as string
-        setWallTexture(result)
-      }
-      reader.readAsDataURL(file)
-    }
-  }
+  // const handleWallUpload = (event: React.ChangeEvent<HTMLInputElement>) => { // REMOVED
+  //   const file = event.target.files?.[0]
+  //   if (file && file.type.startsWith("image/")) {
+  //     const reader = new FileReader()
+  //     reader.onload = (e) => {
+  //       const result = e.target?.result as string
+  //       setWallTexture(result)
+  //     }
+  //     reader.readAsDataURL(file)
+  //   }
+  // }
   const toggleDoors = () => {
     const next = !doorsOpen
     setDoorsOpen(next)
@@ -1528,7 +1555,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
           "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.stringify(payload),
+        body: JSON.JSON.stringify(payload),
       })
 
       const json = await res.json()
@@ -1864,42 +1891,32 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
               </Label>
               <select
                 id="floor-texture"
-                value={floorTexture.startsWith("data:") ? "custom" : floorTexture}
+                value={floorTexture}
                 onChange={(e) => {
-                  if (e.target.value === "upload") {
-                    floorFileInputRef.current?.click()
-                  } else if (e.target.value !== "custom") {
-                    setFloorTexture(e.target.value)
+                  setFloorTexture(e.target.value)
+                  const selectedOption = floorOptions.find((opt) => opt.url === e.target.value)
+                  if (selectedOption) {
+                    setSelectedFloorDimensions({
+                      width: selectedOption.width,
+                      height: selectedOption.height,
+                    })
+                  } else {
+                    setSelectedFloorDimensions({})
                   }
                 }}
                 className="h-8 px-2 rounded border text-sm bg-white"
+                disabled={isLoadingFloorOptions}
               >
-                <option value="">Laminate (Default)</option>
-                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/wood_floor_dark.jpg">
-                  Dark Wood
-                </option>
-                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/wood_floor_light.jpg">
-                  Light Wood
-                </option>
-                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/tile_floor.jpg">
-                  Tile
-                </option>
-                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/concrete_floor.jpg">
-                  Concrete
-                </option>
-                <option value="https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/marble_floor.jpg">
-                  Marble
-                </option>
-                {floorTexture.startsWith("data:") && <option value="custom">Custom Upload</option>}
-                <option value="upload">📤 Upload Image...</option>
+                {isLoadingFloorOptions ? (
+                  <option disabled>Loading floor options...</option>
+                ) : (
+                  floorOptions.map((option) => (
+                    <option key={option.name} value={option.url}>
+                      {option.displayName}
+                    </option>
+                  ))
+                )}
               </select>
-              <input
-                ref={floorFileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleFloorUpload}
-                className="hidden"
-              />
             </div>
             {showWalls && (
               <>
@@ -1913,21 +1930,6 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
                     value={wallColor}
                     onChange={(e) => setWallColor(e.target.value)}
                     className="w-10 h-8 rounded border cursor-pointer"
-                  />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => wallFileInputRef.current?.click()}
-                    className="h-8 px-2 text-xs"
-                  >
-                    📤 Upload
-                  </Button>
-                  <input
-                    ref={wallFileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleWallUpload}
-                    className="hidden"
                   />
                 </div>
               </>
@@ -1973,6 +1975,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
             doorsOpen={doorsOpen}
             showDoors={doorConfig.hasDoors}
             floorTexture={floorTexture}
+            floorTextureDimensions={selectedFloorDimensions}
             wallColor={wallColor}
             wallTexture={wallTexture}
             onToggleDoors={toggleDoors}
@@ -2498,6 +2501,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
 
                 <TabsContent value="corpus" className="mt-0">
                   <CorpusTab
+                    key={corpusResetTrigger}
                     furnitureType={selectedFurniture.type}
                     shelfCount={shelfCount}
                     onShelfCountChange={handleShelfCountChange}

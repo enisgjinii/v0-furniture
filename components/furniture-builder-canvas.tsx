@@ -197,6 +197,7 @@ type FurnitureBuilderCanvasProps = {
   wallColor?: string
   wallTexture?: string
   floorTexture?: string
+  floorTextureDimensions?: { width?: number; height?: number }
   showDoors?: boolean
   doorConfig?: {
     hasDoors: boolean
@@ -414,7 +415,10 @@ const createSlopedDoorGeometry = (
 // --- FLOOR AND WALL COMPONENTS ---
 
 // FloorPlane Component for the grid floor - ALWAYS shows laminate texture
-function FloorPlane({ textureUrl }: { textureUrl?: string }) {
+function FloorPlane({
+  textureUrl,
+  textureDimensions,
+}: { textureUrl?: string; textureDimensions?: { width?: number; height?: number } }) {
   const { gl } = useThree()
 
   // Create fallback texture immediately (synchronously)
@@ -510,7 +514,35 @@ function FloorPlane({ textureUrl }: { textureUrl?: string }) {
 
         loadedTexture.wrapS = THREE.RepeatWrapping
         loadedTexture.wrapT = THREE.RepeatWrapping
-        loadedTexture.repeat.set(10, 10)
+        // Assume the floor plane is 10x10 meters and the texture should tile naturally
+        // If we have dimensions, calculate repeat to maintain aspect ratio and realistic scale
+        let repeatX = 10
+        let repeatY = 10
+
+        if (textureDimensions?.width && textureDimensions?.height) {
+          // Assume texture represents 1 meter of physical space at its native resolution
+          // For a realistic floor tile/plank, scale based on aspect ratio
+          const aspectRatio = textureDimensions.width / textureDimensions.height
+
+          // Base scale: assume texture is about 2 meters in its longest dimension
+          const baseScale = 5 // Repeat 5 times across 10 meter floor
+
+          if (aspectRatio > 1) {
+            // Wider than tall
+            repeatX = baseScale
+            repeatY = baseScale / aspectRatio
+          } else {
+            // Taller than wide
+            repeatX = baseScale * aspectRatio
+            repeatY = baseScale
+          }
+
+          console.log(
+            `[v0] Floor texture scaling: ${repeatX.toFixed(2)}x${repeatY.toFixed(2)} (dimensions: ${textureDimensions.width}x${textureDimensions.height})`,
+          )
+        }
+
+        loadedTexture.repeat.set(repeatX, repeatY)
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
@@ -540,7 +572,7 @@ function FloorPlane({ textureUrl }: { textureUrl?: string }) {
     return () => {
       disposed = true
     }
-  }, [maxSupportedAnisotropy, fallbackTexture, textureUrl])
+  }, [maxSupportedAnisotropy, fallbackTexture, textureUrl, textureDimensions])
 
   return (
     <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -551,14 +583,16 @@ function FloorPlane({ textureUrl }: { textureUrl?: string }) {
 }
 
 // Room Walls Component - ALWAYS shows laminate floor
-function RoomWalls({
+function RoomEnvironment({
   showWalls,
   floorTextureUrl,
+  floorTextureDimensions,
   wallColor,
   wallTextureUrl,
 }: {
   showWalls: boolean
   floorTextureUrl?: string
+  floorTextureDimensions?: { width?: number; height?: number }
   wallColor?: string
   wallTextureUrl?: string
 }) {
@@ -715,7 +749,28 @@ function RoomWalls({
 
         loadedTexture.wrapS = THREE.RepeatWrapping
         loadedTexture.wrapT = THREE.RepeatWrapping
-        loadedTexture.repeat.set(6, 6) // Adjusted for room size (3m x 3m room)
+        // Room floor is 3x3 meters
+        let repeatX = 6
+        let repeatY = 6
+
+        if (floorTextureDimensions?.width && floorTextureDimensions?.height) {
+          const aspectRatio = floorTextureDimensions.width / floorTextureDimensions.height
+
+          // Base scale for 3m x 3m room: assume texture is about 1 meter
+          const baseScale = 3
+
+          if (aspectRatio > 1) {
+            repeatX = baseScale
+            repeatY = baseScale / aspectRatio
+          } else {
+            repeatX = baseScale * aspectRatio
+            repeatY = baseScale
+          }
+
+          console.log(`[v0] Room floor texture scaling: ${repeatX.toFixed(2)}x${repeatY.toFixed(2)}`)
+        }
+
+        loadedTexture.repeat.set(repeatX, repeatY)
         loadedTexture.needsUpdate = true
 
         if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
@@ -744,7 +799,7 @@ function RoomWalls({
     return () => {
       disposed = true
     }
-  }, [fallbackTexture, floorTextureUrl])
+  }, [fallbackTexture, floorTextureUrl, floorTextureDimensions])
 
   if (!showWalls) return null
 
@@ -1237,6 +1292,7 @@ interface PreparedBaseModel {
   size: THREE.Vector3
   scene: THREE.Object3D
   scale: number
+  yOffset: number // ADDED: To properly center the model
 }
 
 const LEG_COLOR_MAP: Record<string, string> = {
@@ -1419,14 +1475,14 @@ function computeBaseCenterY(
   const offsetY = (placement?.offsetYCm ?? 0) / 100
   const mount = placement?.mount ?? (baseConfig.type === "legs" ? "ground" : "body")
 
-  console.log("[v0] computeBaseCenterY:", {
-    modelHeight,
-    baseConfigType: baseConfig.type,
-    baseHeight,
-    furnitureHeight,
-    mount,
-    placement: placement?.type,
-  })
+  // console.log("[v0] computeBaseCenterY:", {
+  //   modelHeight,
+  //   baseConfigType: baseConfig.type,
+  //   baseHeight,
+  //   furnitureHeight,
+  //   mount,
+  //   placement: placement?.type,
+  // })
 
   if (mount === "body" || mount === "wall") {
     const ratio = clampValue(placement?.heightRatio ?? 0.5, 0, 1)
@@ -1446,7 +1502,7 @@ function computeBaseCenterY(
     }
 
     const result = center + offsetY
-    console.log("[v0] computeBaseCenterY result (body/wall):", result)
+    // console.log("[v0] computeBaseCenterY result (body/wall):", result)
     return result
   }
 
@@ -1455,7 +1511,7 @@ function computeBaseCenterY(
   // For ground-mounted legs: position so leg center is at modelHeight/2
   // This ensures the bottom of the bounding box is at 0 (floor).
   const result = modelHeight / 2 + offsetY
-  console.log("[v0] computeBaseCenterY result (ground):", { contactY, result, modelHeight, baseHeight })
+  // console.log("[v0] computeBaseCenterY result (ground):", { contactY, result, modelHeight, baseHeight })
   return result
 }
 
@@ -4254,7 +4310,7 @@ export function FurnitureBuilderCanvas({
   wallColor = "#f5f5f5",
   wallTexture,
   floorTexture = "/textures/wood-floor.jpg",
-  // showDoors = false, // Duplicate, removed
+  floorTextureDimensions,
   doorConfig,
   drawerConfig,
 }: FurnitureBuilderCanvasProps) {
@@ -4551,11 +4607,12 @@ export function FurnitureBuilderCanvas({
         <directionalLight position={[-5, 5, -5]} intensity={0.4} />
         <pointLight position={[0, 3, 2]} intensity={0.5} />
 
-        {!showWalls && <FloorPlane textureUrl={floorTexture} />}
+        {!showWalls && <FloorPlane textureUrl={floorTexture} textureDimensions={floorTextureDimensions} />}
         {showWalls && (
-          <RoomWalls
+          <RoomEnvironment
             showWalls={showWalls}
             floorTextureUrl={floorTexture}
+            floorTextureDimensions={floorTextureDimensions}
             wallColor={wallColor}
             wallTextureUrl={wallTexture}
           />
