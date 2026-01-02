@@ -322,9 +322,6 @@ export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConf
       {/* Header */}
       <div className="space-y-1.5">
         <Label className="text-base font-medium">Base Configuration</Label>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
-          Choose how the furniture is supported. Select a base type and configure its settings.
-        </p>
       </div>
 
       <div className="space-y-2">
@@ -458,50 +455,6 @@ export const BaseTab = ({ furnitureType: _furnitureType, baseConfig, setBaseConf
           </div>
         </div>
       )}
-
-      {/* Summary */}
-      <div className="rounded-md border bg-muted/20 p-2.5 text-xs">
-        <div className="flex items-center justify-between">
-          <div className="font-medium">Selected Configuration</div>
-          <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-            {normalizedConfig.type}
-          </Badge>
-        </div>
-        <div className="mt-2 space-y-1 text-[11px] text-muted-foreground">
-          <div className="flex items-center justify-between">
-            <span>Base</span>
-            <span className="font-medium text-foreground">{normalizedConfig.label || "None"}</span>
-          </div>
-          {normalizedConfig.type === "plinth" && (
-            <div className="flex items-center justify-between">
-              <span>Plinth Height</span>
-              <span className="font-medium text-foreground">{normalizedConfig.height} cm</span>
-            </div>
-          )}
-          {normalizedConfig.type === "wall-mounted" && (
-            <div className="flex items-center justify-between">
-              <span>Height from Floor</span>
-              <span className="font-medium text-foreground">
-                {normalizedConfig.wallMountHeight ?? normalizedConfig.height} cm
-              </span>
-            </div>
-          )}
-          {normalizedConfig.type === "legs" && normalizedConfig.height > 0 && (
-            <div className="flex items-center justify-between">
-              <span>Leg Height</span>
-              <span className="font-medium text-foreground">{normalizedConfig.height} cm</span>
-            </div>
-          )}
-          {normalizedConfig.modelPath && (
-            <div className="flex items-center justify-between">
-              <span>3D Model</span>
-              <span className="max-w-[12rem] truncate text-foreground">
-                {normalizedConfig.modelPath.split("/").pop()}
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   )
 }
