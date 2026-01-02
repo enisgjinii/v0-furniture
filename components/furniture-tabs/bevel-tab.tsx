@@ -798,8 +798,8 @@ export function BevelTab({
         }
 
         const circle = new Circle({
-          left: x - circleRadius,
-          top: y - circleRadius,
+          left: x, // Changed from x - circleRadius to shift circle to the right
+          top: y, // Changed from y - circleRadius to shift circle down
           radius: circleRadius,
           fill: buttonColor,
           stroke: "#fff",
@@ -861,30 +861,30 @@ export function BevelTab({
           }
 
           if (direction === "vertical") {
-            obj.set({ left: startX - circleRadius })
-            const deltaY = obj.top! - (startY - circleRadius)
+            obj.set({ left: startX })
+            const deltaY = obj.top! - startY
             const clampedDeltaY = Math.max(maxPixelsNegative, Math.min(maxPixelsPositive, deltaY))
-            obj.set({ top: startY - circleRadius + clampedDeltaY })
+            obj.set({ top: startY + clampedDeltaY })
           } else if (direction === "horizontal") {
-            obj.set({ top: startY - circleRadius })
-            const deltaX = obj.left! - (startX - circleRadius)
+            obj.set({ top: startY })
+            const deltaX = obj.left! - startX
             const clampedDeltaX = Math.max(maxPixelsNegative, Math.min(maxPixelsPositive, deltaX))
-            obj.set({ left: startX - circleRadius + clampedDeltaX })
+            obj.set({ left: startX + clampedDeltaX })
           } else if (direction === "diagonal") {
-            const deltaX = obj.left! - (startX - circleRadius)
+            const deltaX = obj.left! - startX
             const clampedDeltaX = Math.max(maxPixelsNegative, Math.min(maxPixelsPositive, deltaX))
             const expectedDeltaY = clampedDeltaX * 0.5
             obj.set({
-              left: startX - circleRadius + clampedDeltaX,
-              top: startY - circleRadius + expectedDeltaY,
+              left: startX + clampedDeltaX,
+              top: startY + expectedDeltaY,
             })
           } else if (direction === "diagonal-depth") {
-            const deltaX = obj.left! - (startX - circleRadius)
+            const deltaX = obj.left! - startX
             const clampedDeltaX = Math.max(maxPixelsNegative, Math.min(maxPixelsPositive, deltaX))
             const expectedDeltaY = clampedDeltaX * -0.577
             obj.set({
-              left: startX - circleRadius + clampedDeltaX,
-              top: startY - circleRadius + expectedDeltaY,
+              left: startX + clampedDeltaX,
+              top: startY + expectedDeltaY,
             })
           }
 
@@ -923,8 +923,8 @@ export function BevelTab({
             })
           }
 
-          const deltaX = obj.left! - (startX - circleRadius)
-          const deltaY = obj.top! - (startY - circleRadius)
+          const deltaX = obj.left! - startX
+          const deltaY = obj.top! - startY
 
           let delta = 0
 
@@ -1074,7 +1074,6 @@ export function BevelTab({
             if (controlObj instanceof Circle && controlObj !== circle) {
               const dimType = (controlObj as DimensionCircle).dimensionType
               if (dimType === "height") {
-                // Adjust to the top-left corner of the height line
                 const targetHeightLine = controlObjectsRef.current.find(
                   (line) =>
                     line instanceof Line &&
@@ -1088,8 +1087,8 @@ export function BevelTab({
                 ) as Line | undefined
                 if (targetHeightLine) {
                   controlObj.set({
-                    left: targetHeightLine.x1 - circleRadius,
-                    top: targetHeightLine.y1 - circleRadius,
+                    left: targetHeightLine.x2, // Changed from x1 to x2 (end of line)
+                    top: targetHeightLine.y2, // Changed from y1 to y2 (end of line)
                   })
                 }
               } else if (dimType === "width") {
@@ -1097,8 +1096,8 @@ export function BevelTab({
                 const targetWidthLine = controlObjectsRef.current.find((line) => line === widthLine) as Line | undefined
                 if (targetWidthLine) {
                   controlObj.set({
-                    left: targetWidthLine.x1 - circleRadius,
-                    top: targetWidthLine.y1 - circleRadius,
+                    left: targetWidthLine.x1,
+                    top: targetWidthLine.y1,
                   })
                 }
               } else if (dimType === "depth") {
@@ -1106,15 +1105,15 @@ export function BevelTab({
                 const targetDepthLine = controlObjectsRef.current.find((line) => line === depthLine) as Line | undefined
                 if (targetDepthLine) {
                   controlObj.set({
-                    left: targetDepthLine.x2 - circleRadius,
-                    top: targetDepthLine.y2 - circleRadius,
+                    left: targetDepthLine.x2,
+                    top: targetDepthLine.y2,
                   })
                 }
               } else if (dimType === "topWidth") {
                 // Adjust to the front-top-right corner
                 controlObj.set({
-                  left: updatedCorners.topFrontRight.x - circleRadius,
-                  top: updatedCorners.topFrontRight.y - circleRadius,
+                  left: updatedCorners.topFrontRight.x,
+                  top: updatedCorners.topFrontRight.y,
                 })
               } else if (dimType === "backHeight") {
                 // Adjust to the back-top point of the backHeight line
@@ -1123,8 +1122,8 @@ export function BevelTab({
                   | undefined
                 if (targetBackHeightLine) {
                   controlObj.set({
-                    left: targetBackHeightLine.x2 - circleRadius,
-                    top: targetBackHeightLine.y2 - circleRadius,
+                    left: targetBackHeightLine.x2,
+                    top: targetBackHeightLine.y2,
                   })
                 }
               } else if (dimType === "backDepthUpper") {
@@ -1134,8 +1133,8 @@ export function BevelTab({
                 ) as Line | undefined
                 if (targetBackDepthUpperLine) {
                   controlObj.set({
-                    left: targetBackDepthUpperLine.x2 - circleRadius,
-                    top: targetBackDepthUpperLine.y2 - circleRadius,
+                    left: targetBackDepthUpperLine.x2,
+                    top: targetBackDepthUpperLine.y2,
                   })
                 }
               }
@@ -1155,7 +1154,7 @@ export function BevelTab({
         return circle
       }
 
-      // Create control for height, linked to the height line's second point
+      // Create control for height, linked to the top-left corner (END of the height line)
       const heightControl = createDraggableControl(
         corners.frontTopLeft.x,
         corners.frontTopLeft.y,
@@ -1166,7 +1165,7 @@ export function BevelTab({
       canvas.add(heightControl)
       controlObjectsRef.current.push(heightControl)
 
-      // Create control for width, linked to the front-bottom-left point of the width line
+      // Create control for width, linked to the front-bottom-left point (END of the width line)
       const widthControl = createDraggableControl(
         corners.frontBottomLeft.x,
         corners.frontBottomLeft.y,
@@ -1177,7 +1176,7 @@ export function BevelTab({
       canvas.add(widthControl)
       controlObjectsRef.current.push(widthControl)
 
-      // Create control for depth, linked to the back-bottom-right point of the depth line
+      // Create control for depth, linked to the back-bottom-right point (END of the depth line)
       const depthControl = createDraggableControl(
         corners.backBottomRight.x,
         corners.backBottomRight.y,
@@ -1596,7 +1595,6 @@ export function BevelTab({
     )
   }
 
-  // CHANGE: Updated BevelTypeSelector to show "Coming soon" style for disabled bevels
   const BevelTypeSelector = () => (
     <div className={cn("grid gap-2 p-1 bg-gray-100 rounded-lg", mobileCompact ? "grid-cols-4" : "grid-cols-4")}>
       {BEVEL_TYPES.map((bevel) => {
@@ -1607,7 +1605,7 @@ export function BevelTab({
             type="button"
             disabled={isDisabled}
             className={cn(
-              "px-3 py-2 text-sm font-medium rounded-md transition-colors relative",
+              "flex items-center justify-center px-3 py-2 text-sm font-medium rounded-md transition-colors relative",
               isDisabled
                 ? "bg-gray-200 text-gray-400 cursor-not-allowed opacity-60"
                 : config.bevel === bevel.id
