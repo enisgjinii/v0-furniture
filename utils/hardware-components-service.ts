@@ -440,8 +440,22 @@ export async function updateHardwareComponent(
   input: Partial<HardwareComponentInput>,
 ): Promise<HardwareComponent | null> {
   try {
+    const {
+      color,
+      compatibility_notes,
+      installation_notes,
+      technical_specs,
+      available_colors,
+      height_variants,
+      adjustment_range,
+      manufacturer,
+      currency,
+      product_url,
+      ...validInput
+    } = input
+
     const updateData: any = {
-      ...input,
+      ...validInput,
       updated_at: new Date().toISOString(),
     }
 
@@ -465,6 +479,7 @@ export async function updateHardwareComponent(
     const { data, error } = await client.from("hardware_components").update(updateData).eq("id", id).select().single()
 
     if (error) {
+      console.error("[v0] Database update error:", error)
       throw error
     }
 
@@ -489,8 +504,8 @@ export async function updateHardwareComponent(
         : undefined,
     }
   } catch (error) {
-    console.error("Error updating hardware component:", error)
-    return null
+    console.error("[v0] Error updating hardware component:", error)
+    throw error
   }
 }
 

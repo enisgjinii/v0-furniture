@@ -28,11 +28,11 @@ import {
   getAllHardwareComponents,
   createHardwareComponent,
   deleteHardwareComponent,
+  updateHardwareComponent, // Import updateHardwareComponent
   type HardwareComponent,
 } from "@/utils/hardware-components-service" // Declare the variables here
 
 // Types for hardware components
-
 
 interface HardwareFormData {
   name: string
@@ -552,7 +552,6 @@ export default function HardwarePage() {
           brand: component.brand,
           model_number: component.model_number,
           price: component.price,
-          currency: "EUR",
           stock_quantity: component.stock_quantity,
           dimensions: component.dimensions,
           weight: component.weight,
@@ -659,18 +658,42 @@ export default function HardwarePage() {
       setSubmitting(true)
       setError(null)
 
-      // Mock update - in real implementation, this would call the hardware service
-      const updatedComponent: HardwareComponent = {
-        ...editingComponent,
-        ...formData,
-        updated_at: new Date().toISOString(),
-      }
+      console.log("[v0] handleUpdateComponent called")
+      console.log("[v0] Updating component with dimensions:", formData.dimensions)
+      console.log("[v0] Component ID:", editingComponent.id)
 
-      setComponents((prev) => prev.map((comp) => (comp.id === editingComponent.id ? updatedComponent : comp)))
-      setEditingComponent(null)
-      resetForm()
+      const updatedComponent = await updateHardwareComponent(editingComponent.id, {
+        name: formData.name,
+        description: formData.description,
+        hardware_category: formData.hardware_category,
+        brand: formData.manufacturer,
+        manufacturer: formData.manufacturer,
+        model_number: formData.model_number,
+        price: formData.price,
+        currency: formData.currency,
+        stock_quantity: formData.stock_quantity,
+        dimensions: formData.dimensions,
+        weight: formData.weight,
+        material: formData.material,
+        finish: formData.finish,
+        color: formData.color,
+        installation_notes: formData.installation_notes,
+        compatibility_notes: formData.compatibility_notes,
+        model_url: formData.model_3d_url,
+        is_active: formData.is_active,
+      })
+
+      if (updatedComponent) {
+        console.log("[v0] Successfully updated component in database:", updatedComponent.id)
+        console.log("[v0] Updated dimensions in database:", updatedComponent.dimensions)
+        setComponents((prev) => prev.map((comp) => (comp.id === editingComponent.id ? updatedComponent : comp)))
+        setEditingComponent(null)
+        resetForm()
+      } else {
+        throw new Error("Failed to update component")
+      }
     } catch (err) {
-      console.error("Error updating component:", err)
+      console.error("[v0] Error updating component:", err)
       setError(err instanceof Error ? err.message : "Failed to update component")
     } finally {
       setSubmitting(false)
@@ -857,6 +880,7 @@ export default function HardwarePage() {
               onSubmit={handleCreateComponent}
               submitting={submitting}
               error={error}
+              onCancel={() => setIsCreateDialogOpen(false)}
             />
           </DialogContent>
         </Dialog>
@@ -928,12 +952,13 @@ export default function HardwarePage() {
                         <TableCell>
                           <div className="flex items-center space-x-2">
                             <StockIcon
-                              className={`h-4 w-4 ${stockStatus.status === "good"
-                                ? "text-green-500"
-                                : stockStatus.status === "low"
-                                  ? "text-yellow-500"
-                                  : "text-red-500"
-                                }`}
+                              className={`h-4 w-4 ${
+                                stockStatus.status === "good"
+                                  ? "text-green-500"
+                                  : stockStatus.status === "low"
+                                    ? "text-yellow-500"
+                                    : "text-red-500"
+                              }`}
                             />
                             <span>{component.stock_quantity || 0}</span>
                           </div>
@@ -1053,6 +1078,7 @@ export default function HardwarePage() {
             error={error}
             isEditing={true}
             editingComponent={editingComponent}
+            onCancel={() => setEditingComponent(null)}
           />
         </DialogContent>
       </Dialog>
@@ -1078,6 +1104,7 @@ interface HardwareFormProps {
   error: string | null
   isEditing?: boolean
   editingComponent?: HardwareComponent | null
+  onCancel?: () => void
 }
 
 function HardwareForm({
@@ -1088,6 +1115,7 @@ function HardwareForm({
   error,
   isEditing = false,
   editingComponent,
+  onCancel,
 }: HardwareFormProps) {
   const [modelFile, setModelFile] = useState<File | null>(null)
   const [imageFile, setImageFile] = useState<File | null>(null)
@@ -1100,10 +1128,11 @@ function HardwareForm({
   }
 
   const updateDimensions = (field: keyof HardwareFormData["dimensions"], value: number | undefined) => {
-    setFormData({
+    const newFormData = {
       ...formData,
       dimensions: { ...formData.dimensions, [field]: value },
-    })
+    }
+    setFormData(newFormData)
   }
 
   const handleModelFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1606,7 +1635,15 @@ function HardwareForm({
       </div>
 
       <div className="flex justify-end space-x-2">
-        <Button type="button" variant="outline" onClick={() => window.location.reload()}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            if (onCancel) {
+              onCancel()
+            }
+          }}
+        >
           Cancel
         </Button>
         <Button type="button" onClick={onSubmit} disabled={submitting}>

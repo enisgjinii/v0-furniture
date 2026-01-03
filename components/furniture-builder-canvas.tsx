@@ -1752,16 +1752,16 @@ function BaseHardwareModel({
 
   const legHeight = useMemo(() => {
     if (baseConfig?.type === "legs") {
-      const targetHeightMeters = baseConfig.targetHeightCm
-        ? baseConfig.targetHeightCm / 100
-        : baseConfig.height > 0
-          ? baseConfig.height / 100
-          : 0.1
+      // Use targetHeightCm first (set when hardware is selected), then fall back to height property
+      const heightCm = baseConfig.targetHeightCm ?? baseConfig.height ?? 10
+      const targetHeightMeters = heightCm / 100
+
       console.log("[v0] BaseHardwareModel legHeight:", {
         legName: baseConfig.name,
         targetHeightMeters,
         targetHeightCm: baseConfig.targetHeightCm,
         height: baseConfig.height,
+        heightCm,
       })
       return targetHeightMeters
     }
