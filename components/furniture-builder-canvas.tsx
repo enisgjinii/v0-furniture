@@ -1416,12 +1416,25 @@ function prepareBaseModel(
 
   // Calculate Y offset to center the model vertically
   // We will pass this to the primitive component position
-  const yOffset = -finalCenter.y
+  let yOffset = 0
+
+  // Only apply vertical centering for non-leg base types
+  if (baseConfig.type !== "legs") {
+    yOffset = -finalCenter.y
+  }
 
   const normalizedBox = new THREE.Box3().setFromObject(root)
   const size = normalizedBox.getSize(new THREE.Vector3())
 
   root.updateMatrixWorld(true)
+
+  console.log("[v0] prepareBaseModel:", {
+    name: baseConfig.name,
+    type: baseConfig.type,
+    finalCenterY: finalCenter.y,
+    yOffset,
+    scaleMultiplier,
+  })
 
   return {
     object: root,
@@ -1475,53 +1488,30 @@ function computeBaseCenterY(
   const offsetY = (placement?.offsetYCm ?? 0) / 100
   const mount = placement?.mount ?? (baseConfig.type === "legs" ? "ground" : "body")
 
-  console.log("[v0] computeBaseCenterY:", {
+  const isWheel =
+    baseConfig.modelPath?.toLowerCase().includes("wheel") ||
+    baseConfig.modelPath?.toLowerCase().includes("rolling") ||
+    baseConfig.label?.toLowerCase().includes("wheel") ||
+    baseConfig.label?.toLowerCase().includes("rolling")
+
+  console.log("[v0] Wheel detection:", {
+    modelPath: baseConfig.modelPath,
+    label: baseConfig.label,
+    isWheel,
     modelHeight,
-    baseConfigType: baseConfig.type,
-    baseHeight,
-    furnitureHeight,
-    mount,
-    placement: placement?.type,
-    legName: baseConfig.name,
   })
 
-  if (mount === "body" || mount === "wall") {
-    const ratio = clampValue(placement?.heightRatio ?? 0.5, 0, 1)
-    const anchor = baseHeight + furnitureHeight * ratio
-    let center = anchor
-
-    switch (placement?.align) {
-      case "top":
-        center = anchor - modelHeight / 2
-        break
-      case "bottom":
-        center = anchor + modelHeight / 2
-        break
-      default:
-        center = anchor
-        break
-    }
-
-    const result = center + offsetY
-    console.log("[v0] computeBaseCenterY result (body/wall):", result)
-    return result
-  }
-
-  // This accounts for models with pivot at bottom vs center
-  const groundRatio = placement?.heightRatio ?? 0
-  const contactY = baseHeight + groundRatio
-
-  // Position the leg so its bottom is at floor level
-  // If the model's pivot is at the bottom, use modelHeight
-  // If the model's pivot is at the center, use modelHeight/2
-  const result = modelHeight + offsetY
+  // Position the leg/wheel so its bottom is at floor level
+  // For wheels, reduce the height by half to position them lower (wheel radius instead of diameter)
+  const result = isWheel ? modelHeight / 2 + offsetY : modelHeight + offsetY
 
   console.log("[v0] computeBaseCenterY result (ground):", {
-    contactY,
     result,
     modelHeight,
     baseHeight,
-    legName: baseConfig.name,
+    modelPath: baseConfig.modelPath,
+    label: baseConfig.label,
+    isWheel,
   })
   return result
 }
@@ -1662,6 +1652,7 @@ function SimpleLegFallback({
   }
 
   const placement = baseConfig.placement
+
   const legHeightCm = baseConfig.targetHeightCm ?? baseConfig.height ?? 10
   const legHeight = legHeightCm / 100
   const legRadius = Math.max(baseConfig.type === "legs" ? (baseConfig.legRadiusCm ?? 2) / 100 : 0.01, 0.005)
@@ -1835,35 +1826,35 @@ function BaseHardwareModel({
       totalY: baseY + finalYOffset,
     })
 
-    // Corner legs
+    // Corner legs with inward-facing rotation (45° diagonal toward center)
     allLegs.push(
       <primitive
         key="leg-fl"
         object={legInstances[0]}
         scale={scale}
         position={[-xOffset, finalYOffset, zOffset]}
-        rotation={[0, 0, 0]}
+        rotation={[0, Math.PI / 2, 0]} // Front-left - faces right (toward center)
       />,
       <primitive
         key="leg-fr"
         object={legInstances[1]}
         scale={scale}
         position={[xOffset, finalYOffset, zOffset]}
-        rotation={[0, -Math.PI / 2, 0]}
+        rotation={[0, Math.PI, 0]} // Front-right - faces back (toward center)
       />,
       <primitive
         key="leg-bl"
         object={legInstances[2]}
         scale={scale}
         position={[-xOffset, finalYOffset, -zOffset]}
-        rotation={[0, Math.PI / 2, 0]}
+        rotation={[0, 0, 0]} // Back-left - faces forward (toward center)
       />,
       <primitive
         key="leg-br"
         object={legInstances[3]}
         scale={scale}
         position={[xOffset, finalYOffset, -zOffset]}
-        rotation={[0, Math.PI, 0]}
+        rotation={[0, -Math.PI / 2, 0]} // Back-right - faces left (toward center)
       />,
     )
 
@@ -1879,14 +1870,14 @@ function BaseHardwareModel({
             object={frontLeg}
             scale={scale}
             position={[xPosition, finalYOffset, zOffset]}
-            rotation={[0, 0, 0]}
+            rotation={[0, 0, 0]} // Middle front legs face forward
           />,
           <primitive
             key={`leg-mb-${i}`}
             object={backLeg}
             scale={scale}
             position={[xPosition, finalYOffset, -zOffset]}
-            rotation={[0, Math.PI, 0]}
+            rotation={[0, Math.PI, 0]} // Middle back legs face backward
           />,
         )
       }
@@ -2209,7 +2200,7 @@ function DetailedFurnitureModel({
 
   const isPlinthBase = baseConfig?.type === "plinth"
   const plinthHeight = isPlinthBase ? (baseConfig?.height || 0) / 100 : 0 // Convert cm to meters
-  const edgeThicknessInset = 0.001 // 1mm edge thickness for kickboard inset
+  const edgeThicknessInset = 0.001 // 1mm kickboard inset
 
   const resolveBackPanelThickness = () => {
     const value = backPanelConfig?.thickness
@@ -2989,7 +2980,7 @@ function DetailedFurnitureModel({
           <meshStandardMaterial color={drawerHandleColor} metalness={0.8} roughness={0.25} />
         </mesh>
         <mesh position={[-0.035, 0, -0.0055]} castShadow>
-          <cylinderGeometry args={[0.0015, 0.0015, 0.001, 8]} />
+          <cylinderGeometry args={[0.0012, 0.0012, 0.001, 8]} />
           <meshStandardMaterial color={drawerHandleColor} metalness={0.7} roughness={0.4} />
         </mesh>
         <mesh position={[0.035, 0, -0.003]} castShadow>
@@ -2997,7 +2988,7 @@ function DetailedFurnitureModel({
           <meshStandardMaterial color={drawerHandleColor} metalness={0.8} roughness={0.25} />
         </mesh>
         <mesh position={[0.035, 0, -0.0055]} castShadow>
-          <cylinderGeometry args={[0.0015, 0.0015, 0.001, 8]} />
+          <cylinderGeometry args={[0.0012, 0.0012, 0.001, 8]} />
           <meshStandardMaterial color={drawerHandleColor} metalness={0.7} roughness={0.4} />
         </mesh>
       </group>

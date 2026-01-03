@@ -2215,10 +2215,10 @@ export function FurnitureModel({
           const legY = 0
 
           const legConfigs = [
-            { pos: [-width / 2 + legInsetX, legY, depth / 2 - legInsetZ], rotation: [0, 0, 0] }, // Front-left
-            { pos: [width / 2 - legInsetX, legY, depth / 2 - legInsetZ], rotation: [0, -Math.PI / 2, 0] }, // Front-right
-            { pos: [-width / 2 + legInsetX, legY, -depth / 2 + legInsetZ], rotation: [0, Math.PI / 2, 0] }, // Back-left
-            { pos: [width / 2 - legInsetX, legY, -depth / 2 + legInsetZ], rotation: [0, Math.PI, 0] }, // Back-right
+            { pos: [-width / 2 + legInsetX, legY, depth / 2 - legInsetZ], rotation: [0, Math.PI / 2, 0] }, // Front-left - faces right (inward)
+            { pos: [width / 2 - legInsetX, legY, depth / 2 - legInsetZ], rotation: [0, Math.PI, 0] }, // Front-right - faces back (inward)
+            { pos: [-width / 2 + legInsetX, legY, -depth / 2 + legInsetZ], rotation: [0, 0, 0] }, // Back-left - faces forward (inward)
+            { pos: [width / 2 - legInsetX, legY, -depth / 2 + legInsetZ], rotation: [0, -Math.PI / 2, 0] }, // Back-right - faces left (inward)
           ]
 
           return (

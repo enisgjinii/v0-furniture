@@ -163,7 +163,20 @@ export async function getAllHardwareComponents(includeInactive = false): Promise
     }
 
     console.log("[v0] getAllHardwareComponents raw data count:", data?.length || 0)
-    return data?.map((component: any) => normalizeHardwareComponent(component)) || []
+
+    const normalized = data?.map((component: any) => normalizeHardwareComponent(component)) || []
+
+    return normalized.sort((a, b) => {
+      const aIsKitchen = a.name.toLowerCase().includes("kitchen")
+      const bIsKitchen = b.name.toLowerCase().includes("kitchen")
+
+      // Kitchen legs come first
+      if (aIsKitchen && !bIsKitchen) return -1
+      if (!aIsKitchen && bIsKitchen) return 1
+
+      // Otherwise maintain alphabetical order
+      return a.name.localeCompare(b.name)
+    })
   } catch (error) {
     console.error("[v0] Error fetching hardware components:", error)
     return []
@@ -189,13 +202,25 @@ export async function getHardwareComponentsByType(type: string): Promise<Hardwar
       throw error
     }
 
-    const components = data?.map((component: any) => normalizeHardwareComponent(component)) || []
+    const normalized = data?.map((component: any) => normalizeHardwareComponent(component)) || []
 
-    if (components.length === 0 && type === "leg") {
+    const sorted = normalized.sort((a, b) => {
+      const aIsKitchen = a.name.toLowerCase().includes("kitchen")
+      const bIsKitchen = b.name.toLowerCase().includes("kitchen")
+
+      // Kitchen legs come first
+      if (aIsKitchen && !bIsKitchen) return -1
+      if (!aIsKitchen && bIsKitchen) return 1
+
+      // Otherwise maintain alphabetical order
+      return a.name.localeCompare(b.name)
+    })
+
+    if (sorted.length === 0 && type === "leg") {
       return getFallbackLegComponents()
     }
 
-    return components
+    return sorted
   } catch (error) {
     console.error("Error fetching hardware components by type:", error)
 
