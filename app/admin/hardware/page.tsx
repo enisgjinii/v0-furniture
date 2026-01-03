@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea" // Corrected import path
+import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
   Dialog,
@@ -32,6 +32,7 @@ import {
 } from "@/utils/hardware-components-service" // Declare the variables here
 
 // Types for hardware components
+
 
 interface HardwareFormData {
   name: string
@@ -63,9 +64,6 @@ interface HardwareFormData {
   is_active: boolean
   adjustment_range?: number
   available_colors?: string[]
-  scale_x?: number
-  scale_y?: number
-  scale_z?: number
   technical_specs?: {
     flange_dimensions?: string
     flange_thickness?: string
@@ -83,7 +81,6 @@ interface HardwareFormData {
     foot_design?: string
     surface_finish?: string
   }
-  height_variants?: number[] // Added for furniture legs
 }
 
 const HARDWARE_CATEGORIES = [
@@ -144,11 +141,7 @@ export default function HardwarePage() {
     is_active: true,
     adjustment_range: undefined,
     available_colors: [],
-    scale_x: 1.0,
-    scale_y: 1.0,
-    scale_z: 1.0,
     technical_specs: {},
-    height_variants: [], // Initialize height_variants
   })
   const [submitting, setSubmitting] = useState(false)
   const [viewing3D, setViewing3D] = useState<HardwareComponent | null>(null)
@@ -452,8 +445,6 @@ export default function HardwarePage() {
         finish: "black",
         dimensions: { diameter: 30, height: 25, adjustment_range: 10 },
         weight: 0.05,
-        height_variants: [50, 80, 100, 120], // Example height variants
-        available_colors: ["black", "white", "silver", "grey"], // Example available colors
       },
       {
         name: "Base Cover Clip V32",
@@ -645,9 +636,6 @@ export default function HardwarePage() {
         model_url: formData.model_3d_url,
         model_format: "glb",
         is_active: formData.is_active,
-        scale_x: formData.scale_x,
-        scale_y: formData.scale_y,
-        scale_z: formData.scale_z,
       })
 
       if (createdComponent) {
@@ -746,11 +734,7 @@ export default function HardwarePage() {
       is_active: true,
       adjustment_range: undefined,
       available_colors: [],
-      scale_x: 1.0,
-      scale_y: 1.0,
-      scale_z: 1.0,
       technical_specs: {},
-      height_variants: [], // Reset height_variants
     })
   }
 
@@ -778,11 +762,7 @@ export default function HardwarePage() {
       is_active: component.is_active !== false,
       adjustment_range: component.adjustment_range,
       available_colors: component.available_colors || [],
-      scale_x: component.scale_x || 1.0,
-      scale_y: component.scale_y || 1.0,
-      scale_z: component.scale_z || 1.0,
       technical_specs: component.technical_specs || {},
-      height_variants: component.height_variants || [], // Load existing height_variants
     })
   }
 
@@ -818,8 +798,6 @@ export default function HardwarePage() {
         model_url: "/models/round leg 100.glb",
         model_format: "glb",
         is_active: true,
-        height_variants: [50, 80, 100, 120], // Define height variants for this leg
-        available_colors: ["black", "white", "silver", "grey"], // Define available colors for this leg
       }
 
       const createdComponent = await createHardwareComponent(blazicLegComponent)
@@ -950,13 +928,12 @@ export default function HardwarePage() {
                         <TableCell>
                           <div className="flex items-center space-x-2">
                             <StockIcon
-                              className={`h-4 w-4 ${
-                                stockStatus.status === "good"
-                                  ? "text-green-500"
-                                  : stockStatus.status === "low"
-                                    ? "text-yellow-500"
-                                    : "text-red-500"
-                              }`}
+                              className={`h-4 w-4 ${stockStatus.status === "good"
+                                ? "text-green-500"
+                                : stockStatus.status === "low"
+                                  ? "text-yellow-500"
+                                  : "text-red-500"
+                                }`}
                             />
                             <span>{component.stock_quantity || 0}</span>
                           </div>
@@ -1581,17 +1558,12 @@ function HardwareForm({
       {isEditing && editingComponent && editingComponent.hardware_category === "leg" && (
         <div className="space-y-4">
           <Label>Available Colors</Label>
-          <Select
-            value={formData.color}
-            onValueChange={(value) => {
-              updateFormData("color", value)
-            }}
-          >
+          <Select value={formData.color} onValueChange={(value) => updateFormData("color", value)}>
             <SelectTrigger>
               <SelectValue placeholder="Select colors" />
             </SelectTrigger>
             <SelectContent>
-              {formData.available_colors?.map((color) => (
+              {editingComponent.available_colors?.map((color) => (
                 <SelectItem key={color} value={color}>
                   {color.charAt(0).toUpperCase() + color.slice(1)}
                 </SelectItem>
@@ -1605,18 +1577,14 @@ function HardwareForm({
         <div className="space-y-4">
           <Label>Height Variants (mm)</Label>
           <Select
-            value={formData.dimensions.height?.toString()} // Assuming height is one of the variants
-            onValueChange={(value) => {
-              const height = Number.parseInt(value)
-              updateDimensions("height", height)
-              // Also update formData.height_variants if needed, though it's less common for height to be directly set here
-            }}
+            value={formData.dimensions.height?.toString()}
+            onValueChange={(value) => updateDimensions("height", Number.parseInt(value))}
           >
             <SelectTrigger>
               <SelectValue placeholder="Select height variants" />
             </SelectTrigger>
             <SelectContent>
-              {formData.height_variants?.map((height) => (
+              {editingComponent.height_variants?.map((height) => (
                 <SelectItem key={height} value={height.toString()}>
                   {height}mm
                 </SelectItem>
@@ -1636,58 +1604,6 @@ function HardwareForm({
         />
         <Label htmlFor="is_active">Active</Label>
       </div>
-
-      {/* Added scale fields for 3D model scaling */}
-      {isEditing && editingComponent && (
-        <div className="space-y-2 col-span-2">
-          <Label>3D Model Scale (for adjusting imported models)</Label>
-          <p className="text-sm text-muted-foreground">
-            Adjust the scale of your 3D model. For example, if you upload a 100mm model but need 120mm, set Y scale to
-            1.2
-          </p>
-          <div className="grid grid-cols-3 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="scale_x">Scale X</Label>
-              <Input
-                id="scale_x"
-                type="number"
-                step="0.01"
-                min="0.01"
-                max="10"
-                value={formData.scale_x || 1.0}
-                onChange={(e) => updateFormData("scale_x", Number.parseFloat(e.target.value) || 1.0)}
-                placeholder="1.0"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="scale_y">Scale Y (Height)</Label>
-              <Input
-                id="scale_y"
-                type="number"
-                step="0.01"
-                min="0.01"
-                max="10"
-                value={formData.scale_y || 1.0}
-                onChange={(e) => updateFormData("scale_y", Number.parseFloat(e.target.value) || 1.0)}
-                placeholder="1.0"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="scale_z">Scale Z</Label>
-              <Input
-                id="scale_z"
-                type="number"
-                step="0.01"
-                min="0.01"
-                max="10"
-                value={formData.scale_z || 1.0}
-                onChange={(e) => updateFormData("scale_z", Number.parseFloat(e.target.value) || 1.0)}
-                placeholder="1.0"
-              />
-            </div>
-          </div>
-        </div>
-      )}
 
       <div className="flex justify-end space-x-2">
         <Button type="button" variant="outline" onClick={() => window.location.reload()}>

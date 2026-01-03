@@ -1400,15 +1400,7 @@ function prepareBaseModel(
     scaleMultiplier *= targetHeightMeters / baseSize.y
   }
 
-  if (baseConfig.scale_x || baseConfig.scale_y || baseConfig.scale_z) {
-    root.scale.set(
-      (baseConfig.scale_x ?? 1.0) * scaleMultiplier,
-      (baseConfig.scale_y ?? 1.0) * scaleMultiplier,
-      (baseConfig.scale_z ?? 1.0) * scaleMultiplier,
-    )
-  } else {
-    root.scale.setScalar(scaleMultiplier)
-  }
+  root.scale.setScalar(scaleMultiplier)
 
   if (baseConfig.rotation) {
     const [x, y, z] = baseConfig.rotation.map((deg) => THREE.MathUtils.degToRad(deg)) as [number, number, number]
@@ -1442,9 +1434,6 @@ function prepareBaseModel(
     finalCenterY: finalCenter.y,
     yOffset,
     scaleMultiplier,
-    scale_x: baseConfig.scale_x,
-    scale_y: baseConfig.scale_y,
-    scale_z: baseConfig.scale_z,
   })
 
   return {
