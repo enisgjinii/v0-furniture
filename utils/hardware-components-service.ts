@@ -47,6 +47,9 @@ const normalizeHardwareComponent = (component: any): HardwareComponent => {
     height_variants:
       heightVariants || (Array.isArray(component.height_variants) ? component.height_variants : undefined),
     technical_specs: technicalSpecs,
+    scale_x: component.scale_x ?? undefined,
+    scale_y: component.scale_y ?? undefined,
+    scale_z: component.scale_z ?? undefined,
   }
 }
 
@@ -91,6 +94,9 @@ export interface HardwareComponent {
   model_url?: string
   model_format?: string
   default_scale?: number
+  scale_x?: number
+  scale_y?: number
+  scale_z?: number
   bounding_box?: {
     width: number
     height: number
@@ -144,6 +150,9 @@ export interface HardwareComponentInput {
   image_url?: string
   product_url?: string
   is_active?: boolean
+  scale_x?: number
+  scale_y?: number
+  scale_z?: number
 }
 
 export async function getAllHardwareComponents(includeInactive = false): Promise<HardwareComponent[]> {
@@ -400,6 +409,9 @@ export async function createHardwareComponent(input: HardwareComponentInput): Pr
       is_active: input.is_active !== undefined ? input.is_active : true,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      scale_x: input.scale_x,
+      scale_y: input.scale_y,
+      scale_z: input.scale_z,
     }
 
     const client = getSupabase()
@@ -428,6 +440,9 @@ export async function createHardwareComponent(input: HardwareComponentInput): Pr
           ? JSON.parse(data.specifications)
           : data.specifications
         : undefined,
+      scale_x: data.scale_x,
+      scale_y: data.scale_y,
+      scale_z: data.scale_z,
     }
   } catch (error) {
     console.error("Error creating hardware component:", error)
@@ -461,6 +476,18 @@ export async function updateHardwareComponent(
       updateData.specifications = input.specifications ? JSON.stringify(input.specifications) : null
     }
 
+    if (input.scale_x !== undefined) {
+      updateData.scale_x = input.scale_x
+    }
+
+    if (input.scale_y !== undefined) {
+      updateData.scale_y = input.scale_y
+    }
+
+    if (input.scale_z !== undefined) {
+      updateData.scale_z = input.scale_z
+    }
+
     const client = getSupabase()
     const { data, error } = await client.from("hardware_components").update(updateData).eq("id", id).select().single()
 
@@ -487,6 +514,9 @@ export async function updateHardwareComponent(
           ? JSON.parse(data.specifications)
           : data.specifications
         : undefined,
+      scale_x: data.scale_x,
+      scale_y: data.scale_y,
+      scale_z: data.scale_z,
     }
   } catch (error) {
     console.error("Error updating hardware component:", error)

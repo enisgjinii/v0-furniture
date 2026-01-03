@@ -1400,7 +1400,15 @@ function prepareBaseModel(
     scaleMultiplier *= targetHeightMeters / baseSize.y
   }
 
-  root.scale.setScalar(scaleMultiplier)
+  if (baseConfig.scale_x || baseConfig.scale_y || baseConfig.scale_z) {
+    root.scale.set(
+      (baseConfig.scale_x ?? 1.0) * scaleMultiplier,
+      (baseConfig.scale_y ?? 1.0) * scaleMultiplier,
+      (baseConfig.scale_z ?? 1.0) * scaleMultiplier,
+    )
+  } else {
+    root.scale.setScalar(scaleMultiplier)
+  }
 
   if (baseConfig.rotation) {
     const [x, y, z] = baseConfig.rotation.map((deg) => THREE.MathUtils.degToRad(deg)) as [number, number, number]
@@ -1434,6 +1442,9 @@ function prepareBaseModel(
     finalCenterY: finalCenter.y,
     yOffset,
     scaleMultiplier,
+    scale_x: baseConfig.scale_x,
+    scale_y: baseConfig.scale_y,
+    scale_z: baseConfig.scale_z,
   })
 
   return {
@@ -1501,9 +1512,7 @@ function computeBaseCenterY(
     modelHeight,
   })
 
-  // Position the leg/wheel so its bottom is at floor level
-  // For wheels, reduce the height by half to position them lower (wheel radius instead of diameter)
-  const result = isWheel ? modelHeight / 2 + offsetY : modelHeight + offsetY
+  const result = isWheel ? modelHeight / 2 + offsetY - 0.015 : modelHeight + offsetY
 
   console.log("[v0] computeBaseCenterY result (ground):", {
     result,
@@ -1775,10 +1784,19 @@ function BaseHardwareModel({
     [legHeight, baseConfig, baseHeight, furnitureHeight],
   )
 
-  // Clone scenes for multiple legs to ensure independent positioning
+  const isWheel = useMemo(() => {
+    return (
+      baseConfig?.modelPath?.toLowerCase().includes("wheel") ||
+      baseConfig?.modelPath?.toLowerCase().includes("rolling") ||
+      baseConfig?.label?.toLowerCase().includes("wheel") ||
+      baseConfig?.label?.toLowerCase().includes("rolling")
+    )
+  }, [baseConfig])
+
+  // Clone scenes for multiple legs/wheels to ensure independent positioning
   const legInstances = useMemo(() => {
     if (!preparedBaseModel) return null
-    if (baseConfig.type === "legs") {
+    if (baseConfig.type === "legs" || isWheel) {
       return [
         preparedBaseModel.scene.clone(),
         preparedBaseModel.scene.clone(),
@@ -1787,7 +1805,7 @@ function BaseHardwareModel({
       ]
     }
     return null
-  }, [preparedBaseModel, baseConfig.type])
+  }, [preparedBaseModel, baseConfig.type, isWheel])
 
   const { scene, scale, yOffset } = preparedBaseModel
 
@@ -1798,14 +1816,20 @@ function BaseHardwareModel({
     scale,
     legHeight,
     modelUrl,
+    isWheel,
   })
 
   if (!preparedBaseModel) {
     return null
   }
 
-  if (baseConfig.type === "legs" && legInstances) {
-    const inset = (baseConfig.placement?.insetCm ?? 4) / 100 // Default 4cm inset
+  if ((baseConfig.type === "legs" || isWheel) && legInstances) {
+    const isKitchenLeg =
+      baseConfig?.name?.toLowerCase().includes("kitchen") || baseConfig?.label?.toLowerCase().includes("kitchen")
+
+    const additionalInset = isWheel ? 0.015 : isKitchenLeg ? 0.01 : 0 // 1.5cm for wheels, 1cm for kitchen legs
+
+    const inset = (baseConfig.placement?.insetCm ?? 4) / 100 + additionalInset // Default 4cm inset + additional inset
     // Ensure inset doesn't make legs cross center
     const safeInsetX = Math.min(inset, width / 2 - 0.05)
     const safeInsetZ = Math.min(inset, depth / 2 - 0.05)
@@ -1819,42 +1843,50 @@ function BaseHardwareModel({
 
     const finalYOffset = yOffset || 0
 
-    console.log("[v0] Rendering legs at positions:", {
+    console.log("[v0] Rendering legs/wheels at positions:", {
       legName: baseConfig.name,
       finalYOffset,
       baseY,
       totalY: baseY + finalYOffset,
+      isWheel,
+      isKitchenLeg,
     })
 
-    // Corner legs with inward-facing rotation (45° diagonal toward center)
+    // For non-kitchen legs and wheels, keep the original diagonal inward-facing rotation
+    const frontLeftRotation = isKitchenLeg ? [0, Math.PI, 0] : [0, Math.PI / 2, 0]
+    const frontRightRotation = [0, Math.PI, 0] // Both face back for kitchen legs, or as before
+    const backLeftRotation = [0, 0, 0] // Both face forward
+    const backRightRotation = isKitchenLeg ? [0, 0, 0] : [0, -Math.PI / 2, 0]
+
+    // Corner legs/wheels with appropriate rotation
     allLegs.push(
       <primitive
         key="leg-fl"
         object={legInstances[0]}
         scale={scale}
         position={[-xOffset, finalYOffset, zOffset]}
-        rotation={[0, Math.PI / 2, 0]} // Front-left - faces right (toward center)
+        rotation={frontLeftRotation} // Kitchen: faces back, Others: faces right (toward center)
       />,
       <primitive
         key="leg-fr"
         object={legInstances[1]}
         scale={scale}
         position={[xOffset, finalYOffset, zOffset]}
-        rotation={[0, Math.PI, 0]} // Front-right - faces back (toward center)
+        rotation={frontRightRotation} // All face back (toward center)
       />,
       <primitive
         key="leg-bl"
         object={legInstances[2]}
         scale={scale}
         position={[-xOffset, finalYOffset, -zOffset]}
-        rotation={[0, 0, 0]} // Back-left - faces forward (toward center)
+        rotation={backLeftRotation} // All face forward (toward center)
       />,
       <primitive
         key="leg-br"
         object={legInstances[3]}
         scale={scale}
         position={[xOffset, finalYOffset, -zOffset]}
-        rotation={[0, -Math.PI / 2, 0]} // Back-right - faces left (toward center)
+        rotation={backRightRotation} // Kitchen: faces forward, Others: faces left (toward center)
       />,
     )
 
@@ -2580,9 +2612,10 @@ function DetailedFurnitureModel({
 
       const centerX = bounds.x + bounds.width / 2
       const centerY = bounds.y + bounds.height / 2
+      const centerZ = bounds.z + bounds.depth / 2 // Fixed: centerZ calculation
+      const usableWidth = Math.max(bounds.width - panelThickness * 0.2, panelThickness * 1.2)
 
-      const maxHandleYOffset = Math.max(0.03, Math.min(0.12, doorHeight / 2 - 0.03))
-      const handleY = clampValue((handlePositionRatio - 0.5) * doorHeight, -maxHandleYOffset, maxHandleYOffset)
+      const handleY = clampValue((handlePositionRatio - 0.5) * doorHeight, -0.06, 0.06) // Fixed handle Y position
 
       const openAngle = doorsOpen ? Math.PI / 2.2 : 0
 
@@ -2590,14 +2623,14 @@ function DetailedFurnitureModel({
         const isLeftHinge = frontConfig.hingePosition === "left"
         const hingeX = isLeftHinge ? bounds.x : bounds.x + bounds.width
         const rotationY = isLeftHinge ? -openAngle : openAngle
-        const meshX = isLeftHinge ? doorWidth / 2 : -doorWidth / 2
+        const meshX = isLeftHinge ? usableWidth / 2 : -usableWidth / 2
 
         // Create door geometry
-        const geometry = new THREE.BoxGeometry(doorWidth, doorHeight, doorPanelThickness)
+        const geometry = new THREE.BoxGeometry(usableWidth, doorHeight, doorPanelThickness)
 
         // Handle position - opposite side of hinge, adjusted for better placement
-        const handleInset = Math.min(doorWidth / 2 - 0.03, 0.06)
-        const handleX = isLeftHinge ? doorWidth / 2 - handleInset : -doorWidth / 2 + handleInset
+        const handleInset = Math.min(usableWidth / 2 - 0.03, 0.06)
+        const handleX = isLeftHinge ? usableWidth / 2 - handleInset : -usableWidth / 2 + handleInset
 
         assemblies.push({
           key: `comp-door-${frontConfig.id}`,
@@ -2610,9 +2643,9 @@ function DetailedFurnitureModel({
           handleRotationOffsetY: isLeftHinge ? 0 : Math.PI,
         })
       } else if (frontConfig.type === "double-door") {
-        const leafWidth = doorWidth / 2 - 0.002
+        const leafWidth = usableWidth / 2 - 0.002
         const hingeXLeft = bounds.x
-        const hingeXRight = bounds.x + bounds.width
+        const hingeXRight = bounds.x + usableWidth
 
         // Left door - handle on right edge (center of door)
         const geometryLeft = new THREE.BoxGeometry(leafWidth, doorHeight, doorPanelThickness)
@@ -2643,12 +2676,13 @@ function DetailedFurnitureModel({
         })
       } else if (frontConfig.type === "flap-up" || frontConfig.type === "flap-down") {
         const isFlapUp = frontConfig.type === "flap-up"
+
         const flapHeight = Math.min(doorHeight * 0.4, 0.3)
         const flapY = isFlapUp ? doorTop - flapHeight / 2 : doorBottom + flapHeight / 2
         const hingeY = isFlapUp ? doorTop : doorBottom
         const rotationX = isFlapUp ? -openAngle : openAngle
 
-        const geometry = new THREE.BoxGeometry(doorWidth, flapHeight, doorPanelThickness)
+        const geometry = new THREE.BoxGeometry(usableWidth, flapHeight, doorPanelThickness)
 
         // Handle positioned on the edge opposite to hinge for easy grip
         const flapHandleY = isFlapUp ? -flapHeight / 2 + 0.04 : flapHeight / 2 - 0.04
