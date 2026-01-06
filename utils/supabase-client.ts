@@ -29,21 +29,27 @@ export type SavedConfiguration = {
 let supabaseClient: ReturnType<typeof createBrowserClient> | null = null
 
 export function createClient() {
+  // Return null during SSR/build instead of throwing
   if (typeof window === "undefined") {
-    throw new Error("Supabase client can only be created in browser context")
+    return null
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
   if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error("Missing Supabase environment variables")
+    console.error("Missing Supabase environment variables")
+    return null
   }
 
   return createBrowserClient(supabaseUrl, supabaseAnonKey)
 }
 
 export function getSupabaseClient() {
+  if (typeof window === "undefined") {
+    return null as any
+  }
+
   if (!supabaseClient) {
     supabaseClient = createClient()
   }
@@ -52,33 +58,50 @@ export function getSupabaseClient() {
 
 export const supabase = {
   get auth() {
-    return getSupabaseClient().auth
+    const client = getSupabaseClient()
+    if (!client) return null as any
+    return client.auth
   },
   get from() {
-    return getSupabaseClient().from.bind(getSupabaseClient())
+    const client = getSupabaseClient()
+    if (!client) return (() => null) as any
+    return client.from.bind(client)
   },
   get storage() {
-    return getSupabaseClient().storage
+    const client = getSupabaseClient()
+    if (!client) return null as any
+    return client.storage
   },
   get functions() {
-    return getSupabaseClient().functions
+    const client = getSupabaseClient()
+    if (!client) return null as any
+    return client.functions
   },
   get channel() {
-    return getSupabaseClient().channel.bind(getSupabaseClient())
+    const client = getSupabaseClient()
+    if (!client) return (() => null) as any
+    return client.channel.bind(client)
   },
   get removeChannel() {
-    return getSupabaseClient().removeChannel.bind(getSupabaseClient())
+    const client = getSupabaseClient()
+    if (!client) return (() => null) as any
+    return client.removeChannel.bind(client)
   },
   get removeAllChannels() {
-    return getSupabaseClient().removeAllChannels.bind(getSupabaseClient())
+    const client = getSupabaseClient()
+    if (!client) return (() => null) as any
+    return client.removeAllChannels.bind(client)
   },
 }
 
 export async function getCurrentUser() {
+  const client = getSupabaseClient()
+  if (!client) return null
+
   const {
     data: { user },
     error,
-  } = await getSupabaseClient().auth.getUser()
+  } = await client.auth.getUser()
   if (error) {
     console.error("Error getting current user:", error)
     return null
@@ -86,13 +109,11 @@ export async function getCurrentUser() {
   return user
 }
 
-// Helper function to check if user is authenticated
 export async function isAuthenticated(): Promise<boolean> {
   const user = await getCurrentUser()
   return !!user
 }
 
-// Get current user ID
 export async function getCurrentUserId(): Promise<string | null> {
   try {
     const user = await getCurrentUser()
@@ -103,17 +124,19 @@ export async function getCurrentUserId(): Promise<string | null> {
   }
 }
 
-// Save a furniture configuration
 export async function saveConfiguration(config: SavedConfiguration): Promise<SavedConfiguration> {
   try {
     const client = getSupabaseClient()
+    if (!client) {
+      throw new Error("Supabase client not available")
+    }
+
     const userId = await getCurrentUserId()
 
     if (!userId) {
       throw new Error("User must be authenticated to save configurations")
     }
 
-    // Extract furniture type from model_config or name if not specified
     let furnitureType = config.furniture_type
 
     if (!furnitureType) {
@@ -141,7 +164,6 @@ export async function saveConfiguration(config: SavedConfiguration): Promise<Sav
     }
 
     if (config.id) {
-      // Update existing record
       const { data, error } = await client
         .from("furniture_configurations")
         .update({
@@ -159,7 +181,6 @@ export async function saveConfiguration(config: SavedConfiguration): Promise<Sav
 
       return data as SavedConfiguration
     } else {
-      // Insert new record
       const { data, error } = await client
         .from("furniture_configurations")
         .insert({
@@ -180,10 +201,11 @@ export async function saveConfiguration(config: SavedConfiguration): Promise<Sav
   }
 }
 
-// Get all configurations for the current user
 export async function getUserConfigurations(): Promise<SavedConfiguration[]> {
   try {
     const client = getSupabaseClient()
+    if (!client) return []
+
     const userId = await getCurrentUserId()
 
     if (!userId) {
@@ -205,10 +227,11 @@ export async function getUserConfigurations(): Promise<SavedConfiguration[]> {
   }
 }
 
-// Get a specific configuration by ID
 export async function getConfigurationById(id: string): Promise<SavedConfiguration | null> {
   try {
     const client = getSupabaseClient()
+    if (!client) return null
+
     const { data, error } = await client.from("furniture_configurations").select("*").eq("id", id).single()
 
     if (error) {
@@ -223,10 +246,13 @@ export async function getConfigurationById(id: string): Promise<SavedConfigurati
   }
 }
 
-// Delete a configuration
 export async function deleteConfiguration(id: string): Promise<void> {
   try {
     const client = getSupabaseClient()
+    if (!client) {
+      throw new Error("Supabase client not available")
+    }
+
     const { error } = await client.from("furniture_configurations").delete().eq("id", id)
 
     if (error) throw error
@@ -236,12 +262,16 @@ export async function deleteConfiguration(id: string): Promise<void> {
   }
 }
 
-// Test connection function
 export async function testSupabaseConnection(): Promise<{ success: boolean; message: string; details?: any }> {
   try {
     const client = getSupabaseClient()
+    if (!client) {
+      return {
+        success: false,
+        message: "Supabase client not available (running on server)",
+      }
+    }
 
-    // Test basic connection
     const { data, error } = await client.from("patterns").select("count", { count: "exact", head: true })
 
     if (error) {
@@ -266,10 +296,11 @@ export async function testSupabaseConnection(): Promise<{ success: boolean; mess
   }
 }
 
-// Get patterns from database
 export async function getPatterns() {
   try {
     const client = getSupabaseClient()
+    if (!client) return []
+
     const { data, error } = await client.from("patterns").select("*").eq("active", true).order("name")
 
     if (error) {
@@ -284,10 +315,11 @@ export async function getPatterns() {
   }
 }
 
-// Get edge options from database
 export async function getEdgeOptions() {
   try {
     const client = getSupabaseClient()
+    if (!client) return []
+
     const { data, error } = await client.from("edge_options").select("*").eq("active", true).order("name")
 
     if (error) {
