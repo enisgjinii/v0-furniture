@@ -29,17 +29,14 @@ export type SavedConfiguration = {
 let supabaseClient: ReturnType<typeof createBrowserClient> | null = null
 
 export function createClient() {
+  if (typeof window === "undefined") {
+    throw new Error("Supabase client can only be created in browser context")
+  }
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-  console.log("[v0] Supabase URL:", supabaseUrl ? "present" : "missing")
-  console.log("[v0] Supabase Key:", supabaseAnonKey ? "present" : "missing")
-
   if (!supabaseUrl || !supabaseAnonKey) {
-    console.error("[v0] Missing Supabase environment variables", {
-      url: !!supabaseUrl,
-      key: !!supabaseAnonKey,
-    })
     throw new Error("Missing Supabase environment variables")
   }
 
@@ -53,7 +50,29 @@ export function getSupabaseClient() {
   return supabaseClient
 }
 
-export const supabase = getSupabaseClient()
+export const supabase = {
+  get auth() {
+    return getSupabaseClient().auth
+  },
+  get from() {
+    return getSupabaseClient().from.bind(getSupabaseClient())
+  },
+  get storage() {
+    return getSupabaseClient().storage
+  },
+  get functions() {
+    return getSupabaseClient().functions
+  },
+  get channel() {
+    return getSupabaseClient().channel.bind(getSupabaseClient())
+  },
+  get removeChannel() {
+    return getSupabaseClient().removeChannel.bind(getSupabaseClient())
+  },
+  get removeAllChannels() {
+    return getSupabaseClient().removeAllChannels.bind(getSupabaseClient())
+  },
+}
 
 export async function getCurrentUser() {
   const {

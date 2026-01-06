@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import Image from "next/image"
 import { getAllHardwareComponents, type HardwareComponent } from "@/utils/hardware-components-service"
+import { BanIcon } from "lucide-react"
 
 export type BaseType = "none" | "plinth" | "wall-mounted" | "legs" | "standard" | "floating"
 
@@ -57,7 +58,8 @@ interface BaseTypeOption {
   id: BaseType
   label: string
   description: string
-  icon: string
+  icon?: string
+  imageUrl?: string
 }
 
 const BASE_TYPE_OPTIONS: BaseTypeOption[] = [
@@ -65,25 +67,24 @@ const BASE_TYPE_OPTIONS: BaseTypeOption[] = [
     id: "none",
     label: "No Base",
     description: "Furniture sits directly on the floor",
-    icon: "⬜",
   },
   {
     id: "plinth",
     label: "Plinth Base",
     description: "Continuous plinth base for a built-in look",
-    icon: "▬",
+    imageUrl: "https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/Base/plinth-base.png",
   },
   {
     id: "wall-mounted",
     label: "Wall Mounted",
     description: "Furniture mounted to the wall",
-    icon: "⬆",
+    imageUrl: "https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/Base/wall-mounted.png",
   },
   {
     id: "legs",
     label: "Legs",
     description: "Various leg and wheel options",
-    icon: "⊥",
+    imageUrl: "https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/Base/legs.png",
   },
 ]
 
@@ -129,9 +130,20 @@ function BaseTypeCard({
         isSelected ? "border-primary ring-2 ring-primary/30" : "border-border",
       )}
     >
-      <span className="text-2xl">{option.icon}</span>
+      {option.imageUrl ? (
+        <div className="relative h-16 w-full">
+          <Image
+            src={option.imageUrl || "/placeholder.svg"}
+            alt={option.label}
+            fill
+            className="object-contain"
+            sizes="200px"
+          />
+        </div>
+      ) : (
+        <BanIcon className="h-8 w-8 text-muted-foreground" />
+      )}
       <span className="text-sm font-medium">{option.label}</span>
-      <span className="text-[11px] text-muted-foreground">{option.description}</span>
     </button>
   )
 }

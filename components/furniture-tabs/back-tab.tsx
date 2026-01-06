@@ -3,6 +3,7 @@
 import { Label } from "@/components/ui/label"
 import Image from "next/image"
 import type { BackPanelConfig } from "@/types/furniture-types"
+import { BanIcon } from "lucide-react"
 
 interface BackTabProps {
   backPanelConfig: BackPanelConfig
@@ -16,22 +17,25 @@ export const BackTab = ({ backPanelConfig, setBackPanelConfig, mobileCompact = f
     {
       id: "no-back" as const,
       title: "No Back",
-      image: "https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/no-back.png",
+      image: null, // Use icon instead
     },
     {
       id: "whole-back-covered" as const,
       title: "Whole Back Covered",
-      image: "https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/whole-back-covered.png",
+      image:
+        "https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/Back/whole-back-covered.png",
     },
     {
       id: "inset-in-cutout" as const,
       title: "Inset in Cutout",
-      image: "https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/Inset-in-cutout.png",
+      image:
+        "https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/Back/Inset-in-cutout.png",
     },
     {
       id: "inset-from-back" as const,
       title: "Inset from Back",
-      image: "https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/Inset-from-back.png",
+      image:
+        "https://oxdxnnxnvhyjeigrripw.supabase.co/storage/v1/object/public/images/builder/Back/Inset-from-back.png",
     },
   ]
 
@@ -66,12 +70,18 @@ export const BackTab = ({ backPanelConfig, setBackPanelConfig, mobileCompact = f
               onClick={() => handleTypeChange(option.id)}
             >
               <div className="aspect-square relative bg-gray-50">
-                <Image
-                  src={option.image || "/placeholder.svg"}
-                  alt={option.title}
-                  fill
-                  className="object-contain p-2"
-                />
+                {option.image ? (
+                  <Image
+                    src={option.image || "/placeholder.svg"}
+                    alt={option.title}
+                    fill
+                    className="object-contain p-2"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <BanIcon className="w-20 h-20 text-gray-400" strokeWidth={1.5} />
+                  </div>
+                )}
               </div>
               <div
                 className={`
