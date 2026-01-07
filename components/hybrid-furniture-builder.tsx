@@ -858,7 +858,9 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       a.shelfCount === b.shelfCount &&
       a.drawerCount === b.drawerCount &&
       a.rodHeight === b.rodHeight &&
-      a.hasLighting === b.hasLighting,
+      a.hasLighting === b.hasLighting &&
+      a.clothesLiftHeight === b.clothesLiftHeight &&
+      a.flapDirection === b.flapDirection,
     [],
   )
 
