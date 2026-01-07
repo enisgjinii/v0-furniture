@@ -3192,18 +3192,21 @@ function DetailedFurnitureModel({
         const liftY = topY - liftHeightMeters
         const assumedModelWidthMeters = 0.6
         const liftScale = (usableWidth / assumedModelWidthMeters) * 0.01
+        const clothesLiftModelUrl = hardwareUrls.clothesLift || "/models/clothes lift.glb"
 
-        items.push(
-          <Hardware3DComponent
-            key={`${config.id}-clothes-lift`}
-            hardwareId={`${config.id}-clothes-lift`}
-            name="Clothes Lift"
-            modelUrl={"/models/clothes lift.glb"}
-            position={[centerX, liftY, centerZ]}
-            rotation={[0, 0, 0]}
-            scale={liftScale}
-          />,
-        )
+        if (clothesLiftModelUrl) {
+          items.push(
+            <Hardware3DComponent
+              key={`${config.id}-clothes-lift`}
+              hardwareId={`${config.id}-clothes-lift`}
+              name="Clothes Lift"
+              modelUrl={clothesLiftModelUrl}
+              position={[centerX, liftY, centerZ]}
+              rotation={[0, 0, 0]}
+              scale={liftScale}
+            />,
+          )
+        }
       } else if (config.type === "flap" && widthIsValid && heightIsValid && depthIsValid) {
         const flapThickness = doorPanelThickness
         const flapHeight = Math.min(compartmentHeight * 0.4, 0.3)
