@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ShoppingBasket, Grid3X3, RotateCcw } from "lucide-react"
-import { Switch } from "@/components/ui/switch"
 import { useFurnitureStore } from "@/store/furniture-store"
 import { calculateCompartmentsFromDividers } from "@/utils/compartment-helpers"
 import { Furniture2DStructureVisualizer } from "@/components/furniture-2d-structure-visualizer"
@@ -530,19 +529,11 @@ export function InteriorTab({
 
                     <Separator />
 
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex-1">
+                    <div className="flex items-center justify-between">
+                      <div>
                         <Label className="text-sm font-medium">LED Lighting</Label>
                         <p className="text-xs text-gray-500">Add interior lighting to this compartment</p>
                       </div>
-                      <Switch
-                        checked={config.hasLighting ?? false}
-                        onCheckedChange={(checked) => updateConfig({ hasLighting: checked })}
-                        aria-label="Toggle LED lighting"
-                      />
-                    </div>
-
-                    <div className="flex justify-end">
                       <Button variant="outline" onClick={() => setIsConfigDialogOpen(false)}>
                         Close
                       </Button>

@@ -858,9 +858,7 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       a.shelfCount === b.shelfCount &&
       a.drawerCount === b.drawerCount &&
       a.rodHeight === b.rodHeight &&
-      a.hasLighting === b.hasLighting &&
-      a.clothesLiftHeight === b.clothesLiftHeight &&
-      a.flapDirection === b.flapDirection,
+      a.hasLighting === b.hasLighting,
     [],
   )
 
@@ -888,7 +886,8 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       a.type === b.type &&
       a.hingeType === b.hingeType &&
       a.hingePosition === b.hingePosition &&
-      a.openingAngle === b.openingAngle,
+      a.openingAngle === b.openingAngle &&
+      a.mountingStyle === b.mountingStyle,
     [],
   )
 
