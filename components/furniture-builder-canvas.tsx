@@ -2322,12 +2322,25 @@ function DetailedFurnitureModel({
     "resolved mountingType:",
     mountingType,
   )
-  // Overlay: doors extend to cover frame edges
+  // Overlay: doors extend to cover frame edges, adding panel thickness on each side
   // Inset: doors fit within frame opening with clearance
   const availableDoorWidth =
     mountingType === "overlay"
-      ? Math.max(width - panelThickness * 2, panelThickness * 2) // Overlay: covers interior opening
+      ? width + panelThickness * 2 // Overlay: extends beyond furniture width to cover both side panels
       : Math.max(width - panelThickness * 2 - 0.008, panelThickness * 2) // Inset: smaller to fit inside with gap
+
+  console.log(
+    "[v0] Door width calculation - mountingType:",
+    mountingType,
+    "width:",
+    width,
+    "panelThickness:",
+    panelThickness,
+    "availableDoorWidth:",
+    availableDoorWidth,
+  )
+  // </CHANGE>
+
   const handlePositionRatio = doorConfig?.handlePositionRatio ?? 0.65 // 65% from bottom by default
 
   const doorAssemblies = useMemo<DoorAssembly[]>(() => {
@@ -2386,7 +2399,9 @@ function DetailedFurnitureModel({
       const doorBottom =
         mountingType === "inset"
           ? -height / 2 + panelThickness + bottomClearance // Inset: starts above bottom panel
-          : -height / 2 + bottomClearance // Overlay: can cover bottom panel edge
+          : isPlinthBase
+            ? -height / 2 + plinthHeight + bottomClearance // Overlay with plinth: starts at bottom panel (above plinth)
+            : -height / 2 + bottomClearance // Overlay without plinth: can cover bottom panel edge
 
       // Top of door should be just below the top panel (or sloped top)
       const topEdgeClearance =
@@ -2433,9 +2448,14 @@ function DetailedFurnitureModel({
     if (doorType === "double") {
       const leafWidth = Math.max(availableDoorWidth / 2 - doorPanelGap / 2, 0.05)
       const hingeXLeft =
-        mountingType === "inset" ? -width / 2 + panelThickness + hingeClearance : -width / 2 + hingeClearance
+        mountingType === "inset"
+          ? -width / 2 + panelThickness + hingeClearance
+          : -width / 2 - panelThickness + hingeClearance // Overlay: hinge extends beyond left edge
       const hingeXRight =
-        mountingType === "inset" ? width / 2 - panelThickness - hingeClearance : width / 2 - hingeClearance
+        mountingType === "inset"
+          ? width / 2 - panelThickness - hingeClearance
+          : width / 2 + panelThickness - hingeClearance // Overlay: hinge extends beyond right edge
+      // </CHANGE>
 
       addDoor({
         key: "door-left",
@@ -2464,10 +2484,11 @@ function DetailedFurnitureModel({
       const hingeX = isLeftHinge
         ? mountingType === "inset"
           ? -width / 2 + panelThickness + hingeClearance
-          : -width / 2 + hingeClearance
+          : -width / 2 - panelThickness + hingeClearance // Overlay: hinge extends beyond left edge
         : mountingType === "inset"
           ? width / 2 - panelThickness - hingeClearance
-          : width / 2 - hingeClearance
+          : width / 2 + panelThickness - hingeClearance // Overlay: hinge extends beyond right edge
+      // </CHANGE>
 
       const rotationY = isLeftHinge ? -openAngle : openAngle
       const meshX = isLeftHinge ? leafWidth / 2 : -leafWidth / 2
@@ -2547,6 +2568,8 @@ function DetailedFurnitureModel({
     handlePositionRatio,
     mountingType,
     doorsOpen,
+    isPlinthBase, // Add isPlinthBase to dependencies
+    plinthHeight, // Add plinthHeight to dependencies
   ])
 
   // Compartment door assemblies - render doors per compartment when frontConfigs are provided
@@ -2998,19 +3021,19 @@ function DetailedFurnitureModel({
           <capsuleGeometry args={[0.005, 0.06, 8, 16]} />
           <meshStandardMaterial color={drawerHandleColor} metalness={0.85} roughness={0.2} envMapIntensity={1.5} />
         </mesh>
-        <mesh position={[-0.035, 0, -0.003]} castShadow>
+        <mesh position={[-0.03, 0, -0.003]} castShadow>
           <cylinderGeometry args={[0.007, 0.007, 0.006, 16]} />
           <meshStandardMaterial color={drawerHandleColor} metalness={0.8} roughness={0.25} />
         </mesh>
-        <mesh position={[-0.035, 0, -0.0055]} castShadow>
+        <mesh position={[-0.03, 0, -0.0055]} castShadow>
           <cylinderGeometry args={[0.0012, 0.0012, 0.001, 8]} />
           <meshStandardMaterial color={drawerHandleColor} metalness={0.7} roughness={0.4} />
         </mesh>
-        <mesh position={[0.035, 0, -0.003]} castShadow>
+        <mesh position={[0.03, 0, -0.003]} castShadow>
           <cylinderGeometry args={[0.007, 0.007, 0.006, 16]} />
           <meshStandardMaterial color={drawerHandleColor} metalness={0.8} roughness={0.25} />
         </mesh>
-        <mesh position={[0.035, 0, -0.0055]} castShadow>
+        <mesh position={[0.03, 0, -0.0055]} castShadow>
           <cylinderGeometry args={[0.0012, 0.0012, 0.001, 8]} />
           <meshStandardMaterial color={drawerHandleColor} metalness={0.7} roughness={0.4} />
         </mesh>
@@ -3738,7 +3761,7 @@ function DetailedFurnitureModel({
           return (
             <mesh position={[0, bottomPanelY, bottomZOffset]} castShadow receiveShadow onClick={onPanelClick}>
               <boxGeometry args={[innerWidth, panelThickness, bottomDepth]} />
-              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyColor} />
+              <MaterialTexture materialId={bodyMaterialId} fallbackColor={bodyMaterialId} />
             </mesh>
           )
         })()}
