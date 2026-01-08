@@ -261,7 +261,7 @@ const normalizeCompartmentConfig = (config: any): CompartmentInteriorConfig => {
     hasLighting: config.hasLighting,
     mountingType: config.mountingType,
     clothesLiftHeight: config.clothesLiftHeight,
-    flapDirection: config.flapDirection,    
+    flapDirection: config.flapDirection,
   }
 }
 
@@ -432,7 +432,7 @@ function FloorPlane({
 
     if (ctx) {
       // Create realistic wood laminate pattern
-      ctx.fillStyle = "#D4B896" // Warm wood color
+      ctx.fillStyle = "#D4B496" // Warm wood color
       ctx.fillRect(0, 0, 1024, 1024)
 
       // Add wood grain lines (horizontal planks)
@@ -610,7 +610,7 @@ function RoomEnvironment({
 
     if (ctx) {
       // Create realistic wood laminate pattern
-      ctx.fillStyle = "#D4B896"
+      ctx.fillStyle = "#D4B496"
       ctx.fillRect(0, 0, 1024, 1024)
 
       // Add wood grain lines
@@ -1480,12 +1480,7 @@ function computeBasePositions(placement: BasePlacement, width: number, depth: nu
   }
 }
 
-function computeBaseCenterY(
-  modelHeight: number,
-  baseConfig: BaseConfig,
-  baseHeight: number,
-  furnitureHeight: number,
-): number {
+function computeBaseCenterY(modelHeight: number, baseConfig: BaseConfig, furnitureHeight: number): number {
   const placement = baseConfig.placement
   const offsetY = (placement?.offsetYCm ?? 0) / 100
   const mount = placement?.mount ?? (baseConfig.type === "legs" ? "ground" : "body")
@@ -1503,15 +1498,34 @@ function computeBaseCenterY(
     modelHeight,
   })
 
-  const result = isWheel ? modelHeight / 2 + offsetY - 0.015 : modelHeight + offsetY
+  // Base calculation:
+  // If it's a ground mount (legs/wheels), the modelHeight is the height of the leg itself.
+  // The furniture's bottom should be at the top of the leg (modelHeight).
+  // If it's a body mount or no specific mount, the furniture is centered on the floor,
+  // so we effectively subtract its own height from the center.
+  // Here, `furnitureHeight` is the total height of the furniture part *above* the base.
+  // `modelHeight` is the height of the base itself.
 
-  console.log("[v0] computeBaseCenterY result (ground):", {
+  // For legs and wheels, we want the *top* of the leg to be at Y=0 (floor), and the furniture sits on top.
+  // So, the furniture's center Y will be `modelHeight + furnitureHeight / 2`.
+  // However, our furniture models are also centered vertically. So, we just need to offset the whole group.
+  // The `yOffset` from `prepareBaseModel` handles centering the base model within its own bounding box.
+  // The `baseY` calculation below positions the base component's origin (usually its bottom center).
+
+  // If mounted on the ground (legs/wheels), the origin of the furniture group should be `modelHeight`.
+  // If mounted on the body, it should be `furnitureHeight / 2` (since the furniture is centered relative to itself).
+
+  const result =
+    mount === "ground" || isWheel
+      ? modelHeight + offsetY // Position the base's origin (bottom) at `modelHeight`
+      : offsetY // For body-mounted, origin is relative to the furniture's center
+  console.log("[v0] computeBaseCenterY result:", {
     result,
     modelHeight,
-    baseHeight,
-    modelPath: baseConfig.modelPath,
-    label: baseConfig.label,
+    furnitureHeight,
+    mount,
     isWheel,
+    offsetY,
   })
   return result
 }
@@ -1661,7 +1675,7 @@ function SimpleLegFallback({
   const finalColor = colorOverride || "#8B4513" // Default to saddle brown
 
   const legPositions = computeBasePositions(placement as BasePlacement, width, depth)
-  const centerY = computeBaseCenterY(legHeight, baseConfig as BaseConfig, baseHeight, furnitureHeight)
+  const baseY = computeBaseCenterY(legHeight, baseConfig as BaseConfig, furnitureHeight)
 
   return legPositions.map((pos, index) => {
     let legGeometry
@@ -1673,7 +1687,7 @@ function SimpleLegFallback({
     }
 
     return (
-      <mesh key={`${baseConfig.id}-leg-${index}`} position={[pos[0], centerY, pos[1]]} castShadow>
+      <mesh key={`${baseConfig.id}-leg-${index}`} position={[pos[0], baseY, pos[1]]} castShadow>
         {legGeometry}
         <meshStandardMaterial color={finalColor} metalness={0.2} roughness={0.5} />
       </mesh>
@@ -1717,7 +1731,7 @@ function SolidBase({
   const offsetZ = (baseConfig.placement?.offsetZCm ?? 0) / 100
   const effectiveWidth = Math.max(width - inset * 2, 0.02)
   const effectiveDepth = Math.max(depth - inset * 2, 0.02)
-  const centerY = computeBaseCenterY(blockHeight, baseConfig, baseHeight, furnitureHeight)
+  const centerY = computeBaseCenterY(blockHeight, baseConfig, furnitureHeight)
   const baseColor = resolveBaseHardwareColor(baseConfig, materialColor) ?? materialColor ?? "#6b4b32"
 
   return (
@@ -1771,8 +1785,8 @@ function BaseHardwareModel({
   }, [baseConfig])
 
   const baseY = useMemo(
-    () => computeBaseCenterY(legHeight, baseConfig as BaseConfig, baseHeight, furnitureHeight),
-    [legHeight, baseConfig, baseHeight, furnitureHeight],
+    () => computeBaseCenterY(legHeight, baseConfig as BaseConfig, furnitureHeight),
+    [legHeight, baseConfig, furnitureHeight],
   )
 
   const isWheel = useMemo(() => {
@@ -2510,7 +2524,7 @@ function DetailedFurnitureModel({
 
     if (doorType === "flap-up" || doorType === "flap-down") {
       const leafWidth = Math.max(availableDoorWidth - doorPanelGap, 0.05)
-      const isFlapUp = doorType === "flap-up"
+      const isFlapUp = doorType === "flap-up" // CHANGED: Check for flap-up explicitly
 
       const doorBottom =
         mountingType === "inset" ? -height / 2 + panelThickness + bottomClearance : -height / 2 + bottomClearance
@@ -2519,7 +2533,7 @@ function DetailedFurnitureModel({
         mountingType === "inset"
           ? panelThickness + topClearance // Inset: ends below top panel
           : topClearance // Overlay: can extend to cover top panel edge
-
+      // </CHANGE>
       const leftTopBound = Math.min(getFrontTopYAtX(-width / 2), height / 2) - topEdgeClearance
       const rightTopBound = Math.min(getFrontTopYAtX(width / 2), height / 2) - topEdgeClearance
 
@@ -2610,13 +2624,11 @@ function DetailedFurnitureModel({
         compMountingType === "overlay"
           ? depth / 2 + doorPanelThickness / 2 + 0.002
           : depth / 2 - doorPanelThickness / 2 - 0.001 // Inset: moved further inside
-      // </CHANGE>
 
       const doorWidth =
         compMountingType === "inset"
           ? bounds.width - panelThickness * 2 - 0.004 // Inset: account for panel thickness on both sides with small gap
           : bounds.width // Overlay: full width
-      // </CHANGE>
 
       const doorBottom = bounds.y + bottomClearance
       const doorTop = bounds.y + bounds.height - topClearance
@@ -2627,8 +2639,11 @@ function DetailedFurnitureModel({
       const centerX = bounds.x + bounds.width / 2
       const centerY = bounds.y + bounds.height / 2
       const centerZ = bounds.z + bounds.depth / 2 // Fixed: centerZ calculation
-      const usableWidth =
-        compMountingType === "inset" ? doorWidth : Math.max(bounds.width - panelThickness * 0.2, panelThickness * 1.2)
+      const bottomY = bounds.y
+      const topY = bounds.y + bounds.height
+      const frontInteriorZ = Math.min(bounds.z + bounds.depth - panelThickness * 0.4, depth / 2 - panelThickness * 0.6)
+      const usableWidth = Math.max(bounds.width - panelThickness * 0.2, panelThickness * 1.2)
+      const usableDepth = Math.max(bounds.depth - panelThickness * 0.3, panelThickness * 1.1)
 
       const handleY = clampValue((handlePositionRatio - 0.5) * doorHeight, -0.06, 0.06) // Fixed handle Y position
 
@@ -2705,9 +2720,8 @@ function DetailedFurnitureModel({
           handleRotationOffsetY: Math.PI,
         })
       } else if (frontConfig.type === "flap-up" || frontConfig.type === "flap-down") {
-        const isFlapUp = frontConfig.type === "flap-up"
-
         const flapHeight = Math.min(doorHeight * 0.4, 0.3)
+        const isFlapUp = frontConfig.type === "flap-up" // Use frontConfig.type to determine flap direction
         const flapY = isFlapUp ? doorTop - flapHeight / 2 : doorBottom + flapHeight / 2
         const hingeY = isFlapUp ? doorTop : doorBottom
         const rotationX = isFlapUp ? -openAngle : openAngle
@@ -3093,10 +3107,7 @@ function DetailedFurnitureModel({
       const centerZ = Number.isFinite(bounds.centerZ) ? (bounds.centerZ as number) : bounds.z + compartmentDepth / 2
       const bottomY = bounds.y
       const topY = bounds.y + compartmentHeight
-      const frontInteriorZ = Math.min(
-        bounds.z + compartmentDepth - panelThickness * 0.4,
-        depth / 2 - panelThickness * 0.6,
-      )
+      const frontInteriorZ = Math.min(bounds.z + bounds.depth - panelThickness * 0.4, depth / 2 - panelThickness * 0.6)
       const usableWidth = Math.max(compartmentWidth - panelThickness * 0.2, panelThickness * 1.2)
       const usableDepth = Math.max(compartmentDepth - panelThickness * 0.3, panelThickness * 1.1)
 
@@ -3223,10 +3234,10 @@ function DetailedFurnitureModel({
       } else if (config.type === "flap" && widthIsValid && heightIsValid && depthIsValid) {
         const flapThickness = doorPanelThickness
         const flapHeight = Math.min(compartmentHeight * 0.4, 0.3)
-        const isUpFlap = config.flapDirection !== "down"
+        const isFlapUp = config.flapDirection !== "down" // CHANGED FROM ORIGINAL: Use config.flapDirection to determine flap up/down
 
-        const flapCenterY = isUpFlap ? topY - flapHeight / 2 : bottomY + flapHeight / 2
-        const hingeY = isUpFlap ? topY - 0.01 : bottomY + 0.01
+        const flapCenterY = isFlapUp ? topY - flapHeight / 2 : bottomY + flapHeight / 2
+        const hingeY = isFlapUp ? topY - 0.01 : bottomY + 0.01
         const flapZ = Math.min(frontInteriorZ + flapThickness / 2, depth / 2 - flapThickness / 2 - 0.002)
 
         items.push(
@@ -4683,24 +4694,25 @@ export function FurnitureBuilderCanvas({
       <Canvas
         shadows
         camera={{ position: [2.5, 1.5, 2.5], fov: 50, near: 0.001, far: 10000 }}
-        gl={{ preserveDrawingBuffer: true }}
+        gl={{
+          preserveDrawingBuffer: true,
+          antialias: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.0,
+          outputColorSpace: THREE.SRGBColorSpace,
+          pixelRatio: Math.min(window.devicePixelRatio * 1.5, 3),
+          // </CHANGE>
+        }}
+        dpr={Math.min(window.devicePixelRatio * 1.5, 3)}
+        // </CHANGE>
         className={cn("w-full h-full", showWalls ? "bg-white" : "bg-gray-50")}
       >
-        <ambientLight intensity={0.6} />
-        <directionalLight position={[5, 8, 5]} intensity={0.8} castShadow shadow-mapSize={[2048, 2048]} />
-        <directionalLight position={[-5, 5, -5]} intensity={0.4} />
-        <pointLight position={[0, 3, 2]} intensity={0.5} />
-
-        {!showWalls && <FloorPlane textureUrl={floorTexture} textureDimensions={floorTextureDimensions} />}
-        {showWalls && (
-          <RoomEnvironment
-            showWalls={showWalls}
-            floorTextureUrl={floorTexture}
-            floorTextureDimensions={floorTextureDimensions}
-            wallColor={wallColor}
-            wallTextureUrl={wallTexture}
-          />
-        )}
+        <ambientLight intensity={1.2} />
+        <directionalLight position={[5, 8, 5]} intensity={0.3} castShadow shadow-mapSize={[2048, 2048]} />
+        <directionalLight position={[-5, 5, -5]} intensity={0.2} />
+        <hemisphereLight args={["#ffffff", "#b0b0b0", 0.5]} />
+        <pointLight position={[0, 3, 2]} intensity={0.2} />
+        {/* </CHANGE> */}
 
         <CanvasClickHandler />
 
