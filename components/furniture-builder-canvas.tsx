@@ -3110,10 +3110,7 @@ function DetailedFurnitureModel({
       const centerZ = Number.isFinite(bounds.centerZ) ? (bounds.centerZ as number) : bounds.z + compartmentDepth / 2
       const bottomY = bounds.y
       const topY = bounds.y + compartmentHeight
-      const frontInteriorZ = Math.min(
-        bounds.z + compartmentDepth - panelThickness * 0.4,
-        depth / 2 - panelThickness * 0.6,
-      )
+      const frontInteriorZ = Math.min(bounds.z + bounds.depth - panelThickness * 0.4, depth / 2 - panelThickness * 0.6)
       const usableWidth = Math.max(compartmentWidth - panelThickness * 0.2, panelThickness * 1.2)
       const usableDepth = Math.max(compartmentDepth - panelThickness * 0.3, panelThickness * 1.1)
 
@@ -4711,9 +4708,9 @@ export function FurnitureBuilderCanvas({
       >
         {/* Improved lighting for smoother appearance */}
         <ambientLight intensity={0.85} />
-        <directionalLight position={[5, 8, 5]} intensity={0.4} castShadow shadow-mapSize={[2048, 2048]} />
-        <directionalLight position={[-5, 5, -5]} intensity={0.25} />
-        <pointLight position={[0, 3, 2]} intensity={0.2} />
+        <directionalLight position={[5, 8, 5]} intensity={0.25} castShadow shadow-mapSize={[2048, 2048]} />
+        <directionalLight position={[-5, 5, -5]} intensity={0.15} />
+        <pointLight position={[0, 3, 2]} intensity={0.15} />
 
         {!showWalls && <FloorPlane textureUrl={floorTexture} textureDimensions={floorTextureDimensions} />}
         {showWalls && (
