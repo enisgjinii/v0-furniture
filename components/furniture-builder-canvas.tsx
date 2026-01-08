@@ -260,6 +260,8 @@ const normalizeCompartmentConfig = (config: any): CompartmentInteriorConfig => {
     rodHeight: config.rodHeight,
     hasLighting: config.hasLighting,
     mountingType: config.mountingType,
+    clothesLiftHeight: config.clothesLiftHeight,
+    flapDirection: config.flapDirection,    
   }
 }
 
@@ -3129,7 +3131,10 @@ function DetailedFurnitureModel({
 
           // Support mounting type for interior drawers
           const mountingType = config.mountingType || "overlay"
-          const drawerThickness = 0.02
+          const depthClearance = panelThickness * 0.4
+          const drawerDepth = clampValue(usableDepth - depthClearance, panelThickness * 1.2, usableDepth * 0.98)
+          const frontInset = mountingType === "inset" ? panelThickness * 0.5 : panelThickness * 0.25
+          const drawerFrontZ = Math.min(frontInteriorZ - frontInset, depth / 2 - frontInset)
 
           for (let index = 0; index < drawerCount; index++) {
             const centerYForDrawer = clampValue(
@@ -3144,25 +3149,18 @@ function DetailedFurnitureModel({
               mountingType === "inset"
                 ? usableWidth * 0.96 // Inset: fits within internal frame
                 : usableWidth * 0.98 // Overlay: covers more of the panel edges
-
-            // Calculate Z position offset based on mounting type
-            // Inset: centered in compartment
-            // Overlay: slightly forward
-            const zOffset =
-              mountingType === "inset"
-                ? 0 // Inset: centered in compartment
-                : 0.005 // Overlay: slightly forward
+            const drawerCenterZ = drawerFrontZ - drawerDepth / 2
 
             items.push(
-              <group key={`${config.id}-drawer-${index}`} position={[centerX, centerYForDrawer, centerZ + zOffset]}>
+              <group key={`${config.id}-drawer-${index}`} position={[centerX, centerYForDrawer, drawerCenterZ]}>
                 <mesh castShadow receiveShadow>
-                  <boxGeometry args={[drawerWidth, drawerHeight, drawerThickness]} />
+                  <boxGeometry args={[drawerWidth, drawerHeight, drawerDepth]} />
                   <MaterialTexture
                     materialId={frontMaterialId || bodyMaterialId}
                     fallbackColor={frontColor || bodyColor}
                   />
                 </mesh>
-                {renderDrawerHandle(`${config.id}-drawer-handle-${index}`, [0, 0, drawerThickness / 2 + 0.01])}
+                {renderDrawerHandle(`${config.id}-drawer-handle-${index}`, [0, 0, drawerDepth / 2 + 0.01])}
               </group>,
             )
           }
