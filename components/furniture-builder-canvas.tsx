@@ -1275,8 +1275,8 @@ const MaterialTexture = React.memo(
         attach="material"
         map={texture ?? undefined}
         color="#ffffff"
-        metalness={0.05}
-        roughness={0.7}
+        metalness={0.02}
+        roughness={0.85}
         side={THREE.DoubleSide}
       />
     )
@@ -2723,22 +2723,21 @@ function DetailedFurnitureModel({
           handleRotationOffsetY: Math.PI,
         })
       } else if (frontConfig.type === "flap-up" || frontConfig.type === "flap-down") {
-        const isFlapUp = frontConfig.type === "flap-up"
-
         const flapHeight = Math.min(doorHeight * 0.4, 0.3)
-        const flapY = isFlapUp ? doorTop - flapHeight / 2 : doorBottom + flapHeight / 2
-        const hingeY = isFlapUp ? doorTop : doorBottom
-        const rotationX = isFlapUp ? -openAngle : openAngle
+        const isUpFlap = frontConfig.type === "flap-up"
+        const flapY = isUpFlap ? doorTop - flapHeight / 2 : doorBottom + flapHeight / 2
+        const hingeY = isUpFlap ? doorTop - 0.01 : doorBottom + 0.01 // Adjusted hinge to be slightly inside the flap
+        const rotationX = isUpFlap ? -openAngle : openAngle
 
         const geometry = new THREE.BoxGeometry(usableWidth, flapHeight, doorPanelThickness)
 
         // Handle positioned on the edge opposite to hinge for easy grip
-        const flapHandleY = isFlapUp ? -flapHeight / 2 + 0.04 : flapHeight / 2 - 0.04
+        const flapHandleY = isUpFlap ? -flapHeight / 2 + 0.04 : flapHeight / 2 - 0.04
         assemblies.push({
           key: `comp-flap-${frontConfig.id}`,
           hingePosition: [centerX, hingeY, frontSurfaceZ],
           rotation: [rotationX, 0, 0],
-          meshPosition: [0, isFlapUp ? -flapHeight / 2 : flapHeight / 2, 0],
+          meshPosition: [0, isUpFlap ? -flapHeight / 2 : flapHeight / 2, 0],
           geometry,
           handleKey: `handle-flap-${frontConfig.id}`,
           handlePosition: [0, flapHandleY, handleOffsetZ],
@@ -3244,7 +3243,7 @@ function DetailedFurnitureModel({
         const isUpFlap = config.flapDirection !== "down"
 
         const flapCenterY = isUpFlap ? topY - flapHeight / 2 : bottomY + flapHeight / 2
-        const hingeY = isUpFlap ? topY - 0.01 : bottomY + 0.01
+        const hingeY = isUpFlap ? topY : bottomY
         const flapZ = Math.min(frontInteriorZ + flapThickness / 2, depth / 2 - flapThickness / 2 - 0.002)
 
         items.push(
@@ -4711,10 +4710,10 @@ export function FurnitureBuilderCanvas({
         className={cn("w-full h-full", showWalls ? "bg-white" : "bg-gray-50")}
       >
         {/* Improved lighting for smoother appearance */}
-        <ambientLight intensity={0.7} />
-        <directionalLight position={[5, 8, 5]} intensity={0.7} castShadow shadow-mapSize={[2048, 2048]} />
-        <directionalLight position={[-5, 5, -5]} intensity={0.3} />
-        <pointLight position={[0, 3, 2]} intensity={0.4} />
+        <ambientLight intensity={0.85} />
+        <directionalLight position={[5, 8, 5]} intensity={0.4} castShadow shadow-mapSize={[2048, 2048]} />
+        <directionalLight position={[-5, 5, -5]} intensity={0.25} />
+        <pointLight position={[0, 3, 2]} intensity={0.2} />
 
         {!showWalls && <FloorPlane textureUrl={floorTexture} textureDimensions={floorTextureDimensions} />}
         {showWalls && (
