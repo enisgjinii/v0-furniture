@@ -365,8 +365,6 @@ function LegModel({
           material.color.setStyle(materialColor)
           material.metalness = color === "chrome" ? 0.8 : 0.2
           material.roughness = color === "chrome" ? 0.1 : 0.8
-          material.flatShading = false
-          material.dithering = true
           return material
         })
         return
@@ -377,8 +375,6 @@ function LegModel({
         material.color.setStyle(materialColor)
         material.metalness = color === "chrome" ? 0.8 : 0.2
         material.roughness = color === "chrome" ? 0.1 : 0.8
-        material.flatShading = false
-        material.dithering = true
         mesh.material = material
       }
     })
@@ -983,24 +979,21 @@ export function FurnitureModel({
     // Use pattern finishType directly
     const properties = getMaterialPropertiesForFinishType(patternFinishType)
 
-    console.log(`[v0] Creating furniture material with texture:`, {
-      hasTexture: !!textureRef.current,
-      textureUrl: thumbnailUrl,
-      materialColor,
-      properties,
-      defaultWoodColor: "#E8D5B7",
-    })
-
     const materialConfig = {
       map: textureRef.current || null,
       color: textureRef.current ? "#F5E6D3" : "#E8D5B7", // Light oak/birch color when no texture, slightly warmer when texture is present
       roughness: textureRef.current ? 0.7 : 0.8, // Natural wood roughness
       metalness: 0.0, // Wood is not metallic
       envMapIntensity: 0.3, // Subtle environment reflection for natural wood
-      flatShading: false,
-      dithering: true,
-      side: THREE.DoubleSide, // Ensure material is visible from both sides
     }
+
+    console.log(`[v0] Creating furniture material with texture:`, {
+      hasTexture: !!textureRef.current,
+      textureUrl: thumbnailUrl,
+      materialColor,
+      properties,
+      defaultWoodColor: materialConfig.color,
+    })
 
     // For materials that need clearcoat, use MeshPhysicalMaterial
     if (properties.clearcoat > 0) {
@@ -1012,9 +1005,7 @@ export function FurnitureModel({
     }
 
     // For other materials, use MeshStandardMaterial
-    return new THREE.MeshStandardMaterial({
-      ...materialConfig,
-    })
+    return new THREE.MeshStandardMaterial(materialConfig)
   }, [materialColor, patternFinishType, textureRef.current, thumbnailUrl])
 
   // Create material properties based on finish and category

@@ -432,7 +432,7 @@ function FloorPlane({
 
     if (ctx) {
       // Create realistic wood laminate pattern
-      ctx.fillStyle = "#D4B496" // Warm wood color
+      ctx.fillStyle = "#D4B896" // Warm wood color
       ctx.fillRect(0, 0, 1024, 1024)
 
       // Add wood grain lines (horizontal planks)
@@ -610,7 +610,7 @@ function RoomEnvironment({
 
     if (ctx) {
       // Create realistic wood laminate pattern
-      ctx.fillStyle = "#D4B496"
+      ctx.fillStyle = "#D4B896"
       ctx.fillRect(0, 0, 1024, 1024)
 
       // Add wood grain lines
@@ -1519,6 +1519,7 @@ function computeBaseCenterY(modelHeight: number, baseConfig: BaseConfig, furnitu
     mount === "ground" || isWheel
       ? modelHeight + offsetY // Position the base's origin (bottom) at `modelHeight`
       : offsetY // For body-mounted, origin is relative to the furniture's center
+
   console.log("[v0] computeBaseCenterY result:", {
     result,
     modelHeight,
@@ -2524,7 +2525,7 @@ function DetailedFurnitureModel({
 
     if (doorType === "flap-up" || doorType === "flap-down") {
       const leafWidth = Math.max(availableDoorWidth - doorPanelGap, 0.05)
-      const isFlapUp = doorType === "flap-up" // CHANGED: Check for flap-up explicitly
+      const isFlapUp = doorType === "flap-up"
 
       const doorBottom =
         mountingType === "inset" ? -height / 2 + panelThickness + bottomClearance : -height / 2 + bottomClearance
@@ -2533,7 +2534,7 @@ function DetailedFurnitureModel({
         mountingType === "inset"
           ? panelThickness + topClearance // Inset: ends below top panel
           : topClearance // Overlay: can extend to cover top panel edge
-      // </CHANGE>
+
       const leftTopBound = Math.min(getFrontTopYAtX(-width / 2), height / 2) - topEdgeClearance
       const rightTopBound = Math.min(getFrontTopYAtX(width / 2), height / 2) - topEdgeClearance
 
@@ -2624,11 +2625,13 @@ function DetailedFurnitureModel({
         compMountingType === "overlay"
           ? depth / 2 + doorPanelThickness / 2 + 0.002
           : depth / 2 - doorPanelThickness / 2 - 0.001 // Inset: moved further inside
+      // </CHANGE>
 
       const doorWidth =
         compMountingType === "inset"
           ? bounds.width - panelThickness * 2 - 0.004 // Inset: account for panel thickness on both sides with small gap
           : bounds.width // Overlay: full width
+      // </CHANGE>
 
       const doorBottom = bounds.y + bottomClearance
       const doorTop = bounds.y + bounds.height - topClearance
@@ -2720,8 +2723,9 @@ function DetailedFurnitureModel({
           handleRotationOffsetY: Math.PI,
         })
       } else if (frontConfig.type === "flap-up" || frontConfig.type === "flap-down") {
+        const isFlapUp = frontConfig.type === "flap-up"
+
         const flapHeight = Math.min(doorHeight * 0.4, 0.3)
-        const isFlapUp = frontConfig.type === "flap-up" // Use frontConfig.type to determine flap direction
         const flapY = isFlapUp ? doorTop - flapHeight / 2 : doorBottom + flapHeight / 2
         const hingeY = isFlapUp ? doorTop : doorBottom
         const rotationX = isFlapUp ? -openAngle : openAngle
@@ -3107,7 +3111,10 @@ function DetailedFurnitureModel({
       const centerZ = Number.isFinite(bounds.centerZ) ? (bounds.centerZ as number) : bounds.z + compartmentDepth / 2
       const bottomY = bounds.y
       const topY = bounds.y + compartmentHeight
-      const frontInteriorZ = Math.min(bounds.z + bounds.depth - panelThickness * 0.4, depth / 2 - panelThickness * 0.6)
+      const frontInteriorZ = Math.min(
+        bounds.z + compartmentDepth - panelThickness * 0.4,
+        depth / 2 - panelThickness * 0.6,
+      )
       const usableWidth = Math.max(compartmentWidth - panelThickness * 0.2, panelThickness * 1.2)
       const usableDepth = Math.max(compartmentDepth - panelThickness * 0.3, panelThickness * 1.1)
 
@@ -3234,10 +3241,10 @@ function DetailedFurnitureModel({
       } else if (config.type === "flap" && widthIsValid && heightIsValid && depthIsValid) {
         const flapThickness = doorPanelThickness
         const flapHeight = Math.min(compartmentHeight * 0.4, 0.3)
-        const isFlapUp = config.flapDirection !== "down" // CHANGED FROM ORIGINAL: Use config.flapDirection to determine flap up/down
+        const isUpFlap = config.flapDirection !== "down"
 
-        const flapCenterY = isFlapUp ? topY - flapHeight / 2 : bottomY + flapHeight / 2
-        const hingeY = isFlapUp ? topY - 0.01 : bottomY + 0.01
+        const flapCenterY = isUpFlap ? topY - flapHeight / 2 : bottomY + flapHeight / 2
+        const hingeY = isUpFlap ? topY - 0.01 : bottomY + 0.01
         const flapZ = Math.min(frontInteriorZ + flapThickness / 2, depth / 2 - flapThickness / 2 - 0.002)
 
         items.push(
@@ -4700,19 +4707,25 @@ export function FurnitureBuilderCanvas({
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.0,
           outputColorSpace: THREE.SRGBColorSpace,
-          pixelRatio: Math.min(window.devicePixelRatio * 1.5, 3),
-          // </CHANGE>
         }}
-        dpr={Math.min(window.devicePixelRatio * 1.5, 3)}
-        // </CHANGE>
         className={cn("w-full h-full", showWalls ? "bg-white" : "bg-gray-50")}
       >
-        <ambientLight intensity={1.2} />
-        <directionalLight position={[5, 8, 5]} intensity={0.3} castShadow shadow-mapSize={[2048, 2048]} />
-        <directionalLight position={[-5, 5, -5]} intensity={0.2} />
-        <hemisphereLight args={["#ffffff", "#b0b0b0", 0.5]} />
-        <pointLight position={[0, 3, 2]} intensity={0.2} />
-        {/* </CHANGE> */}
+        {/* Improved lighting for smoother appearance */}
+        <ambientLight intensity={0.7} />
+        <directionalLight position={[5, 8, 5]} intensity={0.7} castShadow shadow-mapSize={[2048, 2048]} />
+        <directionalLight position={[-5, 5, -5]} intensity={0.3} />
+        <pointLight position={[0, 3, 2]} intensity={0.4} />
+
+        {!showWalls && <FloorPlane textureUrl={floorTexture} textureDimensions={floorTextureDimensions} />}
+        {showWalls && (
+          <RoomEnvironment
+            showWalls={showWalls}
+            floorTextureUrl={floorTexture}
+            floorTextureDimensions={floorTextureDimensions}
+            wallColor={wallColor}
+            wallTextureUrl={wallTexture}
+          />
+        )}
 
         <CanvasClickHandler />
 
