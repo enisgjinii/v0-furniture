@@ -63,7 +63,7 @@ const sanitizeConfig = (config: CompartmentConfig): CompartmentConfig => {
     hasLighting: config.hasLighting ?? false,
   }
 
-  switch (config.type) {
+ switch (config.type) {
     case "shelves":
       sanitized.shelfCount = clamp(Math.round(config.shelfCount ?? DEFAULT_SHELF_COUNT), 1, 6)
       break
@@ -530,12 +530,12 @@ export function InteriorTab({
 
                     <Separator />
 
-                    <div className="flex items-center justify-between gap-3">
+                   <div className="flex items-center justify-between gap-3">
                       <div className="flex-1">
                         <Label className="text-sm font-medium">LED Lighting</Label>
                         <p className="text-xs text-gray-500">Add interior lighting to this compartment</p>
                       </div>
-                      <Switch
+                     <Switch
                         checked={config.hasLighting ?? false}
                         onCheckedChange={(checked) => updateConfig({ hasLighting: checked })}
                         aria-label="Toggle LED lighting"

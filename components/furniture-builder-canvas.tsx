@@ -261,7 +261,7 @@ const normalizeCompartmentConfig = (config: any): CompartmentInteriorConfig => {
     hasLighting: config.hasLighting,
     mountingType: config.mountingType,
     clothesLiftHeight: config.clothesLiftHeight,
-    flapDirection: config.flapDirection,
+    flapDirection: config.flapDirection,    
   }
 }
 
@@ -2606,17 +2606,17 @@ function DetailedFurnitureModel({
       const bottomClearance = compMountingType === "inset" ? 0.003 : 0.001
       const topClearance = compMountingType === "inset" ? 0.003 : 0.001
 
-      // Door positioning based on mounting type
       const frontSurfaceZ =
         compMountingType === "overlay"
           ? depth / 2 + doorPanelThickness / 2 + 0.002
-          : depth / 2 - doorPanelThickness / 2 + 0.001
+          : depth / 2 - doorPanelThickness / 2 - 0.001 // Inset: moved further inside
+      // </CHANGE>
 
-      // Calculate door dimensions
       const doorWidth =
         compMountingType === "inset"
-          ? bounds.width - 0.008 // Inset: smaller to fit inside
+          ? bounds.width - panelThickness * 2 - 0.004 // Inset: account for panel thickness on both sides with small gap
           : bounds.width // Overlay: full width
+      // </CHANGE>
 
       const doorBottom = bounds.y + bottomClearance
       const doorTop = bounds.y + bounds.height - topClearance
@@ -2627,7 +2627,8 @@ function DetailedFurnitureModel({
       const centerX = bounds.x + bounds.width / 2
       const centerY = bounds.y + bounds.height / 2
       const centerZ = bounds.z + bounds.depth / 2 // Fixed: centerZ calculation
-      const usableWidth = Math.max(bounds.width - panelThickness * 0.2, panelThickness * 1.2)
+      const usableWidth =
+        compMountingType === "inset" ? doorWidth : Math.max(bounds.width - panelThickness * 0.2, panelThickness * 1.2)
 
       const handleY = clampValue((handlePositionRatio - 0.5) * doorHeight, -0.06, 0.06) // Fixed handle Y position
 
@@ -2635,7 +2636,15 @@ function DetailedFurnitureModel({
 
       if (frontConfig.type === "single-door") {
         const isLeftHinge = frontConfig.hingePosition === "left"
-        const hingeX = isLeftHinge ? bounds.x : bounds.x + bounds.width
+        const hingeX =
+          compMountingType === "inset"
+            ? isLeftHinge
+              ? bounds.x + panelThickness + 0.002 // Inset left: inside left panel
+              : bounds.x + bounds.width - panelThickness - 0.002 // Inset right: inside right panel
+            : isLeftHinge
+              ? bounds.x // Overlay left: at edge
+              : bounds.x + bounds.width // Overlay right: at edge
+        // </CHANGE>
         const rotationY = isLeftHinge ? -openAngle : openAngle
         const meshX = isLeftHinge ? usableWidth / 2 : -usableWidth / 2
 
@@ -2658,8 +2667,15 @@ function DetailedFurnitureModel({
         })
       } else if (frontConfig.type === "double-door") {
         const leafWidth = usableWidth / 2 - 0.002
-        const hingeXLeft = bounds.x
-        const hingeXRight = bounds.x + usableWidth
+        const hingeXLeft =
+          compMountingType === "inset"
+            ? bounds.x + panelThickness + 0.002 // Inset: inside left panel
+            : bounds.x // Overlay: at edge
+        const hingeXRight =
+          compMountingType === "inset"
+            ? bounds.x + bounds.width - panelThickness - 0.002 // Inset: inside right panel
+            : bounds.x + usableWidth // Overlay: at edge
+        // </CHANGE>
 
         // Left door - handle on right edge (center of door)
         const geometryLeft = new THREE.BoxGeometry(leafWidth, doorHeight, doorPanelThickness)
@@ -3192,21 +3208,18 @@ function DetailedFurnitureModel({
         const liftY = topY - liftHeightMeters
         const assumedModelWidthMeters = 0.6
         const liftScale = (usableWidth / assumedModelWidthMeters) * 0.01
-        const clothesLiftModelUrl = hardwareUrls.clothesLift || "/models/clothes lift.glb"
 
-        if (clothesLiftModelUrl) {
-          items.push(
-            <Hardware3DComponent
-              key={`${config.id}-clothes-lift`}
-              hardwareId={`${config.id}-clothes-lift`}
-              name="Clothes Lift"
-              modelUrl={clothesLiftModelUrl}
-              position={[centerX, liftY, centerZ]}
-              rotation={[0, 0, 0]}
-              scale={liftScale}
-            />,
-          )
-        }
+        items.push(
+          <Hardware3DComponent
+            key={`${config.id}-clothes-lift`}
+            hardwareId={`${config.id}-clothes-lift`}
+            name="Clothes Lift"
+            modelUrl={"/models/clothes lift.glb"}
+            position={[centerX, liftY, centerZ]}
+            rotation={[0, 0, 0]}
+            scale={liftScale}
+          />,
+        )
       } else if (config.type === "flap" && widthIsValid && heightIsValid && depthIsValid) {
         const flapThickness = doorPanelThickness
         const flapHeight = Math.min(compartmentHeight * 0.4, 0.3)
@@ -3330,7 +3343,7 @@ function DetailedFurnitureModel({
       )
     }
 
-    // Advanced fallback handle with realistic bar design
+    // Default fallback handle with realistic bar design
     const handleType = doorConfig?.handleType || "bar"
 
     if (handleType === "knob") {

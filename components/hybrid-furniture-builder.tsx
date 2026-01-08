@@ -888,7 +888,8 @@ export default function HybridFurnitureBuilder({ initialTemplate = null }: Hybri
       a.type === b.type &&
       a.hingeType === b.hingeType &&
       a.hingePosition === b.hingePosition &&
-      a.openingAngle === b.openingAngle,
+      a.openingAngle === b.openingAngle &&
+      a.mountingStyle === b.mountingStyle,
     [],
   )
 
