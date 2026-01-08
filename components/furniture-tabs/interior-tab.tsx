@@ -63,7 +63,7 @@ const sanitizeConfig = (config: CompartmentConfig): CompartmentConfig => {
     hasLighting: config.hasLighting ?? false,
   }
 
-  switch (config.type) {
+ switch (config.type) {
     case "shelves":
       sanitized.shelfCount = clamp(Math.round(config.shelfCount ?? DEFAULT_SHELF_COUNT), 1, 6)
       break
