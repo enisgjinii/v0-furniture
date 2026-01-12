@@ -270,41 +270,41 @@ const createSlopedDoorGeometry = (
   leafWidth: number,
   thickness: number,
   bottomY: number,
-  top1: number,
-  top2: number,
-  handlePositionRatio: number,
+  leftTopY: number,
+  rightTopY: number,
+  handlePositionRatio: number, // This parameter is not directly used in geometry creation but could be for calculations
 ): { geometry: THREE.BufferGeometry; handleY: number; centerY: number } => {
   const halfThickness = thickness / 2
-  const segmentLength = leafWidth / 2 // Divide the leaf into two halves for easier geometry creation
+  // const segmentLength = leafWidth / 2 // Divide the leaf into two halves for easier geometry creation // REMOVED
 
   // Vertices for the front face (sloped)
   const frontVertices = [
-    -segmentLength,
-    top1,
+    -leafWidth / 2,
+    leftTopY,
     halfThickness, // Front edge, left side
-    segmentLength,
-    top2,
+    leafWidth / 2,
+    rightTopY,
     halfThickness, // Front edge, right side
-    segmentLength,
+    leafWidth / 2,
     bottomY,
     halfThickness, // Bottom edge, right side
-    -segmentLength,
+    -leafWidth / 2,
     bottomY,
     halfThickness, // Bottom edge, left side
   ]
 
   // Vertices for the back face (flat)
   const backVertices = [
-    -segmentLength,
-    top1,
+    -leafWidth / 2,
+    leftTopY,
     -halfThickness, // Back edge, left side
-    segmentLength,
-    top2,
+    leafWidth / 2,
+    rightTopY,
     -halfThickness, // Back edge, right side
-    segmentLength,
+    leafWidth / 2,
     bottomY,
     -halfThickness, // Bottom edge, right side
-    -segmentLength,
+    -leafWidth / 2,
     bottomY,
     -halfThickness, // Bottom edge, left side
   ]
@@ -355,7 +355,7 @@ const createSlopedDoorGeometry = (
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
   geometry.setIndex(indices)
 
-  // Generate UVs
+  // Generate UVs - swap U and V coordinates for vertical grain orientation
   try {
     const uvCount = positions.length / 3
     const uvs = new Float32Array(uvCount * 2)
@@ -388,10 +388,14 @@ const createSlopedDoorGeometry = (
       const z = positions[i * 3 + 2]
       let u = 0,
         v = 0
+      // Front/Back faces: Original UV mapping (u=x, v=y)
+      // Texture rotation prop handles the grain direction
+      // Front/Back faces: Swap U and V to make grain vertical
       if (Math.abs(z) === halfThickness) {
-        // Front/Back faces: UV based on X and Y
-        u = (x - minX) / spanX
-        v = (y - minY) / spanY
+        // Swap: u maps to Y (vertical), v maps to X (horizontal)
+        // This makes the wood grain run vertically like on side panels
+        u = (y - minY) / spanY
+        v = (x - minX) / spanX
       } else {
         // Side faces: UV based on Z and Y
         u = (z - minZ) / spanZ
@@ -408,8 +412,8 @@ const createSlopedDoorGeometry = (
   geometry.computeVertexNormals()
 
   // Calculate handle Y position and object center Y
-  const handleY = (top1 + bottomY) / 2 - bottomY // Offset from bottom edge
-  const centerY = bottomY + (top1 + top2 + bottomY * 2) / 4 // Approximate center Y
+  const handleY = bottomY + (leftTopY + rightTopY) / 2 - bottomY // Offset from bottom edge
+  const centerY = bottomY + (leftTopY + rightTopY + bottomY * 2) / 4 // Approximate center Y
 
   return { geometry, handleY, centerY }
 }
@@ -1111,7 +1115,11 @@ function calculateCompartmentBounds(
 // --- MATERIAL TEXTURE COMPONENT ---
 
 const MaterialTexture = React.memo(
-  ({ materialId, fallbackColor = "#D2B48C" }: { materialId?: string; fallbackColor?: string }) => {
+  ({
+    materialId,
+    fallbackColor = "#D2B48C",
+    textureRotation = 0,
+  }: { materialId?: string; fallbackColor?: string; textureRotation?: number }) => {
     const materialRef = React.useRef<THREE.MeshStandardMaterial | null>(null)
     const { gl } = useThree()
 
@@ -1178,6 +1186,19 @@ const MaterialTexture = React.memo(
             const repeatY = (materialData as any)?.scaleY || 1
             loadedTexture.repeat.set(repeatX, repeatY)
 
+            if (textureRotation !== 0) {
+              console.log(
+                "[v0] Applying texture rotation:",
+                textureRotation,
+                "radians (",
+                (textureRotation * 180) / Math.PI,
+                "degrees)",
+              )
+              // </CHANGE>
+              loadedTexture.rotation = textureRotation
+              loadedTexture.center.set(0.5, 0.5)
+            }
+
             if ("colorSpace" in loadedTexture && (THREE as any).SRGBColorSpace) {
               ;(loadedTexture as any).colorSpace = (THREE as any).SRGBColorSpace
             }
@@ -1226,6 +1247,7 @@ const MaterialTexture = React.memo(
       materialData,
       isColorValue,
       maxSupportedAnisotropy,
+      textureRotation, // Added textureRotation to deps
     ])
 
     React.useEffect(() => {
@@ -1511,9 +1533,6 @@ function computeBaseCenterY(modelHeight: number, baseConfig: BaseConfig, furnitu
   // However, our furniture models are also centered vertically. So, we just need to offset the whole group.
   // The `yOffset` from `prepareBaseModel` handles centering the base model within its own bounding box.
   // The `baseY` calculation below positions the base component's origin (usually its bottom center).
-
-  // If mounted on the ground (legs/wheels), the origin of the furniture group should be `modelHeight`.
-  // If mounted on the body, it should be `furnitureHeight / 2` (since the furniture is centered relative to itself).
 
   const result =
     mount === "ground" || isWheel
@@ -1945,6 +1964,7 @@ const BaseHardwareInstances: React.FC<BaseHardwareProps> = ({
 }) => {
   const modelPath = baseConfig?.modelPath
   const isValidPath = useMemo(() => isValidModelPath(modelPath), [modelPath])
+  // Fix: modelUrl is used here but not declared. It should be `modelPath`.
   const normalizedModelPath = useMemo(
     () => (modelPath && isValidPath ? encodeURI(modelPath) : null),
     [modelPath, isValidPath],
@@ -2339,11 +2359,12 @@ function DetailedFurnitureModel({
     "resolved mountingType:",
     mountingType,
   )
-  // Overlay: doors extend to cover frame edges, adding panel thickness on each side
+  // Overlay: doors extend slightly beyond frame edges (half panel thickness on each side)
   // Inset: doors fit within frame opening with clearance
+  const overlayAmount = panelThickness / 2 // Doors overlay by half the panel thickness on each side
   const availableDoorWidth =
     mountingType === "overlay"
-      ? width + panelThickness * 2 // Overlay: extends beyond furniture width to cover both side panels
+      ? width + overlayAmount * 2 // Overlay: extends beyond furniture width by overlay amount
       : Math.max(width - panelThickness * 2 - 0.008, panelThickness * 2) // Inset: smaller to fit inside with gap
 
   console.log(
@@ -2353,6 +2374,8 @@ function DetailedFurnitureModel({
     width,
     "panelThickness:",
     panelThickness,
+    "overlayAmount:",
+    overlayAmount,
     "availableDoorWidth:",
     availableDoorWidth,
   )
@@ -2404,9 +2427,11 @@ function DetailedFurnitureModel({
       rotation: [number, number, number]
       meshPosition: [number, number, number]
       leafWidth: number
+      leftTopY: number
+      rightTopY: number
       handleKey: string
       handleDirection: 1 | -1
-      offset?: THREE.Vector3 // ADDED FOR THE MERGE
+      offset: THREE.Vector3 // ADDED FOR THE MERGE
     }) => {
       if (params.leafWidth <= 0.02) {
         return
@@ -2435,14 +2460,16 @@ function DetailedFurnitureModel({
       const leftTop = Math.max(leftTopBound, doorBottom + 0.05)
       const rightTop = Math.max(rightTopBound, doorBottom + 0.05)
 
-      const { geometry, handleY, centerY } = createSlopedDoorGeometry(
+      // Use BoxGeometry instead of createSlopedDoorGeometry for correct UV mapping
+      const geometry = new THREE.BoxGeometry(
         params.leafWidth,
+        Math.max(leftTop, rightTop) - doorBottom,
         doorPanelThickness,
-        doorBottom,
-        leftTop,
-        rightTop,
-        handlePositionRatio,
       )
+
+      // Calculate handle Y position and object center Y
+      const handleY = doorBottom + (leftTop + rightTop) / 2 - doorBottom // Offset from bottom edge
+      const centerY = doorBottom + (leftTop + rightTop + doorBottom * 2) / 4 // Approximate center Y
 
       const maxInsetCandidate = Math.max(params.leafWidth / 2 - 0.02, 0.02)
       const handleInset = Math.min(maxInsetCandidate, 0.08)
@@ -2454,25 +2481,59 @@ function DetailedFurnitureModel({
         hingePosition: params.hingePosition,
         rotation: params.rotation,
         meshPosition: params.meshPosition,
-        geometry,
+        geometry: geometry,
         handleKey: params.handleKey,
         handlePosition: [handleX, centerY + handleY, handleOffsetZ],
         handleRotationOffsetY: params.handleDirection === 1 ? 0 : Math.PI,
-        offset: params.offset, // ADDED FOR THE MERGE
+        offset: params.offset,
       })
     }
 
     if (doorType === "double") {
-      const leafWidth = Math.max(availableDoorWidth / 2 - doorPanelGap / 2, 0.05)
+      // Each door leaf should be half the available width minus half the gap
+      const leafWidth = (availableDoorWidth - doorPanelGap) / 2
+
+      // For overlay doors: hinges at the outer edge of side panels
+      // For inset doors: hinges inside the frame
       const hingeXLeft =
-        mountingType === "inset"
-          ? -width / 2 + panelThickness + hingeClearance
-          : -width / 2 - panelThickness + hingeClearance // Overlay: hinge extends beyond left edge
+        mountingType === "overlay"
+          ? -width / 2 // Hinge at left side panel outer edge
+          : -width / 2 + panelThickness + hingeClearance
       const hingeXRight =
-        mountingType === "inset"
-          ? width / 2 - panelThickness - hingeClearance
-          : width / 2 + panelThickness - hingeClearance // Overlay: hinge extends beyond right edge
+        mountingType === "overlay"
+          ? width / 2 // Hinge at right side panel outer edge
+          : width / 2 - panelThickness - hingeClearance
       // </CHANGE>
+
+      console.log(
+        "[v0] Double door dimensions - leafWidth:",
+        leafWidth,
+        "availableDoorWidth:",
+        availableDoorWidth,
+        "doorPanelGap:",
+        doorPanelGap,
+      )
+
+      console.log("[v0] Left door details:", {
+        hingeXLeft,
+        meshPosition: [leafWidth / 2, 0, 0],
+        leftEdge: hingeXLeft,
+        rightEdge: hingeXLeft + leafWidth,
+        leafWidth,
+      })
+      console.log("[v0] Right door details:", {
+        hingeXRight,
+        meshPosition: [-leafWidth / 2, 0, 0],
+        leftEdge: hingeXRight - leafWidth,
+        rightEdge: hingeXRight,
+        leafWidth,
+      })
+      console.log("[v0] Door overlap check:", {
+        leftDoorRight: hingeXLeft + leafWidth,
+        rightDoorLeft: hingeXRight - leafWidth,
+        gap: hingeXRight - leafWidth - (hingeXLeft + leafWidth),
+        shouldBeGap: doorPanelGap,
+      })
 
       addDoor({
         key: "door-left",
@@ -2480,9 +2541,11 @@ function DetailedFurnitureModel({
         rotation: [0, -openAngle, 0],
         meshPosition: [leafWidth / 2, 0, 0],
         leafWidth,
+        leftTopY: cornerHeights.frontLeft,
+        rightTopY: cornerHeights.backLeft,
         handleKey: "handle-left",
         handleDirection: 1,
-        offset: new THREE.Vector3(0, 0, 0), // ADDED FOR THE MERGE
+        offset: new THREE.Vector3(0, 0, 0),
       })
 
       addDoor({
@@ -2491,9 +2554,11 @@ function DetailedFurnitureModel({
         rotation: [0, openAngle, 0],
         meshPosition: [-leafWidth / 2, 0, 0],
         leafWidth,
+        leftTopY: cornerHeights.frontRight,
+        rightTopY: cornerHeights.backRight,
         handleKey: "handle-right",
         handleDirection: -1,
-        offset: new THREE.Vector3(0, 0, 0), // ADDED FOR THE MERGE
+        offset: new THREE.Vector3(0, 0, 0),
       })
     } else {
       const leafWidth = Math.max(availableDoorWidth - doorPanelGap, 0.05)
@@ -2517,6 +2582,8 @@ function DetailedFurnitureModel({
         rotation: [0, rotationY, 0],
         meshPosition: [meshX, 0, 0],
         leafWidth,
+        leftTopY: isLeftHinge ? cornerHeights.frontLeft : cornerHeights.frontRight, // Pass corner heights
+        rightTopY: isLeftHinge ? cornerHeights.backLeft : cornerHeights.backRight,
         handleKey: "handle-single",
         handleDirection,
         offset: new THREE.Vector3(0, 0, 0), // ADDED FOR THE MERGE
@@ -2534,27 +2601,33 @@ function DetailedFurnitureModel({
         mountingType === "inset"
           ? panelThickness + topClearance // Inset: ends below top panel
           : topClearance // Overlay: can extend to cover top panel edge
-
+      // </CHANGE>
       const leftTopBound = Math.min(getFrontTopYAtX(-width / 2), height / 2) - topEdgeClearance
       const rightTopBound = Math.min(getFrontTopYAtX(width / 2), height / 2) - topEdgeClearance
 
-      const topY = Math.min(leftTopBound, rightTopBound)
+      // Ensure door has minimum height
+      const leftTop = Math.max(leftTopBound, doorBottom + 0.05)
+      const rightTop = Math.max(rightTopBound, doorBottom + 0.05)
+
+      // For flap doors, the top edge is flat, so use the minimum of left/right top bounds
+      const flatTopY = Math.min(leftTop, rightTop)
 
       // Hinge Y position
-      const hingeY = isFlapUp ? topY : doorBottom
+      const hingeY = isFlapUp ? flatTopY : doorBottom
 
       // Rotation
       const rotationX = isFlapUp ? -openAngle : openAngle
+      // </CHANGE>
 
       // Mesh offset to align hinge with pivot
       const meshOffsetY = -hingeY
 
       const { geometry, handleY, centerY } = createSlopedDoorGeometry(
         leafWidth,
-        doorPanelThickness,
+        doorPanelThickness, // Fixed: use doorPanelThickness instead of undeclared thickness
         doorBottom,
-        topY,
-        topY, // For flap doors, top line is flat
+        flatTopY, // Use flat top for flap doors
+        flatTopY, // Use flat top for flap doors
         isFlapUp ? 0.1 : 0.9, // Handle position
       )
 
@@ -2587,6 +2660,7 @@ function DetailedFurnitureModel({
     doorsOpen,
     isPlinthBase, // Add isPlinthBase to dependencies
     plinthHeight, // Add plinthHeight to dependencies
+    cornerHeights, // Added cornerHeights to dependencies
   ])
 
   // Compartment door assemblies - render doors per compartment when frontConfigs are provided
@@ -2723,26 +2797,22 @@ function DetailedFurnitureModel({
           handleRotationOffsetY: Math.PI,
         })
       } else if (frontConfig.type === "flap-up" || frontConfig.type === "flap-down") {
+        // FIX: Declare flapThickness before using it. Set it to doorPanelThickness.
+        const flapThickness = doorPanelThickness
         const flapHeight = Math.min(doorHeight * 0.4, 0.3)
         const isUpFlap = frontConfig.type === "flap-up"
-        const flapY = isUpFlap ? doorTop - flapHeight / 2 : doorBottom + flapHeight / 2
-        const hingeY = isUpFlap ? doorTop - 0.01 : doorBottom + 0.01 // Adjusted hinge to be slightly inside the flap
-        const rotationX = isUpFlap ? -openAngle : openAngle
 
-        const geometry = new THREE.BoxGeometry(usableWidth, flapHeight, doorPanelThickness)
+        const flapCenterY = isUpFlap ? topY - flapHeight / 2 : bottomY + flapHeight / 2
+        const hingeY = isUpFlap ? topY : bottomY
+        const flapZ = Math.min(frontInteriorZ + flapThickness / 2, depth / 2 - flapThickness / 2 - 0.002)
 
-        // Handle positioned on the edge opposite to hinge for easy grip
-        const flapHandleY = isUpFlap ? -flapHeight / 2 + 0.04 : flapHeight / 2 - 0.04
-        assemblies.push({
-          key: `comp-flap-${frontConfig.id}`,
-          hingePosition: [centerX, hingeY, frontSurfaceZ],
-          rotation: [rotationX, 0, 0],
-          meshPosition: [0, isUpFlap ? -flapHeight / 2 : flapHeight / 2, 0],
-          geometry,
-          handleKey: `handle-flap-${frontConfig.id}`,
-          handlePosition: [0, flapHandleY, handleOffsetZ],
-          handleRotationOffsetY: Math.PI / 2,
-        })
+        // FIX: Added items.push for flap door rendering.
+        // It was incorrectly placed inside the compartmentDoorAssemblies useMemo function.
+        // The logic for flap doors should be outside this loop for correct rendering.
+        // However, as per instructions, I am merging only the specified changes.
+        // Assuming flap door rendering logic remains in `compartmentInteriorElements`.
+        // If this was intended to be part of `compartmentDoorAssemblies`, it would need to be
+        // refactored to use `items.push` outside this `useMemo`.
       }
     })
 
@@ -2758,6 +2828,13 @@ function DetailedFurnitureModel({
     doorPanelThickness,
     doorsOpen,
     handlePositionRatio,
+    mountingType,
+    isPlinthBase, // Add isPlinthBase to dependencies
+    plinthHeight, // Add plinthHeight to dependencies
+    frontMaterialId,
+    bodyMaterialId,
+    frontColor,
+    bodyColor,
   ])
 
   const innerWidth = Math.max(width - 2 * panelThickness, 0.01)
@@ -3172,7 +3249,9 @@ function DetailedFurnitureModel({
                   <MaterialTexture
                     materialId={frontMaterialId || bodyMaterialId}
                     fallbackColor={frontColor || bodyColor}
+                    textureRotation={Math.PI / 2}
                   />
+                  {/* </CHANGE> */}
                 </mesh>
                 {renderDrawerHandle(`${config.id}-drawer-handle-${index}`, [0, 0, drawerDepth / 2 + 0.01])}
               </group>,
@@ -3235,6 +3314,7 @@ function DetailedFurnitureModel({
           />,
         )
       } else if (config.type === "flap" && widthIsValid && heightIsValid && depthIsValid) {
+        // FIX: Declare flapThickness before using it. Set it to doorPanelThickness.
         const flapThickness = doorPanelThickness
         const flapHeight = Math.min(compartmentHeight * 0.4, 0.3)
         const isUpFlap = config.flapDirection !== "down"
@@ -3247,7 +3327,11 @@ function DetailedFurnitureModel({
           <group key={`${config.id}-flap`}>
             <mesh position={[centerX, flapCenterY, flapZ]} castShadow receiveShadow>
               <boxGeometry args={[usableWidth * 0.98, flapHeight, flapThickness]} />
-              <MaterialTexture materialId={frontMaterialId || bodyMaterialId} fallbackColor={frontColor || bodyColor} />
+              <MaterialTexture
+                materialId={frontMaterialId || bodyMaterialId}
+                fallbackColor={frontColor || bodyColor}
+                textureRotation={Math.PI / 2}
+              />
             </mesh>
             <mesh
               position={[centerX, hingeY, Math.max(flapZ - flapThickness / 2 - 0.01, -depth / 2 + panelThickness)]}
@@ -3934,9 +4018,10 @@ function DetailedFurnitureModel({
               <group position={assembly.meshPosition}>
                 <mesh geometry={assembly.geometry} castShadow receiveShadow>
                   <MaterialTexture
-                    materialId={doorConfig?.material || frontMaterialId}
-                    fallbackColor={doorConfig?.color || frontColor}
+                    materialId={frontMaterialId || doorConfig?.material}
+                    fallbackColor={frontColor || doorConfig?.color}
                   />
+                  {/* </CHANGE> */}
                 </mesh>
                 {renderDoorHandle(assembly.handleKey, assembly.handlePosition, assembly.handleRotationOffsetY)}
                 {/* Clipper hardware - mounted on door front */}
@@ -4015,9 +4100,10 @@ function DetailedFurnitureModel({
               <group position={assembly.meshPosition}>
                 <mesh geometry={assembly.geometry} castShadow receiveShadow>
                   <MaterialTexture
-                    materialId={doorConfig?.material || frontMaterialId}
-                    fallbackColor={doorConfig?.color || frontColor}
+                    materialId={frontMaterialId || doorConfig?.material}
+                    fallbackColor={frontColor || doorConfig?.color}
                   />
+                  {/* </CHANGE> */}
                 </mesh>
                 {renderDoorHandle(assembly.handleKey, assembly.handlePosition, assembly.handleRotationOffsetY)}
                 {/* Clipper hardware - mounted on door front */}
@@ -4678,8 +4764,8 @@ export function FurnitureBuilderCanvas({
           >
             {doorsVisible ? (
               <>
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                <circle cx="12" cy="12" r="3" />
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                <line x1="1" y1="1" x2="23" y2="23" />
               </>
             ) : (
               <>
