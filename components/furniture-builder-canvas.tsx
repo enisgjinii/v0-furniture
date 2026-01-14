@@ -2350,15 +2350,13 @@ function DetailedFurnitureModel({
 
   // Door constants moved here to be before doorAssemblies useMemo
   const doorPanelThickness = 0.018
-  const doorPanelGap = 0.004
-  const hingeClearance = panelThickness
+  const doorPanelGap = 0.003 // Gap between double doors in the middle: 3mm
+  const sideGapOverlay = 0.003 // Gap between door edge and side panel for overlay: 3mm
+  const hingeClearance = 0.003 // Clearance for inset hinges
+
   const mountingType = doorConfig?.mountingType || "overlay"
-  console.log(
-    "[v0] Canvas - doorConfig.mountingType:",
-    doorConfig?.mountingType,
-    "resolved mountingType:",
-    mountingType,
-  )
+  // </CHANGE>
+
   // Overlay: doors extend slightly beyond frame edges (half panel thickness on each side)
   // Inset: doors fit within frame opening with clearance
   const overlayAmount = panelThickness / 2 // Doors overlay by half the panel thickness on each side
@@ -2490,18 +2488,23 @@ function DetailedFurnitureModel({
     }
 
     if (doorType === "double") {
-      // Each door leaf should be half the available width minus half the gap
-      const leafWidth = (availableDoorWidth - doorPanelGap) / 2
+      // For overlay: doors span from (side panel + 3mm gap) to center with 3mm middle gap
+      // For inset: doors fit inside frame opening
+      const doorSpanWidth =
+        mountingType === "overlay"
+          ? width - sideGapOverlay * 2 // Total width minus 3mm gap on each side
+          : availableDoorWidth
+      const leafWidth = (doorSpanWidth - doorPanelGap) / 2
+      // </CHANGE>
 
-      // For overlay doors: hinges at the outer edge of side panels
       // For inset doors: hinges inside the frame
       const hingeXLeft =
         mountingType === "overlay"
-          ? -width / 2 // Hinge at left side panel outer edge
+          ? -width / 2 + sideGapOverlay // 3mm gap from left side panel
           : -width / 2 + panelThickness + hingeClearance
       const hingeXRight =
         mountingType === "overlay"
-          ? width / 2 // Hinge at right side panel outer edge
+          ? width / 2 - sideGapOverlay // 3mm gap from right side panel
           : width / 2 - panelThickness - hingeClearance
       // </CHANGE>
 
@@ -2513,27 +2516,14 @@ function DetailedFurnitureModel({
         "doorPanelGap:",
         doorPanelGap,
       )
-
-      console.log("[v0] Left door details:", {
+      console.log(
+        "[v0] Double door hinge positions - Left:",
         hingeXLeft,
-        meshPosition: [leafWidth / 2, 0, 0],
-        leftEdge: hingeXLeft,
-        rightEdge: hingeXLeft + leafWidth,
-        leafWidth,
-      })
-      console.log("[v0] Right door details:", {
+        "Right:",
         hingeXRight,
-        meshPosition: [-leafWidth / 2, 0, 0],
-        leftEdge: hingeXRight - leafWidth,
-        rightEdge: hingeXRight,
-        leafWidth,
-      })
-      console.log("[v0] Door overlap check:", {
-        leftDoorRight: hingeXLeft + leafWidth,
-        rightDoorLeft: hingeXRight - leafWidth,
-        gap: hingeXRight - leafWidth - (hingeXLeft + leafWidth),
-        shouldBeGap: doorPanelGap,
-      })
+        "Mounting:",
+        mountingType,
+      )
 
       addDoor({
         key: "door-left",
@@ -2806,13 +2796,16 @@ function DetailedFurnitureModel({
         const hingeY = isUpFlap ? topY : bottomY
         const flapZ = Math.min(frontInteriorZ + flapThickness / 2, depth / 2 - flapThickness / 2 - 0.002)
 
-        // FIX: Added items.push for flap door rendering.
-        // It was incorrectly placed inside the compartmentDoorAssemblies useMemo function.
-        // The logic for flap doors should be outside this loop for correct rendering.
-        // However, as per instructions, I am merging only the specified changes.
-        // Assuming flap door rendering logic remains in `compartmentInteriorElements`.
-        // If this was intended to be part of `compartmentDoorAssemblies`, it would need to be
-        // refactored to use `items.push` outside this `useMemo`.
+        assemblies.push({
+          key: `comp-door-${frontConfig.id}-flap`,
+          hingePosition: [centerX, hingeY, frontSurfaceZ], // Centered hinge
+          rotation: [isUpFlap ? -openAngle : openAngle, 0, 0], // Rotate on X-axis
+          meshPosition: [0, flapCenterY - hingeY, 0], // Offset mesh to align pivot
+          geometry: new THREE.BoxGeometry(usableWidth, flapHeight, flapThickness),
+          handleKey: `handle-${frontConfig.id}-flap`,
+          handlePosition: [0, flapCenterY, flapThickness / 2 + 0.01], // Handle on flap front
+          handleRotationOffsetY: Math.PI / 2,
+        })
       }
     })
 
