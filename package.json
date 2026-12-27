@@ -13,7 +13,7 @@
     "@eslint/js": "9.39.2",
     "@expo/dom-webview": "latest",
     "@expo/metro-runtime": "latest",
-    "@hookform/resolvers": "^5.2.2",
+    "@hookform/resolvers": "^7.0.27",
     "@radix-ui/react-accordion": "latest",
     "@radix-ui/react-alert-dialog": "latest",
     "@radix-ui/react-aspect-ratio": "latest",
